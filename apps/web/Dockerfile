@@ -53,7 +53,11 @@ LABEL org.opencontainers.image.title="innovo-submittals-web" \
       org.opencontainers.image.description="Submittals web app (Next.js standalone)" \
       org.opencontainers.image.version="${APP_VERSION}" \
       org.opencontainers.image.revision="${GIT_SHA}"
-RUN apk add --no-cache tini && apk upgrade --no-cache
+# npm, npx and corepack are removed: nothing runs them at runtime, and the npm bundled with the base image carries its
+# own vulnerable dependencies (image scan).
+RUN apk add --no-cache tini && apk upgrade --no-cache \
+    && rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack \
+              /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack
 WORKDIR /app
 ENV NODE_ENV=production \
     NEXT_TELEMETRY_DISABLED=1 \

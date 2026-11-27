@@ -46,8 +46,12 @@ LABEL org.opencontainers.image.title="innovo-submittals-api" \
       org.opencontainers.image.version="${APP_VERSION}" \
       org.opencontainers.image.revision="${GIT_SHA}"
 # postgresql16-client: psql for `db-roles` (the go-live role script, ADR-0019). apk upgrade: OS fixes newer than the base.
+# npm, npx and corepack are removed: nothing runs them at runtime, and the npm bundled with the base image carries its
+# own vulnerable dependencies (image scan).
 RUN apk upgrade --no-cache \
     && apk add --no-cache openssl tini postgresql16-client \
+    && rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack \
+              /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack \
     && mkdir -p /app/var/storage \
     && chown -R node:node /app/var
 WORKDIR /app
