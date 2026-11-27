@@ -7,9 +7,16 @@ updates:
     schedule: { interval: weekly }
     groups:
       base-images: { patterns: ['*'] }
+    # Major Node / PostgreSQL versions are planned upgrades (Azure runs PostgreSQL 16), never automatic PRs.
+    ignore:
+      - dependency-name: '*'
+        update-types: ['version-update:semver-major']
   - package-ecosystem: docker-compose
     directory: '/'
     schedule: { interval: weekly }
+    ignore:
+      - dependency-name: '*'
+        update-types: ['version-update:semver-major']
   # pnpm workspace (root pnpm-lock.yaml covers apps/* and packages/*). Minor + patch in one PR per week; each major
   # update is its own PR. Security updates (Dependabot alerts) are opened as soon as an advisory appears.
   - package-ecosystem: npm

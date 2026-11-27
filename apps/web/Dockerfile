@@ -27,7 +27,7 @@ WORKDIR /repo
 FROM base AS fetch
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .npmrc ./
 RUN corepack install
-RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store pnpm fetch --frozen-lockfile
+RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store pnpm fetch
 
 # ---------------------------------------------------------------------------------------------------------------------
 FROM fetch AS build

@@ -40,7 +40,7 @@ migrate_job="${name_prefix}-migrate"
 api_image="${image_prefix}-api:${tag}"
 web_image="${image_prefix}-web:${tag}"
 # Unique revision suffix per rollout: lower-case letters, digits and '-' only.
-suffix="$(printf '%s' "$tag" | tr 'A-Z' 'a-z' | tr -c 'a-z0-9' '-')-$(date -u +%m%d%H%M%S)"
+suffix="$(printf '%s' "$tag" | tr '[:upper:]' '[:lower:]' | tr -c 'a-z0-9' '-')-$(date -u +%m%d%H%M%S)"
 
 log() { printf '[deploy %s] %s\n' "$(date -u +%H:%M:%S)" "$*"; }
 

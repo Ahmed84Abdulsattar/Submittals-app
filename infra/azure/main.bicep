@@ -243,7 +243,7 @@ module apps 'modules/apps.bicep' = {
       SHAREPOINT_POLL_MINUTES: sharepointPollMinutes
     }
   }
-  dependsOn: [storage, keyVault]
+  dependsOn: [keyVault]
 }
 
 module jobs 'modules/jobs.bicep' = {
