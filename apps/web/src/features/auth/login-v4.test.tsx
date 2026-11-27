@@ -26,7 +26,7 @@ describe('Login v4 (split composition, the rings open the app)', () => {
     expect(document.body.textContent).not.toContain('*');
   });
 
-  it('contracts the button into a busy circle while signing in, and gives it back on error', async () => {
+  it('makes the button busy and unavailable while signing in (one request only), and gives it back on error', async () => {
     let fail: (e: unknown) => void = () => undefined;
     const login = vi.fn(() => new Promise<Me>((_resolve, reject) => (fail = reject)));
     renderWithSession(<LoginPage />, { ...signedOut, login });
@@ -34,6 +34,10 @@ describe('Login v4 (split composition, the rings open the app)', () => {
     fill('Password', 'wrong-password-1');
     fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
     await waitFor(() => expect(screen.getByRole('button', { name: 'Sign in' }).getAttribute('aria-busy')).toBe('true'));
+    expect(screen.getByRole('button', { name: 'Sign in' }).getAttribute('aria-disabled')).toBe('true');
+    expect(document.body.textContent).toContain('Signing in…');
+    fireEvent.submit(screen.getByRole('button', { name: 'Sign in' }).closest('form') as HTMLFormElement);
+    expect(login).toHaveBeenCalledTimes(1);
     fail(problem(401, 'INVALID_CREDENTIALS'));
     expect((await screen.findByRole('alert')).textContent).toContain('Wrong e-mail or password.');
     expect(screen.getByRole('button', { name: 'Sign in' }).getAttribute('aria-busy')).toBeNull();

@@ -6,6 +6,7 @@ export const authMessages = {
     email: 'Email',
     password: 'Password',
     submit: 'Sign in',
+    signingIn: 'Signing in…',
     tagline: 'Submittals for every Innovo project, in one register',
     emailRequired: 'Enter your e-mail address.',
     emailInvalid: 'Enter a valid e-mail address.',

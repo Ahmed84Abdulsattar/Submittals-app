@@ -35,9 +35,14 @@ function Outcome({ run, projectLabel }: { run: SyncRun; projectLabel: string }) 
     );
   }
   if (run.status === 'NEEDS_CONFIRMATION') return <p>{m.held}</p>;
+  // `counts.rows` is every row read (MEP and skipped rows included): the sentence counts the rows the log now holds.
+  const { new: added, changed, unchanged, mepExcluded, skipped, skippedByReason } = run.counts;
+  const imported = added + changed + unchanged;
+  const left = m.left(mepExcluded, Math.max(0, skipped - (skippedByReason.MEP_EXCLUDED ?? 0)));
   return (
     <>
-      <p className="font-medium">{run.counts.rows > 0 ? m.imported(run.counts.rows, projectLabel) : m.importedPlain(projectLabel)}</p>
+      <p className="font-medium">{imported > 0 ? m.imported(imported, projectLabel) : m.importedPlain(projectLabel)}</p>
+      {left && <p className="text-fg-muted">{left}.</p>}
       {run.createdProject && <p className="text-fg-muted">{m.projectCreated(projectLabel)}</p>}
     </>
   );

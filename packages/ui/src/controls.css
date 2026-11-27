@@ -29,3 +29,12 @@ input[type='date']::-webkit-datetime-edit-year-field:focus {
   background-color: var(--bg-selected);
   color: var(--fg);
 }
+
+/*
+ * Edge on Windows draws its own "reveal" eye inside every password field, next to PasswordInput's eye. It stops
+ * working once the field loses focus (a dead second eye). Only the app's eye is shown.
+ */
+input::-ms-reveal,
+input::-ms-clear {
+  display: none;
+}

@@ -74,6 +74,8 @@ function useLoginForm() {
   const inputRef = useEarlyInput(setDraft);
   const submit = (event: FormEvent) => {
     event.preventDefault();
+    // One request at a time: Enter or a second click while signing in does nothing.
+    if (login.isPending || login.isSuccess) return;
     const found = checkLogin(draft);
     setErrors(found);
     if (Object.keys(found).length > 0) return;
@@ -87,9 +89,10 @@ function useLoginForm() {
 }
 
 /**
- * Sign in (v4 §14.3): while the request runs the button contracts into a 44 px circle carrying a 1.5 px progress arc
- * and the background rings pulse; on success the app opens from that circle; on error the button comes back and the
- * message appears in the reserved slot. Reduced motion: no contraction, a cross-fade.
+ * Sign in (v4 §14.3, amended 27 Nov): while the request runs the button stays full width, is unavailable (aria-disabled,
+ * no clicks, Enter ignored by the form) and shows a turning arc with "Signing in…"; the background rings pulse; on
+ * success the app opens from the button; on error the button comes back and the message appears in the reserved slot.
+ * The arc keeps turning under reduced motion (a progress indicator is essential motion).
  */
 function SubmitButton({ busy, buttonRef }: { busy: boolean; buttonRef: RefObject<HTMLButtonElement | null> }) {
   return (
@@ -100,13 +103,11 @@ function SubmitButton({ busy, buttonRef }: { busy: boolean; buttonRef: RefObject
         fullWidth
         magnetic={!busy}
         aria-busy={busy || undefined}
-        className={
-          busy
-            ? 'pointer-events-none motion-safe:w-11! motion-safe:px-0! motion-safe:transition-[width] motion-safe:duration-(--dur-move)'
-            : 'motion-safe:transition-[width] motion-safe:duration-(--dur-move)'
-        }
+        aria-disabled={busy || undefined}
+        className={busy ? 'pointer-events-none opacity-80' : undefined}
       >
-        {busy ? <ProgressArc /> : m.login.submit}
+        {busy && <ProgressArc />}
+        <span aria-hidden={busy || undefined}>{busy ? m.login.signingIn : m.login.submit}</span>
         {busy && <span className="sr-only">{m.login.submit}</span>}
       </Button>
     </div>
@@ -115,9 +116,9 @@ function SubmitButton({ busy, buttonRef }: { busy: boolean; buttonRef: RefObject
 
 function ProgressArc() {
   return (
-    <svg aria-hidden="true" viewBox="0 0 24 24" className="size-6 motion-safe:animate-spin">
-      <circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" strokeOpacity="0.25" strokeWidth="1.5" />
-      <path d="M12 2a10 10 0 0 1 10 10" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+    <svg aria-hidden="true" viewBox="0 0 24 24" className="size-5 animate-spin">
+      <circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" strokeOpacity="0.25" strokeWidth="2" />
+      <path d="M12 2a10 10 0 0 1 10 10" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
     </svg>
   );
 }

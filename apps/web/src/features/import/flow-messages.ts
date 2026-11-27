@@ -77,8 +77,12 @@ export const flowMessages = {
   done: {
     title: 'Import finished',
     running: 'Importing…',
-    imported: (n: number, project: string) =>
-      `${n} submittal${n === 1 ? '' : 's'} imported into ${project}.`,
+    imported: (n: number, project: string) => `${n} row${n === 1 ? '' : 's'} imported into ${project}.`,
+    /** Rows of the file that were not imported (MEP rows of an old-format log, rows without a Submittal Ref. No.). */
+    left: (mep: number, skipped: number) =>
+      [mep > 0 ? `${mep} MEP row${mep === 1 ? '' : 's'} excluded` : '', skipped > 0 ? `${skipped} row${skipped === 1 ? '' : 's'} skipped` : '']
+        .filter(Boolean)
+        .join(' · '),
     importedPlain: (project: string) => `The log was imported into ${project}.`,
     held: 'The file was read but needs a decision before it is applied. Open the Import page to confirm or reject it.',
     failed: 'The import did not finish.',
