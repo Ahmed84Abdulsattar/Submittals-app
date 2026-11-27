@@ -1,0 +1,46 @@
+/*
+ * View Transitions (section 14.4.3). The root is not captured, so the side panel and the canvas stay live; `main`
+ * carries `ui-vt-page` (the root named "page"). Route default: the old page fades out in 120 ms, the new page has no
+ * VT animation (the PageEntrance choreography runs instead). Never cross-fade two glass pages (double blur).
+ * Shared elements (ref, status, file-name ...) move as groups in 320 ms --ease-move. Text inside a group is a raster
+ * snapshot while it moves: keep groups small (text, chips), never a blurred surface.
+ */
+:root {
+  view-transition-name: none;
+}
+.ui-vt-page {
+  view-transition-name: page;
+}
+
+::view-transition-old(page) {
+  animation: ui-fade-out var(--dur-route-out) var(--ease-exit) both;
+}
+::view-transition-new(page) {
+  animation: none;
+}
+
+::view-transition-group(*) {
+  animation-duration: var(--dur-move);
+  animation-timing-function: var(--ease-move);
+}
+/* Shared text and chips: the old and new snapshots cross-fade inside the moving group. */
+::view-transition-old(*),
+::view-transition-new(*) {
+  animation-duration: var(--dur-move);
+  animation-timing-function: var(--ease-move);
+  /* Text snapshots keep their aspect while the group resizes (no squashed glyphs). */
+  block-size: 100%;
+  object-fit: none;
+  overflow: clip;
+}
+
+/* The helper skips transitions with reduced motion; this is the guard for a transition started elsewhere. */
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*) {
+    animation: none !important;
+  }
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation-duration: 150ms !important;
+  }
+}

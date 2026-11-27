@@ -1,0 +1,10 @@
+flowchart LR
+  R["src/app<br/>routes (thin)"] --> F["src/features/&lt;name&gt;<br/>screens + typed hooks"]
+  F --> S["src/shared/api<br/>ApiClient, createApiClient()<br/>TanStack Query, the only fetch site"]
+  F --> SH["src/shared/*<br/>layout, project, kpi, filters, i18n"]
+  F --> UI["packages/ui"]
+  S -->|"NEXT_PUBLIC_API_MODE=mock: fetch /api/*"| M["src/mocks<br/>MSW service worker<br/>IndexedDB store"]
+  S -->|"NEXT_PUBLIC_API_MODE=live: fetch /api/*"| PXY["src/app/api/[...path]<br/>route handler"] --> API["apps/api"]
+  S -. "Zod validation" .-> C["packages/contracts"]
+  M --> D["packages/domain"]
+  API --> D

@@ -1,0 +1,109 @@
+/*
+ * Command palette and sliding highlight (v2-direction section 14.5, 14.4.7). Overlay glass, 640 px at 20 vh,
+ * 52 px input, 44 px rows, one sliding highlight. Open: scale 0.98 + fade 160 ms; close: fade 120 ms.
+ * Reduced motion: fade only (at most 150 ms), the highlight jumps.
+ */
+.ui-palette {
+  position: fixed;
+  inset-block-start: max(16px, 20vh);
+  inset-inline: 0;
+  margin-inline: auto;
+  inline-size: min(640px, calc(100vw - 32px));
+  max-block-size: calc(100dvh - max(16px, 20vh) - 16px);
+  transform-origin: 50% 0;
+  animation: ui-palette-in 160ms var(--ease-out-quart) backwards;
+}
+.ui-palette[data-leaving] {
+  pointer-events: none;
+  animation: ui-fade-out 120ms var(--ease-exit) forwards;
+}
+@keyframes ui-palette-in {
+  from {
+    opacity: 0;
+    transform: scale(0.98);
+  }
+}
+.ui-palette-input {
+  min-block-size: 52px;
+}
+.ui-palette-row {
+  min-block-size: 44px;
+}
+
+/* One element slides to the active row: translateY 120 ms quart (no transition before the first placement). */
+.ui-slide-hl {
+  position: absolute;
+  inset-inline: 0;
+  inset-block-start: 0;
+  pointer-events: none;
+  opacity: 0;
+  border-radius: var(--radius-control);
+  background-color: var(--bg-selected);
+}
+.ui-slide-hl[data-placed] {
+  transition:
+    transform 120ms var(--ease-out-quart),
+    block-size 120ms var(--ease-out-quart),
+    opacity 120ms var(--ease-out-quart);
+}
+
+/* Menus and popovers (section 14.4.7): scale 0.96 + translateY 4 px from the anchor side, 180 ms in / 120 ms out. */
+.ui-menu {
+  transform-origin: 50% 0;
+  animation: ui-menu-in 180ms var(--ease-out-quart) backwards;
+  --ui-menu-from: -4px;
+}
+.ui-menu[data-up] {
+  transform-origin: 50% 100%;
+  --ui-menu-from: 4px;
+}
+.ui-menu[data-leaving] {
+  pointer-events: none;
+  animation: ui-menu-out 120ms var(--ease-exit) forwards;
+}
+@keyframes ui-menu-in {
+  from {
+    opacity: 0;
+    transform: translateY(var(--ui-menu-from)) scale(0.96);
+  }
+}
+@keyframes ui-menu-out {
+  to {
+    opacity: 0;
+    transform: translateY(var(--ui-menu-from)) scale(0.96);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-menu {
+    animation: ui-fade-in 150ms linear backwards !important;
+  }
+  .ui-menu[data-leaving] {
+    animation: ui-fade-out 120ms linear forwards !important;
+  }
+  .ui-palette {
+    animation: ui-fade-in 150ms linear backwards !important;
+  }
+  .ui-palette[data-leaving] {
+    animation: ui-fade-out 120ms linear forwards !important;
+  }
+  .ui-slide-hl[data-placed] {
+    transition: opacity 120ms linear;
+  }
+}
+
+/* TypeToArm (section 14.3 danger zone): the fill grows from the start by 1 / n per correct character, 120 ms quart. */
+.ui-arm-fill {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  transform-origin: 0 50%;
+  transform: scaleX(var(--arm, 0));
+  background-color: color-mix(in srgb, var(--status-rejected) 35%, transparent);
+  transition: transform 120ms var(--ease-out-quart);
+}
+@media (prefers-reduced-motion: reduce) {
+  .ui-arm-fill {
+    transition: none;
+  }
+}

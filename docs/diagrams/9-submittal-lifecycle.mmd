@@ -1,0 +1,23 @@
+stateDiagram-v2
+  direction LR
+  [*] --> NS: Planned date set
+  NS --> UR: Date Submitted filled
+  [*] --> UR: Submitted directly
+  UR --> A: Consultant code A
+  UR --> B: Consultant code B
+  UR --> C: Code C
+  UR --> D: Code D
+  UR --> E: Code E
+  UR --> TR: Code TR
+  A --> [*]: closed
+  B --> [*]: closed (clear copy if needed)
+  E --> [*]: closed (info / record)
+  TR --> [*]: closed, row marked X
+  C --> NextRev: resubmit
+  D --> NextRev: resubmit
+  NextRev: New row, same Ref. No., Rev + 1
+  NextRev --> UR
+  note right of NextRev
+    Older revision becomes S (superseded).
+    Only the latest revision (L) is counted.
+  end note

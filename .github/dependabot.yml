@@ -1,0 +1,31 @@
+# Weekly update PRs (CI must be green to merge). Base images are pinned by digest (security review D3): Dependabot bumps the
+# digest of the same tag and opens a PR; the CI image scan (Trivy) runs on it.
+version: 2
+updates:
+  - package-ecosystem: docker
+    directories: ['/apps/api', '/apps/web']
+    schedule: { interval: weekly }
+    groups:
+      base-images: { patterns: ['*'] }
+  - package-ecosystem: docker-compose
+    directory: '/'
+    schedule: { interval: weekly }
+  # pnpm workspace (root pnpm-lock.yaml covers apps/* and packages/*). Minor + patch in one PR per week; each major
+  # update is its own PR. Security updates (Dependabot alerts) are opened as soon as an advisory appears.
+  - package-ecosystem: npm
+    directory: '/'
+    schedule: { interval: weekly }
+    open-pull-requests-limit: 10
+    versioning-strategy: increase
+    groups:
+      npm-minor-patch:
+        patterns: ['*']
+        update-types: [minor, patch]
+    ignore:
+      # SheetJS comes from cdn.sheetjs.com (packages/importer); the npm registry only has the old, vulnerable 0.18.x.
+      - dependency-name: xlsx
+  - package-ecosystem: github-actions
+    directory: '/'
+    schedule: { interval: weekly }
+    groups:
+      actions: { patterns: ['*'] }

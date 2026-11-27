@@ -1,0 +1,44 @@
+'use client';
+
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import type { IssueCreate, IssueListQuery, IssueUpdate } from '@innovo/contracts';
+import { queryKeys, useApiClient } from '@/shared/api';
+
+/** Issues are company-wide (D46): one list per sheet and query, not scoped by a project. */
+export function useIssues(query: IssueListQuery) {
+  const client = useApiClient();
+  return useQuery({
+    queryKey: queryKeys.issues(query),
+    queryFn: () => client.listIssues(query),
+    placeholderData: keepPreviousData,
+  });
+}
+
+/** Every issue list is stale after a write. */
+function useRefreshIssues() {
+  const queryClient = useQueryClient();
+  return () => queryClient.invalidateQueries({ queryKey: queryKeys.issuesAll() });
+}
+
+interface UpdateVariables {
+  issueId: string;
+  input: IssueUpdate;
+}
+
+export function useUpdateIssue() {
+  const client = useApiClient();
+  const refresh = useRefreshIssues();
+  return useMutation({
+    mutationFn: ({ issueId, input }: UpdateVariables) => client.updateIssue(issueId, input),
+    onSuccess: refresh,
+  });
+}
+
+export function useCreateIssue() {
+  const client = useApiClient();
+  const refresh = useRefreshIssues();
+  return useMutation({
+    mutationFn: (input: IssueCreate) => client.createIssue(input),
+    onSuccess: refresh,
+  });
+}

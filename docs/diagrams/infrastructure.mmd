@@ -1,0 +1,44 @@
+%% Azure infrastructure as deployed by infra/azure/main.bicep (+ modules/*.bicep).
+%% Defaults shown; every value is a Bicep parameter (main.example.bicepparam).
+%% Sizing basis D66 (26 Nov): at most 50 concurrent users (about 12 req/s nominal, 24 peak) - defaults are comfortably over-provisioned.
+flowchart TB
+  subgraph RG["Resource group (one per environment; production only, no staging - runbook 'Clean start after UAT')"]
+    subgraph CAE["Container Apps environment prefix-env<br/>workload profile Consumption, zoneRedundant true (26 Nov)"]
+      WEB["App prefix-web<br/>image innovo-submittals-web<br/>0.5 vCPU, 1 GiB, 1-2 replicas<br/>scale at 100 concurrent requests<br/>probe /healthz"]
+      API["App prefix-api<br/>image innovo-submittals-api, args api<br/>1 vCPU, 2 GiB, 1-2 replicas<br/>scale at 50 concurrent requests<br/>probes /api/health, /api/ready"]
+      WRK["App prefix-worker<br/>same image, args worker<br/>1 vCPU, 2 GiB, exactly 1 replica"]
+      JM["Job prefix-migrate (manual)<br/>args migrate, 0.5 vCPU"]
+      JR["Job prefix-db-roles (manual, go-live only,<br/>deleted after step 11b)"]
+    end
+    PG[("PostgreSQL Flexible Server 16<br/>Burstable Standard_B2s, 32 GB autogrow<br/>backups 30 days PITR, geo-redundant ON (D64, UAE Central)<br/>no HA standby, TLS required, pg_trgm<br/>logins innovo_api / innovo_worker / innovo_migrator")]
+    SA[("Storage account StorageV2, Standard_GZRS (26 Nov)<br/>zone + geo-replicated to UAE Central<br/>container submittals (private)<br/>soft delete 30 days + versioning (D64), TLS 1.2<br/>optional Defender malware scan")]
+    LA["Log Analytics prefix-logs<br/>PerGB2018, 30-day retention<br/>ContainerAppConsoleLogs_CL"]
+    KV["Optional: Key Vault (RBAC) +<br/>user-assigned identity<br/>(keyVaultName parameter)"]
+    DNS["Private DNS zone<br/>prefix-pg.private.postgres.database.azure.com"]
+    VNET["VNet prefix-vnet 10.40.0.0/16"]
+  end
+  subgraph PAIR["Paired region UAE Central (D64)"]
+    GEO[("PostgreSQL geo-redundant backups<br/>geo-restore = new server, a few hours (RTO)<br/>in-region PITR restore about 1 h, RPO about minutes")]
+    GEOSA[("Blob secondary copy (GZRS)<br/>used after an account failover")]
+    NOTE["Access to UAE Central requested by IT<br/>(it-handoff item 11); nothing runs there normally"]
+  end
+  GHCR[("ghcr.io images")]
+  ENTRA["Entra ID app registration<br/>(SharePoint read, Sites.Selected)<br/>not used for user sign-in"]
+  GRAPH["graph.microsoft.com<br/>login.microsoftonline.com"]
+  CAE --> LA
+  API --> PG
+  WRK --> PG
+  JM --> PG
+  JR --> PG
+  API --> SA
+  WRK --> SA
+  PG --- DNS
+  CAE --- VNET
+  PG --- VNET
+  API -. secrets .-> KV
+  WRK -. secrets .-> KV
+  CAE -->|image pull| GHCR
+  WRK -->|SHAREPOINT_AUTH=app| GRAPH
+  ENTRA -.-> GRAPH
+  PG -. geo-redundant backup .-> GEO
+  SA -. geo-replication .-> GEOSA

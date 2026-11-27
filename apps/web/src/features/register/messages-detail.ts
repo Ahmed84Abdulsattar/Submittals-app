@@ -1,0 +1,117 @@
+/** Wording of the submittal drawer: facts, revisions, drawings, comments and attachments. */
+export const detailMessages = {
+  drawer: {
+    fallbackTitle: 'Submittal',
+    revisionOf: (rev: number) => `Revision ${rev}`,
+    notFoundTitle: 'Submittal not found',
+    notFoundMessage: 'It may have been removed. Close this panel and refresh the register.',
+    loadFailedTitle: 'Could not load the submittal',
+    loadFailedMessage: 'Try again in a moment.',
+    close: 'Close',
+    tryAgain: 'Try again',
+    loading: 'Loading submittal',
+    revState: (rev: number, state: string) => `Rev ${rev} · ${state}`,
+    previous: 'Previous submittal',
+    next: 'Next submittal',
+    previousHint: 'Previous submittal ( [ )',
+    nextHint: 'Next submittal ( ] )',
+    position: (at: number, total: number) => `${at} of ${total} on this page`,
+    tabsLabel: 'Submittal sections',
+    tabs: {
+      details: 'Details',
+      revisions: 'Revisions',
+      corrections: 'Corrections',
+      comments: 'Comments',
+      attachments: 'Attachments',
+    },
+  },
+  facts: {
+    label: 'Fields',
+    revisionStates: { L: 'Latest', S: 'Superseded', X: 'Terminated' },
+    source: 'Source',
+    sourceValue: (fileName: string, sheet: string, row: number) => `${fileName}, ${sheet}, row ${row}`,
+    excelWas: (value: string) => `Excel: ${value}`,
+    fileSaved: (when: string) => `File last saved ${when}`,
+    correctAction: 'Correct',
+    correctActionFor: (label: string) => `Correct field: ${label}`,
+    warningsHeading: 'Warnings from the last sync',
+    notFilled: 'Not filled:',
+    groups: {
+      item: 'Item',
+      parties: 'Parties',
+      review: 'Review',
+      references: 'References',
+      notes: 'Notes',
+      file: 'Other columns in the file',
+    },
+  },
+  track: {
+    label: 'Review track',
+    nodes: { planned: 'Planned', submitted: 'Submitted', due: 'Due', returned: 'Returned' },
+    notSet: 'Not set',
+    daysTaken: (days: number, open: boolean) => `${days} ${days === 1 ? 'day' : 'days'} ${open ? 'so far' : 'in review'}`,
+    allowed: (days: number) => `${days} allowed`,
+    over: (days: number) => `${days} over`,
+    notSubmitted: (days: number) => `Not submitted yet · ${days} review days once submitted`,
+  },
+  drawings: {
+    heading: 'Drawings in this submittal',
+    caption: 'Drawings combined into this legacy submittal',
+    drawingNo: 'Drawing No.',
+    title: 'Title',
+    status: 'Status',
+  },
+  ribbon: {
+    rev: (rev: number) => `R${rev}`,
+    revisionName: (rev: number) => `Revision ${rev}`,
+    days: (days: number) => `${days}\u00a0d`,
+    /**
+     * Starts with what the chip shows, "R0 C 21 d" (WCAG 2.5.3), then says it in words:
+     * "R0 C 21 d: revision 0, Revise and Resubmit, 21 days in review".
+     */
+    node: (rev: number, code: string, status: string, days: number | null, latest: boolean) => {
+      const shown = [`R${rev}`, code === '-' ? null : code, days === null ? null : `${days} d`].filter(Boolean).join(' ');
+      const inReview = days === null ? '' : `, ${days} ${days === 1 ? 'day' : 'days'} in review`;
+      return `${shown}: revision ${rev}, ${status}${inReview}${latest ? ', latest' : ''}`;
+    },
+    dates: (submitted: string, returned: string, days: number | null) =>
+      `Submitted ${submitted} · Returned ${returned}${days === null ? '' : ` · ${days} d`}`,
+    responseRef: (ref: string) => `Response ${ref}`,
+  },
+  history: {
+    label: 'Revision history',
+    loading: 'Loading revisions',
+    loadFailedTitle: 'Could not load the revisions',
+    loadFailedMessage: 'Try again in a moment.',
+    revision: (rev: number) => `Revision ${rev}`,
+    dates: (submitted: string, returned: string) => `Submitted ${submitted} · Returned ${returned}`,
+    hint: 'Every revision of this Ref., including superseded, terminated and legacy ones. Only the latest counts in KPIs.',
+  },
+  comments: {
+    heading: 'Comments',
+    loading: 'Loading comments',
+    loadFailedTitle: 'Could not load the comments',
+    empty: 'No comments yet.',
+    label: 'Comment',
+    placeholder: 'Write a note for the team',
+    hint: 'Comments stay in the app. They are not written to the Excel file.',
+    submit: 'Add comment',
+    failed: 'The comment could not be saved. Try again.',
+  },
+  attachments: {
+    heading: 'Attachments',
+    loading: 'Loading attachments',
+    loadFailedTitle: 'Could not load the attachments',
+    empty: 'No attachments yet.',
+    upload: 'Attach a file',
+    downloadButton: 'Download',
+    removeButton: 'Remove',
+    uploadHint: 'Files stay in the app. Maximum 10 MB.',
+    uploadFailed: 'The file could not be uploaded. Check its size and type.',
+    download: (name: string) => `Download ${name}`,
+    remove: (name: string) => `Remove ${name}`,
+    downloadFailed: 'The file could not be downloaded. Try again.',
+    removeFailed: 'The attachment could not be removed. Try again.',
+    meta: (size: string, who: string, when: string) => `${size} · ${who} · ${when}`,
+  },
+} as const;

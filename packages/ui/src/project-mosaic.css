@@ -1,0 +1,313 @@
+/*
+ * D43 ProjectMosaic, ProjectThumb and PhotoField (tokens in project-photo.css). The mosaic is one banner: content
+ * column at the start over the deep ocean, a grid of project tiles at the end (a strip on top at 360 px). A spotlight
+ * cross-fades between tiles and the lit tile drifts; hover or focus lights the pointed tile and pauses the cycle.
+ * Reduced motion: static, every tile half lit, no drift (hover still changes the dim layer: a tint, not movement).
+ */
+.ui-mosaic {
+  display: grid;
+  grid-template-rows: 104px auto;
+  justify-content: stretch;
+}
+.ui-mosaic > .ui-photo-content {
+  grid-row: 2;
+  align-self: end;
+}
+.ui-mosaic-tiles {
+  position: relative;
+  grid-row: 1;
+  display: grid;
+  grid-template-columns: repeat(var(--mosaic-cols, 3), minmax(0, 1fr));
+  grid-auto-rows: minmax(0, 1fr);
+  gap: 2px;
+  min-block-size: 0;
+}
+/* Blend of the tiles into the content (bottom at 360, start side from 768). */
+.ui-mosaic-tiles::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: linear-gradient(to top, var(--photo-deep) 0, transparent 28px);
+}
+@media (min-width: 768px) {
+  .ui-mosaic {
+    grid-template-rows: none;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  }
+  .ui-mosaic > .ui-photo-content {
+    grid-row: 1;
+    grid-column: 1;
+  }
+  .ui-mosaic-tiles {
+    grid-row: 1;
+    grid-column: 2;
+  }
+  .ui-mosaic-tiles::after {
+    background: linear-gradient(to right, var(--photo-deep) 0, transparent 64px);
+  }
+}
+
+.ui-mosaic-tile {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: block;
+  min-block-size: 0;
+  background: linear-gradient(160deg, var(--photo-deep) 0%, var(--photo-deep-end) 100%);
+  color: var(--photo-fg);
+  outline: none;
+}
+.ui-mosaic-tile .ui-photo-img {
+  transform: scale(1);
+  transition:
+    opacity var(--dur-photo-in) var(--ease-out-quart),
+    transform var(--dur-mosaic-fade) var(--ease-move);
+}
+.ui-mosaic-tile[data-lit] .ui-photo-img {
+  transform: scale(1.06);
+  transition:
+    opacity var(--dur-photo-in) var(--ease-out-quart),
+    transform var(--dur-mosaic-dwell) var(--ease-move);
+}
+/* Dim layer: unlit tiles sit back, the lit tile comes forward (cross-fade). */
+.ui-mosaic-tile::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background: var(--photo-tile-dim);
+  opacity: 1;
+  transition: opacity var(--dur-mosaic-fade) var(--ease-move);
+}
+.ui-mosaic-tile[data-lit]::before {
+  opacity: 0.2;
+}
+.ui-mosaic-tile:focus-visible {
+  z-index: 2;
+}
+.ui-mosaic-tile:focus-visible::after {
+  content: '';
+  position: absolute;
+  inset: 3px;
+  z-index: 2;
+  border: 2px solid var(--color-aqua);
+  border-radius: 6px;
+  pointer-events: none;
+}
+.ui-mosaic-rings {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: var(--photo-rings);
+}
+.ui-mosaic-rings > svg {
+  block-size: 140%;
+  inline-size: auto;
+}
+.ui-mosaic-code {
+  position: absolute;
+  z-index: 1;
+  inset-block-start: 8px;
+  inset-inline-start: 8px;
+  padding: 2px 8px;
+  border-radius: var(--radius-full);
+  background: var(--photo-tile-label);
+  color: var(--photo-fg);
+  font-size: var(--text-overline);
+  line-height: var(--text-overline--line-height);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+.ui-mosaic-more {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  font-size: var(--text-xl);
+  line-height: var(--text-xl--line-height);
+  font-weight: 600;
+}
+.ui-mosaic-toggle {
+  position: absolute;
+  z-index: 3;
+  inset-block-end: 8px;
+  inset-inline-end: 8px;
+  display: inline-grid;
+  place-items: center;
+  inline-size: 32px;
+  block-size: 32px;
+  border-radius: var(--radius-full);
+  border: 1px solid var(--photo-pill-edge);
+  background: var(--photo-tile-label);
+  color: var(--photo-fg);
+}
+.ui-mosaic-toggle:hover {
+  background: var(--photo-pill-accent);
+}
+.ui-mosaic-toggle:focus-visible {
+  outline: 2px solid var(--color-aqua);
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ui-mosaic-tile .ui-photo-img,
+  .ui-mosaic-tile[data-lit] .ui-photo-img {
+    transform: none;
+    transition: opacity 150ms var(--ease-out-quart);
+  }
+  .ui-mosaic-tile::before {
+    opacity: 0.6;
+    transition-duration: 150ms;
+  }
+}
+
+/* ---- ProjectThumb: 28 / 36 / 48 px, 8 px radius, photo or rings + code ---- */
+.ui-thumb {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+  inline-size: var(--thumb-size, 36px);
+  block-size: var(--thumb-size, 36px);
+  border-radius: var(--radius-md);
+  background: linear-gradient(160deg, var(--photo-deep) 0%, var(--photo-deep-end) 100%);
+  box-shadow: inset 0 0 0 1px var(--photo-pill-edge);
+  color: var(--photo-fg);
+  vertical-align: middle;
+}
+.ui-thumb[data-size='sm'] {
+  --thumb-size: 28px;
+}
+.ui-thumb[data-size='lg'] {
+  --thumb-size: 48px;
+}
+.ui-thumb > svg {
+  position: absolute;
+  inset: -20%;
+  inline-size: 140%;
+  block-size: 140%;
+  color: var(--photo-rings);
+}
+.ui-thumb > .ui-photo-img {
+  z-index: 1;
+}
+.ui-thumb__code {
+  position: relative;
+  font-size: var(--text-thumb-code);
+  line-height: var(--text-thumb-code--line-height);
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+.ui-thumb[data-size='lg'] .ui-thumb__code {
+  font-size: var(--text-chip);
+  line-height: var(--text-chip--line-height);
+}
+
+/* ---- PhotoField ---- */
+.ui-photo-drop {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 28px 20px;
+  border-radius: var(--radius-card);
+  border: 1px dashed var(--control-border);
+  background: var(--bg-subtle);
+  text-align: center;
+  transition:
+    background-color var(--dur-state) var(--ease-out-quart),
+    border-color var(--dur-state) var(--ease-out-quart);
+}
+.ui-photo-drop[data-over] {
+  border-style: solid;
+  border-color: var(--primary);
+  background: var(--bg-selected);
+}
+.ui-photo-drop[aria-disabled='true'] {
+  opacity: var(--opacity-disabled);
+}
+.ui-photo-frame {
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--radius-lg);
+}
+.ui-photo-scaled {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  transform-origin: 0 0;
+}
+/* The focal picker shrink-wraps the whole photo, so x / y percent of the box = percent of the image. */
+.ui-focal {
+  position: relative;
+  display: inline-block;
+  max-inline-size: 100%;
+  vertical-align: top;
+  overflow: hidden;
+  border-radius: var(--radius-lg);
+  background: var(--photo-deep-end);
+  touch-action: none;
+  user-select: none;
+  cursor: crosshair;
+}
+.ui-focal > img {
+  display: block;
+  inline-size: auto;
+  block-size: auto;
+  max-inline-size: 100%;
+  max-block-size: 280px;
+  pointer-events: none;
+}
+.ui-focal-handle {
+  position: absolute;
+  inline-size: 28px;
+  block-size: 28px;
+  margin-block-start: -14px;
+  margin-inline-start: -14px;
+  border-radius: var(--radius-full);
+  border: 2px solid var(--photo-fg);
+  background: var(--photo-tile-label);
+  box-shadow:
+    0 0 0 1px var(--photo-deep),
+    0 4px 12px -2px var(--photo-deep);
+  cursor: grab;
+}
+.ui-focal-handle::after {
+  content: '';
+  position: absolute;
+  inset: 9px;
+  border-radius: var(--radius-full);
+  background: var(--color-aqua);
+}
+.ui-focal-handle:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.ui-focal[data-dragging] .ui-focal-handle {
+  cursor: grabbing;
+}
+/* The ProjectHero inside a crop preview fills its fixed real-size box. */
+.ui-photo-scaled > .ui-photo-banner {
+  block-size: 100%;
+  min-block-size: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+.ui-photo-edit-row {
+  display: grid;
+  gap: 16px;
+  align-items: start;
+}
+@media (min-width: 640px) {
+  .ui-photo-edit-row {
+    grid-template-columns: minmax(0, 1fr) 11rem;
+  }
+}
+[data-busy] > .ui-photo-previews {
+  opacity: 0.6;
+}

@@ -1,0 +1,18 @@
+{
+  "name": "@innovo/domain",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Pure business rules (KPI calculation, workflow rules). No framework, no I/O, no runtime dependencies.",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@innovo/config": "workspace:*"
+  }
+}

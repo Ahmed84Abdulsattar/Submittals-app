@@ -1,0 +1,79 @@
+import { cleanup, fireEvent, screen, within } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { MonthAwaitingClose } from '@innovo/contracts';
+import { hubMessages } from './hub-messages';
+import { ADMIN, attention, fileSummary, renderImport } from './test-utils';
+
+vi.mock('next/navigation', () => ({
+  usePathname: () => '/import',
+  useRouter: () => ({ replace: vi.fn(), push: vi.fn() }),
+}));
+
+afterEach(cleanup);
+
+const refused = fileSummary({
+  id: 'f9',
+  fileName: 'i128 MS Log.xlsx',
+  logType: 'MS',
+  status: 'REFUSED',
+  uploadedAt: '2026-11-20T07:30:00.000Z',
+  refusedReason: 'Project Code ixxx is the template placeholder.',
+});
+
+const september: MonthAwaitingClose = {
+  project: { id: 'p1', code: 'i128', name: 'Project i128' },
+  month: '2026-09',
+  logTypes: ['SD', 'MS'],
+};
+
+describe('Needs your attention: the notices that used to come by e-mail (D62)', () => {
+  it('lists a log that could not be read: project, log, when, why and a link to the file', async () => {
+    renderImport(ADMIN, {
+      getImportAttention: () => Promise.resolve(attention({ failedSyncs: 1, failedFiles: [refused] })),
+    });
+    const section = await screen.findByRole('region', { name: '1 log could not be read' });
+    expect(within(section).getByText(/i128 · Materials · Tried 20 Nov 2026/)).toBeTruthy();
+    expect(within(section).getByText('Project Code ixxx is the template placeholder.')).toBeTruthy();
+    const link = within(section).getByRole('link', { name: 'i128 MS Log.xlsx' });
+    expect(link.getAttribute('href')).toBe('/import/files/f9');
+    expect(screen.queryByText('All clear')).toBeNull();
+  });
+
+  it('lists every ended month not closed yet, each a link to Progress on that project, month and log', async () => {
+    const october: MonthAwaitingClose = { project: { id: 'p2', code: 'i125', name: 'Marina' }, month: '2026-10', logTypes: ['AB'] };
+    renderImport(ADMIN, { listMonthsAwaitingClose: () => Promise.resolve({ items: [october, september] }) });
+    const section = await screen.findByRole('region', { name: '2 ended months are not closed' });
+    const links = within(section).getAllByRole('link');
+    expect(links.map((a) => a.textContent)).toEqual([
+      'Close October 2026 for i125, As Built',
+      'Close September 2026 for i128, Shop Drawings, Materials',
+    ]);
+    expect(links[1]?.getAttribute('href')).toBe('/progress?project=p1&month=2026-09&logType=SD');
+    expect(screen.queryByText('All clear')).toBeNull();
+  });
+
+  it('is all clear only when nothing failed, waits, needs review or awaits closing', async () => {
+    renderImport(ADMIN);
+    expect(await screen.findByText('All clear')).toBeTruthy();
+    expect(screen.getByText(hubMessages.attention.allClearHint)).toBeTruthy();
+  });
+
+  it('does not ask for the months without snapshot:close, and offers a retry when they fail', async () => {
+    const listMonthsAwaitingClose = vi.fn(() => Promise.resolve({ items: [september] }));
+    renderImport(ADMIN.filter((p) => p !== 'snapshot:close'), { listMonthsAwaitingClose });
+    expect(await screen.findByText('All clear')).toBeTruthy();
+    expect(listMonthsAwaitingClose).not.toHaveBeenCalled();
+    cleanup();
+
+    // The query client retries once on its own: two failures reach the screen.
+    let calls = 0;
+    const flaky = () => (++calls <= 2 ? Promise.reject(new Error('down')) : Promise.resolve({ items: [september] }));
+    renderImport(ADMIN, { listMonthsAwaitingClose: flaky });
+    fireEvent.click(await screen.findByRole('button', { name: 'Try again' }, { timeout: 4000 }));
+    expect(await screen.findByRole('region', { name: '1 ended month is not closed' })).toBeTruthy();
+  });
+
+  it('never promises an e-mail', () => {
+    expect(JSON.stringify(hubMessages)).not.toMatch(/e-?mail/i);
+  });
+});

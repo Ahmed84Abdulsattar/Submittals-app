@@ -1,0 +1,96 @@
+'use client';
+
+import { useMemo } from 'react';
+import type { ProjectSummary } from '@innovo/contracts';
+import { Button, EmptyState, ErrorState, Skeleton } from '@innovo/ui';
+import { ScreenHeader } from '@/shared/project';
+import { useCan, useMe } from '@/shared/session';
+import { useUserActions } from '../hooks/use-user-actions';
+import { useAppConfig, useProjectOptions, useUsers } from '../hooks/use-users';
+import { usersMessages as m } from '../messages';
+import { ResetPasswordDialog } from './reset-password-dialog';
+import { TemporaryPasswordDialog } from './temporary-password-dialog';
+import { UserFormDialog } from './user-form-dialog';
+import { UsersTable } from './users-table';
+import { busyMessageOf } from '@/shared/api';
+
+/** Admin screen: every account, with create, edit, reset password and disable / enable. */
+export function UsersPage() {
+  const { isLoading: meLoading } = useMe();
+  const allowed = useCan('users:manage');
+  const projects = useProjectOptions(allowed);
+  const config = useAppConfig();
+  const actions = useUserActions();
+  if (meLoading) return <Skeleton className="h-48 w-full" />;
+  if (!allowed) {
+    return <EmptyState title={m.noAccess.title} description={m.noAccess.message} />;
+  }
+  return (
+    <div className="space-y-6">
+      <ScreenHeader
+        title={m.pageTitle}
+        aside={
+          <Button icon="plus" onClick={actions.openCreate} disabled={config.data === undefined}>
+            {m.createButton}
+          </Button>
+        }
+      />
+      <UsersList actions={actions} projects={projects.data?.items ?? []} />
+      <Dialogs
+        actions={actions}
+        domain={config.data?.allowedEmailDomain ?? ''}
+        projects={projects.data?.items ?? []}
+      />
+    </div>
+  );
+}
+
+function UsersList({ actions, projects }: { actions: ReturnType<typeof useUserActions>; projects: readonly ProjectSummary[] }) {
+  const users = useUsers();
+  const projectNames = useMemo(() => new Map(projects.map((p) => [p.id, p.code])), [projects]);
+  if (users.isError) {
+    return <ErrorState title={m.loadFailed.title} message={busyMessageOf(users.error) ?? m.loadFailed.message} onRetry={() => void users.refetch()} />;
+  }
+  return (
+    <UsersTable
+      users={users.data?.items ?? []}
+      projectNames={projectNames}
+      loading={users.isPending}
+      actions={{ onEdit: actions.openEdit, onReset: actions.openReset, onToggleStatus: actions.toggleStatus, busyId: actions.busyId }}
+      onCreate={actions.openCreate}
+    />
+  );
+}
+
+type DialogsProps = {
+  actions: ReturnType<typeof useUserActions>;
+  domain: string;
+  projects: Parameters<typeof UserFormDialog>[0]['projects'];
+};
+
+function Dialogs({ actions, domain, projects }: DialogsProps) {
+  const { dialog, close } = actions;
+  if (dialog === null) return null;
+  switch (dialog.kind) {
+    case 'create':
+      return (
+        <UserFormDialog domain={domain} projects={projects} onClose={close} onCreated={actions.showCreated} onUpdated={actions.updated} />
+      );
+    case 'edit':
+      return (
+        <UserFormDialog
+          key={dialog.user.id}
+          user={dialog.user}
+          domain={domain}
+          projects={projects}
+          onClose={close}
+          onCreated={actions.showCreated}
+          onUpdated={actions.updated}
+        />
+      );
+    case 'reset':
+      return <ResetPasswordDialog user={dialog.user} onClose={close} onReset={actions.showReset} />;
+    case 'secret':
+      return <TemporaryPasswordDialog secret={dialog.secret} onClose={close} />;
+  }
+}

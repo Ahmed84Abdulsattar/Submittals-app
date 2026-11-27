@@ -1,0 +1,14 @@
+flowchart TB
+  H["http/<br/>controllers, DTO mapping<br/>(no business logic)"]
+  A["application/<br/>use cases + ports (interfaces)"]
+  D["domain/<br/>entities, value objects, rules<br/>pure TypeScript"]
+  I["infrastructure/<br/>Prisma repositories, storage and Graph adapters<br/>(implements ports)"]
+  X["index.ts<br/>public API of the module"]
+  OTHER["other modules"]
+  H --> A --> D
+  I --> A
+  I --> D
+  X --> A
+  OTHER -->|only via| X
+  style D fill:#12A060,color:#fff
+  style X fill:#1B4FD8,color:#fff

@@ -1,0 +1,105 @@
+/*
+ * KpiHero (v3 12.5, Option A glass): one frosted glass band (.glass-kpi gives fill, edge, shadow and blur), N columns,
+ * 1 px dividers, no inner boxes, 148 px at most on a desktop row. It follows the theme: the text variables are re-pointed
+ * to the page foreground, so light glass carries dark text and dark glass light text.
+ * Dividers are the inline-start border of every column; the grid is pulled 1 px under the slab edge, so the first
+ * column of each row loses its divider (the slab clips it). Inset 3 px meters sit 16 px from the edges.
+ */
+.ui-kpi-hero {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(var(--kpi-cols, 6), minmax(0, 1fr));
+  overflow: hidden;
+  border-radius: 1.375rem;
+  --hero-fg: var(--fg);
+  --hero-fg-muted: var(--fg-muted);
+  --hero-line: var(--kpi-rule);
+  color: var(--fg);
+}
+.ui-kpi-hero > .ui-kpi-col {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  min-inline-size: 0;
+  min-block-size: 144px;
+  max-block-size: 164px;
+  padding: 16px 16px 24px;
+  text-align: start;
+  border-inline-start: 1px solid var(--kpi-rule);
+  margin-inline-start: -1px;
+  background: transparent;
+  color: inherit;
+  /* D36: the column is a row-like target, so it fades its fill (ui-tint timing) and nudges its arrow, no scale. */
+  transition: background-color var(--motion-hover) var(--ease-spring);
+}
+a.ui-kpi-col,
+button.ui-kpi-col {
+  cursor: pointer;
+}
+a.ui-kpi-col:hover,
+button.ui-kpi-col:hover {
+  background-color: var(--bg-hover);
+}
+a.ui-kpi-col:active,
+button.ui-kpi-col:active {
+  background-color: var(--bg-selected);
+}
+.ui-kpi-arrow {
+  opacity: 0;
+  transition:
+    opacity var(--motion-hover) var(--ease-spring),
+    translate var(--motion-hover) var(--ease-spring);
+}
+a.ui-kpi-col:hover .ui-kpi-arrow,
+button.ui-kpi-col:hover .ui-kpi-arrow,
+.ui-kpi-col:focus-visible .ui-kpi-arrow {
+  opacity: 0.7;
+}
+@media (hover: hover) and (pointer: fine) {
+  a.ui-kpi-col:hover .ui-kpi-arrow,
+  button.ui-kpi-col:hover .ui-kpi-arrow {
+    translate: var(--nudge) calc(var(--nudge) * -1);
+  }
+}
+.ui-kpi-meter {
+  position: absolute;
+  inset-inline: 16px;
+  inset-block-end: 12px;
+  block-size: 3px;
+  border-radius: 9999px;
+  background: var(--bg-subtle);
+  overflow: hidden;
+}
+@media (max-width: 1023px) {
+  .ui-kpi-hero {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .ui-kpi-hero > .ui-kpi-col {
+    border-block-start: 1px solid var(--kpi-rule);
+  }
+}
+@media (max-width: 639px) {
+  .ui-kpi-hero {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ui-kpi-hero > .ui-kpi-col,
+  .ui-kpi-arrow {
+    transition: none;
+    translate: none !important;
+  }
+}
+
+/* KPI labels never truncate: they wrap to at most two lines in a fixed two-line box so figures stay aligned. */
+.ui-kpi-label {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  min-block-size: 2.5rem;
+  overflow-wrap: anywhere;
+}

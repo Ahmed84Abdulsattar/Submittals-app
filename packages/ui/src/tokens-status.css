@@ -1,0 +1,115 @@
+/*
+ * Status palette v2 (docs/design/v2-direction.md section 3.1). One colour per status letter, in KPI families:
+ * approved = greens (A, B), revise / rejected = reds (C, D), information = violet (E), under review = deep
+ * ocean (UR), not submitted = sand gold (NS), terminated = grey (TR).
+ *
+ * Per code: -mark (fill of a chart segment / chip), -ink (letter on the mark, 4.5:1), -edge (border / ring,
+ * 3:1 on the card, WCAG 1.4.11), -tint (mark at 16 % light / 24 % dark over the card, badge background).
+ * The dark values also apply to anything marked .ui-on-dark (hero panel, sidebar), which is slate in both themes.
+ * Mirrors src/tokens.ts (statusPalette); src/tokens.contrast.test.ts checks AA and the mirror.
+ */
+:root {
+  --status-a: #2a9a82;
+  --status-a-ink: #122023;
+  --status-a-edge: #2a9a82;
+  --status-a-tint: #2a9a8229;
+  --status-b: #85e9b6;
+  --status-b-ink: #122023;
+  --status-b-edge: #17895b;
+  --status-b-tint: #85e9b629;
+  --status-c: #cb4644;
+  --status-c-ink: #ffffff;
+  --status-c-edge: #cb4644;
+  --status-c-tint: #cb464429;
+  --status-d: #8e0d39;
+  --status-d-ink: #ffffff;
+  --status-d-edge: #8e0d39;
+  --status-d-tint: #8e0d3929;
+  --status-e: #6e67bd;
+  --status-e-ink: #ffffff;
+  --status-e-edge: #6e67bd;
+  --status-e-tint: #6e67bd29;
+  --status-ur: #005381;
+  --status-ur-ink: #ffffff;
+  --status-ur-edge: #005381;
+  --status-ur-tint: #00538129;
+  --status-ns: #c6a758;
+  --status-ns-ink: #122023;
+  --status-ns-edge: #8a6e1f;
+  --status-ns-tint: #c6a75829;
+  --status-tr: #a2acab;
+  --status-tr-ink: #122023;
+  --status-tr-edge: #6f8695;
+  --status-tr-tint: #a2acab29;
+}
+
+[data-theme='dark'],
+.ui-on-dark {
+  --status-a: #3aa78e;
+  --status-a-ink: #122023;
+  --status-a-edge: #3aa78e;
+  --status-a-tint: #3aa78e3d;
+  --status-b: #93f7c3;
+  --status-b-ink: #122023;
+  --status-b-edge: #93f7c3;
+  --status-b-tint: #93f7c33d;
+  --status-c: #e8605b;
+  --status-c-ink: #122023;
+  --status-c-edge: #e8605b;
+  --status-c-tint: #e8605b3d;
+  --status-d: #aa2e4e;
+  --status-d-ink: #ffffff;
+  --status-d-edge: #e0607e;
+  --status-d-tint: #aa2e4e3d;
+  --status-e: #6e67bd;
+  --status-e-ink: #ffffff;
+  --status-e-edge: #9a95d6;
+  --status-e-tint: #6e67bd3d;
+  --status-ur: #6fc1f6;
+  --status-ur-ink: #122023;
+  --status-ur-edge: #6fc1f6;
+  --status-ur-tint: #6fc1f63d;
+  --status-ns: #d3b465;
+  --status-ns-ink: #122023;
+  --status-ns-edge: #d3b465;
+  --status-ns-tint: #d3b4653d;
+  --status-tr: #6f8695;
+  --status-tr-ink: #ffffff;
+  --status-tr-edge: #6f8695;
+  --status-tr-tint: #6f86953d;
+}
+
+@theme inline {
+  --color-s-a: var(--status-a);
+  --color-s-a-ink: var(--status-a-ink);
+  --color-s-a-edge: var(--status-a-edge);
+  --color-s-a-tint: var(--status-a-tint);
+  --color-s-b: var(--status-b);
+  --color-s-b-ink: var(--status-b-ink);
+  --color-s-b-edge: var(--status-b-edge);
+  --color-s-b-tint: var(--status-b-tint);
+  --color-s-c: var(--status-c);
+  --color-s-c-ink: var(--status-c-ink);
+  --color-s-c-edge: var(--status-c-edge);
+  --color-s-c-tint: var(--status-c-tint);
+  --color-s-d: var(--status-d);
+  --color-s-d-ink: var(--status-d-ink);
+  --color-s-d-edge: var(--status-d-edge);
+  --color-s-d-tint: var(--status-d-tint);
+  --color-s-e: var(--status-e);
+  --color-s-e-ink: var(--status-e-ink);
+  --color-s-e-edge: var(--status-e-edge);
+  --color-s-e-tint: var(--status-e-tint);
+  --color-s-ur: var(--status-ur);
+  --color-s-ur-ink: var(--status-ur-ink);
+  --color-s-ur-edge: var(--status-ur-edge);
+  --color-s-ur-tint: var(--status-ur-tint);
+  --color-s-ns: var(--status-ns);
+  --color-s-ns-ink: var(--status-ns-ink);
+  --color-s-ns-edge: var(--status-ns-edge);
+  --color-s-ns-tint: var(--status-ns-tint);
+  --color-s-tr: var(--status-tr);
+  --color-s-tr-ink: var(--status-tr-ink);
+  --color-s-tr-edge: var(--status-tr-edge);
+  --color-s-tr-tint: var(--status-tr-tint);
+}

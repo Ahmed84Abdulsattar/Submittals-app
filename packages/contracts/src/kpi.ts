@@ -1,0 +1,165 @@
+import { z } from 'zod';
+import { IdSchema, IsoDateSchema, IsoDateTimeSchema, IsoMonthSchema } from './common';
+import { RevisionStateSchema, StatusSchema } from './enums';
+
+/**
+ * KPI shapes, mirroring the results of @innovo/domain (a domain result passes straight into a response).
+ * All figures are computed on latest (L) rows, except `monthlyProgress` (all revisions). Summary shapes (tiles, bars)
+ * carry a rate next to every count; detailed shapes (`subcontractors`, `monthlyProgress`) carry counts plus the only
+ * rates the Excel template shows (docs/api section 11.4). A rate is an unrounded fraction 0..1, `null` when its base is 0.
+ * The portfolio sums the counts of the projects and recomputes the rates; it never averages them.
+ * A summary is always of ONE log type (D40, ADR-0015 B): `scope.filters.logType` says which; logs are never combined.
+ */
+
+const count = z.number().int().min(0);
+/** Unrounded fraction 0..1; null when the base is 0 (the UI shows a dash). */
+export const RateSchema = z.number().min(0).max(1).nullable();
+
+export const CountWithRateSchema = z.object({ count, rate: RateSchema });
+
+/** Denominators of the summary rates (latest rows only). */
+export const RateBasesSchema = z.object({
+  /** All latest rows incl. NS and E: the base of approved / under review / revise (Q8). */
+  total: count,
+  /** Latest rows submitted and not returned: the base of the overdue rate. */
+  withConsultant: count,
+  /** Latest rows with status NS: the base of late vs plan. */
+  notSubmitted: count,
+});
+
+/** The summary tiles. Total is a count only (it is the base of the others). */
+export const KpiTilesSchema = z.object({
+  total: count,
+  /** A + B; rate = approval rate. */
+  approved: CountWithRateSchema,
+  underReview: CountWithRateSchema,
+  /** C + D; rate = rejection rate. */
+  reviseOrRejected: CountWithRateSchema,
+  /** Excel Overdue Days above zero, over `withConsultant`. */
+  overdue: CountWithRateSchema,
+  /** NS with a submission delay above zero, over `notSubmitted`. */
+  lateVsPlan: CountWithRateSchema,
+});
+
+export const RejectionVsTargetSchema = z.object({
+  rate: RateSchema,
+  /** Null in a portfolio whose projects have different targets. */
+  target: z.number().min(0).max(1).nullable(),
+  /** Rate strictly below the target; null when either is unknown. */
+  met: z.boolean().nullable(),
+});
+
+export const StatusShareSchema = z.object({
+  status: StatusSchema,
+  description: z.string(),
+  count,
+  /** Over the population's total (all latest rows, or the group's total in status by group). */
+  rate: RateSchema,
+});
+
+/** One 100 %-stacked bar (discipline, group, category, subcontractor, Location 2); rates over the bar's total. */
+export const BreakdownBarSchema = z.object({
+  key: z.string(),
+  label: z.string(),
+  total: count,
+  approved: CountWithRateSchema,
+  underReview: CountWithRateSchema,
+  reviseOrRejected: CountWithRateSchema,
+  notSubmitted: CountWithRateSchema,
+  /** E, TR and anything else outside the four buckets above. */
+  other: CountWithRateSchema,
+  overdue: CountWithRateSchema,
+  /** The bar's latest rows submitted and not returned: the base of its overdue rate. */
+  withConsultant: count,
+});
+
+export const StatusByGroupRowSchema = z.object({
+  group: z.string(),
+  groupCode: z.string().nullable(),
+  total: count,
+  statuses: z.array(StatusShareSchema),
+});
+
+/** Subcontractors table (detailed): counts as in Excel plus the approval rate. */
+export const SubcontractorKpisSchema = z.object({
+  /** `subcontractorKey(name)` (ADR-0015 C): equal across projects for the same subcontractor; `(none)` for blanks. */
+  key: z.string(),
+  /** The most frequent spelling in the selection. */
+  name: z.string(),
+  total: count,
+  approved: count,
+  underReview: count,
+  reviseOrRejected: count,
+  overdue: count,
+  approvalRate: RateSchema,
+});
+
+/** One month of monthly progress (all revisions): counts per month, cumulative approval rate over the window. */
+export const MonthlyProgressPointSchema = z.object({
+  month: IsoMonthSchema,
+  submitted: count,
+  approved: count,
+  cumulativeSubmitted: count,
+  cumulativeApproved: count,
+  /**
+   * Cumulative approved / cumulative submitted, as the template shows it. Not capped at 1: a row submitted before the
+   * window can be returned inside it (and filters can remove the submissions), so the ratio may exceed 100 %.
+   */
+  cumulativeApprovalRate: z.number().min(0).nullable(),
+});
+
+/** The 12 calendar months ending in the report month, oldest first. */
+export const MonthlyProgressSchema = z.object({
+  reportMonth: IsoMonthSchema,
+  months: z.array(MonthlyProgressPointSchema),
+});
+
+export const KpiSummarySchema = z.object({
+  scope: z.object({
+    projectIds: z.array(IdSchema),
+    /** The filters the figures were computed with, echoed. */
+    filters: z.record(z.string(), z.unknown()),
+  }),
+  /** The app's today (injectable server clock), or the last day of a closed month. */
+  reportDate: IsoDateSchema,
+  tiles: KpiTilesSchema,
+  bases: RateBasesSchema,
+  /** = tiles.approved.rate; the template's own percentage. */
+  approvalRate: RateSchema,
+  rejection: RejectionVsTargetSchema,
+  /** Unified v1: A, B, C, UR, NS; D, E, TR are left out of the chart but counted in the total. */
+  statusDistribution: z.array(StatusShareSchema),
+  statusCounts: z.record(StatusSchema, count),
+  /** Every non-retired row of the selection by L / S / X. */
+  revisionStates: z.record(RevisionStateSchema, count),
+  byDiscipline: z.array(BreakdownBarSchema),
+  byGroup: z.array(BreakdownBarSchema),
+  byCategory: z.array(BreakdownBarSchema),
+  bySubcontractor: z.array(BreakdownBarSchema),
+  /** Shop Drawings only; empty for Material. */
+  byLocation2: z.array(BreakdownBarSchema),
+  statusByGroup: z.array(StatusByGroupRowSchema),
+  clearCopyReminders: count,
+  /** The Subcontractors tab. */
+  subcontractors: z.array(SubcontractorKpisSchema),
+  monthlyProgress: MonthlyProgressSchema,
+  /** Portfolio only (empty for a project): one row per project, the same tiles as the dashboard. */
+  byProject: z.array(
+    z.object({ projectId: IdSchema, code: z.string(), name: z.string(), tiles: KpiTilesSchema }),
+  ),
+  /** Oldest "last saved" time among the files in scope: how current the Overdue figures are. */
+  fileLastSavedAt: IsoDateTimeSchema.nullable(),
+});
+
+export type Rate = z.infer<typeof RateSchema>;
+export type CountWithRate = z.infer<typeof CountWithRateSchema>;
+export type RateBases = z.infer<typeof RateBasesSchema>;
+export type KpiTiles = z.infer<typeof KpiTilesSchema>;
+export type RejectionVsTarget = z.infer<typeof RejectionVsTargetSchema>;
+export type StatusShare = z.infer<typeof StatusShareSchema>;
+export type BreakdownBar = z.infer<typeof BreakdownBarSchema>;
+export type StatusByGroupRow = z.infer<typeof StatusByGroupRowSchema>;
+export type SubcontractorKpis = z.infer<typeof SubcontractorKpisSchema>;
+export type MonthlyProgressPoint = z.infer<typeof MonthlyProgressPointSchema>;
+export type MonthlyProgress = z.infer<typeof MonthlyProgressSchema>;
+export type KpiSummary = z.infer<typeof KpiSummarySchema>;

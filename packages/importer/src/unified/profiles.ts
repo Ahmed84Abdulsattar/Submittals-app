@@ -1,0 +1,126 @@
+import { fieldsFromTable, PROJECT_CELLS_V1, type MappingProfile } from './profile';
+
+/** `unified-sd` v1: sheet "SD Log", 29 columns A-AC (docs/data/import-mapping.md section 4.1). */
+export const UNIFIED_SD_V1: MappingProfile = {
+  id: 'unified-sd',
+  templateVersion: 'v1',
+  logType: 'SD',
+  sheet: 'SD Log',
+  headerRow: 9,
+  firstDataRow: 10,
+  projectCells: PROJECT_CELLS_V1,
+  fields: fieldsFromTable([
+    ['sn', 'SN', 'ignored', 'text', false, 'sr no, s/n, sl#, submission no'],
+    ['submittalRef', 'Submittal Ref. No.', 'input', 'text', true,
+      'sd submittal reference no, sd submittal referance no, shop drawing reference, sd ref#, submittal ref no, cover sheet transmittal no'],
+    ['rev', 'Rev.', 'input', 'rev', true, 'rev, revision, revision no, rev no'],
+    ['revisionState', 'Latest / Superseded', 'calculated', 'text', false, 'latest/supersede, latest/superseded, latest'],
+    ['folderLink', 'Link to Folder', 'input', 'text', false, 'link, link to folder'],
+    ['discipline', 'Discipline', 'calculated', 'text', false, 'discipline, discpline'],
+    ['category', 'Category', 'input', 'text', true, 'package, drawing type, sub package'],
+    ['location1', 'Location 1 – Phase / Package / Cluster', 'input', 'text', false, 'location 1, phase/package/cluster'],
+    ['location2', 'Location 2 – Building / Block', 'input', 'text', false, 'location 2, building/block, building'],
+    ['location3', 'Location 3 – Zone / Part / Level', 'input', 'text', false, 'location 3, zone/part/level'],
+    ['title', 'Submittal Title / Description', 'input', 'text', false,
+      'submittal title/description, description, shop drawing submittal subject, transmittal description'],
+    ['drawingNo', 'Drawing No.', 'input', 'text', false, 'drawing number, shop drawing no, drawing ref no'],
+    ['drawingTitle', 'Drawing Title', 'input', 'text', false, 'title, shop drawing description'],
+    ['sheetCount', 'No. of Sheets', 'input', 'int', false, 'no of sheets, number of sheets'],
+    ['subcontractor', 'Subcontractor', 'input', 'text', false, 'sub-contractor, subcon, sub-cont, originator'],
+    ['subconTransmittalNo', 'Subcon Transmittal No.', 'input', 'text', false, 'subcontractor transmittal no, subcon transmittal no'],
+    ['workflowRef', 'Workflow Ref.', 'input', 'text', false, 'workflow ref no, aconex ref no, unifier, wf ref no'],
+    ['plannedSubmissionDate', 'Planned Submission Date', 'input', 'date', true, 'planned date, planned submission'],
+    ['dateSubmitted', 'Date Submitted', 'input', 'date', true, 'submitted date'],
+    ['submissionDelayDays', 'Submission Delay (days)', 'calculated', 'int', false, 'submission delay'],
+    ['dateReturned', 'Date Returned', 'input', 'date', true, 'reply date, received date'],
+    ['consultantCode', 'Consultant Code', 'input', 'code', true, 'consultant code, code'],
+    ['status', 'Status', 'calculated', 'text', false, 'status'],
+    ['statusDescription', 'Status Description', 'calculated', 'text', false, 'status description'],
+    ['daysUnderReview', 'Days Under Review', 'calculated', 'int', false, 'days under review, elapsed days'],
+    ['overdueDays', 'Overdue Days', 'calculated', 'int', true, 'overdue days, over due, no of days over due'],
+    ['clearCopy', 'Clear Copy', 'input', 'yesNo', false, 'clear copy'],
+    ['bbs', 'BBS', 'input', 'text', false, 'bbs'],
+    ['remarks', 'Remarks', 'input', 'text', false, 'remark, remarks'],
+  ]),
+  mandatory: [
+    { anyOf: ['rev'], label: 'Rev.' },
+    { anyOf: ['category'], label: 'Category' },
+    { anyOf: ['plannedSubmissionDate', 'dateSubmitted'], label: 'Planned Submission Date or Date Submitted' },
+  ],
+  minHeaderMatch: 0.8,
+  goodHeaderMatch: 0.95,
+  maxCustomColumns: 30,
+};
+
+/** `unified-ms` v1: sheet "MS Log", 32 columns A-AF (docs/data/import-mapping.md section 4.2). */
+export const UNIFIED_MS_V1: MappingProfile = {
+  id: 'unified-ms',
+  templateVersion: 'v1',
+  logType: 'MS',
+  sheet: 'MS Log',
+  headerRow: 9,
+  firstDataRow: 10,
+  projectCells: PROJECT_CELLS_V1,
+  fields: fieldsFromTable([
+    ['sn', 'SN', 'ignored', 'text', false, 'sr no, sn'],
+    ['submittalRef', 'Submittal Ref. No.', 'input', 'text', true,
+      'material submittal reference no, material submittal referance no, submittal ref no, ms ref#, material submittal ref no'],
+    ['rev', 'Rev.', 'input', 'rev', true, 'rev, revision, revision no, rev no'],
+    ['revisionState', 'Latest / Superseded', 'calculated', 'text', false, 'latest/supersede, latest/superseded'],
+    ['folderLink', 'Link to Folder', 'input', 'text', false, 'link, link to folder'],
+    ['discipline', 'Discipline', 'calculated', 'text', false, 'discipline, discpline'],
+    ['group', 'Group', 'calculated', 'text', false, 'group, package'],
+    ['materialItem', 'Material Item', 'input', 'text', true, 'material item'],
+    ['materialDescription', 'Material Description', 'input', 'text', false, 'description, subject/description'],
+    ['manufacturer', 'Manufacturer', 'input', 'text', false, 'manufacturer, supplier/manufacturer'],
+    ['subcontractor', 'Subcontractor', 'input', 'text', false, 'sub-contractor, sub-cont, originator, subcontractor/supplier'],
+    ['subconTransmittalNo', 'Subcon Transmittal No.', 'input', 'text', false, 'subcontractor transmittal no, supplier/sub-contractor ref'],
+    ['dateReceivedFromSubcon', 'Date Received from Subcon', 'input', 'date', false,
+      'date received from subcon, received date from sub cont, date recvd subcon'],
+    ['workflowRef', 'Aconex / Workflow Ref.', 'input', 'text', false, 'aconex ref no, workflow ref no, unifier no, wf ref no'],
+    ['plannedSubmissionDate', 'Planned Submission Date', 'input', 'date', true, 'planned date'],
+    ['dateSubmitted', 'Date Submitted', 'input', 'date', true, 'submitted date'],
+    ['submissionDelayDays', 'Submission Delay (days)', 'calculated', 'int', false, 'submission delay'],
+    ['dueDate', 'Due Date', 'calculated', 'date', false, 'due date'],
+    ['dateReturned', 'Date Returned', 'input', 'date', true, 'reply date, received date'],
+    ['consultantResponseRef', 'Consultant Response Ref.', 'input', 'text', false, 'consultant aconex #, aconex ref for status'],
+    ['consultantCode', 'Consultant Code', 'input', 'code', true, 'consultant code, code'],
+    ['status', 'Status', 'calculated', 'text', false, 'status'],
+    ['statusDescription', 'Status Description', 'calculated', 'text', false, 'status description'],
+    ['daysUnderReview', 'Days Under Review', 'calculated', 'int', false, 'days under review, elapsed days'],
+    ['overdueDays', 'Overdue Days', 'calculated', 'int', true, 'overdue days, over due'],
+    ['nextAction', 'Next Action', 'calculated', 'text', false, 'next action'],
+    ['sampleRequired', 'Sample Required', 'input', 'yesNo', false, 'sample required, sample'],
+    ['sampleRef', 'Sample Ref. / Location', 'input', 'text', false, 'sample ref/location, sample reference'],
+    ['sustainabilityReview', 'Sustainability Review', 'input', 'text', false,
+      'sustainability review, breeam/alpin review status, leed consultant response'],
+    ['transmittalToSubcon', 'Transmittal to Subcon', 'input', 'text', false, 'aconex ref forwarded to subcon, ref no to subcon'],
+    ['dateSentToSubcon', 'Date Sent to Subcon', 'input', 'date', false, 'date sent to subcon'],
+    ['remarks', 'Remarks', 'input', 'text', false, 'remark, remarks'],
+  ]),
+  mandatory: [
+    { anyOf: ['rev'], label: 'Rev.' },
+    { anyOf: ['materialItem'], label: 'Material Item' },
+    { anyOf: ['plannedSubmissionDate', 'dateSubmitted'], label: 'Planned Submission Date or Date Submitted' },
+  ],
+  minHeaderMatch: 0.8,
+  goodHeaderMatch: 0.95,
+  maxCustomColumns: 30,
+};
+
+const AB_REF_ALIASES = ['ab submittal reference no', 'as built reference', 'as-built reference', 'ab ref#', 'as built ref no'];
+
+/**
+ * `unified-ab` v1: sheet "AB Log" (D41, ADR-0015). The As Built template is exactly the Shop Drawing template (same 29
+ * columns A-AC, header rows, project cells, codes and mandatory fields); only the sheet and the log type differ.
+ */
+export const UNIFIED_AB_V1: MappingProfile = {
+  ...UNIFIED_SD_V1,
+  id: 'unified-ab',
+  logType: 'AB',
+  sheet: 'AB Log',
+  sheetAliases: ['As Built Log', 'As-Built Log', 'AsBuilt Log', 'As Built', 'As-Built'],
+  fields: UNIFIED_SD_V1.fields.map((f) => (f.field === 'submittalRef' ? { ...f, aliases: [...f.aliases, ...AB_REF_ALIASES] } : f)),
+};
+
+export const UNIFIED_PROFILES: readonly MappingProfile[] = [UNIFIED_SD_V1, UNIFIED_MS_V1, UNIFIED_AB_V1];

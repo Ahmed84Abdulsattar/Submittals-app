@@ -1,0 +1,96 @@
+Seq,Category,Group,Group Code,Default Discipline,,,,,Code,Description,Next Action,,Discipline,Description,,Latest / Superseded,Y / N,Sustainability,,Location 1 – Phase / Package / Cluster,Location 2 – Building / Block,Location 3 – Zone / Part / Level,Level codes (reference)
+0.01,0.01 Site Logistics & Temporary Works,0. General & Preliminaries,G,GEN,,,,,A,Approved,Proceed,,GEN,General / Project-wide,,L,Y,Compliant,,Project-wide,Project-wide,General / ALL,ALL
+0.02,0.02 Coordination & General Drawings,0. General & Preliminaries,G,GEN,,,,,B,Approved as Noted,Proceed – incorporate comments / issue clear copy,,STR,Structural,,S,N,Compliant w/ Comments,,P01,Tower A,Zone-01 / B02-GF,TYP
+0.03,0.03 Demolition & Alterations,0. General & Preliminaries,G,GEN,,,,,C,Revise & Resubmit,Contractor to resubmit,,CIV,Civil & Infrastructure,,X,N/A,Non-Compliant,,P02,Tower B,Zone-02 / L01-L10,GEN
+1.01,1.01 Earthworks & Site Preparation,1. Structure,S,STR,,,,,D,Rejected,Contractor to resubmit,,ARC,Architectural,,,,Pending,,P03 – External,Podium,Core / L11-L20,B05
+1.02,1.02 Piling & Foundations,1. Structure,S,STR,,,,,E,For Information / Record,Closed,,FAC,Facade,,,,N/A,,,External Works,Zone-03 / RF,B04
+1.03,1.03 Substructure Waterproofing,1. Structure,S,STR,,,,,TR,Terminated / Cancelled,Closed,,ID,Interior Design,,,,,,,,North Elevation / L01-L20,B03
+1.04,1.04 Concrete Works,1. Structure,S,STR,,,,,UR,Under Review,Awaiting consultant,,VT,Vertical Transportation,,,,,,,,South Elevation / L01-L20,B02
+1.05,1.05 Reinforcement,1. Structure,S,STR,,,,,NS,Not Submitted (Planned),Contractor to submit,,LAN,Landscape,,,,,,,,Roof / RF,B01
+1.06,1.06 Post-Tensioning,1. Structure,S,STR,,,,,,,,,,,,,,,,,,Typical / L04-L20,LG
+1.07,1.07 Formwork,1. Structure,S,STR,,,,,,,,,,,,,,,,,,Lobby / GF,GF
+1.08,1.08 Precast Concrete,1. Structure,S,STR,,,,,,,,,,,,,,,,,,Amenity / L03,MZ
+1.09,1.09 Structural Steel,1. Structure,S,STR,,,,,,,,,,,,,,,,,,Apartments / L21-L30,PD
+1.10,1.10 Masonry & Blockwork,1. Structure,S,STR,,,,,,,,,,,,,,,,,,Cores 1-2 / ALL,L01
+2.01,"2.01 Curtain Wall, Windows & Glazing",2. Facade & Envelope,F,FAC,,,,,,,,,,,,,,,,,,Pool Deck / PD,L02
+2.02,2.02 External Cladding,2. Facade & Envelope,F,FAC,,,,,,,,,,,,,,,,,,Landscape / GF,L03
+2.03,"2.03 Louvers, Screens & Fins",2. Facade & Envelope,F,FAC,,,,,,,,,,,,,,,,,,Entrance Plaza / GF,L04
+2.04,2.04 External Balustrades & Railings,2. Facade & Envelope,F,FAC,,,,,,,,,,,,,,,,,,,L05
+2.05,"2.05 Canopies, Pergolas & Trellis",2. Facade & Envelope,F,FAC,,,,,,,,,,,,,,,,,,,L06
+2.06,2.06 External Wall Finishes & Insulation,2. Facade & Envelope,F,FAC,,,,,,,,,,,,,,,,,,,L07
+2.07,2.07 Roofing & Roof Waterproofing,2. Facade & Envelope,F,FAC,,,,,,,,,,,,,,,,,,,L08
+2.08,2.08 Facade Access & Safety,2. Facade & Envelope,F,FAC,,,,,,,,,,,,,,,,,,,L09
+2.09,2.09 Facade Joints & Sealants,2. Facade & Envelope,F,FAC,,,,,,,,,,,,,,,,,,,L10
+3.01,3.01 Partitions,3. Fit-out & ID,I,ARC,,,,,,,,,,,,,,,,,,,L11
+3.02,"3.02 Screed, Waterproofing & Floor Build-up",3. Fit-out & ID,I,ARC,,,,,,,,,,,,,,,,,,,L12
+3.03,3.03 Internal Plaster & Wall Finishes,3. Fit-out & ID,I,ARC,,,,,,,,,,,,,,,,,,,L13
+3.04,3.04 Tiling,3. Fit-out & ID,I,ARC,,,,,,,,,,,,,,,,,,,L14
+3.05,3.05 Stone & Solid Surface,3. Fit-out & ID,I,ARC,,,,,,,,,,,,,,,,,,,L15
+3.06,3.06 Special Flooring,3. Fit-out & ID,I,ARC,,,,,,,,,,,,,,,,,,,L16
+3.07,3.07 Ceilings,3. Fit-out & ID,I,ARC,,,,,,,,,,,,,,,,,,,L17
+3.08,3.08 Doors & Ironmongery,3. Fit-out & ID,I,ARC,,,,,,,,,,,,,,,,,,,L18
+3.09,3.09 Joinery,3. Fit-out & ID,I,ID,,,,,,,,,,,,,,,,,,,L19
+3.10,3.10 Internal Metalwork & Railings,3. Fit-out & ID,I,ARC,,,,,,,,,,,,,,,,,,,L20
+3.11,3.11 Bathroom Fit-out,3. Fit-out & ID,I,ARC,,,,,,,,,,,,,,,,,,,L21
+3.12,3.12 Wellness Rooms,3. Fit-out & ID,I,ARC,,,,,,,,,,,,,,,,,,,L22
+3.13,3.13 FF&E and Furnishings,3. Fit-out & ID,I,ID,,,,,,,,,,,,,,,,,,,L23
+3.14,3.14 Signage & Wayfinding,3. Fit-out & ID,I,ID,,,,,,,,,,,,,,,,,,,L24
+3.15,3.15 Fire Stopping & Acoustics,3. Fit-out & ID,I,ARC,,,,,,,,,,,,,,,,,,,L25
+4.01,4.01 Vertical Transportation,4. Specialist Systems,V,VT,,,,,,,,,,,,,,,,,,,L26
+4.02,4.02 Specialist Equipment,4. Specialist Systems,V,ARC,,,,,,,,,,,,,,,,,,,L27
+5.01,5.01 Infrastructure & Utilities,5. Landscape & External Works,L,CIV,,,,,,,,,,,,,,,,,,,L28
+5.02,"5.02 Boundary Walls, Fences & Gates",5. Landscape & External Works,L,LAN,,,,,,,,,,,,,,,,,,,L29
+5.03,5.03 Hardscape,5. Landscape & External Works,L,LAN,,,,,,,,,,,,,,,,,,,L30
+5.04,5.04 Softscape,5. Landscape & External Works,L,LAN,,,,,,,,,,,,,,,,,,,L31
+5.05,5.05 Irrigation,5. Landscape & External Works,L,LAN,,,,,,,,,,,,,,,,,,,L32
+5.06,5.06 Pools & Water Features,5. Landscape & External Works,L,LAN,,,,,,,,,,,,,,,,,,,L33
+5.07,5.07 Site Furniture & Shade,5. Landscape & External Works,L,LAN,,,,,,,,,,,,,,,,,,,L34
+,,,,,,,,,,,,,,,,,,,,,,,L35
+,,,,,,,,,,,,,,,,,,,,,,,L36
+,,,,,,,,,,,,,,,,,,,,,,,L37
+,,,,,,,,,,,,,,,,,,,,,,,L38
+,,,,,,,,,,,,,,,,,,,,,,,L39
+,,,,,,,,,,,,,,,,,,,,,,,L40
+,,,,,,,,,,,,,,,,,,,,,,,L41
+,,,,,,,,,,,,,,,,,,,,,,,L42
+,,,,,,,,,,,,,,,,,,,,,,,L43
+,,,,,,,,,,,,,,,,,,,,,,,L44
+,,,,,,,,,,,,,,,,,,,,,,,L45
+,,,,,,,,,,,,,,,,,,,,,,,L46
+,,,,,,,,,,,,,,,,,,,,,,,L47
+,,,,,,,,,,,,,,,,,,,,,,,L48
+,,,,,,,,,,,,,,,,,,,,,,,L49
+,,,,,,,,,,,,,,,,,,,,,,,L50
+,,,,,,,,,,,,,,,,,,,,,,,L51
+,,,,,,,,,,,,,,,,,,,,,,,L52
+,,,,,,,,,,,,,,,,,,,,,,,L53
+,,,,,,,,,,,,,,,,,,,,,,,L54
+,,,,,,,,,,,,,,,,,,,,,,,L55
+,,,,,,,,,,,,,,,,,,,,,,,L56
+,,,,,,,,,,,,,,,,,,,,,,,L57
+,,,,,,,,,,,,,,,,,,,,,,,L58
+,,,,,,,,,,,,,,,,,,,,,,,L59
+,,,,,,,,,,,,,,,,,,,,,,,L60
+,,,,,,,,,,,,,,,,,,,,,,,L61
+,,,,,,,,,,,,,,,,,,,,,,,L62
+,,,,,,,,,,,,,,,,,,,,,,,L63
+,,,,,,,,,,,,,,,,,,,,,,,L64
+,,,,,,,,,,,,,,,,,,,,,,,L65
+,,,,,,,,,,,,,,,,,,,,,,,L66
+,,,,,,,,,,,,,,,,,,,,,,,L67
+,,,,,,,,,,,,,,,,,,,,,,,L68
+,,,,,,,,,,,,,,,,,,,,,,,L69
+,,,,,,,,,,,,,,,,,,,,,,,L70
+,,,,,,,,,,,,,,,,,,,,,,,L71
+,,,,,,,,,,,,,,,,,,,,,,,L72
+,,,,,,,,,,,,,,,,,,,,,,,L73
+,,,,,,,,,,,,,,,,,,,,,,,L74
+,,,,,,,,,,,,,,,,,,,,,,,L75
+,,,,,,,,,,,,,,,,,,,,,,,L76
+,,,,,,,,,,,,,,,,,,,,,,,L77
+,,,,,,,,,,,,,,,,,,,,,,,L78
+,,,,,,,,,,,,,,,,,,,,,,,L79
+,,,,,,,,,,,,,,,,,,,,,,,L80
+,,,,,,,,,,,,,,,,,,,,,,,PH
+,,,,,,,,,,,,,,,,,,,,,,,RF
+,,,,,,,,,,,,,,,,,,,,,,,URF

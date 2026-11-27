@@ -1,0 +1,210 @@
+/**
+ * @innovo/ui: Innovo design system. Tokens (tokens.css, imported once by the app) and React components.
+ * Components take project data (status descriptors, columns) as props; they never hard-code B / C / UR.
+ * Guide for screen builders: docs/design/components.md.
+ */
+export {
+  chartColors,
+  colors,
+  fontSizes,
+  fontSizesV4,
+  fontWeights,
+  glassRadii,
+  motion,
+  motionV4,
+  radii,
+  seriesColors,
+  statusCodes,
+  statusPalette,
+} from './tokens';
+export type { StatusCode, StatusSwatch } from './tokens';
+export {
+  bucketCodes,
+  bucketStatus,
+  statusColor,
+  statusColorDark,
+  statusColorOf,
+  statusKeyOf,
+} from './status-map';
+export type { BucketCode, StatusColour } from './status-map';
+export type { StatusTone } from './tokens';
+export { cx } from './lib/cx';
+export { contrastRatio } from './lib/contrast';
+
+export { Icon } from './icons/icon';
+export type { IconName, IconProps } from './icons/icon';
+
+export { IconButton } from './components/button/icon-button';
+export type { IconButtonProps } from './components/button/icon-button';
+export { TextLink, inlineLinkClass, linkClass } from './components/button/text-link';
+export type { TextLinkProps } from './components/button/text-link';
+export { Disclosure } from './components/disclosure/disclosure';
+export type { DisclosureProps } from './components/disclosure/disclosure';
+export { Button } from './components/button/button';
+export type { ButtonProps, ButtonSize, ButtonVariant } from './components/button/button';
+export { Field, FieldLayoutContext, InfoButton } from './components/field/field';
+export type { FieldOwnProps, FieldProps } from './components/field/field';
+export { Input } from './components/input/input';
+export { PasswordInput } from './components/input/password-input';
+export type { PasswordInputProps } from './components/input/password-input';
+export type { InputProps } from './components/input/input';
+export { Textarea } from './components/textarea/textarea';
+export type { TextareaProps } from './components/textarea/textarea';
+export { Select } from './components/select/select';
+export type { SelectOption, SelectProps } from './components/select/select';
+export { CheckboxGroup } from './components/checkbox-group/checkbox-group';
+export type {
+  CheckboxGroupProps,
+  CheckboxOption,
+} from './components/checkbox-group/checkbox-group';
+export { DatePicker } from './components/date-picker/date-picker';
+export type { DatePickerProps } from './components/date-picker/date-picker';
+export { Card } from './components/card/card';
+export type { CardProps } from './components/card/card';
+export { StatusChip } from './components/status-chip/status-chip';
+export type { StatusChipProps } from './components/status-chip/status-chip';
+export { Tooltip } from './components/tooltip/tooltip';
+export type { TooltipProps } from './components/tooltip/tooltip';
+export { Badge } from './components/badge/badge';
+export type { BadgeProps } from './components/badge/badge';
+export { toneStyles } from './components/badge/status';
+export type { StatusDescriptor, ToneStyle } from './components/badge/status';
+export { Tabs } from './components/tabs/tabs';
+export type { TabItem, TabsProps } from './components/tabs/tabs';
+export { KpiTile } from './components/kpi-tile/kpi-tile';
+export type {
+  KpiCode,
+  KpiCountTileProps,
+  KpiMeterColor,
+  KpiSplitPart,
+  KpiSummaryTileProps,
+  KpiTileProps,
+} from './components/kpi-tile/kpi-tile';
+export { Tag } from './components/tags/tag';
+export type { TagProps } from './components/tags/tag';
+export {
+  CalculatedMarker,
+  CorrectedBadge,
+  MonthStateTag,
+  RevisionBadge,
+  SourceTag,
+  monthStateLabel,
+} from './components/tags/markers';
+export type {
+  CalculatedMarkerProps,
+  CorrectedBadgeProps,
+  MonthState,
+  MonthStateTagProps,
+  RevisionBadgeProps,
+  RevisionState,
+  SourceTagProps,
+} from './components/tags/markers';
+export { NO_RATE, formatCount, formatCountOf, formatRate } from './lib/format';
+
+export { DataTable } from './components/data-table/data-table';
+export { Pagination } from './components/data-table/pagination';
+export type { PaginationProps } from './components/data-table/pagination';
+export type {
+  Column,
+  DataTableProps,
+  PaginationState,
+  SortDirection,
+  SortState,
+} from './components/data-table/types';
+
+export { Modal } from './components/modal/modal';
+export type { ModalProps } from './components/modal/modal';
+export { Drawer } from './components/drawer/drawer';
+export type { DrawerProps } from './components/drawer/drawer';
+export { ToastProvider, useToast } from './components/toast/toast-provider';
+export type { ToastApi, ToastProviderProps } from './components/toast/toast-provider';
+export type { ToastOptions, ToastTone } from './components/toast/toast-item';
+
+export { EmptyState } from './components/empty-state/empty-state';
+export type { EmptyStateProps } from './components/empty-state/empty-state';
+export { ConcentricCircles } from './components/empty-state/concentric-circles';
+export { ErrorState } from './components/feedback/error-state';
+export type { ErrorStateProps } from './components/feedback/error-state';
+export { Skeleton, Spinner } from './components/feedback/spinner';
+export type { SkeletonProps, SpinnerProps } from './components/feedback/spinner';
+
+export { ChartContainer } from './charts/chart-container';
+export type { ChartContainerProps, ChartTable } from './charts/chart-container';
+export { DonutChart } from './charts/donut-chart';
+export type { DonutChartProps, DonutSlice } from './charts/donut-chart';
+export { BarChart } from './charts/bar-chart';
+export type { BarChartProps, ChartRow } from './charts/bar-chart';
+export { LineChart } from './charts/line-chart';
+export type { LineChartProps } from './charts/line-chart';
+export { PercentBarChart } from './charts/percent-bar-chart';
+export type { PercentBarChartProps } from './charts/percent-bar-chart';
+export { ProgressChart } from './charts/progress-chart';
+export type { ProgressChartProps } from './charts/progress-chart';
+export { ChartLegend } from './charts/chart-legend';
+export type { LegendItem } from './charts/chart-legend';
+export type { PercentBarSort } from './charts/percent-bar-data';
+export type { PercentLabels } from './charts/percent-bar-row';
+export {
+  categoricalOrder,
+  chartColor,
+  chartEdge,
+  chartInk,
+  chartKeyOf,
+} from './charts/chart-theme';
+export type { ChartColorKey, ChartSeries, ChartTarget, ValueFormatter } from './charts/chart-theme';
+
+export { Reveal } from './components/reveal/reveal';
+export type { RevealProps } from './components/reveal/reveal';
+export { PageHero } from './components/page-hero/page-hero';
+export type { PageHeroProps } from './components/page-hero/page-hero';
+export { canAnimate } from './lib/motion';
+export { useCountUp } from './lib/use-count-up';
+
+export { Sidebar } from './components/sidebar/sidebar';
+export type { SidebarProps } from './components/sidebar/sidebar';
+export { useSidebar } from './components/sidebar/sidebar-context';
+export type { SidebarState } from './components/sidebar/sidebar-context';
+export {
+  SidebarButton,
+  SidebarItem,
+  SidebarSection,
+  SidebarToggle,
+} from './components/sidebar/sidebar-item';
+export type {
+  SidebarButtonProps,
+  SidebarItemProps,
+  SidebarLinkComponent,
+  SidebarSectionProps,
+  SidebarToggleProps,
+} from './components/sidebar/sidebar-item';
+
+export { FilterBar, FilterRow } from './components/filters/filter-bar';
+export type { FilterBarProps } from './components/filters/filter-bar';
+export { FilterChips, FilterToggle } from './components/filters/filter-parts';
+export { FilterPanel } from './components/filters/filter-panel';
+export type { FilterPanelProps } from './components/filters/filter-panel';
+export type {
+  FilterChip,
+  FilterChipsProps,
+  FilterToggleProps,
+} from './components/filters/filter-parts';
+export { StatusKey } from './components/status-key/status-key';
+export type { StatusKeyItem, StatusKeyProps } from './components/status-key/status-key';
+export { Aura } from './components/aura/aura';
+export { Canvas } from './components/canvas/canvas';
+export { RingsMark } from './components/canvas/rings-mark';
+export type { RingsMarkProps } from './components/canvas/rings-mark';
+export { PageHeader } from './components/page-header/page-header';
+export type { PageHeaderProps } from './components/page-header/page-header';
+export { KpiHero } from './components/kpi-tile/kpi-hero';
+export type { KpiHeroColumn, KpiHeroProps } from './components/kpi-tile/kpi-hero';
+export { SegmentedControl, nextIndex } from './components/segmented-control/segmented-control';
+export type {
+  SegmentedControlProps,
+  SegmentedOption,
+} from './components/segmented-control/segmented-control';
+export { useChartMotion } from './charts/chart-theme';
+export type { ChartMotion } from './charts/chart-theme';
+export * from './v4';
+export * from './components/project-photo';
+export { OnSurfaceContext, useOnSurface } from './lib/surface';

@@ -1,0 +1,34 @@
+# Build context for apps/api/Dockerfile and apps/web/Dockerfile (context = repo root, ADR-0018).
+# Keep the context small and free of secrets: only sources, manifests and the lockfile go in.
+**/node_modules
+**/.next
+**/dist
+**/.turbo
+**/coverage
+**/*.tsbuildinfo
+**/storybook-static
+apps/api/src/database/generated
+
+# Secrets and local state: never in an image
+**/.env
+**/.env.*
+!**/.env.example
+var
+**/var
+backups
+source-data
+
+# Not needed to build or run
+.git
+.github
+e2e
+playwright-report
+test-results
+test-results-*
+docs
+!docs/data/reference
+!docs/ops/db-roles.sql
+!docs/ops/db-reset.sql
+infra
+scripts/demo
+*.md

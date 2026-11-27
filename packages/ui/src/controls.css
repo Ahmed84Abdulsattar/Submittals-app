@@ -1,0 +1,31 @@
+/*
+ * D51: native popups follow the theme.
+ * The theme roots in tokens.css set `color-scheme` (light on :root, dark on [data-theme='dark']), so the browser draws
+ * the <select> popup, the date picker calendar and scrollbars in the matching scheme.
+ * The field fill is translucent (#ffffff14 in dark). Chrome and Edge on Windows paint the <select> popup with the
+ * option's own colours, falling back to the select's: a translucent fill there is composited on white, which left
+ * light text on a near-white list (dropdowns "not visible" in dark). Options therefore get a solid overlay surface
+ * and the theme text colour, which passes AA in both themes (tokens.contrast.test.ts: fg on bg-overlay).
+ */
+select option,
+select optgroup {
+  background-color: var(--bg-overlay);
+  color: var(--fg);
+}
+
+select option:checked {
+  background-color: color-mix(in srgb, var(--primary) 24%, var(--bg-overlay));
+  color: var(--fg);
+}
+
+select option:disabled {
+  color: var(--fg-disabled);
+}
+
+/* The date input's text segments keep the theme colour while one is being edited (Chrome highlights in system blue). */
+input[type='date']::-webkit-datetime-edit-day-field:focus,
+input[type='date']::-webkit-datetime-edit-month-field:focus,
+input[type='date']::-webkit-datetime-edit-year-field:focus {
+  background-color: var(--bg-selected);
+  color: var(--fg);
+}

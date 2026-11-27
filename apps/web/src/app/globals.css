@@ -1,0 +1,176 @@
+@import 'tailwindcss';
+@import '@innovo/ui/tokens.css';
+
+/* Let Tailwind see classes used inside the design-system package. */
+@source '../../../../packages/ui/src';
+
+/* Route entrance fallback (v4 §14.4.2) for pages that carry no `data-entrance-step` markers yet: PageEntrance sets
+   data-entrance="full" on `.page-enter`; its blocks fade and rise, 40 ms apart (first 8, <= 600 ms). Pages with
+   markers get the design system's choreography (entrance.css) instead; the fast path, reduced motion and the route
+   fade (view-transitions.css) are the design system's too. Fill is `backwards`: every block ends at transform: none. */
+@keyframes page-rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+@keyframes page-fade {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .page-enter[data-entrance='full']:not(:has([data-entrance-step])) > *,
+  .page-enter[data-entrance='full']:not(:has([data-entrance-step])) > :only-child > * {
+    animation: page-rise var(--dur-enter, 420ms) var(--ease-out-expo, cubic-bezier(0.16, 1, 0.3, 1)) backwards;
+    animation-delay: calc(var(--page-i, 0) * 40ms);
+  }
+  .page-enter[data-entrance='full'] > :only-child {
+    animation: none;
+  }
+  .page-enter > :nth-child(2),
+  .page-enter > :only-child > :nth-child(2) { --page-i: 1; }
+  .page-enter > :nth-child(3),
+  .page-enter > :only-child > :nth-child(3) { --page-i: 2; }
+  .page-enter > :nth-child(4),
+  .page-enter > :only-child > :nth-child(4) { --page-i: 3; }
+  .page-enter > :nth-child(5),
+  .page-enter > :only-child > :nth-child(5) { --page-i: 4; }
+  .page-enter > :nth-child(6),
+  .page-enter > :only-child > :nth-child(6) { --page-i: 5; }
+  .page-enter > :nth-child(7),
+  .page-enter > :only-child > :nth-child(7) { --page-i: 6; }
+  .page-enter > :nth-child(n + 8),
+  .page-enter > :only-child > :nth-child(n + 8) { --page-i: 7; }
+}
+
+/* Compact sticky header (v4 §14.4.8): the title copy fades and rises 4 px in 200 ms; the shell's own bar gains the
+   sticky glass and its shadow at the same time. Hidden = transparent and out of the way of the pointer. */
+.compact-title {
+  opacity: 0;
+  transform: translateY(4px);
+  transition:
+    opacity var(--dur-state, 200ms) var(--ease-out-quart, ease-out),
+    transform var(--dur-state, 200ms) var(--ease-out-quart, ease-out);
+}
+.compact-title[data-shown='true'] {
+  opacity: 1;
+  transform: none;
+}
+.compact-bar {
+  transition:
+    background-color var(--dur-state, 200ms) var(--ease-out-quart, ease-out),
+    box-shadow var(--dur-state, 200ms) var(--ease-out-quart, ease-out);
+}
+.compact-bar[data-shown='true'] {
+  background: var(--glass-sticky);
+  -webkit-backdrop-filter: var(--glass-filter-sticky);
+  backdrop-filter: var(--glass-filter-sticky);
+  border-block-end: 1px solid var(--line-row);
+  box-shadow: var(--shadow-1);
+  border-end-start-radius: 16px;
+  border-end-end-radius: 16px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .compact-title {
+    transform: none;
+  }
+}
+
+/* Upload panel live scan (v4 §14.3): rows rise 4 px, 60 ms apart; a 1 px line travels down the list (one pass per
+   900 ms, linear) until the importer answers; values flip in (placeholder up and out, value up from below, 220 ms,
+   80 ms apart). Reduced motion: opacity only, no scan line. Low performance: no scan line. */
+@keyframes scan-row-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+@keyframes scan-pass {
+  from {
+    transform: translateY(-100%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+@keyframes flip-in {
+  from {
+    opacity: 0;
+    transform: translateY(100%);
+  }
+}
+.scan-line {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-block-end: 1px solid var(--color-primary);
+  transform: translateY(-100%);
+}
+.flip-value > * {
+  grid-area: 1 / 1;
+  transition:
+    opacity var(--dur-state, 200ms) var(--ease-out-quart, ease-out) var(--flip-delay, 0ms),
+    transform 220ms var(--ease-out-quart, ease-out) var(--flip-delay, 0ms);
+}
+.flip-value[data-shown='true'] > .flip-value-placeholder,
+.flip-value[data-shown='false'] > .flip-value-value {
+  opacity: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .scan-row {
+    animation: scan-row-in 220ms var(--ease-out-quart, ease-out) backwards;
+    animation-delay: calc(var(--scan-i, 0) * 60ms);
+  }
+  .scan-line {
+    animation: scan-pass 900ms linear infinite;
+  }
+  .flip-value[data-shown='true'] > .flip-value-placeholder {
+    transform: translateY(-100%);
+  }
+  .flip-value[data-shown='false'] > .flip-value-value {
+    transform: translateY(100%);
+  }
+  .flip-in {
+    animation: flip-in 220ms var(--ease-out-quart, ease-out) backwards;
+    animation-delay: var(--flip-delay, 0ms);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .scan-line {
+    display: none;
+  }
+}
+[data-perf='low'] .scan-line {
+  display: none;
+}
+
+/* Upload result (v4 §14.3): the check draws (stroke 280 ms); the cross-fade and height change are the Modal's own. */
+@keyframes check-draw {
+  from {
+    stroke-dashoffset: 21;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .check-draw path {
+    stroke-dasharray: 21;
+    animation: check-draw 280ms var(--ease-out-quart, ease-out) 120ms backwards;
+  }
+}
+
+@layer base {
+  /* Focus ring (brand-notes): 2px slate on light surfaces, 2px aqua on slate surfaces. */
+  :focus-visible {
+    outline: 2px solid var(--color-slate);
+    outline-offset: 2px;
+  }
+
+  [data-surface='dark'] :focus-visible {
+    outline-color: var(--color-aqua);
+  }
+
+  /* Links sit inside clipped rows (overflow hidden for the label fade): draw the ring inside. */
+  [data-surface='dark'] nav :focus-visible {
+    outline-offset: -2px;
+  }
+}

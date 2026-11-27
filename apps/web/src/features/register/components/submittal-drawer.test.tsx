@@ -1,0 +1,146 @@
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { currentSearch } from '../test/navigation-mock';
+import type { Project } from '@innovo/contracts';
+import { projectMethods } from '@/shared/project/test-utils';
+import { msRow, project, renderRegister, row, pageOf } from '../test/harness';
+
+vi.mock('next/navigation', async () => (await import('../test/navigation-mock')).navigationMock);
+
+afterEach(cleanup);
+
+/** Opens the row with this reference from the keyboard (Enter), as a keyboard user would. */
+async function openRow(ref: string): Promise<HTMLElement> {
+  const cell = await screen.findByText(ref);
+  const tr = cell.closest('tr');
+  if (!tr) throw new Error('row not found');
+  fireEvent.keyDown(tr, { key: 'Enter' });
+  return screen.findByRole('dialog', { name: ref });
+}
+
+const openFirstRow = () => openRow('SD-ARC-001');
+
+describe('submittal drawer', () => {
+  it('opens on Enter with the read-only fields, keeps the row in the URL and closes with Escape', async () => {
+    renderRegister();
+    const dialog = await openFirstRow();
+    expect(within(dialog).getByText('Overdue days')).toBeTruthy();
+    expect(within(dialog).getByText('Rev 0 · Latest')).toBeTruthy();
+    expect(within(dialog).getByRole('tab', { name: 'Revisions' })).toBeTruthy();
+    expect(within(dialog).queryByRole('button', { name: /^Correct/ })).toBeNull();
+    expect(currentSearch().get('open')).toBe('s1');
+
+    fireEvent.keyDown(dialog, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(currentSearch().get('open')).toBeNull();
+  });
+
+  it('shows an error panel when the submittal cannot be loaded', async () => {
+    const getSubmittal = vi.fn().mockRejectedValue(new Error('down'));
+    renderRegister({ getSubmittal }, 'open=gone');
+    expect(await screen.findByText('Could not load the submittal', {}, { timeout: 4000 })).toBeTruthy();
+  });
+
+  it('shows the Material fields of a material row', async () => {
+    renderRegister({
+      listSubmittals: () => Promise.resolve(pageOf([msRow()])),
+      getSubmittal: () => Promise.resolve(msRow()),
+    });
+    const dialog = await openRow('MS-001');
+    expect(within(dialog).getByText('Material item')).toBeTruthy();
+    expect(within(dialog).getByText('Fire door')).toBeTruthy();
+    expect(within(dialog).queryByText('Location 1')).toBeNull();
+  });
+});
+
+describe('markers', () => {
+  it('flags legacy, retired, corrected rows and calculated Overdue Days', async () => {
+    const legacy = row({
+      source: 'LEGACY',
+      retired: true,
+      overdueSource: 'CALCULATED',
+      revisionState: 'S',
+      correctedInApp: true,
+      corrections: [{ id: 'c1', field: 'title', excelValue: 'Old', correctedValue: 'Door schedule', status: 'ACTIVE' }],
+    });
+    renderRegister({ getSubmittal: () => Promise.resolve(legacy) });
+    const dialog = await openFirstRow();
+    // The list row shows at once; the full record (here a different one) replaces it when it arrives.
+    expect(await within(dialog).findByText('Legacy')).toBeTruthy();
+    expect(within(dialog).getByText('Retired')).toBeTruthy();
+    expect(within(dialog).getByText('Rev 0 · Superseded')).toBeTruthy();
+    expect(within(dialog).getByText('Corrected in app')).toBeTruthy();
+    expect(within(dialog).getByText('Calculated')).toBeTruthy();
+    expect(within(dialog).getByText('Excel: Old')).toBeTruthy();
+  });
+
+  it('lists the drawings of a combined legacy submittal', async () => {
+    const combined = row({
+      source: 'LEGACY',
+      drawings: [
+        { drawingNo: 'A-101', title: 'Ground floor plan', status: 'B' },
+        { drawingNo: 'A-102', title: 'First floor plan', status: 'C' },
+      ],
+    });
+    renderRegister({ getSubmittal: () => Promise.resolve(combined) });
+    const dialog = await openFirstRow();
+    const table = await within(dialog).findByRole('table', { name: 'Drawings combined into this legacy submittal' });
+    expect(within(table).getByText('A-102')).toBeTruthy();
+    expect(within(table).getByText('Ground floor plan')).toBeTruthy();
+  });
+});
+
+describe('revisions', () => {
+  it('lists every revision with its state and opens the one that is clicked', async () => {
+    const older = row({ id: 's0', rev: 0, status: 'C', revisionState: 'S', source: 'LEGACY' });
+    renderRegister({ listRevisions: () => Promise.resolve({ items: [older, row({ rev: 1 })] }) });
+    const dialog = await openFirstRow();
+
+    fireEvent.click(within(dialog).getByRole('tab', { name: 'Revisions' }));
+    expect(await within(dialog).findByText('S Superseded')).toBeTruthy();
+    expect(within(dialog).getByText('Legacy')).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole('button', { name: /Revision 0/ }));
+
+    await waitFor(() => expect(currentSearch().get('open')).toBe('s0'));
+  });
+});
+
+describe('overdue days from the file', () => {
+  it('puts the last-saved time of the file on its own caption line under the Overdue days label', async () => {
+    const sdFile = {
+      id: 'f1', projectId: 'p1', logType: 'SD', source: 'UNIFIED', origin: 'UPLOAD', sharepointItemId: null, eTag: null,
+      path: 'sd.xlsx', fileName: 'sd.xlsx', lastModified: '2026-10-19T09:00:00.000Z', templateVersion: null,
+      profileId: null, status: 'ACTIVE', lastSyncRunId: null,
+    } as const;
+    const saved: Project = { ...project, sourceFiles: { ...project.sourceFiles, SD: sdFile } };
+    renderRegister(projectMethods([saved]));
+    const dialog = await openFirstRow();
+
+    // The zone is said once for the panel (audit A15), not after every time.
+    const caption = within(dialog).getByText('File last saved 19 Oct 2026, 09:00');
+    expect(within(dialog).getAllByText('Times in UTC')).toHaveLength(1);
+    expect(caption.tagName).toBe('DD');
+    expect(caption.parentElement?.querySelector('dt')?.textContent).toBe('Overdue days');
+    expect(within(dialog).getByText('5').closest('dd')).not.toBe(caption);
+  });
+});
+
+describe('comments and attachments', () => {
+  it('lists app-only comments and hides the form without comments:write', async () => {
+    const comment = { id: 'c1', submittalId: 's1', author: { id: 'u2', name: 'Sara' }, body: 'Chased the consultant', createdAt: '2026-09-03T09:30:00.000Z' };
+    renderRegister({ listComments: () => Promise.resolve({ items: [comment], page: 1, pageSize: 50, total: 1, totalPages: 1 }) });
+    const dialog = await openFirstRow();
+
+    fireEvent.click(within(dialog).getByRole('tab', { name: 'Comments' }));
+
+    expect(await within(dialog).findByText('Chased the consultant')).toBeTruthy();
+    expect(within(dialog).queryByLabelText('Add a comment')).toBeNull();
+  });
+
+  it('shows the empty state of the attachments', async () => {
+    renderRegister();
+    const dialog = await openFirstRow();
+    fireEvent.click(within(dialog).getByRole('tab', { name: 'Attachments' }));
+    expect(await within(dialog).findByText('No attachments yet.')).toBeTruthy();
+  });
+});

@@ -1,0 +1,132 @@
+import {
+  filtersFromParams,
+  logTypeQueryFromParams,
+  portfolioFiltersFromParams,
+  type LogType,
+  type Submittal,
+} from '@innovo/contracts';
+import { writeWorkbook } from '@innovo/importer';
+import { http } from 'msw/http';
+import { canSee, requirePermission } from '../auth';
+import { param, type HandlerContext } from '../context';
+import {
+  portfolioRegisterSheets,
+  registerSheets,
+  snapshotSheets,
+  summaryLines,
+  type SheetData,
+} from '../export/sheets';
+import { downloadResponse } from '../download';
+import { writePdf } from '../export/pdf';
+import { registerPredicate, sortSubmittals } from '../model/filters';
+import { loadProjectData, settingsOf } from '../model/project-data';
+import { filesById, presentSubmittal, viewRows } from '../model/rows';
+import { findSnapshot } from '../model/snapshots';
+import { MockProblem, fieldProblems, notFound } from '../problem';
+import type { StoredSnapshot } from '../stored';
+
+const XLSX_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+
+const download = downloadResponse;
+
+const prefixed = (logType: LogType, sheets: readonly SheetData[]): SheetData[] =>
+  sheets.map((s) => ({ ...s, name: `${logType} ${s.name}`.slice(0, 31) }));
+
+/** The closed snapshot of the one log type asked for (SD when absent, D40); 404 when that month is not closed. */
+function snapshotToExport(
+  all: readonly StoredSnapshot[],
+  month: string,
+  request: Request,
+): StoredSnapshot[] {
+  const query = logTypeQueryFromParams(new URL(request.url).searchParams);
+  if (!query.success)
+    throw new MockProblem('VALIDATION_FAILED', undefined, fieldProblems(query.error));
+  const found = findSnapshot(all, query.data.logType, month);
+  if (found === null) throw notFound(`Closed ${query.data.logType} snapshot of ${month}`);
+  return [found];
+}
+
+const base = '*/api/projects/:projectId';
+
+const getProjectsByProjectIdExportsSubmittals = (ctx: HandlerContext) =>
+  http.get(`${base}/exports/submittals`, ({ request, params }) =>
+    ctx.respond(async () => {
+      const { project } = await ctx.scope(request, param(params, 'projectId'), 'submittals:read');
+      const filters = filtersFromParams(new URL(request.url).searchParams);
+      if (!filters.success)
+        throw new MockProblem('VALIDATION_FAILED', undefined, fieldProblems(filters.error));
+      const data = await loadProjectData(ctx.db, project);
+      const settings = settingsOf(project);
+      const files = filesById(data.files);
+      const rows: Submittal[] = viewRows(data, ctx.today())
+        .filter(registerPredicate(filters.data))
+        .map((v) => presentSubmittal(v, settings, files));
+      const bytes = writeWorkbook(registerSheets(sortSubmittals(rows, filters.data.sort)));
+      return download(bytes, XLSX_TYPE, `${project.code}-register.xlsx`);
+    }),
+  );
+
+/** The Register on "All projects": one log type across the visible active projects, a leading Project column. */
+const getPortfolioExportsSubmittals = (ctx: HandlerContext) =>
+  http.get('*/api/portfolio/exports/submittals', ({ request }) =>
+    ctx.respond(async () => {
+      const user = await ctx.caller(request);
+      requirePermission(user, 'submittals:read');
+      const filters = portfolioFiltersFromParams(new URL(request.url).searchParams);
+      if (!filters.success)
+        throw new MockProblem('VALIDATION_FAILED', undefined, fieldProblems(filters.error));
+      const ids = filters.data.projectIds ?? [];
+      const visible = (await ctx.db.projects()).filter(
+        (p) => p.status === 'ACTIVE' && canSee(user, p) && (ids.length === 0 || ids.includes(p.id)),
+      );
+      const rows: Submittal[] = [];
+      for (const project of visible) {
+        const data = await loadProjectData(ctx.db, project);
+        const settings = settingsOf(project);
+        const files = filesById(data.files);
+        const views = viewRows(data, ctx.today()).filter(registerPredicate(filters.data));
+        rows.push(...views.map((v) => presentSubmittal(v, settings, files)));
+      }
+      const codes = new Map(visible.map((p) => [p.id, p.code] as const));
+      const sheets = portfolioRegisterSheets(sortSubmittals(rows, filters.data.sort), (id) => codes.get(id) ?? '');
+      return download(writeWorkbook(sheets), XLSX_TYPE, `portfolio-${filters.data.logType}-register.xlsx`);
+    }),
+  );
+
+const getProjectsByProjectIdSnapshotsByMonthExportXlsx = (ctx: HandlerContext) =>
+  http.get(`${base}/snapshots/:month/export.xlsx`, ({ request, params }) =>
+    ctx.respond(async () => {
+      const { project } = await ctx.scope(request, param(params, 'projectId'), 'snapshot:read');
+      const month = param(params, 'month');
+      const found = snapshotToExport(await ctx.db.all(project.id, 'snapshots'), month, request);
+      const sheets = found.flatMap((s) =>
+        prefixed(s.snapshot.logType, snapshotSheets(s.snapshot, s.rows, s.snapshot.kpis)),
+      );
+      return download(writeWorkbook(sheets), XLSX_TYPE, `${project.code}-${month}.xlsx`);
+    }),
+  );
+
+const getProjectsByProjectIdSnapshotsByMonthExportPdf = (ctx: HandlerContext) =>
+  http.get(`${base}/snapshots/:month/export.pdf`, ({ request, params }) =>
+    ctx.respond(async () => {
+      const { project } = await ctx.scope(request, param(params, 'projectId'), 'snapshot:read');
+      const month = param(params, 'month');
+      const found = snapshotToExport(await ctx.db.all(project.id, 'snapshots'), month, request);
+      const lines = [
+        `${project.code} - ${project.name}`,
+        'Innovo - Submittals',
+        '',
+        ...found.flatMap((s) => [...summaryLines(s.snapshot), '']),
+      ];
+      return download(writePdf(lines), 'application/pdf', `${project.code}-${month}.pdf`);
+    }),
+  );
+
+export function exportHandlers(ctx: HandlerContext) {
+  return [
+    getProjectsByProjectIdExportsSubmittals(ctx),
+    getPortfolioExportsSubmittals(ctx),
+    getProjectsByProjectIdSnapshotsByMonthExportXlsx(ctx),
+    getProjectsByProjectIdSnapshotsByMonthExportPdf(ctx),
+  ];
+}

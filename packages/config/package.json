@@ -1,0 +1,27 @@
+{
+  "name": "@innovo/config",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./eslint": "./eslint/index.mjs",
+    "./vitest": "./vitest/base.mjs",
+    "./tsconfig/base.json": "./tsconfig/base.json",
+    "./tsconfig/library.json": "./tsconfig/library.json",
+    "./tsconfig/nextjs.json": "./tsconfig/nextjs.json",
+    "./prettier": "./prettier/index.json"
+  },
+  "scripts": {
+    "lint": "eslint .",
+    "typecheck": "node -e \"console.log('config: no typed sources')\"",
+    "test": "node -e \"console.log('config: no tests')\""
+  },
+  "dependencies": {
+    "@eslint/js": "^9.39.5",
+    "eslint-plugin-jsx-a11y": "^6.10.2",
+    "eslint-plugin-react": "^7.37.5",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "globals": "^17.13.0",
+    "typescript-eslint": "^8.71.2"
+  }
+}

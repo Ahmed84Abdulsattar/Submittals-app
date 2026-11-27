@@ -1,0 +1,9 @@
+// Failed sign-ins (401 wrong e-mail or password, 423 locked, 429 rate limited) and any other 429 from the api.
+// A spike means password guessing or a misbehaving client. Login attempts with the typed e-mail and the client IP are
+// in the database table login_attempts (docs/ops/monitoring.md, "Security events").
+ContainerAppConsoleLogs_CL
+| where ContainerAppName_s == "__API__"
+| extend j = parse_json(Log_s)
+| where tostring(j.msg) == "request"
+| extend path = tostring(j.path), status = toint(j.status)
+| where (path in ("/api/auth/login", "/api/auth/change-password") and status in (401, 423, 429)) or status == 429

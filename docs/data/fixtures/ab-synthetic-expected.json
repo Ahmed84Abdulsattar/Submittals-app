@@ -1,0 +1,42 @@
+{
+  "source": "docs/data/fixtures/ab-synthetic-plan.md (synthetic As Built log, sheet \"AB Log\"; the xlsx is generated in the importer tests)",
+  "reportDate": "2026-10-19",
+  "project": { "code": "SYN1", "name": "Synthetic AB Fixture" },
+  "profile": { "id": "unified-ab", "templateVersion": "v1", "logType": "AB" },
+  "reviewDays": { "rev0": 14, "resubmission": 7 },
+  "rowsWritten": 17,
+  "rowsImported": 15,
+  "rowsSkipped": 0,
+  "rowsInReview": 2,
+  "skipped": [],
+  "review": [
+    { "row": 25, "reason": "MISSING_MANDATORY", "fields": ["Category"] },
+    { "row": 26, "reason": "MISSING_MANDATORY", "fields": ["Planned Submission Date or Date Submitted"] }
+  ],
+  "revisionStates": { "L": 12, "S": 2, "X": 1 },
+  "latestStatusCounts": { "A": 1, "B": 3, "C": 1, "D": 1, "E": 1, "TR": 0, "UR": 3, "NS": 2 },
+  "latestDisciplineCounts": { "ARC": 4, "BMU": 1, "INT": 3, "LAN": 1, "STU": 3 },
+  "kpis": { "total": 12, "approved": 4, "underReview": 3, "reviseOrRejected": 2, "overdue": 2, "lateVsPlan": 1, "approvalRate": 0.3333 },
+  "rateBases": { "total": 12, "withConsultant": 3, "notSubmitted": 2 },
+  "rates": { "approved": 0.3333, "underReview": 0.25, "reviseOrRejected": 0.1667, "overdue": 0.6667, "lateVsPlan": 0.5 },
+  "overdueRows": [[19, 21], [21, 4]],
+  "clearCopyFlags": { "count": 2, "rows": [13, 14] },
+  "normalisedStatuses": 3,
+  "warningsTotal": 0,
+  "monthlyProgress": [
+    { "month": "2025-11", "submitted": 0, "approved": 0, "cumulativeApprovalRate": 0 },
+    { "month": "2025-12", "submitted": 0, "approved": 0, "cumulativeApprovalRate": 0 },
+    { "month": "2026-01", "submitted": 0, "approved": 0, "cumulativeApprovalRate": 0 },
+    { "month": "2026-02", "submitted": 0, "approved": 0, "cumulativeApprovalRate": 0 },
+    { "month": "2026-03", "submitted": 2, "approved": 1, "cumulativeApprovalRate": 0.5 },
+    { "month": "2026-04", "submitted": 2, "approved": 2, "cumulativeApprovalRate": 0.75 },
+    { "month": "2026-05", "submitted": 1, "approved": 1, "cumulativeApprovalRate": 0.8 },
+    { "month": "2026-06", "submitted": 2, "approved": 0, "cumulativeApprovalRate": 0.5714 },
+    { "month": "2026-07", "submitted": 1, "approved": 0, "cumulativeApprovalRate": 0.5 },
+    { "month": "2026-08", "submitted": 1, "approved": 0, "cumulativeApprovalRate": 0.4444 },
+    { "month": "2026-09", "submitted": 2, "approved": 0, "cumulativeApprovalRate": 0.3636 },
+    { "month": "2026-10", "submitted": 2, "approved": 0, "cumulativeApprovalRate": 0.3077 }
+  ],
+  "monthlyProgressRule": "Same rule as sd-synthetic-expected.json: every revision counts (the terminated TR row too); approved = status A/B with Date Returned in the month; cumulative = cumulative approved / cumulative submitted, 4 decimals (tolerance 0.0005). Rows held for review are excluded.",
+  "sheetNameAliases": ["AB Log", "ab log", "As Built Log", "As-Built Log", "AsBuilt Log", "As Built", "As-Built"]
+}

@@ -1,0 +1,107 @@
+import type {
+  CorrectionListQuery,
+  FileAction,
+  FileListQuery,
+  ReviewRowListQuery,
+  IssueListQuery,
+  LogType,
+  MappingProfileQuery,
+  PortfolioFilters,
+  PortfolioSubmittalQuery,
+  RowWarningListQuery,
+  SnapshotQuery,
+  SnapshotRowQuery,
+  SubcontractorQuery,
+  SubmittalFilters,
+  SubmittalListQuery,
+  SyncRunListQuery,
+} from '@innovo/contracts';
+
+/**
+ * TanStack Query keys, one place so mutations can invalidate exactly what they changed.
+ * Every project key starts with the project id: switching project never shows another project's cache.
+ * Portfolio and session keys start with their own word, so a project prefix never touches them.
+ * Feature hooks are built from these keys and the ApiClient methods.
+ */
+export const queryKeys = {
+  health: () => ['health'] as const,
+  appConfig: () => ['app-config'] as const,
+  me: () => ['me'] as const,
+  users: () => ['users'] as const,
+  mappingProfiles: (query: MappingProfileQuery = {}) => ['mapping-profiles', query] as const,
+
+  /** Prefix of every project list (invalidate this one). */
+  projects: () => ['projects'] as const,
+  projectList: (logType: LogType = 'SD') => ['projects', 'list', logType] as const,
+  project: (projectId: string) => [projectId, 'project'] as const,
+  referenceLists: (projectId: string) => [projectId, 'reference-lists'] as const,
+  filterOptions: (projectId: string, logType: LogType) =>
+    [projectId, 'filter-options', logType] as const,
+
+  /** Prefix of every submittal query of a project (lists, details, revisions...): invalidate after a sync or a correction. */
+  submittalsAll: (projectId: string) => [projectId, 'submittals'] as const,
+  submittalList: (projectId: string, query: SubmittalListQuery) =>
+    [projectId, 'submittals', 'list', query] as const,
+  submittal: (projectId: string, submittalId: string) =>
+    [projectId, 'submittals', 'detail', submittalId] as const,
+  revisions: (projectId: string, submittalId: string) =>
+    [projectId, 'submittals', 'revisions', submittalId] as const,
+  rowCorrections: (projectId: string, submittalId: string) =>
+    [projectId, 'submittals', 'corrections', submittalId] as const,
+  comments: (projectId: string, submittalId: string) =>
+    [projectId, 'submittals', 'comments', submittalId] as const,
+  attachments: (projectId: string, submittalId: string) =>
+    [projectId, 'submittals', 'attachments', submittalId] as const,
+  corrections: (projectId: string, query: CorrectionListQuery = {}) =>
+    [projectId, 'corrections', query] as const,
+
+  kpis: (projectId: string, filters: SubmittalFilters) => [projectId, 'kpis', filters] as const,
+  months: (projectId: string, logType: LogType) => [projectId, 'months', logType] as const,
+  snapshot: (projectId: string, month: string, query: SnapshotQuery) =>
+    [projectId, 'snapshots', month, 'detail', query] as const,
+  snapshotVersions: (projectId: string, month: string, logType: LogType) =>
+    [projectId, 'snapshots', month, 'versions', logType] as const,
+  snapshotRows: (projectId: string, month: string, query: SnapshotRowQuery) =>
+    [projectId, 'snapshots', month, 'rows', query] as const,
+  snapshotsAll: (projectId: string) => [projectId, 'snapshots'] as const,
+
+  sourceFiles: (projectId: string) => [projectId, 'sync', 'source-files'] as const,
+  syncRuns: (projectId: string, query: SyncRunListQuery = {}) =>
+    [projectId, 'sync', 'runs', query] as const,
+  syncRun: (projectId: string, runId: string) => [projectId, 'sync', 'run', runId] as const,
+  skippedRows: (projectId: string, runId: string) => [projectId, 'sync', 'skipped', runId] as const,
+  rowWarnings: (projectId: string, query: RowWarningListQuery = {}) =>
+    [projectId, 'sync', 'warnings', query] as const,
+  syncAll: (projectId: string) => [projectId, 'sync'] as const,
+
+  /** Import area v2 (D32 to D35). `filesAll` is the prefix: invalidate it after an upload, a file action or a review decision. */
+  filesAll: () => ['files'] as const,
+  files: (query: FileListQuery = {}) => ['files', 'list', query] as const,
+  file: (fileId: string) => ['files', 'detail', fileId] as const,
+  filePreview: (fileId: string, action: FileAction) =>
+    ['files', 'preview', fileId, action] as const,
+  fileReviewRows: (fileId: string, query: Omit<ReviewRowListQuery, 'fileId'> = {}) =>
+    ['files', 'review-rows', fileId, query] as const,
+  reviewRows: (query: ReviewRowListQuery = {}) => ['files', 'review-rows', 'all', query] as const,
+  importAttention: () => ['files', 'attention'] as const,
+  adminProjects: () => ['projects', 'admin'] as const,
+
+  /** Company-wide (D46): not under a project prefix, so a project invalidation leaves them alone. */
+  issues: (query: IssueListQuery = {}) => ['issues', query] as const,
+  issuesAll: () => ['issues'] as const,
+
+  /** D62: under the portfolio prefix, so closing a month (a project invalidation) refreshes it too. */
+  monthsAwaitingClose: () => ['portfolio', 'months-awaiting-close'] as const,
+  portfolioProjects: (logType: LogType = 'SD') => ['portfolio', 'projects', logType] as const,
+  portfolioKpis: (filters: PortfolioFilters) => ['portfolio', 'kpis', filters] as const,
+  portfolioSubmittals: (query: PortfolioSubmittalQuery) =>
+    ['portfolio', 'submittals', query] as const,
+  portfolioSnapshot: (month: string, logType: LogType) =>
+    ['portfolio', 'snapshot', month, logType] as const,
+  /** D42 subcontractor pages (portfolio-wide: invalidated with `portfolioAll`). */
+  subcontractors: (query: SubcontractorQuery) => ['portfolio', 'subcontractors', query] as const,
+  subcontractor: (key: string, query: SubcontractorQuery) =>
+    ['portfolio', 'subcontractors', key, query] as const,
+  /** Prefix of everything portfolio-wide: invalidate after any change to a project's data. */
+  portfolioAll: () => ['portfolio'] as const,
+} as const;

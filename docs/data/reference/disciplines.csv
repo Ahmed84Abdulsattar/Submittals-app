@@ -1,0 +1,10 @@
+Code,Name,Variants,Fallback
+GEN,General / Project-wide,,N
+STU,Structural,STR;ST,N
+CIVIL,Civil & Infrastructure,CIV,N
+ARC,Architectural,AR,N
+INT,Interior Design,ID,N
+VET,Vertical Transportation,VT;VTR,N
+LAN,Landscape,LA;LS,N
+BMU,Façade,FAC,N
+OT,Others,,Y

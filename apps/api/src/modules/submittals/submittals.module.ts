@@ -1,0 +1,98 @@
+import { Module } from '@nestjs/common';
+import { FilesModule } from '../files';
+import { ProjectsModule } from '../projects';
+import { AddComment, ListComments } from './application/comments';
+import { CreateCorrectionUseCase } from './application/create-correction';
+import { CorrectionDecisions } from './application/decide-correction';
+import { ExportPortfolioRegister, ExportRegister } from './application/export-register';
+import { ListCorrections, ListRowCorrections } from './application/list-corrections';
+import {
+  AUDIT_TRAIL,
+  COMMENT_REPOSITORY,
+  CORRECTION_REPOSITORY,
+  LOG_LOCK,
+  LOG_ROW_WRITER,
+  PROJECT_SETTINGS_READER,
+  ROW_REPOSITORY,
+  UNIT_OF_WORK,
+} from './application/ports';
+import { SubmittalsProjectPurge } from './application/project-purge';
+import { ReadModelRefresher } from './application/read-model-refresher';
+import { FindLogsToReclassify, RECLASSIFY_STORE, ReclassifyLog } from './application/reclassify';
+import { ReclassifyJobsRegistration } from './application/reclassify-jobs.registration';
+import { CorrectionReconciler } from './application/reconcile-corrections';
+import { GetRevisionHistory, GetSubmittal, ListSubmittals } from './application/register-queries';
+import { RowViewLoader } from './application/row-view-loader';
+import { GetFilterOptions, ListPortfolioSubmittals, SubmittalReports, SubmittalReportsService } from './application/portfolio-queries';
+import { SubmittalLog, SubmittalLogService } from './application/submittal-log';
+import { ApplySync, LoadLogRows, PurgeFileRows, CountFileRows, RetireLegacyRows } from './application/sync-log';
+import { CorrectionsController } from './http/corrections.controller';
+import { PortfolioController } from './http/portfolio.controller';
+import { ExportsController } from './http/exports.controller';
+import { SubmittalsErrorInterceptor } from './http/submittals-error.interceptor';
+import { SubmittalsController } from './http/submittals.controller';
+import { PgLogLock } from './infrastructure/pg-log-lock';
+import { PrismaLogRowWriter } from './infrastructure/prisma-log-row.writer';
+import { PrismaCorrectionRepository } from './infrastructure/prisma-correction.repository';
+import { PrismaSubmittalsProjectPurge } from './infrastructure/prisma-project-purge';
+import { PrismaReclassifyStore } from './infrastructure/prisma-reclassify.store';
+import { PrismaRowRepository } from './infrastructure/prisma-row.repository';
+import {
+  PrismaAuditTrail,
+  PrismaCommentRepository,
+  PrismaUnitOfWork,
+} from './infrastructure/prisma-support.repositories';
+import { ProjectSettingsAdapter } from './infrastructure/project-settings.adapter';
+
+/**
+ * Bounded context `submittals` (docs/02 §3). Owner: backend-engineer (be-submittals).
+ * SD + MS rows (unified + legacy), revisions, Technical Manager corrections (ADR-0012), comments. No row or revision
+ * creation: rows arrive only through `SubmittalLog` (called by `importing` in the sync transaction).
+ */
+@Module({
+  imports: [ProjectsModule, FilesModule],
+  controllers: [SubmittalsController, CorrectionsController, ExportsController, PortfolioController],
+  providers: [
+    SubmittalsErrorInterceptor,
+    RowViewLoader,
+    ReadModelRefresher,
+    ReclassifyLog,
+    FindLogsToReclassify,
+    ReclassifyJobsRegistration,
+    { provide: RECLASSIFY_STORE, useClass: PrismaReclassifyStore },
+    CorrectionReconciler,
+    ListSubmittals,
+    GetSubmittal,
+    GetRevisionHistory,
+    ExportRegister,
+    ExportPortfolioRegister,
+    ListComments,
+    AddComment,
+    CreateCorrectionUseCase,
+    CorrectionDecisions,
+    ListCorrections,
+    ListRowCorrections,
+    GetFilterOptions,
+    ListPortfolioSubmittals,
+    SubmittalReportsService,
+    { provide: SubmittalReports, useExisting: SubmittalReportsService },
+    LoadLogRows,
+    ApplySync,
+    RetireLegacyRows,
+    PurgeFileRows,
+    CountFileRows,
+    SubmittalLogService,
+    { provide: SubmittalLog, useExisting: SubmittalLogService },
+    { provide: ROW_REPOSITORY, useClass: PrismaRowRepository },
+    { provide: LOG_ROW_WRITER, useClass: PrismaLogRowWriter },
+    { provide: LOG_LOCK, useClass: PgLogLock },
+    { provide: CORRECTION_REPOSITORY, useClass: PrismaCorrectionRepository },
+    { provide: COMMENT_REPOSITORY, useClass: PrismaCommentRepository },
+    { provide: AUDIT_TRAIL, useClass: PrismaAuditTrail },
+    { provide: UNIT_OF_WORK, useClass: PrismaUnitOfWork },
+    { provide: PROJECT_SETTINGS_READER, useClass: ProjectSettingsAdapter },
+    { provide: SubmittalsProjectPurge, useClass: PrismaSubmittalsProjectPurge },
+  ],
+  exports: [SubmittalLog, SubmittalReports, SubmittalsProjectPurge],
+})
+export class SubmittalsModule {}

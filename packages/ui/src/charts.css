@@ -1,0 +1,53 @@
+/*
+ * Chart motion v4 (section 14.4.5). Updates morph in 360 ms --ease-move; hover dims other marks to 40 % in 120 ms;
+ * the status lens dims other statuses to 24 % in 160 ms (it carries meaning, so it stays with reduced motion as a
+ * plain opacity change).
+ */
+.ui-seg {
+  transition:
+    flex-grow var(--dur-morph) var(--ease-move),
+    opacity var(--dur-dim) var(--ease-out-quart);
+}
+.ui-lens-mark {
+  transition: opacity var(--dur-lens) var(--ease-out-quart);
+}
+.ui-lens-out {
+  opacity: 0.24;
+  transition: opacity var(--dur-lens) var(--ease-out-quart);
+}
+
+/* Lines draw 900 ms --ease-move; each marker pops when the line reaches it (--ui-delay = x share x 900 ms). */
+.ui-line-draw {
+  stroke-dasharray: 1;
+  animation: ui-line-draw var(--dur-draw-line) var(--ease-move) backwards;
+}
+@keyframes ui-line-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+.ui-marker-reach {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: ui-marker-pop 160ms var(--ease-out-quart) var(--ui-delay, 0ms) backwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-seg {
+    transition: opacity var(--dur-dim) linear;
+  }
+  .ui-line-draw,
+  .ui-marker-reach {
+    animation: none;
+  }
+}
+
+/* recharts marks fade with the status lens (their opacity attribute changes; the transition makes it 160 ms). */
+.recharts-bar-rectangle,
+.recharts-line-curve,
+.recharts-line-dots {
+  transition: opacity var(--dur-lens) var(--ease-out-quart);
+}

@@ -1,0 +1,9 @@
+flowchart TB
+  P["Mapping profile<br/>unified v1 (detected by header set)<br/>or legacy profile (chosen by admin at upload)"] --> H
+  H["Header row in the file<br/>(row 9 unified; per legacy profile)"] --> N["Normalise text<br/>trim · lower-case · spaces · dashes"]
+  N --> M{"Matches a field in the<br/>mapping profile (incl. aliases)?"}
+  M -->|yes| F["Canonical field<br/>e.g. 'Date Submitted' → submittedAt<br/>(legacy: value maps for status,<br/>discipline, category, location)"]
+  M -->|no| X["Custom field for this project<br/>(kept, shown in register)"]
+  F --> R{"All required fields found?"}
+  R -->|yes| OK["Import rows<br/>(legacy: MEP rows skipped)"]
+  R -->|no| ERR["Stop this file<br/>'Column Date Submitted not found'"]

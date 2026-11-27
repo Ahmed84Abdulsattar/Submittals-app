@@ -1,0 +1,39 @@
+%% Allowed module dependencies (apps/api/arch-rules.cjs ALLOWED). A --> B: A imports B's index.ts.
+%% A -.-> B: B subscribes to A's event (B imports A's index.ts). Every module may also import identity.
+flowchart LR
+  ID["identity<br/>users, roles, sessions, RBAC"]
+  PR["projects<br/>header, review days, code lists,<br/>locations, photo"]
+  SC["subcontractors<br/>names from the logs"]
+  SU["submittals<br/>SD, MS, AB rows, revisions,<br/>corrections, comments"]
+  FI["files<br/>attachments, stored files,<br/>StoragePort"]
+  IS["issues<br/>concerns, impact log<br/>(company-wide)"]
+  LE["lessons<br/>lessons learned<br/>(company-wide)"]
+  RE["reporting<br/>KPIs, progress,<br/>month-end snapshots, exports"]
+  IM["importing<br/>source files, sync runs, holds,<br/>mapping profiles, legacy path"]
+  SPI["integrations/sharepoint<br/>SourceFilesPort:<br/>Graph and upload adapters"]
+  PA["project-admin<br/>project delete<br/>(purge ports, one transaction)"]
+  PR --> FI
+  SU --> PR
+  SU --> FI
+  SC --> PR
+  SC --> SU
+  RE --> SU
+  RE --> PR
+  RE --> SC
+  RE --> IM
+  IM --> SU
+  IM --> PR
+  IM --> SPI
+  IM --> FI
+  SPI --> FI
+  PA --> PR
+  PA --> IM
+  PA --> SU
+  PA --> RE
+  PA --> IS
+  PA --> LE
+  PA --> FI
+  SPI -. "SourceFileChanged" .-> IM
+  IM -. "LogSynced" .-> RE
+  SU -. "CorrectionApplied" .-> RE
+  ID -. "every module may use identity" .- SU

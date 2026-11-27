@@ -1,0 +1,183 @@
+import { Inject, Injectable } from '@nestjs/common';
+import type { SourceFileRef } from '@innovo/contracts';
+import type { LogType, RowSource } from '@innovo/domain';
+import { TransactionRunner, type Prisma } from '../../../database';
+import type { FileRepository, FileWrite, StoredFile } from '../application/ports';
+
+const isForeignKeyViolation = (error: unknown): boolean =>
+  typeof error === 'object' && error !== null && 'code' in error && (error as { code: unknown }).code === 'P2003';
+
+const WITH_PROFILE = { profile: { select: { code: true } } } as const;
+type FileRow = Prisma.SourceFileGetPayload<{ include: typeof WITH_PROFILE }>;
+
+const toStored = (f: FileRow): StoredFile => ({
+  id: f.id,
+  projectId: f.projectId,
+  logType: f.logType,
+  source: f.source,
+  origin: f.origin,
+  sharepointItemId: f.sharepointItemId,
+  eTag: f.eTag,
+  path: f.path,
+  fileName: f.fileName,
+  lastModifiedAt: f.lastModifiedAt.toISOString(),
+  sha256: f.contentSha256,
+  storageKey: f.storageKey,
+  profileId: f.profile?.code ?? null,
+  status: f.status,
+  lastSyncRunId: f.lastSyncRunId,
+  replacesFileId: f.replacesFileId,
+});
+
+const toRef = (f: FileRow): SourceFileRef => ({
+  id: f.id,
+  projectId: f.projectId,
+  logType: f.logType,
+  source: f.source,
+  origin: f.origin,
+  sharepointItemId: f.sharepointItemId,
+  eTag: f.eTag,
+  path: f.path,
+  fileName: f.fileName,
+  lastModified: f.lastModifiedAt.toISOString(),
+  templateVersion: f.templateVersion,
+  profileId: f.profile?.code ?? null,
+  status: f.status,
+  lastSyncRunId: f.lastSyncRunId,
+});
+
+const columnsOf = (file: FileWrite, profileId: string | null) => ({
+  projectId: file.projectId,
+  logType: file.logType,
+  source: file.source,
+  origin: file.origin,
+  sharepointItemId: file.sharepointItemId,
+  eTag: file.eTag,
+  path: file.path,
+  fileName: file.fileName,
+  lastModifiedAt: file.lastModifiedAt,
+  sizeBytes: BigInt(file.sizeBytes),
+  contentSha256: file.sha256,
+  storageKey: file.storageKey,
+  templateVersion: file.templateVersion,
+  profileId,
+  status: file.status,
+  lastSyncRunId: file.lastSyncRunId,
+  replacesFileId: file.replacesFileId,
+  createdBy: file.createdBy,
+});
+
+/** `source_files`: one row per file version read (an upload, a SharePoint version); only one is ACTIVE per project + log. */
+@Injectable()
+export class PrismaFileRepository implements FileRepository {
+  constructor(@Inject(TransactionRunner) private readonly tx: TransactionRunner) {}
+
+  async save(file: FileWrite): Promise<void> {
+    // A file that is in use again is no longer "undone".
+    const data = { ...columnsOf(file, await this.profileRow(file)), ...(file.status === 'ACTIVE' ? { undoneAt: null } : {}) };
+    await this.tx.current().sourceFile.upsert({ where: { id: file.id }, create: { id: file.id, ...data }, update: data });
+  }
+
+  /**
+   * Mapping profiles are code (packages/importer); the table keeps one row per profile id the first time a file uses it.
+   * INSERT ... ON CONFLICT DO NOTHING, then read: atomic when two first imports register the same profile at once
+   * (Prisma's upsert with an empty update reads, then inserts, and the second one failed with P2002).
+   */
+  private async profileRow(file: FileWrite): Promise<string | null> {
+    if (file.profileId === null) return null;
+    const db = this.tx.current();
+    await db.mappingProfile.createMany({
+      data: [{ code: file.profileId, kind: file.source, name: file.profileId, logType: file.logType }],
+      skipDuplicates: true,
+    });
+    const row = await db.mappingProfile.findUniqueOrThrow({ where: { code: file.profileId }, select: { id: true } });
+    return row.id;
+  }
+
+  async setStatus(fileIds: readonly string[], status: 'SUPERSEDED' | 'REJECTED'): Promise<void> {
+    await this.tx.current().sourceFile.updateMany({ where: { id: { in: [...fileIds] } }, data: { status } });
+  }
+
+  async markUndone(fileId: string, at: Date): Promise<void> {
+    await this.tx.current().sourceFile.update({ where: { id: fileId }, data: { status: 'REJECTED', undoneAt: at } });
+  }
+
+  async get(fileId: string): Promise<StoredFile | null> {
+    const row = await this.tx.current().sourceFile.findUnique({ where: { id: fileId }, include: WITH_PROFILE });
+    return row === null ? null : toStored(row);
+  }
+
+  async findActiveBySha(source: RowSource, sha256: string): Promise<StoredFile | null> {
+    const row = await this.tx.current().sourceFile.findFirst({
+      include: WITH_PROFILE,
+      where: { source, status: 'ACTIVE', contentSha256: sha256 },
+      orderBy: { createdAt: 'desc' },
+    });
+    return row === null ? null : toStored(row);
+  }
+
+  /** A version counts as read unless its only run FAILED (a failed attempt is retried, a rejected file is not). */
+  async findSharePointVersion(itemId: string, eTag: string): Promise<StoredFile | null> {
+    const row = await this.tx.current().sourceFile.findFirst({
+      include: WITH_PROFILE,
+      where: { sharepointItemId: itemId, eTag, syncRuns: { none: { status: 'FAILED' } } },
+      orderBy: { createdAt: 'desc' },
+    });
+    return row === null ? null : toStored(row);
+  }
+
+  async ofLog(projectId: string, logType: LogType): Promise<StoredFile[]> {
+    const rows = await this.tx.current().sourceFile.findMany({ include: WITH_PROFILE, where: { projectId, logType }, orderBy: { createdAt: 'asc' } });
+    return rows.map(toStored);
+  }
+
+  async activeUnifiedOf(projectIds: readonly string[]): Promise<StoredFile[]> {
+    if (projectIds.length === 0) return [];
+    const rows = await this.tx.current().sourceFile.findMany({
+      include: WITH_PROFILE,
+      where: { projectId: { in: [...projectIds] }, source: 'UNIFIED', status: 'ACTIVE' },
+      orderBy: [{ logType: 'asc' }, { id: 'asc' }],
+    });
+    return rows.map(toStored);
+  }
+
+  async activeUnified(projectId: string, logType: LogType | null): Promise<StoredFile[]> {
+    const rows = await this.tx.current().sourceFile.findMany({
+      include: WITH_PROFILE,
+      where: { projectId, source: 'UNIFIED', status: 'ACTIVE', ...(logType === null ? {} : { logType }) },
+      orderBy: { logType: 'asc' },
+    });
+    return rows.map(toStored);
+  }
+
+  /**
+   * Rows still pointing at the file (legacy history) make the database refuse the delete: the foreign key is the guard,
+   * so `importing` never reads another module's table. The caller throws on `false` inside its unit of work, so the partial delete rolls back.
+   */
+  async deleteWithRuns(fileId: string): Promise<boolean> {
+    const db = this.tx.current();
+    const runs = await db.syncRun.findMany({ where: { fileId }, select: { id: true } });
+    const runIds = runs.map((r) => r.id);
+    try {
+      await db.rowWarning.deleteMany({ where: { syncRunId: { in: runIds } } });
+      await db.skippedRow.deleteMany({ where: { syncRunId: { in: runIds } } });
+      await db.reviewRow.deleteMany({ where: { fileId } });
+      await db.syncHold.deleteMany({ where: { syncRunId: { in: runIds } } });
+      await db.syncRun.deleteMany({ where: { id: { in: runIds } } });
+      await db.sourceFile.delete({ where: { id: fileId } });
+      return true;
+    } catch (error) {
+      if (isForeignKeyViolation(error)) return false;
+      throw error;
+    }
+  }
+
+  async list(projectId: string): Promise<SourceFileRef[]> {
+    const rows = await this.tx.current().sourceFile.findMany({
+      include: WITH_PROFILE,
+      where: { projectId },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+    });
+    return rows.map(toRef);
+  }
+}

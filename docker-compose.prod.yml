@@ -1,0 +1,160 @@
+# Production stack on ONE Linux VM (on-prem fallback and local smoke test; Azure is the primary target, ADR-0018).
+#
+#   C="docker compose -f docker-compose.prod.yml --env-file .env.prod"
+#   $C pull                    # or: docker load -i submittals-images-<tag>.tar.gz
+#   $C up -d                   # db-roles -> migrate -> api, worker -> web -> caddy
+#   $C run --rm api admin-create --email <name>@innovogroup.com   # once: first admin (asks for the innovo_migrator URL)
+#
+# Two files, created by the operator on the server (chmod 600, never committed):
+#   .env.prod   compose values: IMAGE_PREFIX (ghcr.io/<org>/innovo-submittals), APP_TAG (e.g. v1.0.0; rollback = previous
+#               tag + `up -d`), SITE_ADDRESS (public host name), CADDY_TLS (docker/caddy/Caddyfile), and the database
+#               passwords POSTGRES_PASSWORD (superuser, init + backups only), DB_MIGRATOR_PASSWORD, DB_API_PASSWORD,
+#               DB_WORKER_PASSWORD. Hex only (`openssl rand -hex 32`): they are placed in connection URLs.
+#   app.env     API settings from .env.example, passed to api and worker only: SESSION_SECRET (openssl rand -base64 48),
+#               SHAREPOINT_*, ALLOWED_EMAIL_DOMAIN, ... (no e-mail settings: the app sends no e-mail, D62) Database URLs are set here, not there.
+# Database logins (ADR-0019): api -> innovo_api, worker -> innovo_worker, migrate -> innovo_migrator; the superuser
+# `postgres` is used only by db-roles and backups. No container receives a password it does not need.
+
+x-hardening: &hardening
+  read_only: true
+  tmpfs: [/tmp]
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  networks: [backend]
+
+x-api-image: &api-image
+  image: ${IMAGE_PREFIX:?set IMAGE_PREFIX}-api:${APP_TAG:?set APP_TAG}
+
+x-runtime: &runtime
+  <<: [*hardening, *api-image]
+  env_file: [app.env]
+  restart: unless-stopped
+  # The api / worker drain for SHUTDOWN_GRACE_SECONDS (25) on SIGTERM; Docker's default 10 s would cut them off.
+  stop_grace_period: 30s
+  volumes:
+    - storage:/app/var/storage
+  depends_on:
+    migrate: { condition: service_completed_successfully }
+
+x-runtime-env: &runtime-env
+  NODE_ENV: production
+  STORAGE_DRIVER: local
+  STORAGE_LOCAL_PATH: /app/var/storage
+  SESSION_COOKIE_SECURE: 'true'
+  # Caddy sends /api straight to the api: one proxy hop.
+  TRUST_PROXY: '1'
+  ALLOWED_ORIGINS: https://${SITE_ADDRESS:?set SITE_ADDRESS}
+  API_DOCS_ENABLED: 'false'
+  UPLOAD_MAX_MB: '50'
+  HOME: /tmp
+
+services:
+  postgres:
+    image: postgres:16-alpine@sha256:f2f98726820d0342055351c6e9d36e705f5bfffb3dd53ff556325114b08afb6d
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      POSTGRES_DB: innovo_submittals
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./backups:/backups
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U postgres -d innovo_submittals']
+      interval: 5s
+      timeout: 3s
+      retries: 30
+    networks: [backend]
+
+  # Idempotent: creates the roles on the first start, re-applies the passwords on every `up` (rotation = edit + up).
+  db-roles:
+    <<: [*hardening, *api-image]
+    command: ['db-roles']
+    restart: 'no'
+    healthcheck: { disable: true }
+    environment:
+      ADMIN_DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD}@postgres:5432/innovo_submittals
+      DB_MIGRATOR_PASSWORD: ${DB_MIGRATOR_PASSWORD:?set DB_MIGRATOR_PASSWORD}
+      DB_API_PASSWORD: ${DB_API_PASSWORD:?set DB_API_PASSWORD}
+      DB_WORKER_PASSWORD: ${DB_WORKER_PASSWORD:?set DB_WORKER_PASSWORD}
+      HOME: /tmp
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  migrate:
+    <<: [*hardening, *api-image]
+    command: ['migrate']
+    restart: 'no'
+    healthcheck: { disable: true }
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgresql://innovo_migrator:${DB_MIGRATOR_PASSWORD}@postgres:5432/innovo_submittals
+      HOME: /tmp
+    depends_on:
+      db-roles: { condition: service_completed_successfully }
+
+  api:
+    <<: *runtime
+    command: ['api']
+    environment:
+      <<: *runtime-env
+      DATABASE_URL: postgresql://innovo_api:${DB_API_PASSWORD}@postgres:5432/innovo_submittals
+      # D68 capacity guards. One api here: 20 + 3 (pg-boss) + 1 (listener) = 24 connections, x 2 while recreated, within
+      # innovo_api's limit of 120 (docs/ops/db-roles.sql). Override in .env if needed.
+      DATABASE_POOL_MAX: ${DATABASE_POOL_MAX:-20}
+      DATABASE_POOL_WAIT_MS: ${DATABASE_POOL_WAIT_MS:-5000}
+      JOBS_POOL_MAX: ${JOBS_POOL_MAX:-3}
+      PORTFOLIO_MAX_CONCURRENT: ${PORTFOLIO_MAX_CONCURRENT:-2}
+      PORTFOLIO_MAX_QUEUED: ${PORTFOLIO_MAX_QUEUED:-4}
+      PORTFOLIO_QUEUE_WAIT_MS: ${PORTFOLIO_QUEUE_WAIT_MS:-5000}
+      PORTFOLIO_EXPORT_MAX_CONCURRENT: ${PORTFOLIO_EXPORT_MAX_CONCURRENT:-1}
+
+  worker:
+    <<: *runtime
+    command: ['worker']
+    healthcheck: { disable: true }
+    environment:
+      <<: *runtime-env
+      DATABASE_URL: postgresql://innovo_worker:${DB_WORKER_PASSWORD}@postgres:5432/innovo_submittals
+      # D68: 10 + 8 (pg-boss) + 1 (listener) = 19, x 2 if an old and a new worker overlap = 38, within innovo_worker's 40.
+      DATABASE_POOL_MAX: ${WORKER_DATABASE_POOL_MAX:-10}
+      JOBS_POOL_MAX: ${WORKER_JOBS_POOL_MAX:-8}
+
+  web:
+    <<: *hardening
+    image: ${IMAGE_PREFIX:?set IMAGE_PREFIX}-web:${APP_TAG:?set APP_TAG}
+    restart: unless-stopped
+    tmpfs: [/tmp, /app/apps/web/.next/cache]
+    environment:
+      # Caddy already routes /api to the api; the web server still needs a valid target (instrumentation.ts).
+      API_PROXY_TARGET: http://api:4000
+      WEB_ENFORCE_HTTPS: 'true'
+    depends_on:
+      api: { condition: service_healthy }
+
+  caddy:
+    image: caddy:2-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+    restart: unless-stopped
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS}
+      CADDY_TLS: ${CADDY_TLS:-internal}
+    ports:
+      - '80:80'
+      - '443:443'
+    volumes:
+      - ./docker/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ${CADDY_CERTS_DIR:-./certs}:/certs:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      web: { condition: service_healthy }
+    networks: [backend]
+
+networks:
+  backend: {}
+
+volumes:
+  pgdata:
+  storage:
+  caddy_data:
+  caddy_config:

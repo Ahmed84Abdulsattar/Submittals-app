@@ -1,0 +1,5 @@
+// A runtime database login (innovo_api / innovo_worker, ADR-0019) was refused by a grant or a row-level security
+// policy: a migration forgot a GRANT, or code runs outside its RLS context. Any hit needs a look.
+ContainerAppConsoleLogs_CL
+| where ContainerAppName_s in ("__WORKER__", "__API__")
+| where Log_s has "permission denied" or Log_s has "row-level security"

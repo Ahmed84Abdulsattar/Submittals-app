@@ -1,0 +1,35 @@
+%% Deployment and release flow. Sources: .github/workflows/ci.yml, release.yml,
+%% deploy-azure.yml, infra/azure/deploy.sh, docker-compose.prod.yml, ADR-0018.
+flowchart TB
+  DEV["Work branch<br/>area/ticket-slug"] -->|pull request| CI
+  subgraph GH["GitHub (private company repository)"]
+    CI["ci.yml on every PR and push to main<br/>lint, typecheck, unit, arch:check<br/>API integration (Testcontainers PostgreSQL)<br/>build + e2e (demo mode)<br/>image build + smoke + Trivy<br/>Bicep build, ShellCheck, actionlint"]
+    MAIN["main (protected)"]
+    TAG["tag v* on a main commit"]
+    REL["release.yml<br/>guard: tag is on main<br/>CI again<br/>build + push images, SBOM, provenance<br/>smoke test of pushed images<br/>GitHub release: deploy bundle + offline images"]
+    GHCR[("GHCR<br/>innovo-submittals-api:vX.Y.Z<br/>innovo-submittals-web:vX.Y.Z")]
+    DEP["deploy-azure.yml (manual)<br/>environment production:<br/>required reviewers<br/>Azure login by OIDC, no secret"]
+    CI --> MAIN --> TAG --> REL --> GHCR
+    TAG -.-> DEP
+  end
+  subgraph AZ["Azure resource group (UAE North)"]
+    MIG["1. Job migrate<br/>prisma migrate deploy, pg-boss migrate<br/>login innovo_migrator"]
+    API["2. api new revision<br/>wait ready"]
+    WRK["3. worker new revision"]
+    WEB["4. web new revision"]
+    HC{"5. GET /api/ready<br/>through the public address"}
+    OK["Done"]
+    RB["6. Rollback: previous images<br/>(migrations stay: expand / contract)"]
+    MIG --> API --> WRK --> WEB --> HC
+    HC -->|200| OK
+    HC -->|fail| RB
+    API -.->|fail| RB
+    WRK -.->|fail| RB
+    WEB -.->|fail| RB
+  end
+  DEP -->|infra/azure/deploy.sh| MIG
+  GHCR -->|pull with read:packages token| AZ
+  subgraph VM["Fallback: one Linux VM (ADR-0002)"]
+    CMP["docker-compose.prod.yml<br/>postgres, db-roles, migrate,<br/>api, worker, web, Caddy HTTPS"]
+  end
+  REL -->|deploy bundle or docker load| CMP

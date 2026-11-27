@@ -1,0 +1,468 @@
+/*
+ * Motion and glass (docs/design/v2-direction.md sections 2.3 and 6, docs/design/motion.md).
+ * Durations and easings are theme tokens; components never invent their own. Only transform, opacity,
+ * clip-path, box-shadow and colour are animated. prefers-reduced-motion: final state at once, no sweep,
+ * no glare, no lift translate (shadow change kept).
+ */
+@theme static {
+  --ease-brand: cubic-bezier(0.25, 1, 0.5, 1);
+  --ease-out: cubic-bezier(0.25, 1, 0.5, 1);
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in: cubic-bezier(0.5, 0, 0.75, 0);
+  /* Critically damped feel, no overshoot: drawers, sheets, segmented thumb, panel collapse. */
+  --ease-spring: cubic-bezier(0.32, 0.72, 0, 1);
+  --ease-panel: cubic-bezier(0.32, 0.72, 0, 1);
+  --motion-instant: 100ms;
+  --motion-fast: 150ms;
+  --motion-base: 220ms;
+  --motion-slow: 400ms;
+  /* D36 hover and press (interaction.css): every control's hover fade, lift, pop and nudge. */
+  --motion-hover: 180ms;
+  /* v2.2 page and card entrance: rise 12 px + fade, 450 ms spring, 50 ms stagger. */
+  --motion-reveal: 450ms;
+  --motion-entrance: 600ms;
+  /* v2.1 springs: panel collapse, drawer, segmented thumb, popover, dialog. */
+  --motion-panel: 280ms;
+  --motion-drawer: 380ms;
+  --motion-thumb: 260ms;
+  --motion-popover: 200ms;
+  --motion-dialog: 240ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-motion {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+@keyframes ui-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes ui-pulse {
+  50% {
+    opacity: 0.5;
+  }
+}
+@keyframes ui-slide-in {
+  from {
+    transform: translateX(var(--ui-slide-from, 2rem));
+    opacity: 0;
+  }
+}
+@keyframes ui-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes ui-rise {
+  from {
+    transform: translateY(12px);
+    opacity: 0;
+  }
+}
+@keyframes ui-pop {
+  from {
+    transform: scale(0.97);
+    opacity: 0;
+  }
+}
+/* Popover from its anchor: set --ui-origin (e.g. top right). */
+@keyframes ui-popover {
+  from {
+    transform: translateY(4px) scale(0.96);
+    opacity: 0;
+  }
+}
+@keyframes ui-shimmer {
+  to {
+    background-position-x: -200%;
+  }
+}
+/* Bars grow from their baseline: a clip that opens towards the inline end. */
+@keyframes ui-wipe {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+@keyframes ui-ring {
+  from {
+    stroke-dashoffset: 100;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes ui-grow-x {
+  from {
+    transform: scaleX(0);
+  }
+}
+@keyframes ui-grow-y {
+  from {
+    transform: scaleY(0);
+  }
+}
+@keyframes ui-letter-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes ui-marker-pop {
+  from {
+    transform: scale(0.6);
+    opacity: 0;
+  }
+}
+@keyframes ui-skeleton-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes ui-skeleton-sweep {
+  to {
+    transform: translateX(100%);
+  }
+}
+@keyframes ui-sweep {
+  from {
+    transform: translateX(-120%);
+  }
+  to {
+    transform: translateX(120%);
+  }
+}
+
+/* Hover lift for cards (A): 2px up and the hover shadow, D36 hover timing. Reduced motion keeps the shadow only. */
+.ui-lift {
+  transition:
+    transform var(--motion-hover) var(--ease-spring),
+    box-shadow var(--motion-hover) var(--ease-spring),
+    background-color var(--motion-fast) var(--ease-out);
+}
+.ui-lift:hover {
+  transform: translateY(-2px);
+  box-shadow:
+    inset 0 0 0 1px var(--glass-card-edge, transparent),
+    var(--glass-card-shadow-hover, var(--shadow-card-hover));
+}
+.ui-lift:active {
+  transform: translateY(0);
+}
+
+/* Fade and rise on first paint. Delay comes from the --ui-delay variable (see Reveal). */
+.ui-reveal {
+  animation: ui-rise var(--motion-reveal) var(--ease-spring) backwards;
+  animation-delay: var(--ui-delay, 0ms);
+}
+/* Not yet in view (Reveal waits for IntersectionObserver): invisible, no animation. */
+.ui-reveal[data-pending='true'] {
+  opacity: 0;
+  animation: none;
+}
+
+/* Chart marks that grow on first paint. --ui-delay staggers them (20 ms a step, capped by the caller). */
+.ui-wipe {
+  transform-origin: 0 50%;
+  /* v4: 700 ms expo (--dur-draw). */
+  animation: ui-grow-x var(--dur-draw) var(--ease-out-expo) backwards;
+  animation-delay: var(--ui-delay, 0ms);
+}
+/* Vertical bars grow from the baseline. */
+.ui-grow-y {
+  transform-origin: 50% 100%;
+  animation: ui-grow-y var(--motion-entrance) var(--ease-out-expo) backwards;
+  animation-delay: var(--ui-delay, 0ms);
+}
+/* Segment letters and markers appear last, after the marks have drawn. */
+.ui-letter-in {
+  /* v4: letters fade in at 70 % of the 700 ms draw. */
+  animation: ui-letter-in 250ms var(--ease-out) calc(490ms + var(--ui-delay, 0ms)) backwards;
+}
+.ui-marker-pop {
+  transform-origin: center;
+  animation: ui-marker-pop 300ms var(--ease-spring) 600ms backwards;
+}
+
+/* Donut ring: a mask circle draws itself clockwise from 12 o'clock (pathLength 100) on first paint. */
+.ui-donut-sweep {
+  stroke-dasharray: 100;
+  /* v4: 800 ms expo. */
+  animation: ui-ring var(--dur-count) var(--ease-out-expo) backwards;
+}
+
+/* Skeleton: final-layout block with a soft band sweeping across (transform only). */
+.ui-skeleton {
+  position: relative;
+  overflow: hidden;
+  background: var(--bg-subtle);
+  /* Invisible for the delay (default 200 ms), then fades in: no state, no timer. */
+  animation: ui-skeleton-in 150ms var(--ease-out) var(--ui-skeleton-delay, 200ms) backwards;
+}
+.ui-skeleton::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, #ffffff66, transparent);
+  transform: translateX(-100%);
+  animation: ui-skeleton-sweep 1400ms var(--ease-out) infinite;
+}
+
+/*
+ * Option A sheen: a soft light band sweeps across the card once on hover (fine pointers). The band is a gradient whose
+ * background-position moves, so the card needs no overflow:hidden (popovers inside it are never clipped).
+ */
+.ui-glare {
+  position: relative;
+}
+.ui-glare::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background-image: linear-gradient(115deg, transparent 30%, var(--sheen) 45%, transparent 60%);
+  background-size: 300% 100%;
+  background-repeat: no-repeat;
+  background-position: 100% 0;
+  transition: background-position 900ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+@media (hover: hover) and (pointer: fine) {
+  .ui-glare:hover::after {
+    background-position: 0 0;
+  }
+}
+
+/* Clickable card / tile: lift 2 px, press 0.98; the raised shadow lives on a ::before layer cross-faded by opacity. */
+.ui-clickable {
+  transition: transform var(--motion-hover) var(--ease-spring);
+}
+.ui-clickable::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  box-shadow: var(--glass-card-shadow-hover, var(--shadow-raised));
+  opacity: 0;
+  transition: opacity var(--motion-hover) var(--ease-spring);
+}
+.ui-clickable:hover {
+  transform: translateY(-2px);
+}
+.ui-clickable:hover::before {
+  opacity: 1;
+}
+.ui-clickable:active {
+  transform: scale(0.98);
+  transition-duration: var(--motion-instant);
+}
+
+.ui-shimmer {
+  background-image: linear-gradient(90deg, transparent 0%, var(--bg-hover) 50%, transparent 100%);
+  background-size: 200% 100%;
+  animation: ui-shimmer 1.4s linear infinite;
+}
+
+/*
+ * Hero glass plate. A machined top edge, a static sheen (at most +6 % white where text sits) and an
+ * aqua glare that follows the pointer (fine pointers only; --mx / --my are written by KpiTile in rAF).
+ * The glare sits on a negative z-index layer inside the isolated tile: above the tile background,
+ * below its text. Never use this on chart plots, tables or text-heavy cards.
+ */
+.ui-hero-tile {
+  position: relative;
+  isolation: isolate;
+  /* A plate: white 7 % on the glass hero, no blur of its own (no nested glass). */
+  background-color: var(--glass-hero-tile);
+  box-shadow: inset 0 1px 0 var(--highlight-top);
+  transition:
+    transform var(--motion-fast) var(--ease-out),
+    box-shadow var(--motion-fast) var(--ease-out);
+}
+.ui-hero-tile::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(
+    240px circle at var(--mx, 50%) var(--my, 0%),
+    #9ef3ee1f,
+    transparent 60%
+  );
+  transition: opacity var(--motion-fast) var(--ease-out);
+}
+@media (hover: hover) and (pointer: fine) {
+  .ui-hero-tile:hover::before,
+  .ui-hero-tile:focus-visible::before {
+    opacity: 1;
+  }
+}
+.ui-hero-tile[data-interactive='true']:hover {
+  transform: translateY(-2px);
+  box-shadow: inset 0 1px 0 #9ef3ee52;
+}
+
+/* Soft aqua light source behind the hero graphic: the glow the tiles reflect. One radial, not a gradient mesh. */
+.ui-hero-glow {
+  inline-size: 480px;
+  block-size: 480px;
+  border-radius: 9999px;
+  background: radial-gradient(closest-side, #9ef3ee14, transparent);
+}
+
+/* One light band crossing the hero panel once per session. */
+.ui-hero-sweep {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background: linear-gradient(105deg, transparent 40%, #ffffff14 50%, transparent 60%);
+  animation: ui-sweep 1200ms var(--ease-out-expo) 700ms both;
+}
+
+/* Side navigation. The rail background is revealed with clip-path, labels fade and slide 8px. */
+.ui-rail-bg {
+  clip-path: inset(0 calc(100% - var(--nav-w, var(--nav-w-expanded))) 0 0 round 24px);
+  transition: clip-path var(--motion-panel) var(--ease-spring);
+}
+.ui-rail-label {
+  transition:
+    opacity var(--motion-fast) var(--ease-out) 40ms,
+    transform var(--motion-fast) var(--ease-out) 40ms;
+}
+[data-collapsed='true'] .ui-rail-label {
+  opacity: 0;
+  transform: translateX(-8px);
+  transition-delay: 0ms;
+}
+
+/* Filters panel (v3 12.4): grid rows 0fr to 1fr, the inside fades and rises 8 px; closed is also visibility hidden. */
+.ui-filter-panel {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 260ms var(--ease-panel);
+}
+.ui-filter-panel[data-open='true'] {
+  grid-template-rows: 1fr;
+  transition: grid-template-rows 420ms var(--ease-panel);
+}
+.ui-filter-panel__inner {
+  min-block-size: 0;
+  overflow: hidden;
+  opacity: 0;
+  transform: translateY(-8px);
+  transition:
+    opacity 140ms var(--ease-out),
+    transform 140ms var(--ease-out);
+}
+.ui-filter-panel[data-open='true'] > .ui-filter-panel__inner {
+  opacity: 1;
+  transform: none;
+  transition:
+    opacity 320ms var(--ease-out) 60ms,
+    transform 320ms var(--ease-panel) 60ms;
+}
+.ui-chevron-turn {
+  transition: transform 260ms var(--ease-panel);
+}
+/* Loading: the rings pulse outward, opacity only. */
+@keyframes ui-ring-pulse {
+  0%,
+  100% {
+    opacity: 0.25;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+.ui-ring-pulse {
+  animation: ui-ring-pulse 1600ms var(--ease-out) infinite;
+}
+@keyframes ui-chip-in {
+  from {
+    opacity: 0;
+    transform: scale(0.85);
+  }
+}
+@keyframes ui-chip-out {
+  to {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+}
+.ui-chip-in {
+  animation: ui-chip-in 220ms var(--ease-panel) var(--ui-delay, 0ms) backwards;
+}
+.ui-chip-out {
+  animation: ui-chip-out 140ms var(--ease-out) forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-filter-panel,
+  .ui-filter-panel__inner,
+  .ui-chevron-turn,
+  .ui-chip-in,
+  .ui-chip-out,
+  .ui-ring-pulse {
+    transition: none !important;
+    animation: none !important;
+  }
+  .ui-lift {
+    transition: box-shadow var(--motion-fast) var(--ease-out);
+  }
+  .ui-lift:hover,
+  .ui-lift:active {
+    transform: none;
+  }
+  .ui-reveal,
+  .ui-shimmer,
+  .ui-wipe,
+  .ui-grow-y,
+  .ui-letter-in,
+  .ui-marker-pop,
+  .ui-skeleton,
+  .ui-skeleton::after,
+  .ui-donut-sweep,
+  .ui-hero-sweep {
+    animation: none;
+  }
+  .ui-hero-tile,
+  .ui-hero-tile::before,
+  .ui-glare::after,
+  .ui-clickable,
+  .ui-clickable::before {
+    transition: none;
+  }
+  .ui-glare::after {
+    display: none;
+  }
+  .ui-lift {
+    transition: none;
+  }
+  .ui-clickable:hover,
+  .ui-clickable:active {
+    transform: none;
+  }
+  .ui-hero-tile::before {
+    display: none;
+  }
+  .ui-hero-tile[data-interactive='true']:hover {
+    transform: none;
+  }
+  .ui-rail-bg {
+    transition: none;
+  }
+  .ui-rail-label {
+    transition: none;
+    transform: none;
+  }
+}

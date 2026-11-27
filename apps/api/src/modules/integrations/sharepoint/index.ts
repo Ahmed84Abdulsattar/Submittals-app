@@ -1,0 +1,22 @@
+/**
+ * Public API of `integrations/sharepoint`: the ONLY file other modules may import (CONTRIBUTING.md §4.2, dependency-cruiser).
+ * `SOURCE_FILES` / `SourceFilesPort`: where log files come from (Graph delta polling, manual upload bytes);
+ * `RegisterUpload`: keeps an uploaded file and returns its reference; `CheckSharePointConnection` /
+ * `commandLineSharePointCheck`: the go-live connection check (D58); `uploadStorageKey`: the StoragePort key behind
+ * an `upload:` reference (the project delete removes those bytes). `SourceFileChanged`: a watched file has a new version.
+ */
+export { SharePointModule } from './sharepoint.module';
+export { SourceFileChanged, type SourceFileChangedPayload } from './application/events';
+export { SOURCE_FILES, type SourceFilesPort } from './application/ports';
+export { RegisterUpload, type RegisteredUpload } from './application/register-upload.use-case';
+export { CheckSharePointConnection, type SharePointCheckReport } from './application/check-connection.use-case';
+export type { CheckStep } from './domain/connection-check';
+export { commandLineSharePointCheck } from './infrastructure/command-line-check';
+export {
+  UPLOAD_STORAGE_PREFIX,
+  parseSourceRef,
+  sharepointRef,
+  uploadRef,
+  uploadStorageKey,
+  type SourceRef,
+} from './domain/source-ref';

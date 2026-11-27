@@ -1,0 +1,42 @@
+%% Entity relationships from apps/api/prisma/schema.prisma (32 models,
+%% 20 enums). Cardinalities follow the Prisma relations; key columns, ON DELETE rules, constraints and indexes are in
+%% docs/architecture/data-model.md (attributes left out so the diagram stays legible on one page).
+erDiagram
+  direction TB
+  TEMPLATE_VERSION ||--o{ REFERENCE_SET : "lists of"
+  TEMPLATE_VERSION ||--o{ MAPPING_PROFILE : "profiles of"
+  TEMPLATE_VERSION ||--o{ PROJECT : "template of"
+  PROJECT |o--o{ REFERENCE_SET : "own Lists sheet"
+  REFERENCE_SET ||--o{ DISCIPLINE : has
+  REFERENCE_SET ||--o{ DISCIPLINE_VARIANT : has
+  DISCIPLINE ||--o{ DISCIPLINE_VARIANT : "alias of"
+  REFERENCE_SET ||--o{ CATEGORY_GROUP : has
+  CATEGORY_GROUP ||--o{ CATEGORY : groups
+  DISCIPLINE |o--o{ CATEGORY : "default discipline"
+  REFERENCE_SET ||--o{ CATEGORY : has
+  CATEGORY ||--o{ MATERIAL_ITEM : has
+  REFERENCE_SET ||--o{ STATUS_CODE : has
+  PROJECT ||--o| PROJECT_IMAGE : photo
+  PROJECT ||--o{ PROJECT_MEMBER : members
+  USER ||--o{ PROJECT_MEMBER : "member of"
+  USER ||--o{ SESSION : sessions
+  USER |o--o{ LOGIN_ATTEMPT : attempts
+  PROJECT ||--o{ LOCATION_VALUE : locations
+  PROJECT ||--o{ SOURCE_FILE : "log files"
+  MAPPING_PROFILE ||--o{ SOURCE_FILE : "parsed with"
+  SOURCE_FILE |o--o{ SOURCE_FILE : replaces
+  SOURCE_FILE ||--o{ SYNC_RUN : runs
+  SYNC_RUN ||--o{ SYNC_HOLD : holds
+  SYNC_RUN ||--o{ ROW_WARNING : warnings
+  SYNC_RUN ||--o{ SKIPPED_ROW : skipped
+  SYNC_RUN ||--o{ REVIEW_ROW : "held rows"
+  PROJECT ||--o{ SUBMITTAL_ROW : rows
+  SOURCE_FILE ||--o{ SUBMITTAL_ROW : "read from"
+  SUBMITTAL_ROW ||--o{ CORRECTION : overrides
+  SUBMITTAL_ROW ||--o{ COMMENT : comments
+  SUBMITTAL_ROW ||--o{ ATTACHMENT : attachments
+  PROJECT ||--o{ MONTH_SNAPSHOT : "closed months"
+  MONTH_SNAPSHOT ||--o{ MONTH_SNAPSHOT_ROW : "frozen L rows"
+  PROJECT |o--o{ ISSUE : "hidden link (company-wide)"
+  PROJECT |o--o{ LESSON : "hidden link (company-wide)"
+  USER ||--o{ LESSON : author

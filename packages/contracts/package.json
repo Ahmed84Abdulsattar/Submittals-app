@@ -1,0 +1,23 @@
+{
+  "name": "@innovo/contracts",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Zod schemas: the single source of truth for API request/response shapes (CONTRIBUTING.md 4.4).",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "openapi": "vitest run src/openapi.test.ts -u"
+  },
+  "dependencies": {
+    "@innovo/domain": "workspace:*",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@innovo/config": "workspace:*"
+  }
+}

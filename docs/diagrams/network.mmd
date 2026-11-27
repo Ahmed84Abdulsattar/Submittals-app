@@ -1,0 +1,41 @@
+%% Network. Sources: infra/azure/modules/network.bicep, environment.bicep, apps.bicep,
+%% postgres.bicep, storage.bicep; main.bicep TRUST_PROXY default.
+%% There are NO private endpoints: PostgreSQL uses VNet integration (delegated subnet, public access disabled);
+%% the storage account uses a service endpoint + firewall (deny all except the apps subnet).
+%% D64 (25 Nov): geo-redundant PostgreSQL backup ON -> copies in the paired region; no HA standby.
+%% Storage Standard_GZRS, Container Apps environment zoneRedundant true (apps subnet /23 meets the zone-redundant minimum).
+flowchart LR
+  USR["Users (browser)<br/>company network / internet"]
+  DNSPUB["Public DNS (IT)<br/>CNAME submittals.domain<br/>TXT asuid.submittals.domain"]
+  subgraph AZ["Azure region"]
+    subgraph VNET["VNet 10.40.0.0/16"]
+      subgraph SNA["Subnet apps 10.40.0.0/23<br/>delegated Microsoft.App/environments<br/>service endpoint Microsoft.Storage"]
+        ING["Environment ingress<br/>public static IP<br/>TLS 1.2+, HTTP to HTTPS redirect<br/>managed certificate (custom domain)<br/>optional IP allow-list"]
+        WEB["web :3000<br/>external ingress"]
+        API["api :4000<br/>internal ingress only<br/>http://prefix-api"]
+        WRK["worker<br/>no ingress"]
+      end
+      subgraph SNP["Subnet postgres 10.40.2.0/28<br/>delegated Microsoft.DBforPostgreSQL/flexibleServers"]
+        PG[("PostgreSQL :5432<br/>publicNetworkAccess Disabled<br/>require_secure_transport ON")]
+      end
+    end
+    PDNS["Private DNS zone<br/>linked to the VNet"]
+    SA[("Storage account<br/>networkAcls defaultAction Deny<br/>allow: apps subnet only<br/>allowBlobPublicAccess false")]
+  end
+  subgraph PAIR["Paired region UAE Central (D64)"]
+    GEO[("PostgreSQL geo-redundant backup copies<br/>+ Blob GZRS secondary copy<br/>Azure-managed, no VNet path from the apps<br/>geo-restore target: new server + new VNet<br/>region access requested by IT (it-handoff 11)")]
+  end
+  EXT["Outbound HTTPS only to:<br/>graph.microsoft.com, login.microsoftonline.com<br/>(SharePoint sync, when enabled)<br/>ghcr.io (image pull)"]
+  USR -->|"HTTPS 443"| ING
+  USR -.-> DNSPUB
+  ING -->|"forwards; X-Forwarded-For trusted<br/>only from 10.40.0.0/23 + loopback"| WEB
+  WEB -->|"/api/* route handler, HTTP inside environment"| API
+  API -->|"TLS, sslmode=require (verify-full)"| PG
+  WRK -->|TLS| PG
+  API -->|"HTTPS, service endpoint"| SA
+  WRK -->|HTTPS| SA
+  PG -.-> PDNS
+  WRK --> EXT
+  API -.->|"admin: SharePoint status / poll now"| EXT
+  PG -.->|"backups copied by the platform<br/>(not application traffic)"| GEO
+  SA -.->|"GZRS geo-replication (platform)"| GEO

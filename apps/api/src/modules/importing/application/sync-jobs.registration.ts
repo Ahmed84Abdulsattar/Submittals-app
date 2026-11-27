@@ -1,0 +1,47 @@
+import { Inject, Injectable, type OnModuleInit } from '@nestjs/common';
+import { EVENT_BUS, type EventBus } from '../../../platform/events';
+import { JOB_QUEUE, JOB_REGISTRY, defineJob, type JobQueue, type JobRegistry } from '../../../platform/jobs';
+import { SourceFileChanged } from '../../integrations/sharepoint';
+import { SyncSharePointFile, type SharePointVersion } from './sync-share-point-file.use-case';
+
+/**
+ * The sync job of one SharePoint file version. Concurrency `one-active` per source file reference; the project-level
+ * serialisation is the advisory lock inside the sync transaction (the API and the worker are separate processes).
+ */
+export const SyncFileJob = defineJob<SharePointVersion>('importing.sync-file', { concurrency: 'one-active' });
+
+/**
+ * `SourceFileChanged` (SharePoint poll) starts a durable job; the handler only enqueues (ADR-0014: work that must not be
+ * lost belongs in a job). Manual uploads are not announced: the upload endpoint answers with its own run.
+ */
+@Injectable()
+export class SyncJobsRegistration implements OnModuleInit {
+  constructor(
+    @Inject(EVENT_BUS) private readonly bus: EventBus,
+    @Inject(JOB_QUEUE) private readonly queue: JobQueue,
+    @Inject(JOB_REGISTRY) private readonly registry: JobRegistry,
+    @Inject(SyncSharePointFile) private readonly handler: SyncSharePointFile,
+  ) {}
+
+  onModuleInit(): void {
+    this.registry.handle(SyncFileJob, async (data) => {
+      await this.handler.execute(data);
+    });
+    this.bus.subscribe(SourceFileChanged, async (event) => {
+      const { payload } = event;
+      if (payload.origin !== 'sharepoint') return;
+      await this.queue.send(
+        SyncFileJob,
+        {
+          sourceFileRef: payload.sourceFileRef,
+          logType: payload.logType,
+          eTag: payload.eTag,
+          fileName: payload.fileName,
+          folderPath: payload.folderPath,
+          lastModifiedAt: payload.lastModifiedAt,
+        },
+        { key: payload.sourceFileRef },
+      );
+    });
+  }
+}

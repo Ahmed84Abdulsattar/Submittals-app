@@ -1,0 +1,127 @@
+/**
+ * The one display-format helper (docs/design/v2-direction.md section 14.2). Formatting only: every rate, count and
+ * day value is computed in packages/domain and arrives from the API. UK style, no thin spaces (U+2009 / U+202F / U+2007
+ * are not in the bundled Poppins subset); U+2212 minus and U+00B7 middle dot are, so they are used.
+ */
+
+/** Shown for a rate whose base is zero: never 0 % or 100 % (docs/05 section 10.9). */
+export const NO_RATE = '–';
+/** U+2212, the real minus sign. */
+export const MINUS = '−';
+/** U+00B7 between parts: "19 Oct 2026 · 09:00", "SD 62 · MS 64". */
+export const DOT = ' · ';
+/** No-break space between a number and its unit ("12 d"), so they never wrap apart. */
+export const NBSP = ' ';
+
+export type FigureFormat = 'percent' | 'count' | 'days' | 'delta';
+
+const count = new Intl.NumberFormat('en-GB');
+const fixed = (precision: number) =>
+  new Intl.NumberFormat('en-GB', { minimumFractionDigits: precision, maximumFractionDigits: precision });
+const fixedCache = new Map<number, Intl.NumberFormat>();
+function fixedFormat(precision: number): Intl.NumberFormat {
+  let f = fixedCache.get(precision);
+  if (!f) fixedCache.set(precision, (f = fixed(precision)));
+  return f;
+}
+
+const isNumber = (v: number | null | undefined): v is number => typeof v === 'number' && Number.isFinite(v);
+
+/** A fraction (0.5634) as "56.3%"; null (zero base) as "–". */
+export function formatPercent(fraction: number | null | undefined, precision = 1): string {
+  if (!isNumber(fraction)) return NO_RATE;
+  return `${fixedFormat(precision).format(fraction * 100)}%`;
+}
+
+/** Kept name: a rate from the API (unrounded fraction) as "62.5%". */
+export const formatRate = (fraction: number | null | undefined): string => formatPercent(fraction, 1);
+
+/** Axis ticks: whole percent of a 0-100 value, "25%". */
+export const formatAxisPercent = (value: number): string => `${Math.round(value)}%`;
+
+/** Counts: "1,240". Negative counts use the real minus. */
+export function formatCount(value: number): string {
+  const text = count.format(Math.abs(value));
+  return value < 0 ? `${MINUS}${text}` : text;
+}
+
+/** "25 of 40" as plain text (the `CountOf` component sets the numbers at 500 and "of" at 400 muted). */
+export function formatCountOf(value: number, base: number): string {
+  return `${formatCount(value)} of ${formatCount(base)}`;
+}
+
+/** Signed change: "+440", "−3", "0". */
+export function formatDelta(value: number): string {
+  if (value === 0) return '0';
+  return value > 0 ? `+${count.format(value)}` : `${MINUS}${count.format(-value)}`;
+}
+
+/** Days in state or overdue: "12 d" (no-break space). */
+export const formatDays = (value: number): string => `${formatCount(value)}${NBSP}d`;
+
+/** The format behind a `Figure`: same output as the helpers above, at a chosen precision. */
+export function formatFigure(value: number | null, format: FigureFormat, precision?: number): string {
+  if (format === 'percent') return formatPercent(value, precision ?? 1);
+  if (!isNumber(value)) return NO_RATE;
+  const rounded = precision ? Number(value.toFixed(precision)) : Math.round(value);
+  if (format === 'delta') return formatDelta(rounded);
+  if (format === 'days') return formatDays(rounded);
+  return precision ? fixedFormat(precision).format(rounded) : formatCount(rounded);
+}
+
+export interface DateFormatOptions {
+  /** IANA zone; the zone is printed once per page caption (`formatTimeZone`), never per row. Default UTC. */
+  timeZone?: string;
+}
+
+const dateParts = (zone: string, withYear: boolean) =>
+  new Intl.DateTimeFormat('en-GB', {
+    day: 'numeric',
+    month: 'short',
+    ...(withYear ? { year: 'numeric' } : {}),
+    timeZone: zone,
+  });
+const timeParts = (zone: string) =>
+  new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: zone });
+
+const toDate = (value: Date | string): Date => (value instanceof Date ? value : new Date(value));
+
+/**
+ * en-GB CLDR writes September short as "Sept"; every other month is three letters. One width for axes and dates
+ * ("Sep 26" beside "Oct 26", audit D54).
+ */
+export const threeLetterMonth = (text: string): string => text.replace(/\bSept\b/, 'Sep');
+
+/** "19 Oct 2026". */
+export function formatDate(value: Date | string, options: DateFormatOptions = {}): string {
+  return threeLetterMonth(dateParts(options.timeZone ?? 'UTC', true).format(toDate(value)));
+}
+
+/** "25 May": dates inside one cell of a known year ("25 May · 15 Jun"). */
+export function formatShortDate(value: Date | string, options: DateFormatOptions = {}): string {
+  return threeLetterMonth(dateParts(options.timeZone ?? 'UTC', false).format(toDate(value)));
+}
+
+/** "19 Oct 2026 · 09:00". */
+export function formatDateTime(value: Date | string, options: DateFormatOptions = {}): string {
+  const zone = options.timeZone ?? 'UTC';
+  return `${formatDate(value, { timeZone: zone })}${DOT}${timeParts(zone).format(toDate(value))}`;
+}
+
+/** The page caption that names the zone once: "Times in UTC". */
+export const formatTimeZone = (zone = 'UTC'): string => `Times in ${zone}`;
+
+const MINUTE = 60_000;
+const HOUR = 60 * MINUTE;
+const DAY = 24 * HOUR;
+
+/** Lists: "just now", "5 min ago", "3 h ago", "31 d ago" (absolute time goes in a tooltip). Future: "in 2 d". */
+export function formatRelative(value: Date | string, now: Date = new Date()): string {
+  const diff = now.getTime() - toDate(value).getTime();
+  const abs = Math.abs(diff);
+  if (abs < MINUTE) return 'just now';
+  const [n, unit] =
+    abs < HOUR ? [Math.floor(abs / MINUTE), 'min'] : abs < DAY ? [Math.floor(abs / HOUR), 'h'] : [Math.floor(abs / DAY), 'd'];
+  const text = `${n}${NBSP}${unit}`;
+  return diff >= 0 ? `${text} ago` : `in ${text}`;
+}

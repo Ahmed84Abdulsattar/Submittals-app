@@ -1,0 +1,101 @@
+import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
+import type { SharePointStatus } from '@innovo/contracts';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { ADMIN, ENGINEER, renderImport, sharePointOff, spy } from './test-utils';
+
+vi.mock('next/navigation', () => ({ usePathname: () => '/import', useRouter: () => ({ replace: vi.fn(), push: vi.fn() }) }));
+
+afterEach(cleanup);
+
+const folders: SharePointStatus['folders'] = [
+  { logType: 'SD', path: '/Submittals/SD' },
+  { logType: 'MS', path: '/Submittals/MS' },
+];
+const signedIn: SharePointStatus = {
+  enabled: true,
+  auth: 'delegated',
+  signIn: { state: 'SIGNED_IN', challenge: null },
+  account: 'tm@innovogroup.com',
+  lastPollAt: '2026-11-16T09:15:00.000Z',
+  folders,
+};
+const challenge = {
+  userCode: 'ABCD-1234',
+  verificationUri: 'https://microsoft.com/devicelogin',
+  expiresInSeconds: 900,
+  message: 'x',
+};
+const pending: SharePointStatus = {
+  ...signedIn,
+  signIn: { state: 'PENDING', challenge },
+  account: null,
+};
+
+describe('SharePoint connection panel', () => {
+  it('is for administrators only', async () => {
+    const getSharePointStatus = vi.fn(() => Promise.resolve(signedIn));
+    renderImport(ENGINEER, { getSharePointStatus });
+    await screen.findByRole('heading', { name: 'Import' });
+    expect(screen.queryByText('SharePoint connection')).toBeNull();
+    expect(getSharePointStatus).not.toHaveBeenCalled();
+  });
+
+  it('says calmly that sync is off, in one line under the title instead of a card (D54)', async () => {
+    renderImport(ADMIN, { getSharePointStatus: () => Promise.resolve(sharePointOff) });
+    expect(await screen.findByText('SharePoint sync is off. Manual upload is the fallback.')).toBeTruthy();
+    expect(screen.queryByText('SharePoint connection')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Check now' })).toBeNull();
+  });
+
+  it('shows the account, last check and watched folders', async () => {
+    renderImport(ADMIN, { getSharePointStatus: () => Promise.resolve(signedIn) });
+    expect(await screen.findByText('tm@innovogroup.com')).toBeTruthy();
+    expect(screen.getByText('Signed in')).toBeTruthy();
+    expect(screen.getByText('/Submittals/SD')).toBeTruthy();
+    expect(screen.getByText('/Submittals/MS')).toBeTruthy();
+  });
+
+  it('starts the device-code sign-in and shows the code, link and countdown', async () => {
+    let current: SharePointStatus = { ...signedIn, signIn: { state: 'SIGNED_OUT', challenge: null }, account: null };
+    const startSharePointSignIn = vi.fn(() => {
+      current = pending;
+      return Promise.resolve(challenge);
+    });
+    renderImport(ADMIN, { getSharePointStatus: () => Promise.resolve(current), startSharePointSignIn });
+    fireEvent.click(await screen.findByRole('button', { name: 'Sign in to SharePoint' }));
+    expect(await screen.findByText('ABCD-1234')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Open sign-in page' }).getAttribute('href')).toBe(
+      'https://microsoft.com/devicelogin',
+    );
+    expect(screen.getByRole('timer').textContent).toContain('Expires in 15:00');
+    expect(screen.getByRole('button', { name: 'Check now' }).hasAttribute('disabled')).toBe(true);
+  });
+
+  it('copies the code', async () => {
+    const writeText = vi.fn(() => Promise.resolve());
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+    renderImport(ADMIN, { getSharePointStatus: () => Promise.resolve(pending) });
+    fireEvent.click(await screen.findByRole('button', { name: 'Copy code' }));
+    expect(writeText).toHaveBeenCalledWith('ABCD-1234');
+    expect(await screen.findByText('Code copied')).toBeTruthy();
+  });
+
+  it('checks now: accepted, toast, status refreshed', async () => {
+    const pollSharePoint = spy({ status: 'accepted' as const });
+    const getSharePointStatus = vi.fn(() => Promise.resolve(signedIn));
+    renderImport(ADMIN, { getSharePointStatus, pollSharePoint });
+    fireEvent.click(await screen.findByRole('button', { name: 'Check now' }));
+    expect(await screen.findByText('Checking SharePoint…')).toBeTruthy();
+    await waitFor(() => expect(pollSharePoint).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(getSharePointStatus.mock.calls.length).toBeGreaterThan(1));
+  });
+
+  it('says so when the check fails', async () => {
+    renderImport(ADMIN, {
+      getSharePointStatus: () => Promise.resolve(signedIn),
+      pollSharePoint: () => Promise.reject(new Error('x')),
+    });
+    fireEvent.click(await screen.findByRole('button', { name: 'Check now' }));
+    expect(await screen.findByText('SharePoint could not be checked. Sign in again or try later.')).toBeTruthy();
+  });
+});

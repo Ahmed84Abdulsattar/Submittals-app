@@ -1,0 +1,8 @@
+// Share of api requests answered with 5xx (health probes left out). Fires when the share is above __PERCENT__ %
+// with at least __MIN_REQUESTS__ requests in the window. Source: the api's request log line (msg "request").
+ContainerAppConsoleLogs_CL
+| where ContainerAppName_s == "__API__"
+| extend j = parse_json(Log_s)
+| where tostring(j.msg) == "request" and tostring(j.path) !in ("/api/health", "/api/ready")
+| summarize total = count(), failed = countif(toint(j.status) >= 500)
+| where total >= __MIN_REQUESTS__ and failed * 100.0 / total > __PERCENT__

@@ -1,0 +1,37 @@
+%% Application architecture. Sources: docs/02-architecture.md sections 2-4,
+%% apps/api/arch-rules.cjs (ALLOWED), apps/web/src/app/api/[...path]/route.ts, packages/*.
+%% Module-to-module arrows: docs/diagrams/3-modules.mmd.
+flowchart TB
+  U["Browser (Chromium, Firefox, WebKit)"]
+  subgraph WEBAPP["apps/web - Next.js App Router (container web)"]
+    direction LR
+    R["src/app routes (thin)"] --> F["src/features/* (one per screen)"] --> SA["src/shared/api<br/>ApiClient, the only fetch site,<br/>Zod-validated responses"] --> PX["/api/* route handler<br/>forwards to API_PROXY_TARGET"]
+  end
+  subgraph APIAPP["apps/api - NestJS modular monolith (container api; worker = same image)"]
+    CM["common: auth guard (session, CSRF, origin, RBAC, project scope),<br/>Zod pipes, problem+json filter, rate limit, OpenAPI, health"]
+    MODS["modules/* - each with http, application, domain, infrastructure, index.ts<br/>identity · projects · submittals · importing · reporting · files<br/>subcontractors · issues · lessons · project-admin · integrations/sharepoint"]
+    JOBS["worker: pg-boss handlers<br/>integrations/sharepoint.poll, importing.sync-file"]
+    PL["platform: config (Zod env), clock,<br/>events, jobs ports, actor-context"]
+    DB["database: Prisma client,<br/>TransactionRunner (RLS settings)"]
+    CM --> MODS
+    JOBS --> MODS
+    MODS --> PL
+    MODS --> DB
+  end
+  subgraph PKG["packages (pure TypeScript)"]
+    direction LR
+    CT["contracts<br/>Zod schemas, ENDPOINTS,<br/>openapi.json, password rule"]
+    DOM["domain<br/>KPI, L/S/X, status,<br/>corrections, snapshots"]
+    IMP["importer<br/>xlsx to records,<br/>mapping profiles"]
+    UI["ui<br/>brand tokens, components"]
+  end
+  PG[("PostgreSQL 16<br/>data + pg-boss queue, RLS on every table")]
+  ST[("StoragePort: Azure Blob or local disk")]
+  GR["Microsoft Graph (SharePoint, read only)"]
+  U -->|"HTTPS, same origin"| R
+  PX -->|"HTTP inside the environment"| CM
+  DB --> PG
+  MODS -->|"files module"| ST
+  MODS -->|"SourceFilesPort adapter"| GR
+  WEBAPP -. "types, components" .-> PKG
+  MODS -. "types, rules, parsing" .-> PKG

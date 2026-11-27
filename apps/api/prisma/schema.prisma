@@ -1,0 +1,1050 @@
+// Data model v2 (docs/02-architecture.md section 5, docs/diagrams/11-data-model-v2.mmd).
+// Conventions: uuid ids (gen_random_uuid()), snake_case tables and columns, created_at / updated_at / created_by on every
+// table where it makes sense, soft removal for log rows (ADR-0007 section 7). Code lists (status codes, disciplines,
+// categories, material items) are DATA, never enums (CONTRIBUTING.md 4.7). Partial indexes, CHECK constraints, triggers and the
+// reporting views live in the migrations as SQL (Prisma cannot express them); see docs/data/database.md.
+
+generator client {
+  provider        = "prisma-client"
+  output          = "../src/database/generated"
+  moduleFormat    = "esm"
+  previewFeatures = ["postgresqlExtensions"]
+}
+
+datasource db {
+  provider   = "postgresql"
+  extensions = [pg_trgm]
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Enums: closed system sets only (the values are fixed by packages/contracts)
+// ---------------------------------------------------------------------------------------------------------------------
+
+/// SD = Shop Drawings, MS = Materials, AB = As Built (D41, ADR-0015: the SD template with sheet "AB Log").
+enum LogType {
+  SD
+  MS
+  AB
+}
+
+enum RevisionState {
+  L
+  S
+  X
+}
+
+enum RowSource {
+  UNIFIED
+  LEGACY
+}
+
+enum OverdueSource {
+  EXCEL
+  CALCULATED
+}
+
+enum ProjectStatus {
+  PENDING
+  ACTIVE
+  ARCHIVED
+}
+
+enum UserRole {
+  ADMIN
+  TECHNICAL_MANAGER
+  ENGINEER
+  VIEWER
+}
+
+enum UserStatus {
+  ACTIVE
+  DISABLED
+}
+
+enum StatusGroup {
+  APPROVED
+  UNDER_REVIEW
+  REJECTED
+  NOT_SUBMITTED
+  OTHER
+}
+
+enum MappingKind {
+  UNIFIED
+  LEGACY
+}
+
+enum SourceFileStatus {
+  PENDING
+  ACTIVE
+  REJECTED
+  SUPERSEDED
+  MISSING
+}
+
+enum SourceFileOrigin {
+  SHAREPOINT
+  UPLOAD
+  LEGACY_UPLOAD
+}
+
+enum SyncTrigger {
+  SCHEDULE
+  MANUAL
+  UPLOAD
+}
+
+enum SyncRunStatus {
+  RUNNING
+  SUCCEEDED
+  SUCCEEDED_WITH_WARNINGS
+  NEEDS_CONFIRMATION
+  REJECTED
+  FAILED
+  DRY_RUN
+  DISCARDED
+}
+
+enum ReviewDecision {
+  PENDING
+  ACCEPTED
+  REJECTED
+}
+
+enum HoldDecision {
+  PENDING
+  CONFIRMED
+  REJECTED
+}
+
+enum CorrectionStatus {
+  ACTIVE
+  CONFLICT
+  RESOLVED
+  WITHDRAWN
+}
+
+enum CorrectionResolution {
+  AUTO_MATCHED
+  ACCEPT_EXCEL
+}
+
+enum SnapshotTrigger {
+  CLOSE
+  RECLOSE
+}
+
+enum IssueType {
+  CONCERN
+  IMPACT
+}
+
+/// D57: fixed issue status. New issues start OPEN; Close -> CLOSED; Reopen a closed issue -> REOPENED.
+enum IssueStatus {
+  OPEN
+  CLOSED
+  REOPENED
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Identity (ADR-0013): admin-managed local accounts
+// ---------------------------------------------------------------------------------------------------------------------
+
+model User {
+  id                 String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// Stored lower-case (CHECK in the migration); unique.
+  email              String     @unique
+  name               String
+  role               UserRole
+  status             UserStatus @default(ACTIVE)
+  /// argon2id hash; the password itself is never stored or logged.
+  passwordHash       String     @map("password_hash")
+  mustChangePassword Boolean    @default(true) @map("must_change_password")
+  /// Consecutive failed logins; 5 locks the account for 15 minutes (ADR-0013).
+  failedLoginCount   Int        @default(0) @map("failed_login_count")
+  lockedUntil        DateTime?  @map("locked_until") @db.Timestamptz(3)
+  lastLoginAt        DateTime?  @map("last_login_at") @db.Timestamptz(3)
+  passwordChangedAt  DateTime?  @map("password_changed_at") @db.Timestamptz(3)
+  createdAt          DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt          DateTime   @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdBy          String?    @map("created_by") @db.Uuid
+
+  sessions      Session[]
+  memberships   ProjectMember[]
+  loginAttempts LoginAttempt[]
+  lessons       Lesson[]
+  projectImages ProjectImage[]
+
+  @@map("users")
+}
+
+model Session {
+  id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId     String    @map("user_id") @db.Uuid
+  /// SHA-256 of the cookie token; the token itself is never stored.
+  tokenHash  String    @unique @map("token_hash")
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  lastSeenAt DateTime  @default(now()) @map("last_seen_at") @db.Timestamptz(3)
+  expiresAt  DateTime  @map("expires_at") @db.Timestamptz(3)
+  revokedAt  DateTime? @map("revoked_at") @db.Timestamptz(3)
+  ip         String?
+  userAgent  String?   @map("user_agent")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("sessions")
+}
+
+/// One row per login attempt (failed and successful): lockout evidence and security audit.
+model LoginAttempt {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// Lower-cased e-mail as typed; userId is null when the e-mail is unknown.
+  email       String
+  userId      String?  @map("user_id") @db.Uuid
+  succeeded   Boolean
+  reason      String?
+  ip          String?
+  attemptedAt DateTime @default(now()) @map("attempted_at") @db.Timestamptz(3)
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([email, attemptedAt])
+  @@index([userId, attemptedAt])
+  @@map("login_attempts")
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Template versions, reference lists and mapping profiles
+// ---------------------------------------------------------------------------------------------------------------------
+
+model TemplateVersion {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// e.g. unified-v1
+  code      String   @unique
+  name      String
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  referenceSets ReferenceSet[]
+  profiles      MappingProfile[]
+  projects      Project[]
+
+  @@map("template_versions")
+}
+
+/// A set of code lists. scope_key = 'TEMPLATE' for the template-version defaults (seeded from docs/data/reference),
+/// or the project id for the lists a project's own Lists sheet defines.
+model ReferenceSet {
+  id                String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  templateVersionId String   @map("template_version_id") @db.Uuid
+  projectId         String?  @map("project_id") @db.Uuid
+  scopeKey          String   @map("scope_key")
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdBy         String?  @map("created_by") @db.Uuid
+
+  templateVersion    TemplateVersion     @relation(fields: [templateVersionId], references: [id], onDelete: Restrict)
+  project            Project?            @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  disciplines        Discipline[]
+  disciplineVariants DisciplineVariant[]
+  groups             CategoryGroup[]
+  categories         Category[]
+  materialItems      MaterialItem[]
+  statusCodes        StatusCode[]
+
+  @@unique([templateVersionId, scopeKey])
+  @@index([projectId])
+  @@map("reference_sets")
+}
+
+/// Canonical discipline (D48, ADR-0017): the 9 of the template set (GEN STU CIVIL ARC INT VET LAN BMU OT).
+model Discipline {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  referenceSetId String   @map("reference_set_id") @db.Uuid
+  code           String
+  name           String
+  seq            Int      @default(0)
+  /// The discipline an unknown or missing value counts as (OT). At most one per set (partial unique index, migration).
+  isFallback     Boolean  @default(false) @map("is_fallback")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  referenceSet ReferenceSet        @relation(fields: [referenceSetId], references: [id], onDelete: Cascade)
+  categories   Category[]
+  variants     DisciplineVariant[]
+
+  @@unique([referenceSetId, code])
+  @@map("disciplines")
+}
+
+/// Another code files use for a discipline (STR, ST -> STU; ADR-0017). One code_key resolves to one discipline per set;
+/// a trigger keeps code_key, refuses a variant equal to a discipline code and a discipline of another set.
+model DisciplineVariant {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  referenceSetId String   @map("reference_set_id") @db.Uuid
+  disciplineId   String   @map("discipline_id") @db.Uuid
+  code           String
+  /// Maintained by a trigger: trimmed, spaces collapsed, upper-case.
+  codeKey        String   @default("") @map("code_key")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  referenceSet ReferenceSet @relation(fields: [referenceSetId], references: [id], onDelete: Cascade)
+  discipline   Discipline   @relation(fields: [disciplineId], references: [id], onDelete: Cascade)
+
+  @@unique([referenceSetId, codeKey])
+  @@index([disciplineId])
+  @@map("discipline_variants")
+}
+
+model CategoryGroup {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  referenceSetId String   @map("reference_set_id") @db.Uuid
+  /// Group Code column of the Lists sheet (G, S, F ...).
+  code           String
+  name           String
+  seq            Int      @default(0)
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  referenceSet ReferenceSet @relation(fields: [referenceSetId], references: [id], onDelete: Cascade)
+  categories   Category[]
+
+  @@unique([referenceSetId, name])
+  @@index([referenceSetId, code])
+  @@map("category_groups")
+}
+
+model Category {
+  id                  String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  referenceSetId      String   @map("reference_set_id") @db.Uuid
+  /// Seq column, e.g. 0.01
+  seqCode             String   @map("seq_code")
+  name                String
+  groupId             String   @map("group_id") @db.Uuid
+  defaultDisciplineId String?  @map("default_discipline_id") @db.Uuid
+  seq                 Int      @default(0)
+  createdAt           DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt           DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  referenceSet      ReferenceSet   @relation(fields: [referenceSetId], references: [id], onDelete: Cascade)
+  group             CategoryGroup  @relation(fields: [groupId], references: [id], onDelete: Restrict)
+  defaultDiscipline Discipline?    @relation(fields: [defaultDisciplineId], references: [id], onDelete: SetNull)
+  materialItems     MaterialItem[]
+
+  @@unique([referenceSetId, name])
+  @@index([groupId])
+  @@map("categories")
+}
+
+model MaterialItem {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  referenceSetId String   @map("reference_set_id") @db.Uuid
+  name           String
+  categoryId     String   @map("category_id") @db.Uuid
+  seq            Int      @default(0)
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  referenceSet ReferenceSet @relation(fields: [referenceSetId], references: [id], onDelete: Cascade)
+  category     Category     @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+
+  @@unique([referenceSetId, name])
+  @@index([categoryId])
+  @@map("material_items")
+}
+
+/// Status codes A B C D E TR UR NS as data, with their KPI bucket (docs/05 section 5).
+model StatusCode {
+  id             String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  referenceSetId String      @map("reference_set_id") @db.Uuid
+  code           String
+  description    String
+  nextAction     String?     @map("next_action")
+  category       StatusGroup
+  inDistribution Boolean     @default(true) @map("in_distribution")
+  seq            Int         @default(0)
+  createdAt      DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime    @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  referenceSet ReferenceSet @relation(fields: [referenceSetId], references: [id], onDelete: Cascade)
+
+  @@unique([referenceSetId, code])
+  @@map("status_codes")
+}
+
+/// Mapping profiles as data (ADR-0007): kind UNIFIED = one per template version; LEGACY = one per project + log type +
+/// source format (ADR-0011). `definition` holds header cells, aliases, required flags, value maps.
+model MappingProfile {
+  id                String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// The profile id used in the API (profileId), e.g. unified-v1.
+  code              String      @unique
+  kind              MappingKind
+  name              String
+  logType           LogType?    @map("log_type")
+  templateVersionId String?     @map("template_version_id") @db.Uuid
+  /// Legacy only: the Project Code the profile belongs to.
+  projectCode       String?     @map("project_code")
+  version           Int         @default(1)
+  definition        Json        @default("{}")
+  active            Boolean     @default(true)
+  createdAt         DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime    @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdBy         String?     @map("created_by") @db.Uuid
+
+  templateVersion TemplateVersion? @relation(fields: [templateVersionId], references: [id], onDelete: Restrict)
+  sourceFiles     SourceFile[]
+
+  @@index([kind, active])
+  @@map("mapping_profiles")
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Projects
+// ---------------------------------------------------------------------------------------------------------------------
+
+model Project {
+  id                     String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// Project Code, cell C4 (e.g. i128); unique case-insensitively (index in the migration).
+  code                   String        @unique
+  name                   String
+  client                 String?
+  consultant             String?
+  mainContractor         String?       @map("main_contractor")
+  /// I4 and I5 of the template: per project, never constants.
+  reviewDaysRev0         Int           @default(14) @map("review_days_rev0")
+  reviewDaysResubmission Int           @default(14) @map("review_days_resubmission")
+  status                 ProjectStatus @default(PENDING)
+  /// Default 0.10 (D3); a fraction between 0 and 1.
+  rejectionTarget        Decimal       @default(0.10) @map("rejection_target") @db.Decimal(5, 4)
+  templateVersionId      String?       @map("template_version_id") @db.Uuid
+  lastSyncedAt           DateTime?     @map("last_synced_at") @db.Timestamptz(3)
+  approvedAt             DateTime?     @map("approved_at") @db.Timestamptz(3)
+  approvedBy             String?       @map("approved_by") @db.Uuid
+  createdAt              DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt              DateTime      @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdBy              String?       @map("created_by") @db.Uuid
+
+  templateVersion TemplateVersion? @relation(fields: [templateVersionId], references: [id], onDelete: Restrict)
+  members         ProjectMember[]
+  referenceSets   ReferenceSet[]
+  locations       LocationValue[]
+  sourceFiles     SourceFile[]
+  syncRuns        SyncRun[]
+  submittals      SubmittalRow[]
+  reviewRows      ReviewRow[]
+  corrections     Correction[]
+  comments        Comment[]
+  attachments     Attachment[]
+  issues          Issue[]
+  lessons         Lesson[]
+  snapshots       MonthSnapshot[]
+  image           ProjectImage?
+
+  @@index([status])
+  @@map("projects")
+}
+
+/// The project's one optional photo (D43): two re-encoded WebP renditions behind the StoragePort (metadata stripped).
+/// 1:1 with the project, deleted with it (cascade); the stored bytes are removed by the application (read both keys first).
+/// Width / height / byte-size / focal-point CHECKs and the version trigger live in the migration.
+model ProjectImage {
+  id              String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  projectId       String   @unique @map("project_id") @db.Uuid
+  /// StoragePort key of the banner rendition (project dashboard banner, portfolio mosaic).
+  bannerKey       String   @map("banner_key")
+  /// StoragePort key of the thumbnail rendition (Projects table, project switcher, command palette).
+  thumbnailKey    String   @map("thumbnail_key")
+  /// Both renditions share it; always image/webp today (CHECK in the migration).
+  contentType     String   @default("image/webp") @map("content_type")
+  bannerWidth     Int      @map("banner_width")
+  bannerHeight    Int      @map("banner_height")
+  bannerBytes     Int      @map("banner_bytes")
+  thumbnailWidth  Int      @map("thumbnail_width")
+  thumbnailHeight Int      @map("thumbnail_height")
+  thumbnailBytes  Int      @map("thumbnail_bytes")
+  /// Focal point as fractions of width / height (0..1) for the banner crop.
+  focalX          Float    @default(0.5) @map("focal_x")
+  focalY          Float    @default(0.35) @map("focal_y")
+  /// Starts at 1; a trigger adds 1 whenever a storage key changes (replace), so ETag / cache-buster = id + version.
+  /// A focal-point change alone keeps the version (the bytes are the same).
+  version         Int      @default(1)
+  uploadedBy      String   @map("uploaded_by") @db.Uuid
+  uploadedAt      DateTime @default(now()) @map("uploaded_at") @db.Timestamptz(3)
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdBy       String?  @map("created_by") @db.Uuid
+
+  project  Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  uploader User    @relation(fields: [uploadedBy], references: [id], onDelete: Restrict)
+
+  @@index([uploadedBy])
+  @@map("project_images")
+}
+
+model ProjectMember {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  projectId String   @map("project_id") @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  createdBy String?  @map("created_by") @db.Uuid
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([projectId, userId])
+  @@index([userId])
+  @@map("project_members")
+}
+
+/// SD / AB location lists from the project's Lists sheet (3 lines); empty list = no check. MS has no locations.
+model LocationValue {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  projectId String   @map("project_id") @db.Uuid
+  /// 1 = Phase / Package / Cluster, 2 = Building / Block, 3 = Zone / Part / Level (CHECK 1..3 in the migration).
+  line      Int      @db.SmallInt
+  value     String
+  seq       Int      @default(0)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdBy String?  @map("created_by") @db.Uuid
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@unique([projectId, line, value])
+  @@map("location_values")
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Source files and sync
+// ---------------------------------------------------------------------------------------------------------------------
+
+model SourceFile {
+  id               String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// Null until the Project Code of the file is resolved.
+  projectId        String?          @map("project_id") @db.Uuid
+  logType          LogType          @map("log_type")
+  source           RowSource        @default(UNIFIED)
+  origin           SourceFileOrigin
+  sharepointItemId String?          @map("sharepoint_item_id")
+  eTag             String?          @map("e_tag")
+  path             String
+  fileName         String           @map("file_name")
+  /// The file's last-saved time: shown next to every Overdue figure (docs/05 section 4.6).
+  lastModifiedAt   DateTime         @map("last_modified_at") @db.Timestamptz(3)
+  sizeBytes        BigInt?          @map("size_bytes")
+  /// SHA-256 of the content: an unchanged file is not parsed again.
+  contentSha256    String?          @map("content_sha256")
+  /// Key of the stored copy behind the StoragePort (needed to re-apply a held run).
+  storageKey       String?          @map("storage_key")
+  templateVersion  String?          @map("template_version")
+  profileId        String?          @map("profile_id") @db.Uuid
+  status           SourceFileStatus @default(PENDING)
+  lastSyncRunId    String?          @map("last_sync_run_id") @db.Uuid
+  /// A legacy re-upload that replaces an earlier legacy file (contracts LegacyUploadFields.replacesFileId).
+  replacesFileId   String?          @map("replaces_file_id") @db.Uuid
+  /// Set when an admin undoes the import (D31): the Files list shows Undone vs Replaced.
+  undoneAt         DateTime?        @map("undone_at") @db.Timestamptz(3)
+  createdAt        DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime         @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdBy        String?          @map("created_by") @db.Uuid
+
+  project      Project?        @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  profile      MappingProfile? @relation(fields: [profileId], references: [id], onDelete: Restrict)
+  replacesFile SourceFile?     @relation("ReplacedFile", fields: [replacesFileId], references: [id], onDelete: SetNull)
+  replacedBy   SourceFile[]    @relation("ReplacedFile")
+  syncRuns     SyncRun[]       @relation("RunsOfFile")
+  rows         SubmittalRow[]
+  reviewRows   ReviewRow[]
+
+  @@index([projectId, logType, source, status])
+  @@index([sharepointItemId])
+  @@map("source_files")
+}
+
+model SyncRun {
+  id                 String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  fileId             String        @map("file_id") @db.Uuid
+  projectId          String?       @map("project_id") @db.Uuid
+  logType            LogType       @map("log_type")
+  source             RowSource     @default(UNIFIED)
+  trigger            SyncTrigger
+  dryRun             Boolean       @default(false) @map("dry_run")
+  status             SyncRunStatus @default(RUNNING)
+  startedAt          DateTime      @default(now()) @map("started_at") @db.Timestamptz(3)
+  finishedAt         DateTime?     @map("finished_at") @db.Timestamptz(3)
+  /// eTag and last-saved time of the file version this run read.
+  fileETag           String?       @map("file_e_tag")
+  fileLastModifiedAt DateTime?     @map("file_last_modified_at") @db.Timestamptz(3)
+  templateVersion    String?       @map("template_version")
+  /// SyncCounts (contracts): rows, new, changed, unchanged, removed, warnings, skipped, corrections, ...
+  counts             Json          @default("{}")
+  /// { code, message } when the file was rejected, or an error summary when it failed.
+  rejectReason       Json?         @map("reject_reason")
+  fileWarnings       Json          @default("[]") @map("file_warnings")
+  createdProject     Boolean       @default(false) @map("created_project")
+  createdAt          DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt          DateTime      @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdBy          String?       @map("created_by") @db.Uuid
+
+  file        SourceFile   @relation("RunsOfFile", fields: [fileId], references: [id], onDelete: Restrict)
+  project     Project?     @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  holds       SyncHold[]
+  warnings    RowWarning[]
+  skippedRows SkippedRow[]
+  reviewRows  ReviewRow[]
+
+  @@index([fileId, startedAt(sort: Desc)])
+  @@index([projectId, startedAt(sort: Desc)])
+  @@index([status])
+  @@map("sync_runs")
+}
+
+/// A hold stops a run in NEEDS_CONFIRMATION (ADR-0008 A1/A3): MANY_ROWS_REMOVED, EMPTY_FILE_WOULD_REMOVE_ALL,
+/// TOO_MANY_SKIPPED, LEGACY_SWITCH. Text code: the list lives in packages/contracts.
+model SyncHold {
+  id                 String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  syncRunId          String       @map("sync_run_id") @db.Uuid
+  code               String
+  message            String
+  legacyRowsToRetire Int?         @map("legacy_rows_to_retire")
+  decision           HoldDecision @default(PENDING)
+  decidedBy          String?      @map("decided_by") @db.Uuid
+  decidedAt          DateTime?    @map("decided_at") @db.Timestamptz(3)
+  decisionReason     String?      @map("decision_reason")
+  createdAt          DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt          DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  syncRun SyncRun @relation(fields: [syncRunId], references: [id], onDelete: Cascade)
+
+  @@unique([syncRunId, code])
+  @@index([decision])
+  @@map("sync_holds")
+}
+
+model RowWarning {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  syncRunId String   @map("sync_run_id") @db.Uuid
+  fileId    String   @map("file_id") @db.Uuid
+  projectId String?  @map("project_id") @db.Uuid
+  logType   LogType  @map("log_type")
+  rowNumber Int      @map("row_number")
+  code      String
+  field     String?
+  message   String
+  details   Json?
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  syncRun SyncRun @relation(fields: [syncRunId], references: [id], onDelete: Cascade)
+
+  @@index([syncRunId, rowNumber])
+  @@index([projectId, code])
+  @@map("row_warnings")
+}
+
+/// A row held for review (D33): required data missing. The admin accepts it (stored with accepted_with_missing_data) or rejects it.
+model ReviewRow {
+  id          String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  fileId      String         @map("file_id") @db.Uuid
+  syncRunId   String         @map("sync_run_id") @db.Uuid
+  projectId   String?        @map("project_id") @db.Uuid
+  logType     LogType        @map("log_type")
+  sheet       String         @default("")
+  rowNumber   Int            @map("row_number")
+  ref         String
+  rev         Int?
+  /// Header labels of the missing columns, e.g. "Date Submitted".
+  missing     String[]       @default([])
+  /// The parsed SubmittalRowData.
+  payload     Json
+  payloadHash String         @map("payload_hash")
+  decision    ReviewDecision @default(PENDING)
+  decidedBy   String?        @map("decided_by") @db.Uuid
+  decidedAt   DateTime?      @map("decided_at") @db.Timestamptz(3)
+  createdAt   DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  file    SourceFile @relation(fields: [fileId], references: [id], onDelete: Cascade)
+  syncRun SyncRun    @relation(fields: [syncRunId], references: [id], onDelete: Cascade)
+  project Project?   @relation(fields: [projectId], references: [id], onDelete: Restrict)
+
+  @@index([fileId, decision])
+  @@index([projectId, logType, ref, rev, payloadHash])
+  @@index([syncRunId])
+  @@map("review_rows")
+}
+
+model SkippedRow {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  syncRunId String   @map("sync_run_id") @db.Uuid
+  fileId    String   @map("file_id") @db.Uuid
+  rowNumber Int      @map("row_number")
+  ref       String?
+  reason    String
+  sheet     String   @default("")
+  fields    String[] @default([])
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  syncRun SyncRun @relation(fields: [syncRunId], references: [id], onDelete: Cascade)
+
+  @@index([syncRunId, rowNumber])
+  @@map("skipped_rows")
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Submittal rows: every log type in one table (SD and MS columns of docs/data/unified-template-spec.md; AB uses the SD columns)
+// ---------------------------------------------------------------------------------------------------------------------
+
+/// One Excel log row = one revision of one Submittal Ref. No. Every row is stored (only KPIs restrict to revision_state L).
+/// Columns hold the values as READ from Excel (ADR-0012: corrections are a separate layer; `overrides` is the denormalised
+/// copy of the ACTIVE / CONFLICT corrections and v_submittal_effective applies it). revision_state, status, discipline and
+/// group_name are the computed read model (ADR-0009): rebuilt from the effective values on every sync and correction.
+model SubmittalRow {
+  id           String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  projectId    String    @map("project_id") @db.Uuid
+  logType      LogType   @map("log_type")
+  source       RowSource @default(UNIFIED)
+  sourceFileId String    @map("source_file_id") @db.Uuid
+  sheet        String
+  rowNumber    Int       @map("row_number")
+
+  // identity (ADR-0007 section 7, ADR-0011 A1/A2)
+  /// Canonical key from packages/domain rowKeyOf / assignRowKeys: log type | source (+ file for legacy) | REF | rev [| date | n].
+  /// Unique per project: the idempotent upsert key.
+  rowKey       String  @map("row_key")
+  submittalRef String  @map("submittal_ref")
+  rev          Int
+  /// 0 = unique Ref.+Rev.; n = the n-th duplicate of Ref.+Rev. in the file (warning DUPLICATE_REF_REV).
+  dupSeq       Int     @default(0) @map("dup_seq")
+  folderLink   String? @map("folder_link")
+
+  // shared input columns
+  subcontractor         String?       @map("subcontractor")
+  subconTransmittalNo   String?       @map("subcon_transmittal_no")
+  workflowRef           String?       @map("workflow_ref")
+  plannedSubmissionDate DateTime?     @map("planned_submission_date") @db.Date
+  dateSubmitted         DateTime?     @map("date_submitted") @db.Date
+  dateReturned          DateTime?     @map("date_returned") @db.Date
+  /// Normalised consultant code (A B C D E TR) as typed; null when empty. Text: the code list is data.
+  consultantCode        String?       @map("consultant_code")
+  remarks               String?
+  /// Read from the Excel as-is (ADR-0007 section 4); CALCULATED for legacy rows.
+  overdueDays           Int?          @map("overdue_days")
+  overdueSource         OverdueSource @default(EXCEL) @map("overdue_source")
+
+  // SD columns, also AB (null for MS)
+  /// SD input / MS computed from the material item.
+  category     String?
+  location1    String? @map("location_1")
+  location2    String? @map("location_2")
+  location3    String? @map("location_3")
+  title        String?
+  drawingNo    String? @map("drawing_no")
+  drawingTitle String? @map("drawing_title")
+  sheetCount   Int?    @map("sheet_count")
+  clearCopy    String? @map("clear_copy")
+  bbs          String?
+
+  // MS columns (null for SD and AB)
+  materialItem           String?   @map("material_item")
+  materialDescription    String?   @map("material_description")
+  manufacturer           String?
+  dateReceivedFromSubcon DateTime? @map("date_received_from_subcon") @db.Date
+  consultantResponseRef  String?   @map("consultant_response_ref")
+  nextAction             String?   @map("next_action")
+  sampleRequired         String?   @map("sample_required")
+  sampleRef              String?   @map("sample_ref")
+  sustainabilityReview   String?   @map("sustainability_review")
+  transmittalToSubcon    String?   @map("transmittal_to_subcon")
+  dateSentToSubcon       DateTime? @map("date_sent_to_subcon") @db.Date
+
+  // extra project columns and combined legacy drawings
+  customFields Json     @default("{}") @map("custom_fields")
+  /// Legacy SD only (ADR-0011 A2): [{ drawingNo, title, status }]
+  drawings     Json     @default("[]")
+  /// Row warning codes of the last sync, for the register badge.
+  warnings     String[] @default([])
+  /// ACTIVE / CONFLICT corrections as { field: correctedValue } (ADR-0012); maintained with the corrections table.
+  overrides    Json     @default("{}")
+
+  // computed read model (rebuilt each sync / correction, never edited by hand: ADR-0009)
+  revisionState    RevisionState @default(L) @map("revision_state")
+  /// A B C D E TR UR NS; null when the row has no code, no Date Submitted and no Planned date.
+  status           String?
+  discipline       String?
+  groupName        String?       @map("group_name")
+  /// Legacy source Discipline column, input to the classification when no category / item gives one (ADR-0011).
+  sourceDiscipline String?       @map("source_discipline")
+
+  // lifecycle
+  /// Soft removal: the row disappeared from the file (ADR-0007 section 7).
+  /// Accepted from the review list although required data is missing (D33).
+  acceptedWithMissingData Boolean   @default(false) @map("accepted_with_missing_data")
+  missingFields           String[]  @default([]) @map("missing_fields")
+  removedAt               DateTime? @map("removed_at") @db.Timestamptz(3)
+  removedBySyncRunId      String?   @map("removed_by_sync_run_id") @db.Uuid
+  /// Legacy rows replaced by the unified file: read-only history (ADR-0011).
+  retiredAt               DateTime? @map("retired_at") @db.Timestamptz(3)
+  retiredBySyncRunId      String?   @map("retired_by_sync_run_id") @db.Uuid
+  lastSyncRunId           String?   @map("last_sync_run_id") @db.Uuid
+  /// Maintained by a trigger (migration): ref, title, description, item, drawing, subcontractor. Feeds the pg_trgm index.
+  searchText              String    @default("") @map("search_text")
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdBy String?  @map("created_by") @db.Uuid
+
+  project     Project      @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  sourceFile  SourceFile   @relation(fields: [sourceFileId], references: [id], onDelete: Restrict)
+  corrections Correction[]
+  comments    Comment[]
+  attachments Attachment[]
+
+  @@unique([projectId, rowKey])
+  // Revision history of a Ref. and the sync diff.
+  @@index([projectId, logType, submittalRef, rev])
+  @@index([sourceFileId])
+  // register filters and KPI scans: the project + log type prefix first, then the filter column
+  @@index([projectId, logType, revisionState, status])
+  @@index([projectId, logType, discipline])
+  @@index([projectId, logType, groupName])
+  @@index([projectId, logType, category])
+  @@index([projectId, logType, subcontractor])
+  /// Subcontractor drill-down across projects (D42); the name key is derived in packages/domain, never stored.
+  @@index([logType, subcontractor, projectId])
+  @@index([projectId, logType, location1])
+  @@index([projectId, logType, location2])
+  @@index([projectId, logType, location3])
+  @@index([projectId, logType, dateSubmitted])
+  @@index([projectId, logType, dateReturned])
+  @@index([projectId, logType, plannedSubmissionDate])
+  @@index([projectId, retiredAt])
+  @@index([projectId, removedAt])
+  @@index([searchText(ops: raw("gin_trgm_ops"))], type: Gin)
+  @@map("submittal_rows")
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Corrections (ADR-0012), app-only collaboration data, issues
+// ---------------------------------------------------------------------------------------------------------------------
+
+/// Field-level override of an Excel value by the Technical Manager. Never deleted: every state change is also written
+/// to audit_log. At most one open (ACTIVE or CONFLICT) correction per row + field (partial unique index in the migration).
+model Correction {
+  id                 String                @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  projectId          String                @map("project_id") @db.Uuid
+  submittalId        String                @map("submittal_id") @db.Uuid
+  /// Input column name, never Submittal Ref. / Rev. or a calculated column.
+  field              String
+  excelValue         Json?                 @map("excel_value")
+  correctedValue     Json?                 @map("corrected_value")
+  reason             String
+  status             CorrectionStatus      @default(ACTIVE)
+  resolution         CorrectionResolution?
+  conflictExcelValue Json?                 @map("conflict_excel_value")
+  resolutionReason   String?               @map("resolution_reason")
+  createdAt          DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
+  createdBy          String                @map("created_by") @db.Uuid
+  resolvedAt         DateTime?             @map("resolved_at") @db.Timestamptz(3)
+  resolvedBy         String?               @map("resolved_by") @db.Uuid
+  updatedAt          DateTime              @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  project   Project      @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  submittal SubmittalRow @relation(fields: [submittalId], references: [id], onDelete: Restrict)
+
+  @@index([submittalId, status])
+  @@index([projectId, status])
+  @@index([projectId, createdAt(sort: Desc)])
+  @@map("corrections")
+}
+
+model Comment {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  projectId   String   @map("project_id") @db.Uuid
+  submittalId String   @map("submittal_id") @db.Uuid
+  authorId    String   @map("author_id") @db.Uuid
+  body        String
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdBy   String?  @map("created_by") @db.Uuid
+
+  project   Project      @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  submittal SubmittalRow @relation(fields: [submittalId], references: [id], onDelete: Restrict)
+
+  @@index([submittalId, createdAt])
+  @@map("comments")
+}
+
+model Attachment {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  projectId   String   @map("project_id") @db.Uuid
+  submittalId String   @map("submittal_id") @db.Uuid
+  fileName    String   @map("file_name")
+  contentType String   @map("content_type")
+  /// At most 10 MB (CHECK in the migration, contracts MAX_ATTACHMENT_BYTES).
+  sizeBytes   Int      @map("size_bytes")
+  /// Key behind the StoragePort (local disk or Azure Blob).
+  storageKey  String   @map("storage_key")
+  sha256      String?
+  uploadedBy  String   @map("uploaded_by") @db.Uuid
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdBy   String?  @map("created_by") @db.Uuid
+
+  project   Project      @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  submittal SubmittalRow @relation(fields: [submittalId], references: [id], onDelete: Restrict)
+
+  @@index([submittalId])
+  @@map("attachments")
+}
+
+/// Area of Concern and Impact Log (managed in the app, no Excel import: Q10).
+/// Company-wide (D46, ADR-0017 B): project_id is the hidden legacy link, NULL for new issues.
+model Issue {
+  id                 String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  projectId          String?     @map("project_id") @db.Uuid
+  type               IssueType
+  title              String
+  buildingCodes      String[]    @default([]) @map("building_codes")
+  status             IssueStatus @default(OPEN)
+  issuedAt           DateTime?   @map("issued_at") @db.Date
+  actionBy           String?     @map("action_by")
+  targetDate         DateTime?   @map("target_date") @db.Date
+  suggestion         String?
+  letterReference    String?     @map("letter_reference")
+  eiNo               String?     @map("ei_no")
+  risk               String?
+  affectedActivities String?     @map("affected_activities")
+  originator         String?
+  createdAt          DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt          DateTime    @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdBy          String?     @map("created_by") @db.Uuid
+
+  project Project? @relation(fields: [projectId], references: [id], onDelete: SetNull)
+
+  @@index([type, status])
+  @@index([targetDate])
+  @@index([projectId])
+  @@map("issues")
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Frozen month-end snapshots (ADR-0010): append-only, no update or delete path (trigger in the migration)
+// ---------------------------------------------------------------------------------------------------------------------
+
+model MonthSnapshot {
+  id                     String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  projectId              String          @map("project_id") @db.Uuid
+  logType                LogType         @map("log_type")
+  /// YYYY-MM (CHECK in the migration).
+  month                  String          @db.VarChar(7)
+  /// 1, 2, 3 ... per project + log type + month.
+  version                Int
+  trigger                SnapshotTrigger
+  /// Required for RECLOSE (CHECK in the migration).
+  reason                 String?
+  closedAt               DateTime        @default(now()) @map("closed_at") @db.Timestamptz(3)
+  closedBy               String          @map("closed_by") @db.Uuid
+  reportDate             DateTime        @map("report_date") @db.Date
+  rejectionTarget        Decimal         @map("rejection_target") @db.Decimal(5, 4)
+  reviewDaysRev0         Int             @map("review_days_rev0")
+  reviewDaysResubmission Int             @map("review_days_resubmission")
+  kpis                   Json
+  subcontractors         Json            @default("[]")
+  /// Breakdowns: discipline, category / group, Location 2, status.
+  breakdowns             Json            @default("{}")
+  monthlyProgress        Json            @map("monthly_progress")
+  /// [{ id, eTag, lastSavedAt }] of the files the snapshot was built from.
+  sourceFiles            Json            @default("[]") @map("source_files")
+  createdAt              DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  project Project            @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  rows    MonthSnapshotRow[]
+
+  @@unique([projectId, logType, month, version])
+  @@index([month])
+  @@map("month_snapshots")
+}
+
+/// Copy of every latest (L) row at closing time: effective values, plus the Excel value of every corrected field.
+model MonthSnapshotRow {
+  id            String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  snapshotId    String  @map("snapshot_id") @db.Uuid
+  /// The live row this copy came from (kept for traceability; the live row is never deleted).
+  submittalId   String? @map("submittal_id") @db.Uuid
+  seq           Int
+  submittalRef  String  @map("submittal_ref")
+  rev           Int
+  status        String?
+  discipline    String?
+  subcontractor String?
+  /// The full register row (contract Submittal shape) with corrected fields' Excel values.
+  data          Json
+
+  snapshot MonthSnapshot @relation(fields: [snapshotId], references: [id], onDelete: Restrict)
+
+  @@unique([snapshotId, seq])
+  @@index([snapshotId, status])
+  @@map("month_snapshot_rows")
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Audit log: append-only (trigger in the migration)
+// ---------------------------------------------------------------------------------------------------------------------
+
+/// Key / value state of integrations: Graph delta links ('sharepoint.delta.SD'), the app-encrypted delegated refresh
+/// token ('sharepoint.delegated-token'). The value is opaque text; secrets are encrypted by the application.
+model IntegrationState {
+  key       String   @id
+  value     String
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@map("integration_state")
+}
+
+model AuditLog {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  projectId  String?  @map("project_id") @db.Uuid
+  actorId    String?  @map("actor_id") @db.Uuid
+  /// e.g. user.created, correction.created, snapshot.closed, sync.hold.confirmed, legacy.switched
+  action     String
+  entityType String   @map("entity_type")
+  entityId   String?  @map("entity_id")
+  before     Json?
+  after      Json?
+  reason     String?
+  ip         String?
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([projectId, createdAt(sort: Desc)])
+  @@index([entityType, entityId])
+  @@index([actorId, createdAt(sort: Desc)])
+  @@map("audit_log")
+}
+
+/// Lessons learned of a project (managed in the app, no Excel import).
+/// Company-wide (D46): project_id is the hidden legacy link, NULL for new lessons.
+model Lesson {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  projectId      String?  @map("project_id") @db.Uuid
+  /// At most 200 characters (CHECK in the migration).
+  title          String
+  date           DateTime @db.Date
+  description    String
+  recommendation String
+  authorId       String   @map("author_id") @db.Uuid
+  /// Maintained by a trigger: title, description, recommendation. Feeds the pg_trgm index.
+  searchText     String   @default("") @map("search_text")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdBy      String?  @map("created_by") @db.Uuid
+
+  project Project? @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  author  User     @relation(fields: [authorId], references: [id], onDelete: Restrict)
+
+  @@index([date(sort: Desc), id])
+  @@index([projectId])
+  @@index([authorId])
+  @@index([searchText(ops: raw("gin_trgm_ops"))], type: Gin)
+  @@map("lessons")
+}

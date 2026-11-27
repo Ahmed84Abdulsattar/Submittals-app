@@ -1,0 +1,44 @@
+%% Data flow: SharePoint sync, manual and legacy uploads, corrections, KPIs, month close.
+%% Sources: docs/02-architecture.md sections 4b, 6, 6b; ADR-0008, ADR-0010, ADR-0011, ADR-0012;
+%% apps/api/src/modules/importing (SyncFile use case: called by the upload / commit / legacy controllers in the api
+%% process and by the importing.sync-file job in the worker).
+flowchart LR
+  SP[("SharePoint<br/>SD, MS, AB folders<br/>one unified log per project + type")]
+  DC["Document controller / admin<br/>(browser)"]
+  TM["Technical Manager<br/>(browser)"]
+  MGT["Management / engineers<br/>(browser)"]
+  subgraph WORKER["worker process (pg-boss)"]
+    POLL["integrations/sharepoint.poll<br/>cron SHAREPOINT_POLL_MINUTES<br/>Graph delta + eTag"]
+    JOB["importing.sync-file job<br/>one active per source file"]
+  end
+  subgraph APIP["api process"]
+    UPL["POST imports/analyse + commit,<br/>source-files/upload, legacy-files (admin)<br/>size, type and archive checks"]
+    COR["corrections<br/>(submittal:correct, reason, audit)"]
+    KPI["reporting<br/>refresh_kpi_views(), KPIs via packages/domain"]
+    SNAP["month close (admin)<br/>buildMonthEndSnapshot, append-only versions"]
+  end
+  subgraph PIPE["SyncFile pipeline (same code in both processes)"]
+    PARSE["packages/importer in a thread pool<br/>120 s timeout, heap cap<br/>header-based mapping profile"]
+    RULES["packages/domain<br/>L/S/X, status, discipline, group, row keys"]
+    HOLD{"Hold? MANY_ROWS_REMOVED,<br/>EMPTY_FILE_WOULD_REMOVE_ALL,<br/>TOO_MANY_SKIPPED, LEGACY_SWITCH"}
+    UPS["submittals: upsert rows, soft-remove,<br/>retire legacy, reconcile corrections<br/>(one transaction) + sync run"]
+    PARSE --> RULES --> HOLD
+    HOLD -->|no| UPS
+  end
+  PG[("PostgreSQL<br/>source_files, sync_runs, submittal_rows,<br/>corrections, month_snapshots, audit_log")]
+  BLOB[("Blob container submittals<br/>uploaded logs, attachments, project photos")]
+  SP -->|"download changed file (read only)"| POLL
+  POLL -->|"SourceFileChanged"| JOB --> PARSE
+  DC -->|"xlsx upload via web /api proxy"| UPL
+  UPL -->|bytes| BLOB
+  UPL --> PARSE
+  HOLD -->|"yes: NEEDS_CONFIRMATION, last good data stays live"| DC
+  DC -->|"confirm on sync status screen"| UPS
+  UPS --> PG
+  UPS -->|"LogSynced"| KPI
+  TM --> COR --> PG
+  COR -->|"CorrectionApplied"| KPI
+  KPI --> PG
+  MGT -->|"dashboards, register, exports"| KPI
+  DC -->|"close month"| SNAP --> PG
+  MGT -->|"attachments, comments"| BLOB

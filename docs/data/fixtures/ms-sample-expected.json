@@ -1,0 +1,129 @@
+{
+  "source": "source-data/unified/Innovo - Unified Material Submittal Log.xlsx (sheet MS Log, rows 10-60, template sample data)",
+  "reportDate": "2026-10-19",
+  "reviewDays": {
+    "rev0": 14,
+    "resubmission": 14
+  },
+  "rows": 51,
+  "revisionStates": {
+    "L": 40,
+    "S": 11,
+    "X": 0
+  },
+  "latestStatusCounts": {
+    "A": 3,
+    "B": 22,
+    "C": 3,
+    "D": 0,
+    "E": 3,
+    "TR": 0,
+    "UR": 3,
+    "NS": 6
+  },
+  "kpis": {
+    "total": 40,
+    "approved": 25,
+    "underReview": 3,
+    "reviseOrRejected": 3,
+    "overdue": 2,
+    "lateVsPlan": 2,
+    "approvalRate": 0.625
+  },
+  "note": "Verified: the template's own Dashboard sheet (cached values) shows exactly these numbers.",
+  "monthlyProgress": [
+    {
+      "month": "2025-11",
+      "submitted": 3,
+      "approved": 2,
+      "cumulativeApprovalRate": 0.6667
+    },
+    {
+      "month": "2025-12",
+      "submitted": 3,
+      "approved": 4,
+      "cumulativeApprovalRate": 1.0
+    },
+    {
+      "month": "2026-01",
+      "submitted": 4,
+      "approved": 1,
+      "cumulativeApprovalRate": 0.7
+    },
+    {
+      "month": "2026-02",
+      "submitted": 5,
+      "approved": 4,
+      "cumulativeApprovalRate": 0.7333
+    },
+    {
+      "month": "2026-03",
+      "submitted": 3,
+      "approved": 2,
+      "cumulativeApprovalRate": 0.7222
+    },
+    {
+      "month": "2026-04",
+      "submitted": 5,
+      "approved": 2,
+      "cumulativeApprovalRate": 0.6522
+    },
+    {
+      "month": "2026-05",
+      "submitted": 4,
+      "approved": 4,
+      "cumulativeApprovalRate": 0.7037
+    },
+    {
+      "month": "2026-06",
+      "submitted": 3,
+      "approved": 0,
+      "cumulativeApprovalRate": 0.6333
+    },
+    {
+      "month": "2026-07",
+      "submitted": 2,
+      "approved": 1,
+      "cumulativeApprovalRate": 0.625
+    },
+    {
+      "month": "2026-08",
+      "submitted": 3,
+      "approved": 3,
+      "cumulativeApprovalRate": 0.6571
+    },
+    {
+      "month": "2026-09",
+      "submitted": 7,
+      "approved": 0,
+      "cumulativeApprovalRate": 0.5476
+    },
+    {
+      "month": "2026-10",
+      "submitted": 1,
+      "approved": 1,
+      "cumulativeApprovalRate": 0.5581
+    }
+  ],
+  "monthlyProgressRule": "Counts ALL revisions (not only L). Window = the 12 calendar months ending in the report month. submitted = rows whose Date Submitted falls in the month; approved = rows with status A or B whose Date Returned falls in the month; cumulativeApprovalRate = running sum(approved) / running sum(submitted) from the first window month (0 when nothing submitted yet), rounded here to 4 decimals (compare with tolerance 0.0005). Rows submitted before the window (e.g. Oct-2025) are excluded. Verified against the template Dashboard cached values T13:V24.",
+  "rateBases": {
+    "total": 40,
+    "withConsultant": 3,
+    "notSubmitted": 6
+  },
+  "rates": {
+    "approved": 0.625,
+    "underReview": 0.075,
+    "reviseOrRejected": 0.075,
+    "overdue": 0.6667,
+    "lateVsPlan": 0.3333,
+    "statusShares": {
+      "A": 0.075,
+      "B": 0.55,
+      "C": 0.075,
+      "UR": 0.075,
+      "NS": 0.15
+    }
+  },
+  "ratesRule": "Percentages first (docs/05 §10.9, decision D11): unrounded fractions computed by packages/domain. approved / underReview / reviseOrRejected / statusShares use total latest rows; overdue uses withConsultant (latest rows with Date Submitted and no Date Returned); lateVsPlan uses notSubmitted (NS). The UI shows them with 1 decimal."
+}

@@ -1,0 +1,146 @@
+import { Inject, Injectable } from '@nestjs/common';
+import { Prisma, TransactionRunner, lockActiveAdminIds, type DbClient } from '../../../database';
+import { EmailTakenError, type Account, type AccountPatch, type LockState } from '../domain';
+import type { NewAccount, UserRepository, UserView } from '../application';
+import { isUuid } from './uuid';
+
+type UserRow = Prisma.UserGetPayload<object>;
+
+const toAccount = (row: UserRow): Account => ({
+  id: row.id,
+  email: row.email,
+  name: row.name,
+  role: row.role,
+  status: row.status,
+  passwordHash: row.passwordHash,
+  mustChangePassword: row.mustChangePassword,
+  lock: { failedCount: row.failedLoginCount, lockedUntil: row.lockedUntil },
+});
+
+const isUniqueViolation = (error: unknown): boolean =>
+  error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002';
+
+/** Accounts in PostgreSQL. Queries through the ambient transaction when a use case runs inside one. */
+@Injectable()
+export class PrismaUserRepository implements UserRepository {
+  constructor(@Inject(TransactionRunner) private readonly runner: TransactionRunner) {}
+
+  private get db(): DbClient {
+    return this.runner.current();
+  }
+
+  async findByEmail(email: string): Promise<Account | null> {
+    const row = await this.db.user.findUnique({ where: { email } });
+    return row === null ? null : toAccount(row);
+  }
+
+  async findById(id: string): Promise<Account | null> {
+    if (!isUuid(id)) return null;
+    const row = await this.db.user.findUnique({ where: { id } });
+    return row === null ? null : toAccount(row);
+  }
+
+  async list(): Promise<UserView[]> {
+    const [rows, links, projects] = await Promise.all([
+      this.db.user.findMany({ orderBy: { email: 'asc' } }),
+      this.db.projectMember.findMany({ select: { userId: true, projectId: true } }),
+      this.db.project.findMany({ select: { id: true }, orderBy: { code: 'asc' } }),
+    ]);
+    const all = projects.map((p) => p.id);
+    return rows.map((row) =>
+      toView(
+        row,
+        row.role === 'ADMIN' ? all : links.filter((l) => l.userId === row.id).map((l) => l.projectId),
+      ),
+    );
+  }
+
+  async viewOf(id: string): Promise<UserView | null> {
+    if (!isUuid(id)) return null;
+    const row = await this.db.user.findUnique({ where: { id } });
+    if (row === null) return null;
+    const projects =
+      row.role === 'ADMIN'
+        ? await this.db.project.findMany({ select: { id: true }, orderBy: { code: 'asc' } })
+        : (await this.db.projectMember.findMany({ where: { userId: id }, select: { projectId: true } })).map(
+            (m) => ({ id: m.projectId }),
+          );
+    return toView(row, projects.map((p) => p.id));
+  }
+
+  async create(account: NewAccount): Promise<string> {
+    try {
+      const row = await this.db.user.create({
+        data: {
+          email: account.email,
+          name: account.name,
+          role: account.role,
+          passwordHash: account.passwordHash,
+          mustChangePassword: true,
+          createdBy: account.createdBy,
+        },
+        select: { id: true },
+      });
+      return row.id;
+    } catch (error) {
+      if (isUniqueViolation(error)) throw new EmailTakenError();
+      throw error;
+    }
+  }
+
+  async update(id: string, patch: AccountPatch): Promise<void> {
+    await this.db.user.update({
+      where: { id },
+      data: {
+        ...(patch.name === undefined ? {} : { name: patch.name }),
+        ...(patch.role === undefined ? {} : { role: patch.role }),
+        ...(patch.status === undefined ? {} : { status: patch.status }),
+      },
+    });
+  }
+
+  async setPassword(
+    id: string,
+    passwordHash: string,
+    mustChangePassword: boolean,
+    at: Date,
+  ): Promise<void> {
+    await this.db.user.update({
+      where: { id },
+      data: {
+        passwordHash,
+        mustChangePassword,
+        passwordChangedAt: at,
+        failedLoginCount: 0,
+        lockedUntil: null,
+      },
+    });
+  }
+
+  async saveLock(id: string, lock: LockState): Promise<void> {
+    await this.db.user.update({
+      where: { id },
+      data: { failedLoginCount: lock.failedCount, lockedUntil: lock.lockedUntil },
+    });
+  }
+
+  async recordLogin(id: string, at: Date): Promise<void> {
+    await this.db.user.update({ where: { id }, data: { lastLoginAt: at } });
+  }
+
+  lockActiveAdmins(): Promise<readonly string[]> {
+    return lockActiveAdminIds(this.db);
+  }
+}
+
+function toView(row: UserRow, projectIds: string[]): UserView {
+  return {
+    id: row.id,
+    email: row.email,
+    name: row.name,
+    role: row.role,
+    status: row.status,
+    mustChangePassword: row.mustChangePassword,
+    projectIds,
+  };
+}

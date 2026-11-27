@@ -1,0 +1,55 @@
+/*
+ * D47 ProjectCover: the 16:9 photo at the top of a Projects card (tokens in project-photo.css, no new colour). The photo
+ * is cover-cropped at the focal point (.ui-photo-img from project-photo.css); without one, the deep-ocean tile with the
+ * brand rings and the code. A soft top fade keeps the status chip readable on a bright photo (the chip is solid anyway).
+ */
+.ui-project-cover {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  aspect-ratio: 16 / 9;
+  inline-size: 100%;
+  background: linear-gradient(160deg, var(--photo-deep) 0%, var(--photo-deep-end) 100%);
+  color: var(--photo-fg);
+}
+.ui-project-cover__tile {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: radial-gradient(60% 90% at 88% 8%, var(--photo-glow), transparent 70%);
+}
+.ui-project-cover__tile > svg {
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-end: -14%;
+  translate: 0 -50%;
+  inline-size: auto;
+  block-size: 150%;
+  color: var(--photo-rings);
+}
+.ui-project-cover__code {
+  position: relative;
+  font-size: var(--text-2xl);
+  line-height: var(--text-2xl--line-height);
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+.ui-project-cover[data-photo]::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(to bottom, var(--photo-fade-top) 0, transparent 40%);
+}
+.ui-project-cover__chips {
+  position: absolute;
+  z-index: 2;
+  inset-block-start: 12px;
+  inset-inline-start: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}

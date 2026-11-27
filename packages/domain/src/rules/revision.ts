@@ -1,0 +1,57 @@
+import type { RevisionState, Status } from '../codes';
+import type { SubmittalRowData } from '../submittal';
+
+type StatusFields = Pick<
+  SubmittalRowData,
+  'consultantCode' | 'dateSubmitted' | 'plannedSubmissionDate'
+>;
+
+/**
+ * Status (docs/05 §4 rule 2, the template's Status formula): the consultant code if entered; else UR when Date Submitted
+ * is filled; else NS when Planned Submission Date is filled; else null (row imported but not counted).
+ */
+export function statusOf(row: StatusFields): Status | null {
+  if (row.consultantCode !== null) return row.consultantCode;
+  if (row.dateSubmitted !== null) return 'UR';
+  if (row.plannedSubmissionDate !== null) return 'NS';
+  return null;
+}
+
+/** Comparison key of a Submittal Ref. No.: trimmed, spaces collapsed, upper-case (Excel COUNTIFS is case-insensitive). */
+export function refKeyOf(submittalRef: string): string {
+  return submittalRef.trim().replace(/\s+/g, ' ').toUpperCase();
+}
+
+type RevisionFields = Pick<
+  SubmittalRowData,
+  'logType' | 'submittalRef' | 'rev' | 'consultantCode' | 'retired'
+>;
+
+function groupKey(row: RevisionFields): string {
+  return [row.logType, row.retired ? 'retired' : 'active', refKeyOf(row.submittalRef)].join('|');
+}
+
+/**
+ * Revision state of every row (docs/05 §4 rule 1, the template's L/S formula), same order as `rows`:
+ * X when the consultant code is TR; else S when another row of the same Ref. No. (same log type) has a higher Rev.;
+ * else L. A TR row at a higher Rev. still supersedes the lower ones. Duplicates of the highest Rev. are all L.
+ * Pass every row of one project (all source files; legacy SD rows already combined, ADR-0011 A2). Retired legacy rows
+ * are compared only among themselves, so history never supersedes the unified file.
+ */
+export function revisionStatesOf(rows: readonly RevisionFields[]): RevisionState[] {
+  const highest = new Map<string, number>();
+  for (const row of rows) {
+    const key = groupKey(row);
+    highest.set(key, Math.max(highest.get(key) ?? Number.NEGATIVE_INFINITY, row.rev));
+  }
+  return rows.map((row) => revisionStateOf(row, highest.get(groupKey(row)) ?? row.rev));
+}
+
+/** State of one row, given the highest Rev. of its Ref. No. */
+export function revisionStateOf(
+  row: Pick<SubmittalRowData, 'rev' | 'consultantCode'>,
+  highestRev: number,
+): RevisionState {
+  if (row.consultantCode === 'TR') return 'X';
+  return row.rev < highestRev ? 'S' : 'L';
+}

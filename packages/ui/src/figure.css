@@ -1,0 +1,60 @@
+/*
+ * Figure (section 14.4.4): digits in fixed 0.62em slots so animated numbers never change width (the bundled Poppins
+ * has proportional digits and no tnum). Roll: each digit is a 0-9 strip moved by translateY(-n em), 800 ms expo,
+ * 30 ms apart from the most significant digit; an unchanged digit does not move; a new leading slot fades in 160 ms.
+ */
+.ui-figure {
+  --fig-slot: 0.62em;
+  display: inline-flex;
+  align-items: baseline;
+  white-space: nowrap;
+}
+.ui-figure-glyphs {
+  display: inline-flex;
+  align-items: baseline;
+}
+.ui-fig-slot {
+  display: inline-block;
+  inline-size: var(--fig-slot);
+  text-align: center;
+}
+/*
+ * The roll slot is an inline-flex box one line tall: its baseline is the strip's first line ("0"), whatever the
+ * strip's translate, so it sits on the same baseline as static glyphs. clip-path (not overflow, which would move the
+ * baseline) hides the other digits, with horizontal slack for digits wider than the slot.
+ */
+.ui-fig-roll {
+  display: inline-flex;
+  block-size: 1lh;
+  clip-path: inset(0 -0.25em);
+  animation: ui-fade-in var(--dur-release) var(--ease-out-quart) backwards;
+}
+.ui-fig-strip {
+  display: block;
+  transform: translateY(calc(var(--fig-digit, 0) * -1lh));
+  transition: transform var(--dur-count) var(--ease-out-expo);
+  transition-delay: calc(var(--fig-order, 0) * 30ms);
+}
+/* The strip's digits are generated, one per line, so they are not part of the DOM text. */
+.ui-fig-strip::before {
+  content: '0\A 1\A 2\A 3\A 4\A 5\A 6\A 7\A 8\A 9';
+  white-space: pre;
+}
+.ui-fig-gen::before {
+  content: attr(data-c);
+}
+.ui-fig-glyph {
+  display: inline-block;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-fig-roll {
+    animation: none;
+  }
+  .ui-fig-strip {
+    transition: none;
+  }
+}
+[data-perf='low'] .ui-fig-strip {
+  transition: none;
+}

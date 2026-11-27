@@ -1,0 +1,150 @@
+/*
+ * Overlay physics v4 (section 14.4.7): toasts, dialogs, drawers, bottom sheet.
+ * Reduced motion: nothing moves; overlays and toasts cross-fade in at most 150 ms.
+ */
+
+/* ---- Toasts: bottom end, stack of 3 (older scale 0.96 and rise 8 px each), list on hover or focus. ---- */
+.ui-toast-region {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.ui-toast-region[data-stacked] {
+  display: grid;
+  align-items: end;
+}
+.ui-toast-region[data-stacked] > .ui-toast {
+  grid-area: 1 / 1;
+  transform-origin: 50% 100%;
+  translate: 0 calc(var(--depth, 0) * -8px);
+  scale: calc(1 - min(var(--depth, 0), 2) * 0.04);
+}
+.ui-toast {
+  position: relative;
+  touch-action: pan-y;
+  transition:
+    translate var(--dur-move) var(--ease-drawer),
+    scale var(--dur-move) var(--ease-drawer),
+    opacity var(--dur-state) var(--ease-out-quart);
+  animation: ui-toast-in var(--dur-enter) var(--ease-drawer) backwards;
+}
+.ui-toast[data-leaving] {
+  pointer-events: none;
+  animation: ui-toast-out var(--dur-state) var(--ease-exit) forwards;
+}
+.ui-toast-timer {
+  position: absolute;
+  inset-inline: 12px;
+  inset-block-end: 0;
+  block-size: 1px;
+  background-color: currentColor;
+  opacity: 0.3;
+  transform-origin: 0 50%;
+  animation: ui-grow-x linear reverse forwards;
+}
+@keyframes ui-toast-in {
+  from {
+    transform: translateY(calc(100% + 16px));
+  }
+}
+@keyframes ui-toast-out {
+  to {
+    transform: translateX(100%);
+    opacity: 0;
+  }
+}
+
+/* ---- Dialogs: the scrim fades on its own layer, so the panel never inherits its opacity (the drop-zone bleed). ---- */
+.ui-scrim {
+  position: absolute;
+  inset: 0;
+  background: var(--bg-scrim);
+  animation: ui-fade-in var(--dur-state) var(--ease-out-quart) backwards;
+}
+.ui-scrim[data-leaving] {
+  animation: ui-fade-out 160ms var(--ease-exit) forwards;
+}
+/* Origin-aware: --ui-origin is the trigger's centre; opacity lands in 120 ms, before the 240 ms scale. */
+.ui-dialog-in {
+  transform-origin: var(--ui-origin, 50% 50%);
+  animation:
+    ui-fade-in 120ms var(--ease-out-quart) backwards,
+    ui-dialog-scale 240ms var(--ease-out-quart) backwards;
+}
+.ui-dialog-in[data-leaving] {
+  animation: ui-dialog-out 160ms var(--ease-exit) forwards;
+}
+@keyframes ui-dialog-scale {
+  from {
+    transform: scale(0.96);
+  }
+}
+@keyframes ui-dialog-out {
+  to {
+    transform: scale(0.98);
+    opacity: 0;
+  }
+}
+/* Drawers: 380 ms --ease-drawer in, 240 ms --ease-exit out; opacity is never animated (glass stays opaque). */
+.ui-drawer-in {
+  animation: ui-drawer-in 380ms var(--ease-drawer) backwards;
+}
+.ui-drawer-in[data-leaving] {
+  animation: ui-drawer-out 240ms var(--ease-exit) forwards;
+}
+@keyframes ui-drawer-in {
+  from {
+    transform: translateX(var(--ui-drawer-from, 100%));
+  }
+}
+@keyframes ui-drawer-out {
+  to {
+    transform: translateX(var(--ui-drawer-from, 100%));
+  }
+}
+/* Bottom sheet (< 768 px, drawers docked to the end): rises from the bottom with a drag handle. */
+@media (max-width: 767.98px) {
+  .ui-sheet {
+    --ui-drawer-from: 0;
+    margin-block-start: auto;
+    block-size: auto;
+    max-block-size: 92dvh;
+    border-radius: 20px 20px 0 0;
+    touch-action: pan-x;
+  }
+  .ui-sheet.ui-drawer-in {
+    animation-name: ui-sheet-in;
+  }
+  .ui-sheet.ui-drawer-in[data-leaving] {
+    animation-name: ui-sheet-out;
+  }
+}
+@keyframes ui-sheet-in {
+  from {
+    transform: translateY(100%);
+  }
+}
+@keyframes ui-sheet-out {
+  to {
+    transform: translateY(100%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-toast,
+  .ui-dialog-in,
+  .ui-drawer-in,
+  .ui-sheet.ui-drawer-in {
+    animation: ui-fade-in 150ms linear backwards !important;
+    transition: opacity 150ms linear !important;
+  }
+  .ui-toast[data-leaving],
+  .ui-dialog-in[data-leaving],
+  .ui-drawer-in[data-leaving] {
+    animation: ui-fade-out 150ms linear forwards !important;
+  }
+  .ui-toast-region[data-stacked] > .ui-toast {
+    translate: none;
+    scale: none;
+  }
+}

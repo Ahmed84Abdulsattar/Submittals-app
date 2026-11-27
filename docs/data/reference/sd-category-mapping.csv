@@ -1,0 +1,281 @@
+SOURCE CATEGORY VALUES  →  UNIFIED CATEGORY (look-up for migrating old records),,,,,
+278 distinct values across the shop drawing logs combined into 46 categories; 3 MEP values are marked 'Omitted (MEP)'.,,,,,
+Project,Source Column,Source Value,Records,→ Unified Group,→ Unified Category
+i120 St. Regis Residences,Drawing Type,Mobilization Plan,6,0. General & Preliminaries,0.01 Site Logistics & Temporary Works
+i120 St. Regis Residences,Drawing Type,Scaffolding,3,0. General & Preliminaries,0.01 Site Logistics & Temporary Works
+i120 St. Regis Residences,Drawing Type,Builders Work,5,0. General & Preliminaries,0.02 Coordination & General Drawings
+i120 St. Regis Residences,Drawing Type,Floating Foundation,11,1. Structure,1.02 Piling & Foundations
+i120 St. Regis Residences,Drawing Type,Pile Layout,5,1. Structure,1.02 Piling & Foundations
+i120 St. Regis Residences,Drawing Type,Concrete Dimension,837,1. Structure,1.04 Concrete Works
+i120 St. Regis Residences,Drawing Type,Void Former,46,1. Structure,1.04 Concrete Works
+i120 St. Regis Residences,Drawing Type,Construction Joint,22,1. Structure,1.04 Concrete Works
+i120 St. Regis Residences,Drawing Type,Coupling Beams,8,1. Structure,1.04 Concrete Works
+i120 St. Regis Residences,Drawing Type,reinforcement,3600,1. Structure,1.05 Reinforcement
+i120 St. Regis Residences,Drawing Type,Reinforcement,779,1. Structure,1.05 Reinforcement
+i120 St. Regis Residences,Drawing Type,Floor Steel Beams,38,1. Structure,1.09 Structural Steel
+i120 St. Regis Residences,Drawing Type,Block Work,251,1. Structure,1.10 Masonry & Blockwork
+i120 St. Regis Residences,Drawing Type,Easy Panel,15,1. Structure,1.10 Masonry & Blockwork
+i120 St. Regis Residences,Drawing Type,façade,1689,2. Facade & Envelope,"2.01 Curtain Wall, Windows & Glazing"
+i120 St. Regis Residences,Drawing Type,Façade,410,2. Facade & Envelope,"2.01 Curtain Wall, Windows & Glazing"
+i120 St. Regis Residences,Drawing Type,Aluminum Door,13,2. Facade & Envelope,"2.01 Curtain Wall, Windows & Glazing"
+i120 St. Regis Residences,Drawing Type,GRC,721,2. Facade & Envelope,2.02 External Cladding
+i120 St. Regis Residences,Drawing Type,External Wall Cladding,21,2. Facade & Envelope,2.02 External Cladding
+i120 St. Regis Residences,Drawing Type,Wooden Cladding,2,2. Facade & Envelope,2.02 External Cladding
+i120 St. Regis Residences,Drawing Type,BMU,101,2. Facade & Envelope,2.08 Facade Access & Safety
+i120 St. Regis Residences,Drawing Type,Fall Arrest,6,2. Facade & Envelope,2.08 Facade Access & Safety
+i120 St. Regis Residences,Drawing Type,Expansion Joint,43,2. Facade & Envelope,2.09 Facade Joints & Sealants
+i120 St. Regis Residences,Drawing Type,Dry Wall Partition & Cladding,260,3. Fit-out & ID,3.01 Partitions
+i120 St. Regis Residences,Drawing Type,External Dry Wall Partition,135,3. Fit-out & ID,3.01 Partitions
+i120 St. Regis Residences,Drawing Type,Glass Partition,112,3. Fit-out & ID,3.01 Partitions
+i120 St. Regis Residences,Drawing Type,Dry wall Partition & Cladding,86,3. Fit-out & ID,3.01 Partitions
+i120 St. Regis Residences,Drawing Type,Dry Wall Partition,3,3. Fit-out & ID,3.01 Partitions
+i120 St. Regis Residences,Drawing Type,Waterproofing,137,3. Fit-out & ID,"3.02 Screed, Waterproofing & Floor Build-up"
+i120 St. Regis Residences,Drawing Type,Screed,75,3. Fit-out & ID,"3.02 Screed, Waterproofing & Floor Build-up"
+i120 St. Regis Residences,Drawing Type,waterproofing,37,3. Fit-out & ID,"3.02 Screed, Waterproofing & Floor Build-up"
+i120 St. Regis Residences,Drawing Type,screed,1,3. Fit-out & ID,"3.02 Screed, Waterproofing & Floor Build-up"
+i120 St. Regis Residences,Drawing Type,Raised Floor,1,3. Fit-out & ID,"3.02 Screed, Waterproofing & Floor Build-up"
+i120 St. Regis Residences,Drawing Type,General Finishes,103,3. Fit-out & ID,3.03 Internal Plaster & Wall Finishes
+i120 St. Regis Residences,Drawing Type,Lift Lobby Feature Wall,67,3. Fit-out & ID,3.03 Internal Plaster & Wall Finishes
+i120 St. Regis Residences,Drawing Type,Wall Paper Work,5,3. Fit-out & ID,3.03 Internal Plaster & Wall Finishes
+i120 St. Regis Residences,Drawing Type,feature wall,4,3. Fit-out & ID,3.03 Internal Plaster & Wall Finishes
+i120 St. Regis Residences,Drawing Type,Tiling Layout,682,3. Fit-out & ID,3.04 Tiling
+i120 St. Regis Residences,Drawing Type,Stone,68,3. Fit-out & ID,3.05 Stone & Solid Surface
+i120 St. Regis Residences,Drawing Type,Public Area - Stone Works,43,3. Fit-out & ID,3.05 Stone & Solid Surface
+i120 St. Regis Residences,Drawing Type,Epoxy Floor Coating & Road Marking,23,3. Fit-out & ID,3.06 Special Flooring
+i120 St. Regis Residences,Drawing Type,Carpet Flooring,22,3. Fit-out & ID,3.06 Special Flooring
+i120 St. Regis Residences,Drawing Type,Road Marking,1,3. Fit-out & ID,3.06 Special Flooring
+i120 St. Regis Residences,Drawing Type,False Ceiling,321,3. Fit-out & ID,3.07 Ceilings
+i120 St. Regis Residences,Drawing Type,Thermal Soffit Insulation,32,3. Fit-out & ID,3.07 Ceilings
+i120 St. Regis Residences,Drawing Type,False ceiling,16,3. Fit-out & ID,3.07 Ceilings
+i120 St. Regis Residences,Drawing Type,Access Hatch,11,3. Fit-out & ID,3.07 Ceilings
+i120 St. Regis Residences,Drawing Type,RCP,3,3. Fit-out & ID,3.07 Ceilings
+i120 St. Regis Residences,Drawing Type,Wooden Door,430,3. Fit-out & ID,3.08 Doors & Ironmongery
+i120 St. Regis Residences,Drawing Type,Key Plan / Wooden Door,130,3. Fit-out & ID,3.08 Doors & Ironmongery
+i120 St. Regis Residences,Drawing Type,Steel Doors & Hardware,96,3. Fit-out & ID,3.08 Doors & Ironmongery
+i120 St. Regis Residences,Drawing Type,Kitchen,988,3. Fit-out & ID,3.09 Joinery
+i120 St. Regis Residences,Drawing Type,Wardrobe,703,3. Fit-out & ID,3.09 Joinery
+i120 St. Regis Residences,Drawing Type,Vanity,585,3. Fit-out & ID,3.09 Joinery
+i120 St. Regis Residences,Drawing Type,Public Area - Joinery,301,3. Fit-out & ID,3.09 Joinery
+i120 St. Regis Residences,Drawing Type,Public Area - Civil,238,3. Fit-out & ID,3.09 Joinery
+i120 St. Regis Residences,Drawing Type,Public Area - Full Package,223,3. Fit-out & ID,3.09 Joinery
+i120 St. Regis Residences,Drawing Type,Curtain Pelmet,31,3. Fit-out & ID,3.09 Joinery
+i120 St. Regis Residences,Drawing Type,Non-str metal,136,3. Fit-out & ID,3.10 Internal Metalwork & Railings
+i120 St. Regis Residences,Drawing Type,Staircase,2,3. Fit-out & ID,3.10 Internal Metalwork & Railings
+i120 St. Regis Residences,Drawing Type,Sauna & Steam,12,3. Fit-out & ID,3.12 Wellness Rooms
+i120 St. Regis Residences,Drawing Type,Loose Furnitures,75,3. Fit-out & ID,3.13 FF&E and Furnishings
+i120 St. Regis Residences,Drawing Type,Outdoor Furnitures,5,3. Fit-out & ID,3.13 FF&E and Furnishings
+i120 St. Regis Residences,Drawing Type,Bench Details,1,3. Fit-out & ID,3.13 FF&E and Furnishings
+i120 St. Regis Residences,Drawing Type,Benches,1,3. Fit-out & ID,3.13 FF&E and Furnishings
+i120 St. Regis Residences,Drawing Type,Signage,206,3. Fit-out & ID,3.14 Signage & Wayfinding
+i120 St. Regis Residences,Drawing Type,Acoustic,24,3. Fit-out & ID,3.15 Fire Stopping & Acoustics
+i120 St. Regis Residences,Drawing Type,Lift,151,4. Specialist Systems,4.01 Vertical Transportation
+i120 St. Regis Residences,Drawing Type,Garbage Chute,32,4. Specialist Systems,4.02 Specialist Equipment
+i120 St. Regis Residences,Drawing Type,Pool Fence,4,5. Landscape & External Works,"5.02 Boundary Walls, Fences & Gates"
+i120 St. Regis Residences,Drawing Type,Entrance Matt,4,5. Landscape & External Works,5.03 Hardscape
+i120 St. Regis Residences,Drawing Type,Landscape,243,5. Landscape & External Works,5.04 Softscape
+i120 St. Regis Residences,Drawing Type,Irrigation,48,5. Landscape & External Works,5.05 Irrigation
+i120 St. Regis Residences,Drawing Type,Swimming Pool,68,5. Landscape & External Works,5.06 Pools & Water Features
+i120 St. Regis Residences,Drawing Type,Gunite Work,30,5. Landscape & External Works,5.06 Pools & Water Features
+i120 St. Regis Residences,Drawing Type,GRP,4,5. Landscape & External Works,5.06 Pools & Water Features
+i120 St. Regis Residences,Drawing Type,Swimming pool,4,5. Landscape & External Works,5.06 Pools & Water Features
+i120 St. Regis Residences,Drawing Type,Bicycle Rack,2,5. Landscape & External Works,5.07 Site Furniture & Shade
+i120 St. Regis Residences,Drawing Type,Decorative Light,16,—,Omitted (MEP)
+i120 St. Regis Residences,Drawing Type,Public Area - MEP Package,11,—,Omitted (MEP)
+i120 St. Regis Residences,Drawing Type,Light Fittings,8,—,Omitted (MEP)
+i121 Elysian Mansions,Package,SCAFFOLDING,8,0. General & Preliminaries,0.01 Site Logistics & Temporary Works
+i121 Elysian Mansions,Package,Block Work & Plaster,211,1. Structure,1.10 Masonry & Blockwork
+i121 Elysian Mansions,Package,BLock Work,88,1. Structure,1.10 Masonry & Blockwork
+i121 Elysian Mansions,Package,BLOCK WORK,38,1. Structure,1.10 Masonry & Blockwork
+i121 Elysian Mansions,Package,Block Work,26,1. Structure,1.10 Masonry & Blockwork
+i121 Elysian Mansions,Package,LANDSCAPE-BLOCKWORK,1,1. Structure,1.10 Masonry & Blockwork
+i121 Elysian Mansions,Package,ALUMINIUM GLAZING,3025,2. Facade & Envelope,"2.01 Curtain Wall, Windows & Glazing"
+i121 Elysian Mansions,Package,SKYLIGHT,49,2. Facade & Envelope,"2.01 Curtain Wall, Windows & Glazing"
+i121 Elysian Mansions,Package,EXTERNAL CLADDING,199,2. Facade & Envelope,2.02 External Cladding
+i121 Elysian Mansions,Package,Lift Cladding,14,2. Facade & Envelope,2.02 External Cladding
+i121 Elysian Mansions,Package,CLADDING,13,2. Facade & Envelope,2.02 External Cladding
+i121 Elysian Mansions,Package,LOUVER,255,2. Facade & Envelope,"2.03 Louvers, Screens & Fins"
+i121 Elysian Mansions,Package,METAL SCREEN,31,2. Facade & Envelope,"2.03 Louvers, Screens & Fins"
+i121 Elysian Mansions,Package,ALUMINIUM FIN,11,2. Facade & Envelope,"2.03 Louvers, Screens & Fins"
+i121 Elysian Mansions,Package,TRELLIS,136,2. Facade & Envelope,"2.05 Canopies, Pergolas & Trellis"
+i121 Elysian Mansions,Package,Pergola,25,2. Facade & Envelope,"2.05 Canopies, Pergolas & Trellis"
+i121 Elysian Mansions,Package,CANOPY,7,2. Facade & Envelope,"2.05 Canopies, Pergolas & Trellis"
+i121 Elysian Mansions,Package,ANCHOR POINT,2,2. Facade & Envelope,2.08 Facade Access & Safety
+i121 Elysian Mansions,Package,PARTITION,73,3. Fit-out & ID,3.01 Partitions
+i121 Elysian Mansions,Package,DRYWALL,4,3. Fit-out & ID,3.01 Partitions
+i121 Elysian Mansions,Package,Waterproofing,321,3. Fit-out & ID,"3.02 Screed, Waterproofing & Floor Build-up"
+i121 Elysian Mansions,Package,SCREED,248,3. Fit-out & ID,"3.02 Screed, Waterproofing & Floor Build-up"
+i121 Elysian Mansions,Package,CONTROL JOINT,15,3. Fit-out & ID,"3.02 Screed, Waterproofing & Floor Build-up"
+i121 Elysian Mansions,Package,FINISHES,205,3. Fit-out & ID,3.03 Internal Plaster & Wall Finishes
+i121 Elysian Mansions,Package,Finishing,100,3. Fit-out & ID,3.03 Internal Plaster & Wall Finishes
+i121 Elysian Mansions,Package,Finishes,20,3. Fit-out & ID,3.03 Internal Plaster & Wall Finishes
+i121 Elysian Mansions,Package,TILE & DRAIN,229,3. Fit-out & ID,3.04 Tiling
+i121 Elysian Mansions,Package,DRAIN,118,3. Fit-out & ID,3.04 Tiling
+i121 Elysian Mansions,Package,TILE,18,3. Fit-out & ID,3.04 Tiling
+i121 Elysian Mansions,Package,BLOCK TILE LAYOUT,14,3. Fit-out & ID,3.04 Tiling
+i121 Elysian Mansions,Package,INTERNAL STONE,158,3. Fit-out & ID,3.05 Stone & Solid Surface
+i121 Elysian Mansions,Package,RCP,170,3. Fit-out & ID,3.07 Ceilings
+i121 Elysian Mansions,Package,CEILING,44,3. Fit-out & ID,3.07 Ceilings
+i121 Elysian Mansions,Package,EXTERNAL RCP,7,3. Fit-out & ID,3.07 Ceilings
+i121 Elysian Mansions,Package,DOOR,77,3. Fit-out & ID,3.08 Doors & Ironmongery
+i121 Elysian Mansions,Package,JOINERY,976,3. Fit-out & ID,3.09 Joinery
+i121 Elysian Mansions,Package,KITCHEN,117,3. Fit-out & ID,3.09 Joinery
+i121 Elysian Mansions,Package,Bathroom,7,3. Fit-out & ID,3.09 Joinery
+i121 Elysian Mansions,Package,DB CABINET,4,3. Fit-out & ID,3.09 Joinery
+i121 Elysian Mansions,Package,Bedroom,4,3. Fit-out & ID,3.09 Joinery
+i121 Elysian Mansions,Package,Shelf,4,3. Fit-out & ID,3.09 Joinery
+i121 Elysian Mansions,Package,TELE CABINET,1,3. Fit-out & ID,3.09 Joinery
+i121 Elysian Mansions,Package,BALUSTRADE,302,3. Fit-out & ID,3.10 Internal Metalwork & Railings
+i121 Elysian Mansions,Package,INTERNAL BALUSTRADE,30,3. Fit-out & ID,3.10 Internal Metalwork & Railings
+i121 Elysian Mansions,Package,HANDRAIL,28,3. Fit-out & ID,3.10 Internal Metalwork & Railings
+i121 Elysian Mansions,Package,STAIRCASE RAILING,28,3. Fit-out & ID,3.10 Internal Metalwork & Railings
+i121 Elysian Mansions,Package,SPIRAL STAIR,6,3. Fit-out & ID,3.10 Internal Metalwork & Railings
+i121 Elysian Mansions,Package,SHROUD,3,3. Fit-out & ID,3.10 Internal Metalwork & Railings
+i121 Elysian Mansions,Package,BALCONY,2,3. Fit-out & ID,3.10 Internal Metalwork & Railings
+i121 Elysian Mansions,Package,SHOWER SCREEN,126,3. Fit-out & ID,3.11 Bathroom Fit-out
+i121 Elysian Mansions,Package,SHOWER NICHE,3,3. Fit-out & ID,3.11 Bathroom Fit-out
+i121 Elysian Mansions,Package,SAUNA,56,3. Fit-out & ID,3.12 Wellness Rooms
+i121 Elysian Mansions,Package,Jacuzzi,9,3. Fit-out & ID,3.12 Wellness Rooms
+i121 Elysian Mansions,Package,STEAM,7,3. Fit-out & ID,3.12 Wellness Rooms
+i121 Elysian Mansions,Package,SAUNA-SHOWER,2,3. Fit-out & ID,3.12 Wellness Rooms
+i121 Elysian Mansions,Package,Vertical Transport,36,4. Specialist Systems,4.01 Vertical Transportation
+i121 Elysian Mansions,Package,FENCE,179,5. Landscape & External Works,"5.02 Boundary Walls, Fences & Gates"
+i121 Elysian Mansions,Package,BOLLARDS,4,5. Landscape & External Works,"5.02 Boundary Walls, Fences & Gates"
+i121 Elysian Mansions,Package,BOUNDARY WALL,4,5. Landscape & External Works,"5.02 Boundary Walls, Fences & Gates"
+i121 Elysian Mansions,Package,GRP,1,5. Landscape & External Works,5.06 Pools & Water Features
+i125 Ghaf Woods P08/P09/P13,Element,Hoist,66,0. General & Preliminaries,0.01 Site Logistics & Temporary Works
+i125 Ghaf Woods P08/P09/P13,Element,Tower Crane Location,20,0. General & Preliminaries,0.01 Site Logistics & Temporary Works
+i125 Ghaf Woods P08/P09/P13,Element,Tower Crane Reinf.,5,0. General & Preliminaries,0.01 Site Logistics & Temporary Works
+i125 Ghaf Woods P08/P09/P13,Element,Placing Boom,4,0. General & Preliminaries,0.01 Site Logistics & Temporary Works
+i125 Ghaf Woods P08/P09/P13,Element,General,2,0. General & Preliminaries,0.01 Site Logistics & Temporary Works
+i125 Ghaf Woods P08/P09/P13,Element,Sign Board,1,0. General & Preliminaries,0.01 Site Logistics & Temporary Works
+i125 Ghaf Woods P08/P09/P13,Element,Key Plan,9,0. General & Preliminaries,0.02 Coordination & General Drawings
+i125 Ghaf Woods P08/P09/P13,Element,Dewatering,18,1. Structure,1.01 Earthworks & Site Preparation
+i125 Ghaf Woods P08/P09/P13,Element,Excavation,5,1. Structure,1.01 Earthworks & Site Preparation
+i125 Ghaf Woods P08/P09/P13,Element,Watertank shoring,3,1. Structure,1.01 Earthworks & Site Preparation
+i125 Ghaf Woods P08/P09/P13,Element,Floating Floor,26,1. Structure,1.02 Piling & Foundations
+i125 Ghaf Woods P08/P09/P13,Element,Water Tank Foundation,24,1. Structure,1.02 Piling & Foundations
+i125 Ghaf Woods P08/P09/P13,Element,Waterproofing,89,1. Structure,1.03 Substructure Waterproofing
+i125 Ghaf Woods P08/P09/P13,Element,Substructure Waterproofing,39,1. Structure,1.03 Substructure Waterproofing
+i125 Ghaf Woods P08/P09/P13,Element,Concrete Dimension,893,1. Structure,1.04 Concrete Works
+i125 Ghaf Woods P08/P09/P13,Element,Staircase and lift core walls from GF to Roof,36,1. Structure,1.04 Concrete Works
+i125 Ghaf Woods P08/P09/P13,Element,Staircase and lift core walls Plan and Section from GF to Roof,36,1. Structure,1.04 Concrete Works
+i125 Ghaf Woods P08/P09/P13,Element,Chequered Plate and Substation,24,1. Structure,1.04 Concrete Works
+i125 Ghaf Woods P08/P09/P13,Element,Construction Joint,23,1. Structure,1.04 Concrete Works
+i125 Ghaf Woods P08/P09/P13,Element,Watertank,19,1. Structure,1.04 Concrete Works
+i125 Ghaf Woods P08/P09/P13,Element,Manhole,16,1. Structure,1.04 Concrete Works
+i125 Ghaf Woods P08/P09/P13,Element,Trench Level LV Room,15,1. Structure,1.04 Concrete Works
+i125 Ghaf Woods P08/P09/P13,Element,"GA Drawing-Substation, Generator and Electrical Room",14,1. Structure,1.04 Concrete Works
+i125 Ghaf Woods P08/P09/P13,Element,Staircases and Lift Core Walls,9,1. Structure,1.04 Concrete Works
+i125 Ghaf Woods P08/P09/P13,Element,Watertank Plan and Sections,5,1. Structure,1.04 Concrete Works
+i125 Ghaf Woods P08/P09/P13,Element,DEWA Trenches,5,1. Structure,1.04 Concrete Works
+i125 Ghaf Woods P08/P09/P13,Element,Plan and Section,4,1. Structure,1.04 Concrete Works
+i125 Ghaf Woods P08/P09/P13,Element,Trench Level & Transformer Room,3,1. Structure,1.04 Concrete Works
+i125 Ghaf Woods P08/P09/P13,Element,Lift Pit and Sump Pit,2,1. Structure,1.04 Concrete Works
+i125 Ghaf Woods P08/P09/P13,Element,Reinforcement,4743,1. Structure,1.05 Reinforcement
+i125 Ghaf Woods P08/P09/P13,Element,Concrete Dimension Reinforcement,4,1. Structure,1.05 Reinforcement
+i125 Ghaf Woods P08/P09/P13,Element,Formwork,105,1. Structure,1.07 Formwork
+i125 Ghaf Woods P08/P09/P13,Element,Steel Structure,44,1. Structure,1.09 Structural Steel
+i125 Ghaf Woods P08/P09/P13,Element,Roof Framing Canopy,4,1. Structure,1.09 Structural Steel
+i125 Ghaf Woods P08/P09/P13,Element,Staircase,6,3. Fit-out & ID,3.10 Internal Metalwork & Railings
+i125 Ghaf Woods P08/P09/P13,Element,Vertical Transportation,202,4. Specialist Systems,4.01 Vertical Transportation
+i125 Ghaf Woods P08/P09/P13,Element,Garbage Chute,29,4. Specialist Systems,4.02 Specialist Equipment
+i125 Ghaf Woods P08/P09/P13,Element,Wellness Pool,13,5. Landscape & External Works,5.06 Pools & Water Features
+i125 Ghaf Woods P08/P09/P13,Element,Family Pool,2,5. Landscape & External Works,5.06 Pools & Water Features
+i128 New Dubai Police Academy,Elements,General Arrangement,20,0. General & Preliminaries,0.01 Site Logistics & Temporary Works
+i128 New Dubai Police Academy,Elements,Site Office Layout,7,0. General & Preliminaries,0.01 Site Logistics & Temporary Works
+i128 New Dubai Police Academy,Elements,Sign Board,3,0. General & Preliminaries,0.01 Site Logistics & Temporary Works
+i128 New Dubai Police Academy,Elements,Logistic Layout,1,0. General & Preliminaries,0.01 Site Logistics & Temporary Works
+i128 New Dubai Police Academy,Elements,WALL COORDINATION,156,0. General & Preliminaries,0.02 Coordination & General Drawings
+i128 New Dubai Police Academy,Elements,Key Plan,2,0. General & Preliminaries,0.02 Coordination & General Drawings
+i128 New Dubai Police Academy,Elements,Excavation Layout,34,1. Structure,1.01 Earthworks & Site Preparation
+i128 New Dubai Police Academy,Elements,FLOATING FLOOR,13,1. Structure,1.02 Piling & Foundations
+i128 New Dubai Police Academy,Elements,Grade Beam,2,1. Structure,1.02 Piling & Foundations
+i128 New Dubai Police Academy,Elements,Raft Slab,1,1. Structure,1.02 Piling & Foundations
+i128 New Dubai Police Academy,Elements,Concrete,349,1. Structure,1.04 Concrete Works
+i128 New Dubai Police Academy,Elements,Core Wall,60,1. Structure,1.04 Concrete Works
+i128 New Dubai Police Academy,Elements,Trench cover,23,1. Structure,1.04 Concrete Works
+i128 New Dubai Police Academy,Elements,Slab,13,1. Structure,1.04 Concrete Works
+i128 New Dubai Police Academy,Elements,Decking Slab,10,1. Structure,1.04 Concrete Works
+i128 New Dubai Police Academy,Elements,Reinforcement,1062,1. Structure,1.05 Reinforcement
+i128 New Dubai Police Academy,Elements,PT Slab Reinforcement,274,1. Structure,1.06 Post-Tensioning
+i128 New Dubai Police Academy,Elements,Precast,6,1. Structure,1.08 Precast Concrete
+i128 New Dubai Police Academy,Elements,Steel Structure,312,1. Structure,1.09 Structural Steel
+i128 New Dubai Police Academy,Elements,Blockwork,352,1. Structure,1.10 Masonry & Blockwork
+i128 New Dubai Police Academy,Elements,Curtain Wall,909,2. Facade & Envelope,"2.01 Curtain Wall, Windows & Glazing"
+i128 New Dubai Police Academy,Elements,Facade,467,2. Facade & Envelope,"2.01 Curtain Wall, Windows & Glazing"
+i128 New Dubai Police Academy,Elements,Glazing,41,2. Facade & Envelope,"2.01 Curtain Wall, Windows & Glazing"
+i128 New Dubai Police Academy,Elements,Façade,2,2. Facade & Envelope,"2.01 Curtain Wall, Windows & Glazing"
+i128 New Dubai Police Academy,Elements,GRC,156,2. Facade & Envelope,2.02 External Cladding
+i128 New Dubai Police Academy,Elements,Cladding,82,2. Facade & Envelope,2.02 External Cladding
+i128 New Dubai Police Academy,Elements,Aluminium Louver,32,2. Facade & Envelope,"2.03 Louvers, Screens & Fins"
+i128 New Dubai Police Academy,Elements,Louver,31,2. Facade & Envelope,"2.03 Louvers, Screens & Fins"
+i128 New Dubai Police Academy,Elements,Decorative Aluminium,10,2. Facade & Envelope,"2.03 Louvers, Screens & Fins"
+i128 New Dubai Police Academy,Elements,Aluminium Canopy,34,2. Facade & Envelope,"2.05 Canopies, Pergolas & Trellis"
+i128 New Dubai Police Academy,Elements,Pergola,4,2. Facade & Envelope,"2.05 Canopies, Pergolas & Trellis"
+i128 New Dubai Police Academy,Elements,Standing Seam,114,2. Facade & Envelope,2.07 Roofing & Roof Waterproofing
+i128 New Dubai Police Academy,Elements,Coping,76,2. Facade & Envelope,2.07 Roofing & Roof Waterproofing
+i128 New Dubai Police Academy,Elements,Fall Arrest System,30,2. Facade & Envelope,2.08 Facade Access & Safety
+i128 New Dubai Police Academy,Elements,Cage Ladder,7,2. Facade & Envelope,2.08 Facade Access & Safety
+i128 New Dubai Police Academy,Elements,Ladder Details,6,2. Facade & Envelope,2.08 Facade Access & Safety
+i128 New Dubai Police Academy,Elements,Expansion joints,58,2. Facade & Envelope,2.09 Facade Joints & Sealants
+i128 New Dubai Police Academy,Elements,Cubicle,59,3. Fit-out & ID,3.01 Partitions
+i128 New Dubai Police Academy,Elements,Drywall Partition,24,3. Fit-out & ID,3.01 Partitions
+i128 New Dubai Police Academy,Elements,Shower Partition,15,3. Fit-out & ID,3.01 Partitions
+i128 New Dubai Police Academy,Elements,Waterproofing,242,3. Fit-out & ID,"3.02 Screed, Waterproofing & Floor Build-up"
+i128 New Dubai Police Academy,Elements,Screed,94,3. Fit-out & ID,"3.02 Screed, Waterproofing & Floor Build-up"
+i128 New Dubai Police Academy,Elements,Raised floor,10,3. Fit-out & ID,"3.02 Screed, Waterproofing & Floor Build-up"
+i128 New Dubai Police Academy,Elements,Finishes,129,3. Fit-out & ID,3.03 Internal Plaster & Wall Finishes
+i128 New Dubai Police Academy,Elements,Mirror,54,3. Fit-out & ID,3.03 Internal Plaster & Wall Finishes
+i128 New Dubai Police Academy,Elements,WALL MOTIF,6,3. Fit-out & ID,3.03 Internal Plaster & Wall Finishes
+i128 New Dubai Police Academy,Elements,Wall Panel,2,3. Fit-out & ID,3.03 Internal Plaster & Wall Finishes
+i128 New Dubai Police Academy,Elements,Tiling,190,3. Fit-out & ID,3.04 Tiling
+i128 New Dubai Police Academy,Elements,Tile,115,3. Fit-out & ID,3.04 Tiling
+i128 New Dubai Police Academy,Elements,Porcelain Pattern,29,3. Fit-out & ID,3.04 Tiling
+i128 New Dubai Police Academy,Elements,Skirting,4,3. Fit-out & ID,3.04 Tiling
+i128 New Dubai Police Academy,Elements,Threshold,3,3. Fit-out & ID,3.04 Tiling
+i128 New Dubai Police Academy,Elements,ID Carpet flooring,38,3. Fit-out & ID,3.06 Special Flooring
+i128 New Dubai Police Academy,Elements,Rubber tile flooring,11,3. Fit-out & ID,3.06 Special Flooring
+i128 New Dubai Police Academy,Elements,Wood Flooring,4,3. Fit-out & ID,3.06 Special Flooring
+i128 New Dubai Police Academy,Elements,Carpet,2,3. Fit-out & ID,3.06 Special Flooring
+i128 New Dubai Police Academy,Elements,RCP,336,3. Fit-out & ID,3.07 Ceilings
+i128 New Dubai Police Academy,Elements,False ceiling,93,3. Fit-out & ID,3.07 Ceilings
+i128 New Dubai Police Academy,Elements,Soffit Insulation,27,3. Fit-out & ID,3.07 Ceilings
+i128 New Dubai Police Academy,Elements,Hatches,14,3. Fit-out & ID,3.07 Ceilings
+i128 New Dubai Police Academy,Elements,Metal Door,373,3. Fit-out & ID,3.08 Doors & Ironmongery
+i128 New Dubai Police Academy,Elements,Wooden Doors,93,3. Fit-out & ID,3.08 Doors & Ironmongery
+i128 New Dubai Police Academy,Elements,Shutter,7,3. Fit-out & ID,3.08 Doors & Ironmongery
+i128 New Dubai Police Academy,Elements,Interior Fitout,1809,3. Fit-out & ID,3.09 Joinery
+i128 New Dubai Police Academy,Elements,Joinery,337,3. Fit-out & ID,3.09 Joinery
+i128 New Dubai Police Academy,Elements,Mill Work,4,3. Fit-out & ID,3.09 Joinery
+i128 New Dubai Police Academy,Elements,Handrails,107,3. Fit-out & ID,3.10 Internal Metalwork & Railings
+i128 New Dubai Police Academy,Elements,Staircase,78,3. Fit-out & ID,3.10 Internal Metalwork & Railings
+i128 New Dubai Police Academy,Elements,Balustrade,17,3. Fit-out & ID,3.10 Internal Metalwork & Railings
+i128 New Dubai Police Academy,Elements,Lining works,2,3. Fit-out & ID,3.10 Internal Metalwork & Railings
+i128 New Dubai Police Academy,Elements,MS Grating,1,3. Fit-out & ID,3.10 Internal Metalwork & Railings
+i128 New Dubai Police Academy,Elements,shower divider,1,3. Fit-out & ID,3.11 Bathroom Fit-out
+i128 New Dubai Police Academy,Elements,ID Furniture,15,3. Fit-out & ID,3.13 FF&E and Furnishings
+i128 New Dubai Police Academy,Elements,Seating,9,3. Fit-out & ID,3.13 FF&E and Furnishings
+i128 New Dubai Police Academy,Elements,Signage,337,3. Fit-out & ID,3.14 Signage & Wayfinding
+i128 New Dubai Police Academy,Elements,Seat Numbering,6,3. Fit-out & ID,3.14 Signage & Wayfinding
+i128 New Dubai Police Academy,Elements,Vertical Transport,78,4. Specialist Systems,4.01 Vertical Transportation
+i128 New Dubai Police Academy,Elements,Hardscape,903,5. Landscape & External Works,5.03 Hardscape
+i128 New Dubai Police Academy,Elements,water feature,67,5. Landscape & External Works,5.06 Pools & Water Features
+i128 New Dubai Police Academy,Elements,GRP,5,5. Landscape & External Works,5.06 Pools & Water Features
+i128 New Dubai Police Academy,Elements,Swimming Pool,3,5. Landscape & External Works,5.06 Pools & Water Features
+i128 New Dubai Police Academy,Elements,Landscape Site Furniture,2,5. Landscape & External Works,5.07 Site Furniture & Shade
+i129 HBRCH Hospital,Sub Package,General,355,0. General & Preliminaries,0.01 Site Logistics & Temporary Works
+i129 HBRCH Hospital,Sub Package,ARC,170,0. General & Preliminaries,0.02 Coordination & General Drawings
+i129 HBRCH Hospital,Sub Package,CD,134,0. General & Preliminaries,0.02 Coordination & General Drawings
+i129 HBRCH Hospital,Sub Package,STR,75,1. Structure,1.04 Concrete Works
+i129 HBRCH Hospital,Sub Package,RF,871,1. Structure,1.05 Reinforcement
+i129 HBRCH Hospital,Sub Package,FW,129,1. Structure,1.07 Formwork
+i129 HBRCH Hospital,Sub Package,Formwork,6,1. Structure,1.07 Formwork
+i129 HBRCH Hospital,Sub Package,BLK,28,1. Structure,1.10 Masonry & Blockwork
+i129 HBRCH Hospital,Sub Package,FAC,717,2. Facade & Envelope,"2.01 Curtain Wall, Windows & Glazing"
+i129 HBRCH Hospital,Sub Package,BMU,11,2. Facade & Envelope,2.08 Facade Access & Safety
+i129 HBRCH Hospital,Sub Package,SWF,16,3. Fit-out & ID,"3.02 Screed, Waterproofing & Floor Build-up"
+i129 HBRCH Hospital,Sub Package,Screed,10,3. Fit-out & ID,"3.02 Screed, Waterproofing & Floor Build-up"
+i129 HBRCH Hospital,Sub Package,WP,8,3. Fit-out & ID,"3.02 Screed, Waterproofing & Floor Build-up"
+i129 HBRCH Hospital,Sub Package,FC,12,3. Fit-out & ID,3.07 Ceilings
+i129 HBRCH Hospital,Sub Package,ID,2903,3. Fit-out & ID,3.09 Joinery
+i129 HBRCH Hospital,Sub Package,VT,201,4. Specialist Systems,4.01 Vertical Transportation

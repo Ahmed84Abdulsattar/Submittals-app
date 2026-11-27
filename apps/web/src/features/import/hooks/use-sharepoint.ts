@@ -1,0 +1,41 @@
+'use client';
+
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useApiClient, useInvalidateProject } from '@/shared/api';
+
+const STATUS_KEY = ['integrations', 'sharepoint'] as const;
+const WAIT_MS = 3000;
+
+/** The SharePoint connection. While a sign-in is pending it polls until the admin has finished in the browser. */
+export function useSharePointStatus() {
+  const client = useApiClient();
+  return useQuery({
+    queryKey: STATUS_KEY,
+    queryFn: () => client.getSharePointStatus(),
+    refetchInterval: (query) => (query.state.data?.signIn.state === 'PENDING' ? WAIT_MS : false),
+  });
+}
+
+/** Starts the device-code flow (delegated mode); the status then reports PENDING with the challenge. */
+export function useStartSignIn() {
+  const client = useApiClient();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => client.startSharePointSignIn(),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: STATUS_KEY }),
+  });
+}
+
+/** "Check now": queues a poll (202), then refreshes the status and the project's sync data. */
+export function usePollNow(projectId: string | null) {
+  const client = useApiClient();
+  const queryClient = useQueryClient();
+  const invalidateProject = useInvalidateProject(projectId ?? '');
+  return useMutation({
+    mutationFn: () => client.pollSharePoint(),
+    onSettled: async () => {
+      await queryClient.invalidateQueries({ queryKey: STATUS_KEY });
+      if (projectId) await invalidateProject();
+    },
+  });
+}

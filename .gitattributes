@@ -1,0 +1,9 @@
+# Files that run inside Linux containers or on Linux runners must keep LF endings, also on Windows checkouts
+# (a CRLF entrypoint breaks /bin/sh in the image).
+*.sh                 text eol=lf
+**/Dockerfile        text eol=lf
+**/Caddyfile         text eol=lf
+docker-compose*.yml  text eol=lf
+*.bicep              text eol=lf
+*.bicepparam         text eol=lf
+*.sql                text eol=lf

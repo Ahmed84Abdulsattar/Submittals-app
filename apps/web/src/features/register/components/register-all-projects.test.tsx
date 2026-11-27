@@ -1,0 +1,172 @@
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { LOG_TYPES, type Project } from '@innovo/contracts';
+import { logTypeLabel } from '@/shared/filters';
+import { projectMethods, summaryOf } from '@/shared/project/test-utils';
+import { currentSearch } from '../test/navigation-mock';
+import { approvedRow, msRow, pageOf, project, renderRegister, renderRegisterAll, row } from '../test/harness';
+
+vi.mock('next/navigation', async () => (await import('../test/navigation-mock')).navigationMock);
+
+afterEach(() => {
+  cleanup();
+  window.sessionStorage.clear();
+});
+
+const second: Project = { ...project, id: 'p2', code: 'i200', name: 'Project two' };
+const otherRow = row({ id: 's9', projectId: 'p2', submittalRef: 'SD-ARC-900', title: 'Lobby ceiling' });
+const twoProjects = () => projectMethods([project, second]);
+const projectSelect = () => screen.getByLabelText<HTMLSelectElement>('Project');
+const logRadio = (name: string) => within(screen.getByRole('radiogroup', { name: 'Log' })).getByRole('radio', { name });
+
+describe('register on All projects (D49)', () => {
+  it('opens on All projects with every visible project\'s rows and a Project column, never a remembered project', async () => {
+    window.sessionStorage.setItem('innovo.project', 'p2');
+    const listPortfolioSubmittals = vi.fn().mockResolvedValue(pageOf([row(), otherRow]));
+    const listSubmittals = vi.fn();
+    renderRegisterAll({ ...twoProjects(), listPortfolioSubmittals, listSubmittals });
+
+    expect(await screen.findByText('SD-ARC-900')).toBeTruthy();
+    expect(screen.getByText('SD-ARC-001')).toBeTruthy();
+    expect(projectSelect().value).toBe('');
+    expect(within(projectSelect()).getByRole('option', { name: 'All projects' })).toBeTruthy();
+    expect(screen.getByRole('columnheader', { name: 'Project' })).toBeTruthy();
+    expect(screen.getByText('i128')).toBeTruthy();
+    expect(screen.getByText('i200')).toBeTruthy();
+    expect(listPortfolioSubmittals).toHaveBeenLastCalledWith({ logType: 'SD' });
+    expect(listSubmittals).not.toHaveBeenCalled();
+    expect(currentSearch().get('project')).toBeNull();
+    expect(screen.getByTestId('register-total').textContent).toBe('2 submittals');
+  });
+
+  it('offers all three logs, Shop Drawings by default, and lists the chosen log', async () => {
+    const listPortfolioSubmittals = vi.fn((query: { logType: string }) =>
+      Promise.resolve(pageOf(query.logType === 'MS' ? [msRow()] : [row()])),
+    );
+    renderRegisterAll({ ...twoProjects(), listPortfolioSubmittals });
+    await screen.findByText('SD-ARC-001');
+    const log = within(screen.getByRole('radiogroup', { name: 'Log' }));
+    expect(log.getAllByRole('radio').map((r) => r.textContent)).toEqual(LOG_TYPES.map(logTypeLabel));
+    expect(logRadio('Shop Drawings').getAttribute('aria-checked')).toBe('true');
+
+    fireEvent.click(logRadio('Materials'));
+
+    expect(await screen.findByText('MS-001')).toBeTruthy();
+    expect(currentSearch().get('logType')).toBe('MS');
+    expect(currentSearch().get('project')).toBeNull();
+  });
+
+  it('narrows to the chosen project and back to All projects, keeping the log in the URL', async () => {
+    const listSubmittals = vi.fn().mockResolvedValue(pageOf([otherRow]));
+    renderRegisterAll({ ...twoProjects(), listSubmittals }, 'logType=MS');
+    await screen.findByRole('option', { name: 'Project two' });
+
+    fireEvent.change(projectSelect(), { target: { value: 'p2' } });
+
+    await waitFor(() => expect(listSubmittals).toHaveBeenLastCalledWith('p2', { logType: 'MS' }));
+    expect(currentSearch().toString()).toBe('logType=MS&project=p2');
+    await waitFor(() => expect(screen.queryByRole('columnheader', { name: 'Project' })).toBeNull());
+
+    fireEvent.change(projectSelect(), { target: { value: '' } });
+
+    await waitFor(() => expect(currentSearch().toString()).toBe('logType=MS'));
+    expect(await screen.findByRole('columnheader', { name: 'Project' })).toBeTruthy();
+  });
+
+  it('opens a row in the drawer of its own project', async () => {
+    const getSubmittal = vi.fn().mockResolvedValue(otherRow);
+    renderRegisterAll({
+      ...twoProjects(),
+      listPortfolioSubmittals: () => Promise.resolve(pageOf([row(), otherRow])),
+      getSubmittal,
+    });
+    fireEvent.click(await screen.findByText('Lobby ceiling'));
+
+    expect(await screen.findByRole('dialog')).toBeTruthy();
+    expect(getSubmittal).toHaveBeenCalledWith('p2', 's9');
+    expect(currentSearch().get('open')).toBe('s9');
+    expect(currentSearch().get('project')).toBeNull();
+  });
+
+  it('exports every visible project in one file, with the log, filters and search, never page by page', async () => {
+    const clicks: string[] = [];
+    URL.createObjectURL = vi.fn(() => 'blob:portfolio');
+    URL.revokeObjectURL = vi.fn();
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function record(this: HTMLAnchorElement) {
+      clicks.push(this.download);
+    });
+    const exportPortfolioSubmittals = vi.fn().mockResolvedValue(new Blob(['xlsx']));
+    const exportSubmittals = vi.fn();
+    renderRegisterAll({ exportPortfolioSubmittals, exportSubmittals }, 'status=B&q=ARC&page=2');
+    await screen.findByText('SD-ARC-001');
+
+    const button = screen.getByRole('button', { name: 'Export to Excel' });
+    expect(button.hasAttribute('disabled')).toBe(false);
+    expect(button.getAttribute('aria-disabled')).toBeNull();
+    fireEvent.click(button);
+
+    await waitFor(() => expect(clicks).toHaveLength(1));
+    expect(exportPortfolioSubmittals).toHaveBeenCalledWith({ logType: 'SD', status: ['B'], q: 'ARC' });
+    expect(exportSubmittals).not.toHaveBeenCalled();
+    expect(clicks[0]).toMatch(/^submittals-all-projects-sd-\d{4}-\d{2}-\d{2}\.xlsx$/);
+    expect(screen.queryByText('Choose a project to export')).toBeNull();
+    click.mockRestore();
+  });
+
+  it('keeps the project and status of a dashboard link ("Open these in the register")', async () => {
+    const listSubmittals = vi.fn().mockResolvedValue(pageOf([approvedRow]));
+    renderRegister({ listSubmittals }, 'project=p1&status=A,B');
+    expect(await screen.findByText('SD-STR-002')).toBeTruthy();
+    expect(listSubmittals).toHaveBeenLastCalledWith('p1', { logType: 'SD', status: ['A', 'B'] });
+    expect(projectSelect().value).toBe('p1');
+  });
+});
+
+/** A browser with motion on whose IntersectionObserver never reports (a register taller than 5 windows never hits 20 %). */
+function stubSilentObserver(): void {
+  vi.stubGlobal('matchMedia', (query: string) => ({ matches: false, media: query, addEventListener: () => undefined, removeEventListener: () => undefined }));
+  vi.stubGlobal(
+    'IntersectionObserver',
+    class {
+      observe(): void {}
+      unobserve(): void {}
+      disconnect(): void {}
+    },
+  );
+}
+
+describe('register first load (cold cache, no refresh)', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('shows the rows of All projects on the first render, never hidden behind a reveal-on-scroll', async () => {
+    stubSilentObserver();
+    renderRegisterAll();
+    expect(await screen.findByText('SD-ARC-001')).toBeTruthy();
+    expect(screen.getByText('SD-STR-002')).toBeTruthy();
+    const table = screen.getByRole('table', { name: 'Submittal register' });
+    expect(table.getAttribute('aria-busy')).not.toBe('true');
+    expect(table.closest('[data-pending="true"]')).toBeNull();
+    expect(screen.getByRole('search').closest('[data-pending="true"]')).toBeNull();
+  });
+
+  it('shows the rows of a project that has no Shop Drawing log, after the automatic switch to its log', async () => {
+    const materials: Project = { ...project, id: 'p3', code: 'i125', name: 'Materials only' };
+    const listSubmittals = vi.fn((_id: string, query: { logType: string }) =>
+      Promise.resolve(pageOf(query.logType === 'MS' ? [msRow({ projectId: 'p3' })] : [])),
+    );
+    renderRegister(
+      {
+        ...projectMethods([project, materials]),
+        listProjects: () =>
+          Promise.resolve({ items: [summaryOf(project), { ...summaryOf(materials), logTypes: ['MS'] }] }),
+        listSubmittals,
+      },
+      'project=p3',
+    );
+
+    expect(await screen.findByText('MS-001')).toBeTruthy();
+    // A Materials-only project has no switch: its one log is stated as text (D53).
+    expect(screen.getByRole('group', { name: 'Log' }).textContent).toContain('Materials');
+    expect(listSubmittals).toHaveBeenLastCalledWith('p3', { logType: 'MS' });
+  });
+});

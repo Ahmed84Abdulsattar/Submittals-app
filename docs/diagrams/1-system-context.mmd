@@ -1,0 +1,20 @@
+flowchart LR
+  DC["Document Controller"]:::p
+  ENG["Engineers"]:::p
+  MGT["Management"]:::p
+  TM["Technical Manager"]:::p
+  ADM["Admin<br/>creates users (@innovogroup.com),<br/>closes months"]:::p
+  CONS["Consultant (per project)<br/>responses by letter"]:::ext
+  SP[("SharePoint<br/>unified SD, MS and AB logs<br/>one of each per project")]:::ext
+  SYS["Submittals Platform"]:::sys
+  DC -->|"maintains the logs in Excel"| SP
+  SP -->|"Microsoft Graph: delta poll, read only"| SYS
+  DC -->|"manual upload, legacy logs, comments"| SYS
+  TM -->|"corrections with reason, conflict review"| SYS
+  ENG -->|"register, comments, attachments, issues"| SYS
+  MGT -->|"portfolio and project dashboards, exports"| SYS
+  ADM -->|"users, roles, projects, month close"| SYS
+  CONS -.->|"codes A B C D E TR"| DC
+  classDef sys fill:#1B4FD8,color:#fff,stroke:#0B1628
+  classDef ext fill:#EEF2FA,stroke:#8FA3BE,color:#0B1628
+  classDef p fill:#fff,stroke:#0B1628,color:#0B1628

@@ -1,0 +1,5 @@
+{
+  "extends": "@innovo/config/tsconfig/nextjs.json",
+  "compilerOptions": { "baseUrl": ".", "paths": { "@/*": ["apps/web/src/*"] } },
+  "include": ["apps/*/src/**/*", "packages/*/src/**/*"]
+}

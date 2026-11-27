@@ -1,0 +1,5 @@
+{
+  "extends": "@innovo/config/tsconfig/base.json",
+  "compilerOptions": { "types": ["node"], "lib": ["ES2023", "DOM"] },
+  "include": ["e2e", "playwright.config.ts", "playwright.compat.config.ts"]
+}

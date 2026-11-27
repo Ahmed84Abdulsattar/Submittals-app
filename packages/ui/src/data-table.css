@@ -1,0 +1,155 @@
+/*
+ * DataTable v4 (section 14.4.6 table rows, 14.4.8 header shadow, 14.3 re-rank and revision ribbon).
+ * The fills reuse the Option A row tokens: --row-hover-fill is the same colour as --row-hover, as a plain colour so it
+ * can fade (a gradient cannot).
+ */
+:root {
+  --row-hover-fill: #9ef3ee59;
+  --head-shadow: 0 8px 16px -12px #12202352;
+  --head-line-scrolled: #12202324;
+}
+[data-theme='dark'] {
+  --row-hover-fill: #9ef3ee14;
+  --head-shadow: 0 8px 16px -12px #000000b3;
+  --head-line-scrolled: #ffffff24;
+}
+
+/* Rows: tint in 100 ms, out 220 ms (no flicker while moving down rows); the teal indicator grows from the centre. */
+.ui-row > td {
+  transition: box-shadow var(--dur-hover-out) var(--ease-out-quart);
+}
+.ui-row:hover > td {
+  box-shadow: inset 0 0 0 100vmax var(--row-hover-fill);
+  transition-duration: var(--motion-instant);
+}
+.ui-row > td:first-child {
+  position: relative;
+}
+.ui-row > td:first-child::before {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: -2px;
+  inline-size: 2px;
+  background-color: var(--row-indicator);
+  scale: 1 0;
+  transition: scale var(--dur-release) var(--ease-out-quart);
+  pointer-events: none;
+}
+.ui-row:is(:hover, :focus-visible) > td:first-child::before {
+  scale: 1 1;
+}
+
+/* Sticky header: shadow and a 14 % hairline only once rows are under it (ScrollRegion / PageScroll set data-scrolled). */
+.ui-thead {
+  transition:
+    box-shadow var(--dur-release) var(--ease-out-quart),
+    border-color var(--dur-release) var(--ease-out-quart);
+}
+[data-scrolled='true'] .ui-thead {
+  box-shadow: var(--head-shadow);
+  border-bottom-color: var(--head-line-scrolled);
+}
+
+/* Re-rank: the sorted column's values carry a 6 % tint that fades over 600 ms (a / b restart the animation). */
+.ui-sort-flash-a {
+  animation: ui-sort-flash-a 600ms var(--ease-out-quart);
+}
+.ui-sort-flash-b {
+  animation: ui-sort-flash-b 600ms var(--ease-out-quart);
+}
+@keyframes ui-sort-flash-a {
+  from {
+    background-color: var(--bg-tint);
+  }
+}
+@keyframes ui-sort-flash-b {
+  from {
+    background-color: var(--bg-tint);
+  }
+}
+
+/* Inline expansion (revision ribbon): grid rows 0fr -> 1fr, 320 ms --ease-move; closed is also visibility hidden. */
+.ui-expand {
+  display: grid;
+  grid-template-rows: 0fr;
+  visibility: hidden;
+  transition:
+    grid-template-rows var(--dur-move) var(--ease-move),
+    visibility 0s linear var(--dur-move);
+}
+.ui-expand[data-open='true'] {
+  grid-template-rows: 1fr;
+  visibility: visible;
+  transition:
+    grid-template-rows var(--dur-move) var(--ease-move),
+    visibility 0s;
+}
+.ui-expand__inner {
+  min-block-size: 0;
+  overflow: hidden;
+  contain: layout paint;
+}
+
+/* Clamped cells (Register Title: 2 lines). */
+.ui-clamp {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* Page-mode header sentinel (PageScroll): 1 px at the sticky offset above the table. */
+.ui-head-sentinel {
+  position: absolute;
+  inset-inline: 0;
+  inset-block-start: calc(-1 * var(--ui-sticky-top, 0px) - 1px);
+  block-size: 1px;
+  pointer-events: none;
+  visibility: hidden;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-row > td:first-child::before {
+    transition: none;
+  }
+  .ui-sort-flash-a,
+  .ui-sort-flash-b {
+    animation: none;
+  }
+  .ui-expand,
+  .ui-expand[data-open='true'] {
+    transition: none;
+  }
+}
+
+/* Selection bar (section 14.3 Rows to review): slides up 260 ms --ease-drawer, leaves in 160 ms. */
+.ui-selection-bar {
+  animation: ui-selection-in 260ms var(--ease-drawer) backwards;
+}
+.ui-selection-bar[data-leaving] {
+  pointer-events: none;
+  animation: ui-selection-out 160ms var(--ease-exit) forwards;
+}
+@keyframes ui-selection-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+@keyframes ui-selection-out {
+  to {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ui-selection-bar,
+  .ui-selection-bar[data-leaving] {
+    animation-name: ui-fade-in;
+    animation-duration: 150ms;
+    animation-timing-function: linear;
+  }
+  .ui-selection-bar[data-leaving] {
+    animation-name: ui-fade-out;
+  }
+}

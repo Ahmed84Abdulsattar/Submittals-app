@@ -1,0 +1,127 @@
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { RouteTransitionProvider, internalTarget, useNavigate } from './route-transition';
+
+let pathname = '/import/files';
+const push = vi.fn();
+vi.mock('next/navigation', () => ({ usePathname: () => pathname, useRouter: () => ({ push }) }));
+
+type StartViewTransition = (update: () => Promise<void>) => {
+  updateCallbackDone: Promise<void>;
+  finished: Promise<void>;
+};
+let started = 0;
+
+/** A browser with View Transitions and no reduced motion; the update runs at once, like the real API. */
+function allowTransitions() {
+  window.matchMedia = ((query: string) => ({ matches: false, media: query })) as unknown as typeof window.matchMedia;
+  const start: StartViewTransition = (update) => {
+    started += 1;
+    const done = update();
+    return { updateCallbackDone: done, finished: done };
+  };
+  Object.assign(document, { startViewTransition: start });
+}
+
+const original = window.matchMedia;
+beforeEach(() => {
+  started = 0;
+  window.history.replaceState(null, '', '/import/files');
+});
+afterEach(() => {
+  cleanup();
+  push.mockReset();
+  window.matchMedia = original;
+  Reflect.deleteProperty(document, 'startViewTransition');
+  pathname = '/import/files';
+});
+
+function Row() {
+  const navigate = useNavigate();
+  return (
+    <button type="button" onClick={() => void navigate('/import/files/f1')}>
+      open
+    </button>
+  );
+}
+
+describe('internalTarget', () => {
+  const click = (href: string, init: MouseEventInit = {}, attrs: Record<string, string> = {}) => {
+    const a = document.createElement('a');
+    a.href = href;
+    Object.entries(attrs).forEach(([k, v]) => a.setAttribute(k, v));
+    document.body.append(a);
+    const event = new MouseEvent('click', { bubbles: true, button: 0, ...init });
+    Object.defineProperty(event, 'target', { value: a });
+    const target = internalTarget(event);
+    a.remove();
+    return target;
+  };
+
+  it('takes plain clicks on in-app links to another page', () => {
+    expect(click('/submittals?project=p1')).toBe('/submittals?project=p1');
+  });
+
+  it('leaves new tabs, modified and non-primary clicks, downloads, other sites and the same page alone', () => {
+    expect(click('/submittals', { ctrlKey: true })).toBeNull();
+    expect(click('/submittals', { metaKey: true })).toBeNull();
+    expect(click('/submittals', { shiftKey: true })).toBeNull();
+    expect(click('/submittals', { altKey: true })).toBeNull();
+    expect(click('/submittals', { button: 1 })).toBeNull();
+    expect(click('/import/files#review')).toBeNull();
+    expect(click('/api/projects/p1/attachments/a1')).toBeNull();
+    expect(click('/files/drawing.pdf')).toBeNull();
+    expect(click('/submittals', {}, { target: '_blank' })).toBeNull();
+    expect(click('/report.xlsx', {}, { download: '' })).toBeNull();
+    expect(click('https://example.org/x')).toBeNull();
+    expect(click('/import/files?page=2')).toBeNull();
+  });
+
+  it('leaves events another handler already took', () => {
+    const a = document.createElement('a');
+    a.href = '/submittals';
+    document.body.append(a);
+    const event = new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 });
+    Object.defineProperty(event, 'target', { value: a });
+    event.preventDefault();
+    expect(internalTarget(event)).toBeNull();
+    a.remove();
+  });
+
+  it('takes a hash link to another page', () => {
+    expect(click('/import/files/f1#review')).toBe('/import/files/f1#review');
+  });
+});
+
+describe('RouteTransitionProvider', () => {
+  it('navigates directly when View Transitions are not available', async () => {
+    render(<RouteTransitionProvider><Row /></RouteTransitionProvider>);
+    fireEvent.click(screen.getByRole('button', { name: 'open' }));
+    expect(push).toHaveBeenCalledWith('/import/files/f1');
+    expect(started).toBe(0);
+  });
+
+  it('runs the navigation inside a View Transition that ends when the new route has committed', async () => {
+    allowTransitions();
+    const { rerender } = render(<RouteTransitionProvider><Row /></RouteTransitionProvider>);
+    fireEvent.click(screen.getByRole('button', { name: 'open' }));
+    expect(started).toBe(1);
+    expect(push).toHaveBeenCalledWith('/import/files/f1');
+    pathname = '/import/files/f1';
+    await act(async () => rerender(<RouteTransitionProvider><Row /></RouteTransitionProvider>));
+  });
+
+  it('takes over in-app link clicks so Next does not navigate twice', () => {
+    allowTransitions();
+    render(
+      <RouteTransitionProvider>
+        <a href="/submittals">Register</a>
+      </RouteTransitionProvider>,
+    );
+    const event = new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 });
+    screen.getByRole('link', { name: 'Register' }).dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(true);
+    expect(push).toHaveBeenCalledWith('/submittals');
+    expect(started).toBe(1);
+  });
+});

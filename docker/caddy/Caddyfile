@@ -1,0 +1,43 @@
+# Reverse proxy of docker-compose.prod.yml (single-VM fallback, ADR-0002 / ADR-0018).
+# SITE_ADDRESS  the public host name, e.g. submittals.innovogroup.com (default: localhost for a smoke test)
+# CADDY_TLS     what follows the `tls` directive:
+#                 internal                                   Caddy's own CA (smoke test / closed network, default)
+#                 /certs/fullchain.pem /certs/privkey.pem    company certificate mounted read-only into /certs
+#                 it@innovogroup.com                         Let's Encrypt (public DNS name + ports 80/443 reachable)
+{
+	admin off
+}
+
+{$SITE_ADDRESS:localhost} {
+	tls {$CADDY_TLS:internal}
+	encode zstd gzip
+
+	# Uploads: UPLOAD_MAX_MB=50 in compose (the API default) plus multipart overhead; the API enforces the real per-route
+	# limits (importer 15 MB, attachments 10 MB, photos 5 MB). Security review M7.
+	request_body {
+		max_size 52MB
+	}
+
+	# HSTS comes from the apps themselves (web: WEB_ENFORCE_HTTPS=true, api: secure cookies), not twice from here.
+	header {
+		-Server
+	}
+
+	# Same origin for the browser: /api goes straight to the NestJS API, everything else to Next.js.
+	handle /api/* {
+		reverse_proxy api:4000 {
+			transport http {
+				dial_timeout 5s
+				response_header_timeout 120s
+			}
+		}
+	}
+	handle {
+		reverse_proxy web:3000
+	}
+
+	log {
+		output stdout
+		format json
+	}
+}

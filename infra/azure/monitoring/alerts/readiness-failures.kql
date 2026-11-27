@@ -1,0 +1,12 @@
+// Probe failures reported by Container Apps (web, api, worker) plus /api/ready answers other than 200 (database or
+// file storage not answering). A few 503 are normal while a replica drains on shutdown (rollout, scale-in).
+union isfuzzy=true
+  (ContainerAppSystemLogs_CL
+  | where ContainerAppName_s in ("__WEB__", "__API__", "__WORKER__")
+  | where Log_s has "probe failed" or Log_s has "Probe of" or Reason_s has "Probe"
+  | project TimeGenerated, ContainerAppName_s, detail = Log_s),
+  (ContainerAppConsoleLogs_CL
+  | where ContainerAppName_s == "__API__"
+  | extend j = parse_json(Log_s)
+  | where tostring(j.msg) == "request" and tostring(j.path) == "/api/ready" and toint(j.status) != 200
+  | project TimeGenerated, ContainerAppName_s, detail = strcat("GET /api/ready ", tostring(j.status)))

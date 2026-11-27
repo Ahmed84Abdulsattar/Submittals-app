@@ -1,0 +1,226 @@
+<title>Innovo Glass Directions</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600&display=swap">
+<style>
+/* Layout: intro + a sticky Light/Dark switch, then three complete mini-app frames; every frame has a light and a dark version. */
+:root {
+  --bg: #eef2f3; --fg: #122023; --muted: #122023b3; --accent: #157a6e; --switch-bg: #ffffffd9; --switch-edge: #1220231f; --on-bg: #122023; --on-fg: #ffffff;
+  --font: "Poppins", "Segoe UI", system-ui, sans-serif;
+  --st-a: #2a9a82; --st-b: #85e9b6; --st-c: #cb4644; --st-ur: #208aae; --st-ns: #c6a758; --st-e: #6e67bd;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --bg: #0b1416; --fg: #e8f1f1; --muted: #e8f1f1b3; --accent: #9ef3ee; --switch-bg: #13232680; --switch-edge: #ffffff24; --on-bg: #9ef3ee; --on-fg: #0b1416; color-scheme: dark } }
+:root[data-theme="dark"] { --bg: #0b1416; --fg: #e8f1f1; --muted: #e8f1f1b3; --accent: #9ef3ee; --switch-bg: #13232680; --switch-edge: #ffffff24; --on-bg: #9ef3ee; --on-fg: #0b1416; color-scheme: dark }
+* { box-sizing: border-box }
+body { background: var(--bg); color: var(--fg); font-family: var(--font); -webkit-font-smoothing: antialiased }
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--bg) }
+.page { max-width: 1180px; margin: 0 auto; padding-block: 40px 64px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: grid; gap: 40px }
+.intro h1 { font-size: 30px; font-weight: 600; margin: 0 0 8px; text-wrap: balance; letter-spacing: -0.01em }
+.intro p { margin: 0; max-width: 66ch; color: var(--muted); line-height: 1.6 }
+.switchbar { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; padding: 10px 0 }
+.switch { display: inline-flex; padding: 4px; border-radius: 999px; background: var(--switch-bg); border: 1px solid var(--switch-edge); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px) }
+.switch button { border: 0; background: transparent; color: var(--fg); font: 600 14px var(--font); padding: 9px 20px; border-radius: 999px; cursor: pointer; transition: background .25s, color .25s }
+.switch button[aria-pressed="true"] { background: var(--on-bg); color: var(--on-fg) }
+.switch button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
+.switchbar span { color: var(--muted); font-size: 14px }
+.option { display: grid; gap: 14px }
+.option-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px }
+.option-head .tag { font-weight: 600; font-size: 13px; letter-spacing: .08em; text-transform: uppercase; color: var(--accent) }
+.option-head h2 { margin: 0; font-size: 22px; font-weight: 600 }
+.option-head p { margin: 0; flex-basis: 100%; color: var(--muted); line-height: 1.55; max-width: 74ch }
+
+/* ---------- Shared mini-app structure; each frame sets its own tokens ---------- */
+.frame { position: relative; border-radius: 28px; overflow: hidden; padding: 18px; display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 18px; isolation: isolate; min-height: 520px; background: var(--f-base); color: var(--f-fg); transition: background .4s, color .4s }
+.bgfx { position: absolute; inset: 0; z-index: -1; pointer-events: none; background: var(--f-mesh); transition: opacity .4s }
+.side { border-radius: 22px; padding: 20px 14px; display: flex; flex-direction: column; gap: 6px; background: var(--f-side); color: var(--f-side-fg); border: 1px solid var(--f-side-edge); box-shadow: var(--f-side-shadow); -webkit-backdrop-filter: blur(22px) saturate(160%); backdrop-filter: blur(22px) saturate(160%) }
+.logo { font-size: 24px; font-weight: 500; letter-spacing: .02em; margin: 2px 8px 18px }
+.nav { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 12px; font-size: 14px; font-weight: 500; cursor: pointer; color: var(--f-nav); transition: background .2s, color .2s }
+.nav:hover { background: var(--f-nav-hover) }
+.nav.on { color: var(--f-on-fg); background: var(--f-on-bg); box-shadow: var(--f-on-shadow) }
+.nav svg { width: 18px; height: 18px; flex: none }
+.main { display: grid; gap: 16px; align-content: start; min-width: 0 }
+.title { font-size: 28px; font-weight: 600; letter-spacing: -0.015em; margin: 4px 2px 0 }
+.sub { font-size: 13px; margin: 0 2px; color: var(--f-muted) }
+.kpis { position: relative; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-radius: 22px; overflow: hidden; background: var(--f-kpi); color: var(--f-kpi-fg); border: 1px solid var(--f-kpi-edge); box-shadow: var(--f-kpi-shadow); -webkit-backdrop-filter: blur(22px) saturate(160%); backdrop-filter: blur(22px) saturate(160%) }
+.kpi { padding: 18px 20px; display: grid; gap: 6px; min-width: 0 }
+.kpi + .kpi { border-left: 1px solid var(--f-kpi-rule) }
+.kpi .lab, .kpi .foot { color: var(--f-kpi-muted) }
+.kpi .lab { font-size: 13px; font-weight: 500 }
+.kpi .val { font-size: 40px; font-weight: 600; line-height: 1.05; letter-spacing: -0.02em; font-variant-numeric: tabular-nums }
+.kpi .val small { font-size: 18px; font-weight: 500; margin-left: 3px }
+.kpi .foot { display: flex; align-items: center; gap: 6px; font-size: 13px; flex-wrap: wrap }
+.rings { position: absolute; right: -60px; top: -60px; width: 260px; height: 260px; border-radius: 50%; pointer-events: none; display: var(--f-rings, none); background: repeating-radial-gradient(circle, transparent 0 17px, rgba(158,243,238,.16) 17px 18px); mask: radial-gradient(circle, #000 40%, transparent 72%); -webkit-mask: radial-gradient(circle, #000 40%, transparent 72%) }
+.chip { display: inline-grid; place-items: center; min-width: 24px; height: 24px; padding: 0 7px; border-radius: 999px; font-size: 12px; font-weight: 600; color: #fff; line-height: 1 }
+.chip.a { background: var(--st-a) } .chip.b { background: var(--st-b); color: #0c3b2c } .chip.c { background: var(--st-c) }
+.chip.ur { background: var(--st-ur) } .chip.ns { background: var(--st-ns); color: #3b2f0b } .chip.e { background: var(--st-e) }
+.row2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 16px }
+.card { border-radius: 22px; padding: 18px 20px; display: grid; gap: 14px; align-content: start; min-width: 0; position: relative; overflow: hidden; background: var(--f-card); border: 1px solid var(--f-card-edge); box-shadow: var(--f-card-shadow); -webkit-backdrop-filter: var(--f-card-blur); backdrop-filter: var(--f-card-blur); transition: transform .35s cubic-bezier(.32,.72,0,1), box-shadow .35s }
+.card:hover { transform: translateY(-2px); box-shadow: var(--f-card-hover) }
+.card h3 { margin: 0; font-size: 16px; font-weight: 600 }
+.card .desc { margin: -8px 0 0; font-size: 13px; color: var(--f-muted) }
+.bar { display: flex; height: 14px; border-radius: 999px; overflow: hidden; gap: 2px }
+.bar span { display: block; height: 100% }
+.legend { display: flex; flex-wrap: wrap; gap: 8px 14px; font-size: 13px; color: var(--f-muted) }
+.legend b { font-weight: 600; font-variant-numeric: tabular-nums; color: var(--f-fg) }
+.tablewrap { overflow-x: auto }
+.tbl { width: 100%; border-collapse: collapse; font-size: 14px }
+.tbl th { text-align: left; font-size: 12px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; padding: 0 10px 10px; color: var(--f-muted) }
+.tbl td { padding: 11px 10px; white-space: nowrap; border-top: 1px solid var(--f-rule) }
+.tbl td:first-child { font-weight: 600; font-variant-numeric: tabular-nums }
+.tbl tr.r { cursor: pointer; transition: background .2s }
+.tbl tr.r:hover { background: var(--f-row-hover) }
+.btn { justify-self: start; border: 0; border-radius: 999px; padding: 11px 18px; font: 600 14px var(--font); cursor: pointer; color: var(--f-btn-fg); background: var(--f-btn); box-shadow: var(--f-btn-shadow); transition: transform .15s, box-shadow .25s }
+.btn:active { transform: scale(.97) }
+.btn:focus-visible, .nav:focus-visible { outline: 2px solid currentColor; outline-offset: 2px }
+.sheen::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(115deg, transparent 30%, var(--f-sheen) 45%, transparent 60%); transform: translateX(-120%); transition: transform .9s cubic-bezier(.32,.72,0,1) }
+.sheen:hover::after { transform: translateX(120%) }
+@media (prefers-reduced-motion: reduce) { .card, .sheen::after, .btn, .nav, .frame, .bgfx { transition: none } .card:hover { transform: none } }
+@media (max-width: 860px) {
+  .frame { grid-template-columns: minmax(0, 1fr) }
+  .side { flex-direction: row; flex-wrap: wrap; align-items: center }
+  .logo { margin: 0 12px 0 4px }
+  .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+  .kpi:nth-child(odd of .kpi) { border-left: 0 }
+  .row2 { grid-template-columns: minmax(0, 1fr) }
+}
+
+/* Shared glass recipes */
+.frame { --glass-dark: linear-gradient(180deg, rgba(255,255,255,.13), rgba(255,255,255,.05)); --glass-dark-edge: rgba(255,255,255,.16); --glass-dark-shadow: inset 0 1px 0 rgba(255,255,255,.28), 0 20px 50px -20px rgba(0,0,0,.7);
+  --glass-light: linear-gradient(180deg, rgba(255,255,255,.80), rgba(255,255,255,.55)); --glass-light-edge: rgba(255,255,255,.95); --glass-light-shadow: inset 0 1px 0 #fff, 0 1px 2px rgba(18,32,35,.06), 0 18px 44px -18px rgba(18,32,35,.28);
+  --slate-chrome: radial-gradient(120% 70% at 0% 0%, #2c4a50, #122023 62%); --slate-chrome-shadow: inset 0 1px 0 rgba(255,255,255,.2), inset 0 0 0 1px rgba(158,243,238,.12), 0 24px 50px -20px rgba(18,32,35,.7);
+  --aqua-pill: linear-gradient(180deg, #d0fcf9, #9ef3ee); --aqua-pill-shadow: 0 6px 22px -6px #9ef3eeaa, inset 0 1px 0 #fff; --blur: blur(22px) saturate(160%) }
+
+/* ---------- A · Deep ocean glass ---------- */
+.frame.A.dark { --f-base: #061113; --f-fg: #eaf6f5; --f-muted: #b6cfce; --f-rule: rgba(255,255,255,.08); --f-sheen: rgba(255,255,255,.18);
+  --f-mesh: radial-gradient(40% 55% at 12% 8%, #208aae99, transparent 70%), radial-gradient(38% 50% at 88% 18%, #9ef3ee59, transparent 70%), radial-gradient(45% 60% at 70% 95%, #91a6ff4d, transparent 70%), radial-gradient(35% 45% at 25% 85%, #157a6e66, transparent 70%), linear-gradient(160deg, #0b1d22, #061113 60%);
+  --f-side: linear-gradient(180deg, rgba(18,32,35,.6), rgba(18,32,35,.35)); --f-side-fg: #eaf6f5; --f-side-edge: var(--glass-dark-edge); --f-side-shadow: var(--glass-dark-shadow);
+  --f-nav: #cfe3e2; --f-nav-hover: rgba(255,255,255,.07); --f-on-fg: #061113; --f-on-bg: var(--aqua-pill); --f-on-shadow: var(--aqua-pill-shadow);
+  --f-kpi: var(--glass-dark); --f-kpi-fg: #eaf6f5; --f-kpi-muted: #b6cfce; --f-kpi-edge: var(--glass-dark-edge); --f-kpi-shadow: var(--glass-dark-shadow); --f-kpi-rule: rgba(255,255,255,.1);
+  --f-card: var(--glass-dark); --f-card-edge: var(--glass-dark-edge); --f-card-shadow: var(--glass-dark-shadow); --f-card-blur: var(--blur); --f-card-hover: inset 0 1px 0 rgba(255,255,255,.3), 0 26px 60px -20px rgba(32,138,174,.55);
+  --f-row-hover: rgba(158,243,238,.08); --f-btn: linear-gradient(180deg, #d4fffb, #9ef3ee 55%, #6fd9d3); --f-btn-fg: #061113; --f-btn-shadow: 0 10px 28px -8px #9ef3eecc, inset 0 1px 0 #fff }
+.frame.A.light { --f-base: #e6f4f7; --f-fg: #0d2a33; --f-muted: #0d2a33b3; --f-rule: rgba(13,42,51,.08); --f-sheen: rgba(255,255,255,.6);
+  --f-mesh: radial-gradient(42% 58% at 10% 6%, #208aae73, transparent 70%), radial-gradient(40% 52% at 90% 14%, #9ef3eeb3, transparent 70%), radial-gradient(48% 60% at 72% 100%, #91a6ff80, transparent 70%), radial-gradient(38% 48% at 20% 92%, #157a6e40, transparent 70%), linear-gradient(170deg, #f3fbfc, #dceef3);
+  --f-side: linear-gradient(180deg, rgba(10,52,64,.86), rgba(10,52,64,.72)); --f-side-fg: #eaf6f5; --f-side-edge: rgba(158,243,238,.3); --f-side-shadow: inset 0 1px 0 rgba(255,255,255,.25), 0 20px 50px -20px rgba(10,52,64,.7);
+  --f-nav: #d6ecee; --f-nav-hover: rgba(255,255,255,.1); --f-on-fg: #082a33; --f-on-bg: var(--aqua-pill); --f-on-shadow: var(--aqua-pill-shadow);
+  --f-kpi: linear-gradient(180deg, rgba(255,255,255,.72), rgba(220,244,250,.5)); --f-kpi-fg: #0d2a33; --f-kpi-muted: #0d2a33b3; --f-kpi-edge: rgba(255,255,255,.95); --f-kpi-shadow: inset 0 1px 0 #fff, 0 18px 44px -18px rgba(32,138,174,.45); --f-kpi-rule: rgba(13,42,51,.09);
+  --f-card: linear-gradient(180deg, rgba(255,255,255,.78), rgba(232,248,250,.55)); --f-card-edge: rgba(255,255,255,.95); --f-card-shadow: inset 0 1px 0 #fff, 0 16px 40px -18px rgba(32,138,174,.4); --f-card-blur: var(--blur); --f-card-hover: inset 0 1px 0 #fff, 0 24px 54px -18px rgba(32,138,174,.55);
+  --f-row-hover: rgba(158,243,238,.35); --f-btn: linear-gradient(180deg, #2ba7cf, #208aae 55%, #17708e); --f-btn-fg: #fff; --f-btn-shadow: 0 10px 26px -8px rgba(32,138,174,.75), inset 0 1px 0 rgba(255,255,255,.45) }
+
+/* ---------- B · Aqua light glass ---------- */
+.frame.B.light { --f-base: #dff3f4; --f-fg: #122023; --f-muted: #122023b3; --f-rule: rgba(18,32,35,.07); --f-sheen: rgba(255,255,255,.6);
+  --f-mesh: radial-gradient(45% 60% at 8% 10%, #9ef3eecc, transparent 70%), radial-gradient(40% 55% at 92% 12%, #91a6ff99, transparent 70%), radial-gradient(50% 60% at 80% 100%, #8ba8c8b3, transparent 70%), radial-gradient(40% 50% at 15% 95%, #85e9b680, transparent 70%), linear-gradient(180deg, #f2fbfb, #e3eef4);
+  --f-side: linear-gradient(180deg, rgba(18,32,35,.92), rgba(18,32,35,.82)); --f-side-fg: #eaf6f5; --f-side-edge: rgba(255,255,255,.14); --f-side-shadow: inset 0 1px 0 rgba(255,255,255,.18), 0 20px 50px -20px rgba(18,32,35,.6);
+  --f-nav: #cfe3e2; --f-nav-hover: rgba(255,255,255,.08); --f-on-fg: #122023; --f-on-bg: var(--aqua-pill); --f-on-shadow: var(--aqua-pill-shadow);
+  --f-kpi: var(--glass-light); --f-kpi-fg: #122023; --f-kpi-muted: #122023b3; --f-kpi-edge: var(--glass-light-edge); --f-kpi-shadow: var(--glass-light-shadow); --f-kpi-rule: rgba(18,32,35,.08);
+  --f-card: var(--glass-light); --f-card-edge: var(--glass-light-edge); --f-card-shadow: var(--glass-light-shadow); --f-card-blur: var(--blur); --f-card-hover: inset 0 1px 0 #fff, 0 24px 54px -18px rgba(32,138,174,.4);
+  --f-row-hover: rgba(158,243,238,.3); --f-btn: linear-gradient(180deg, #2b4a50, #122023); --f-btn-fg: #fff; --f-btn-shadow: 0 10px 24px -8px rgba(18,32,35,.6), inset 0 1px 0 rgba(255,255,255,.25) }
+.frame.B.dark { --f-base: #0c1a1d; --f-fg: #eaf6f5; --f-muted: #b8cfcf; --f-rule: rgba(255,255,255,.08); --f-sheen: rgba(255,255,255,.14);
+  --f-mesh: radial-gradient(45% 60% at 8% 10%, #9ef3ee38, transparent 70%), radial-gradient(40% 55% at 92% 12%, #91a6ff40, transparent 70%), radial-gradient(50% 60% at 80% 100%, #8ba8c833, transparent 70%), radial-gradient(40% 50% at 15% 95%, #85e9b62e, transparent 70%), linear-gradient(180deg, #12262a, #0a1517);
+  --f-side: linear-gradient(180deg, rgba(5,12,14,.75), rgba(5,12,14,.6)); --f-side-fg: #eaf6f5; --f-side-edge: rgba(255,255,255,.1); --f-side-shadow: inset 0 1px 0 rgba(255,255,255,.12), 0 20px 50px -20px rgba(0,0,0,.8);
+  --f-nav: #cfe3e2; --f-nav-hover: rgba(255,255,255,.07); --f-on-fg: #0c1a1d; --f-on-bg: var(--aqua-pill); --f-on-shadow: var(--aqua-pill-shadow);
+  --f-kpi: linear-gradient(180deg, rgba(255,255,255,.11), rgba(255,255,255,.05)); --f-kpi-fg: #eaf6f5; --f-kpi-muted: #b8cfcf; --f-kpi-edge: rgba(255,255,255,.14); --f-kpi-shadow: inset 0 1px 0 rgba(255,255,255,.22), 0 20px 50px -22px rgba(0,0,0,.75); --f-kpi-rule: rgba(255,255,255,.09);
+  --f-card: linear-gradient(180deg, rgba(255,255,255,.1), rgba(255,255,255,.04)); --f-card-edge: rgba(255,255,255,.13); --f-card-shadow: inset 0 1px 0 rgba(255,255,255,.2), 0 18px 44px -20px rgba(0,0,0,.75); --f-card-blur: var(--blur); --f-card-hover: inset 0 1px 0 rgba(255,255,255,.25), 0 24px 54px -18px rgba(145,166,255,.35);
+  --f-row-hover: rgba(158,243,238,.08); --f-btn: var(--aqua-pill); --f-btn-fg: #0c1a1d; --f-btn-shadow: 0 10px 26px -8px #9ef3ee99, inset 0 1px 0 #fff }
+
+/* ---------- C · Slate and pearl ---------- */
+.frame.C { --f-rings: block }
+.frame.C.light { --f-base: #e9eef0; --f-fg: #122023; --f-muted: #122023b3; --f-rule: rgba(18,32,35,.07); --f-sheen: rgba(255,255,255,.7);
+  --f-mesh: radial-gradient(60% 50% at 50% -10%, #ffffff, transparent 70%), radial-gradient(40% 50% at 95% 30%, #9ef3ee66, transparent 70%), radial-gradient(45% 55% at 0% 70%, #8ba8c880, transparent 70%), linear-gradient(180deg, #f7f9fa, #dfe7ea);
+  --f-side: var(--slate-chrome); --f-side-fg: #eaf6f5; --f-side-edge: transparent; --f-side-shadow: var(--slate-chrome-shadow);
+  --f-nav: #cfe3e2; --f-nav-hover: rgba(255,255,255,.07); --f-on-fg: #9ef3ee; --f-on-bg: rgba(158,243,238,.12); --f-on-shadow: inset 2px 0 0 #9ef3ee;
+  --f-kpi: radial-gradient(90% 140% at 0% 0%, #2c4a50, #122023 65%); --f-kpi-fg: #eaf6f5; --f-kpi-muted: #b9cfce; --f-kpi-edge: transparent; --f-kpi-shadow: var(--slate-chrome-shadow); --f-kpi-rule: rgba(255,255,255,.09);
+  --f-card: linear-gradient(180deg, rgba(255,255,255,.96), rgba(248,251,252,.88)); --f-card-edge: #fff; --f-card-shadow: inset 0 1px 0 #fff, 0 1px 1px rgba(18,32,35,.05), 0 14px 34px -16px rgba(18,32,35,.3); --f-card-blur: none; --f-card-hover: inset 0 1px 0 #fff, 0 22px 48px -18px rgba(18,32,35,.4);
+  --f-row-hover: linear-gradient(90deg, rgba(158,243,238,.35), transparent); --f-btn: var(--aqua-pill); --f-btn-fg: #122023; --f-btn-shadow: 0 8px 22px -8px #3fbfb8, inset 0 1px 0 #fff }
+.frame.C.dark { --f-base: #0a1315; --f-fg: #e8f1f1; --f-muted: #a7bcbd; --f-rule: rgba(255,255,255,.07); --f-sheen: rgba(158,243,238,.12);
+  --f-mesh: radial-gradient(60% 45% at 50% -10%, #2c4a5099, transparent 70%), radial-gradient(40% 50% at 95% 30%, #9ef3ee1f, transparent 70%), radial-gradient(45% 55% at 0% 70%, #8ba8c824, transparent 70%), linear-gradient(180deg, #0f1c1f, #081012);
+  --f-side: radial-gradient(120% 70% at 0% 0%, #23393e, #0e191b 62%); --f-side-fg: #eaf6f5; --f-side-edge: rgba(158,243,238,.12); --f-side-shadow: inset 0 1px 0 rgba(255,255,255,.14), 0 24px 50px -20px rgba(0,0,0,.8);
+  --f-nav: #cfe3e2; --f-nav-hover: rgba(255,255,255,.06); --f-on-fg: #9ef3ee; --f-on-bg: rgba(158,243,238,.12); --f-on-shadow: inset 2px 0 0 #9ef3ee;
+  --f-kpi: radial-gradient(90% 140% at 0% 0%, #2a464c, #13292d 65%); --f-kpi-fg: #eaf6f5; --f-kpi-muted: #b9cfce; --f-kpi-edge: rgba(158,243,238,.14); --f-kpi-shadow: inset 0 1px 0 rgba(255,255,255,.18), 0 24px 50px -22px rgba(0,0,0,.8); --f-kpi-rule: rgba(255,255,255,.09);
+  --f-card: linear-gradient(180deg, #172a2e, #111e21); --f-card-edge: rgba(255,255,255,.08); --f-card-shadow: inset 0 1px 0 rgba(255,255,255,.1), 0 16px 38px -18px rgba(0,0,0,.8); --f-card-blur: none; --f-card-hover: inset 0 1px 0 rgba(255,255,255,.14), 0 22px 48px -18px rgba(0,0,0,.9);
+  --f-row-hover: linear-gradient(90deg, rgba(158,243,238,.12), transparent); --f-btn: var(--aqua-pill); --f-btn-fg: #0a1315; --f-btn-shadow: 0 8px 22px -8px #9ef3ee88, inset 0 1px 0 #fff }
+</style>
+
+<div class="page">
+  <header class="intro">
+    <h1>Pick the look for the submittals app</h1>
+    <p>Three glossy glass directions on the same real screen: side panel, KPI band, a chart card and the register. Use the switch to see every option in light and in dark. Hover the cards and rows to feel the motion, then tell me A, B or C, or a mix (for example "B in light, A in dark").</p>
+  </header>
+
+  <div class="switchbar">
+    <div class="switch" role="group" aria-label="Mode for all options">
+      <button type="button" id="mode-light" data-mode="light" aria-pressed="true">Light mode</button>
+      <button type="button" id="mode-dark" data-mode="dark" aria-pressed="false">Dark mode</button>
+    </div>
+    <span id="mode-note">Showing all three options in light mode</span>
+  </div>
+
+  <template id="tpl">
+    <aside class="side">
+      <div class="logo">innovo</div>
+      <a class="nav on" tabindex="0"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>Dashboard</a>
+      <a class="nav" tabindex="0"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 5h18M3 12h18M3 19h18"/></svg>Register</a>
+      <a class="nav" tabindex="0"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Progress</a>
+      <a class="nav" tabindex="0"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 15V3M7 8l5-5 5 5M4 21h16"/></svg>Import</a>
+    </aside>
+    <main class="main">
+      <div><div class="title">Tower Residences</div><p class="sub">Dashboard · Excel saved 19 Oct 2026, 09:00</p></div>
+      <section class="kpis"><span class="rings"></span>
+        <div class="kpi"><span class="lab">Total</span><span class="val">71</span><span class="foot">SD 31 · MS 40</span></div>
+        <div class="kpi"><span class="lab">Approved</span><span class="val">53.5<small>%</small></span><span class="foot"><span class="chip a">A</span><span class="chip b">B</span>38 of 71</span></div>
+        <div class="kpi"><span class="lab">Under review</span><span class="val">14.1<small>%</small></span><span class="foot"><span class="chip ur">UR</span>10 of 71</span></div>
+        <div class="kpi"><span class="lab">Overdue</span><span class="val">70.0<small>%</small></span><span class="foot">7 of 10 submitted</span></div>
+      </section>
+      <div class="row2">
+        <section class="card sheen">
+          <h3>Status split</h3><p class="desc">Share of latest revisions by status</p>
+          <div class="bar"><span style="width:9.9%;background:var(--st-a)"></span><span style="width:43.7%;background:var(--st-b)"></span><span style="width:7%;background:var(--st-c)"></span><span style="width:14.1%;background:var(--st-ur)"></span><span style="width:16.9%;background:var(--st-ns)"></span><span style="width:8.4%;background:var(--st-e)"></span></div>
+          <div class="legend"><span><span class="chip a">A</span> <b>9.9%</b></span><span><span class="chip b">B</span> <b>43.7%</b></span><span><span class="chip c">C</span> <b>7.0%</b></span><span><span class="chip ur">UR</span> <b>14.1%</b></span><span><span class="chip ns">NS</span> <b>16.9%</b></span></div>
+          <button class="btn" type="button">Open register</button>
+        </section>
+        <section class="card sheen">
+          <h3>Register</h3><p class="desc">Latest revisions, newest first</p>
+          <div class="tablewrap"><table class="tbl">
+            <thead><tr><th>Submittal Ref. No.</th><th>Rev</th><th>Status</th><th>Category</th></tr></thead>
+            <tbody>
+              <tr class="r"><td>iXXX-MS-ARC-0023</td><td>0</td><td><span class="chip e">E</span></td><td>3.02 Screed &amp; Floor Build-up</td></tr>
+              <tr class="r"><td>iXXX-MS-ARC-0024</td><td>0</td><td><span class="chip c">C</span></td><td>3.02 Screed &amp; Floor Build-up</td></tr>
+              <tr class="r"><td>iXXX-MS-FAC-0014</td><td>0</td><td><span class="chip b">B</span></td><td>2.01 Curtain Wall &amp; Glazing</td></tr>
+              <tr class="r"><td>iXXX-MS-FAC-0022</td><td>0</td><td><span class="chip a">A</span></td><td>2.08 Facade Access</td></tr>
+            </tbody>
+          </table></div>
+        </section>
+      </div>
+    </main>
+  </template>
+
+  <section class="option">
+    <div class="option-head"><span class="tag">Option A</span><h2>Deep ocean glass</h2><p>Ocean and aqua light glowing through frosted glass, like visionOS. Dark: deep slate with vivid glows, the most dramatic. Light: bright ocean-tinted glass on an aqua sky, with a deep ocean side panel and an ocean-blue button.</p></div>
+    <div class="frame A light" data-opt><div class="bgfx"></div></div>
+  </section>
+
+  <section class="option">
+    <div class="option-head"><span class="tag">Option B</span><h2>Aqua light glass</h2><p>An aqua, periwinkle and mint mesh behind clearly frosted glass. Light: airy white glass with a dark slate glass side panel. Dark: the same mesh turned down low, with smoky glass cards and a glowing aqua button.</p></div>
+    <div class="frame B light" data-opt><div class="bgfx"></div></div>
+  </section>
+
+  <section class="option">
+    <div class="option-head"><span class="tag">Option C</span><h2>Slate and pearl</h2><p>Polished slate chrome (side panel and KPI band, with the Innovo circles) over solid glossy cards. Light: pearl-white cards on a softly lit backdrop. Dark: graphite cards with fine aqua edges. The calmest and sharpest of the three.</p></div>
+    <div class="frame C light" data-opt><div class="bgfx"></div></div>
+  </section>
+</div>
+
+<script>
+  const tpl = document.getElementById('tpl');
+  const frames = document.querySelectorAll('[data-opt]');
+  frames.forEach((frame) => frame.appendChild(tpl.content.cloneNode(true)));
+  const note = document.getElementById('mode-note');
+  function setMode(mode) {
+    frames.forEach((f) => { f.classList.toggle('light', mode === 'light'); f.classList.toggle('dark', mode === 'dark'); });
+    document.querySelectorAll('.switch button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.mode === mode)));
+    note.textContent = 'Showing all three options in ' + mode + ' mode';
+    try { localStorage.setItem('glass-mode', mode); } catch (e) { /* storage unavailable */ }
+  }
+  document.querySelectorAll('.switch button').forEach((b) => b.addEventListener('click', () => setMode(b.dataset.mode)));
+  let saved = null;
+  try { saved = localStorage.getItem('glass-mode'); } catch (e) { saved = null; }
+  setMode(saved === 'dark' ? 'dark' : 'light');
+</script>

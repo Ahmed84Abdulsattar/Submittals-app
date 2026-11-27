@@ -1,0 +1,23 @@
+{
+  "name": "@innovo/importer",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Excel (.xlsx) to validated domain records. Pure: no DB, no network; runs in the browser now and on the server later.",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./fixtures": "./src/fixtures/index.ts"
+  },
+  "scripts": {
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@innovo/domain": "workspace:*",
+    "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"
+  },
+  "devDependencies": {
+    "@innovo/config": "workspace:*"
+  }
+}

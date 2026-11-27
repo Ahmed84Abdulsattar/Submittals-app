@@ -1,0 +1,5 @@
+// Error and fatal log lines of the api and the worker (unhandled errors, failed jobs, failed syncs).
+ContainerAppConsoleLogs_CL
+| where ContainerAppName_s in ("__API__", "__WORKER__")
+| extend j = parse_json(Log_s)
+| where tostring(j.level) in ("error", "fatal")

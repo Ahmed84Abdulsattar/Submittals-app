@@ -1,0 +1,99 @@
+import type { AnalysisBlockedReason } from '@innovo/contracts';
+
+/** Wording of the one-step import (D30, D31). UK English, ADR-0004. */
+export const flowMessages = {
+  open: 'Upload Excel',
+  title: 'Upload Excel',
+  description:
+    'Drop a Shop Drawing, Material or As Built log. The app reads the project and the format from the file.',
+  drop: {
+    title: 'Drop an Excel log here',
+    hint: '.xlsx only. Files uploaded here are not copied to SharePoint.',
+    choose: 'Choose a file',
+    over: 'Drop the file to read it',
+    zoneLabel: 'Drop zone for an Excel log',
+    remove: (name: string) => `Remove ${name}`,
+    notXlsx: 'This is not an .xlsx file. Save the log as an Excel workbook (.xlsx) and try again.',
+    size: (bytes: number) =>
+      bytes < 1024 * 1024
+        ? `${Math.max(1, Math.round(bytes / 1024))} KB`
+        : `${(bytes / 1024 / 1024).toFixed(1)} MB`,
+  },
+  readFailed: 'The file could not be read. Check your connection and try again.',
+  summary: {
+    title: 'What the file contains',
+    format: 'Format',
+    formats: { UNIFIED: 'Unified template', LEGACY: 'Old format' },
+    formatHint: {
+      UNIFIED: 'The current Innovo template.',
+      LEGACY: 'Every revision is imported, MEP is excluded and overdue days are calculated.',
+    },
+    logType: 'Log type',
+    logTypes: { SD: 'Shop Drawings', MS: 'Materials', AB: 'As Built' },
+    project: 'Project',
+    detected: 'Detected in the file',
+    projectExisting: 'Existing project',
+    projectCreated: (code: string) => `New project ${code} · created when you import`,
+    projectNone: 'No Project Code was found in the file. Enter it below.',
+    change: 'Change',
+    codeFromC4:
+      'Read from cell C4. To import into another project, correct C4 and upload the file again.',
+    done: 'Done',
+    changeLogType: 'Change the log type',
+    changeProject: 'Change the project',
+    code: 'Project Code',
+    name: 'Project name',
+    nameRequired: 'Enter the project name.',
+    codeRequired: 'Enter the Project Code.',
+    codeInvalid: 'Letters, digits, dot, dash and underscore only.',
+    missing: (fields: readonly string[]) =>
+      fields.length > 0 ? `missing ${fields.join(', ')}` : 'incomplete',
+  },
+  skipReasons: {
+    MISSING_MANDATORY: 'missing a required value',
+    FORMULA_ERROR_IN_MANDATORY: 'a mandatory field has a formula error',
+    MEP_EXCLUDED: 'MEP row, excluded',
+  },
+  /** Shown with the server's sentence when the analysis says the project's state refuses the file (before Import). */
+  blockedTitle: 'This file cannot be imported into this project now',
+  blockedAdvice: {
+    PROJECT_ARCHIVED:
+      'An administrator can activate the project on the Projects page, then import the file again.',
+    LEGACY_UPLOAD_REFUSED: 'Upload the current-template (unified) file for this log instead.',
+  } satisfies Record<AnalysisBlockedReason['code'], string>,
+  blocked: {
+    newProject: (code: string) =>
+      `Only an administrator can create the new project ${code}. Ask an administrator to upload this file.`,
+    legacy: 'Only an administrator can import an old-format log.',
+  },
+  submit: (n: number) => `Import ${n} submittal${n === 1 ? '' : 's'}`,
+  submitEmpty: 'Import',
+  cancel: 'Cancel',
+  failed: 'The import could not be started. Please try again.',
+  expired: 'This file was read too long ago. Choose it again to continue.',
+  mapping: {
+    intro: 'The columns of this old-format log were not recognised. Match them below, then import.',
+  },
+  done: {
+    title: 'Import finished',
+    running: 'Importing…',
+    imported: (n: number, project: string) =>
+      `${n} submittal${n === 1 ? '' : 's'} imported into ${project}.`,
+    importedPlain: (project: string) => `The log was imported into ${project}.`,
+    held: 'The file was read but needs a decision before it is applied. Open the Import page to confirm or reject it.',
+    failed: 'The import did not finish.',
+    register: 'Open register',
+    dashboard: 'Open dashboard',
+    another: 'Upload another file',
+    members: {
+      open: 'Choose who can see this project',
+      legend: 'Who can see this project',
+      hint: 'Administrators always see every project, so you do not need to tick yourself.',
+      save: 'Save access',
+      saved: 'Access saved',
+      failed: 'The access could not be saved. Please try again.',
+      none: 'There are no other active users yet.',
+    },
+    projectCreated: (code: string) => `Project ${code} was created.`,
+  },
+} as const;

@@ -1,0 +1,74 @@
+erDiagram
+  PROJECT ||--o{ SOURCE_FILE : "SD, MS, AB log files"
+  PROJECT ||--o{ SUBMITTAL_ROW : has
+  PROJECT ||--o{ LOCATION_VALUE : "location lists"
+  SOURCE_FILE ||--o{ SYNC_RUN : "each import"
+  SYNC_RUN ||--o{ ROW_WARNING : reports
+  SUBMITTAL_ROW }o--|| LOG_TYPE : "SD, MS or AB"
+  SUBMITTAL_ROW }o--o| CATEGORY : "SD category"
+  SUBMITTAL_ROW }o--o| MATERIAL_ITEM : "MS item"
+  MATERIAL_ITEM }o--|| CATEGORY : belongs
+  CATEGORY }o--|| CATEGORY_GROUP : "0..5 groups"
+  CATEGORY }o--|| DISCIPLINE : default
+  SUBMITTAL_ROW }o--o| STATUS_CODE : "consultant code"
+  SUBMITTAL_ROW ||--o{ COMMENT : "app-only"
+  SUBMITTAL_ROW ||--o{ ATTACHMENT : "app-only"
+  SUBMITTAL_ROW ||--o{ CORRECTION : "TM overrides (ADR-0012)"
+  SOURCE_FILE ||--o{ SUBMITTAL_ROW : "rows from"
+  MAPPING_PROFILE ||--o{ SOURCE_FILE : "read with"
+  PROJECT ||--o{ PROJECT_MEMBER : "assigned users"
+  PROJECT ||--o{ MONTH_SNAPSHOT : "frozen month-end (ADR-0010)"
+  MONTH_SNAPSHOT ||--o{ MONTH_SNAPSHOT_ROW : "copy of L rows"
+  PROJECT {
+    string code "C4 e.g. i128"
+    string name
+    string client
+    string consultant
+    int reviewDaysRev0 "I4"
+    int reviewDaysResub "I5"
+    string status "pending or active (D7)"
+    float rejectionTarget "default 0.10 (D3)"
+  }
+  MONTH_SNAPSHOT {
+    string logType "SD, MS or AB"
+    string month "YYYY-MM"
+    int version "append-only"
+    string trigger "CLOSE RECLOSE (admin only)"
+    string reason "required for RECLOSE"
+    datetime closedAt
+    json kpis "KPIs, breakdowns, monthly progress"
+  }
+  SUBMITTAL_ROW {
+    string refNo
+    string rev
+    string revisionState "L S X (computed)"
+    string status "A B C D E TR UR NS (computed)"
+    date plannedDate
+    date submittedAt
+    date returnedAt
+    json customFields "extra project columns"
+    string source "UNIFIED or LEGACY (ADR-0011)"
+    datetime retiredAt "legacy rows after the switch"
+    int overdueDays "Excel as read; legacy: calculated"
+    string overdueSource "EXCEL or CALCULATED"
+  }
+  CORRECTION {
+    string field "Input column, not Ref. No. / Rev."
+    string excelValue
+    string correctedValue
+    string reason "required"
+    string status "ACTIVE CONFLICT RESOLVED WITHDRAWN"
+    string createdBy "Technical Manager"
+    datetime createdAt
+  }
+  MAPPING_PROFILE {
+    string kind "unified or legacy"
+    string templateVersion "unified e.g. v1"
+    string projectCode "legacy only"
+  }
+  SOURCE_FILE {
+    string sharepointItemId
+    string eTag
+    string templateVersion
+    string origin "SHAREPOINT UPLOAD LEGACY_UPLOAD"
+  }

@@ -1,0 +1,295 @@
+/*
+ * D43 project photo (requirement D43, docs/design/v2-direction.md section 13 colours, section 14 motion):
+ * ProjectHero banner, ProjectMosaic (portfolio), ProjectThumb and the PhotoField previews.
+ * No new colour: the banner is the Option A deep ocean of the side panel (#0a3440) and the dark canvas (#061113), the
+ * accent is the brand aqua. The banner is dark in both themes (like the page hero); only its frame shadow follows the
+ * theme (--glass-card-shadow). project-photo.contrast.test.ts composites every text colour over the fade on a
+ * worst-case white photo. Keep values as 6 or 8 digit hex.
+ */
+@theme static {
+  /* Photo fade-in and the first-view Ken Burns settle (ambient, the only photo motion longer than 900 ms). */
+  --dur-photo-in: 420ms;
+  --dur-kenburns: 1600ms;
+  /* Mosaic: the spotlight cross-fades between tiles; the lit tile drifts for one dwell (MOSAIC_DWELL_MS mirrors it). */
+  --dur-mosaic-fade: 1200ms;
+  --dur-mosaic-dwell: 6000ms;
+  /* Code on a 28 / 36 px thumbnail fallback (decorative: the name is next to it). */
+  --text-thumb-code: 0.625rem;
+  --text-thumb-code--line-height: 0.75rem;
+}
+
+:root {
+  --photo-deep: #0a3440;
+  --photo-deep-end: #061113;
+  --photo-glow: #208aae73;
+  --photo-rings: #9ef3ee2e;
+  /* Bottom-heavy fade (owner reference .25 / .55 / .92). --photo-fade-content is the alpha 200 px above the bottom
+     edge, where the content block starts: the AA check runs on it. */
+  --photo-fade-top: #0a344040;
+  --photo-fade-mid: #0a34408c;
+  --photo-fade-content: #0a3440e0;
+  --photo-fade-base: #0a3440eb;
+  --photo-fg: #ffffff;
+  --photo-fg-muted: #ffffffc7;
+  --photo-accent: #9ef3ee;
+  /* Glass pill (project code) and the solid accent pill (month: 18 % aqua mixed into the deep ocean). */
+  --photo-pill: #ffffff24;
+  --photo-pill-edge: #ffffff3d;
+  --photo-pill-accent: #25565f;
+  --photo-pill-accent-edge: #9ef3ee59;
+  /* Mosaic tile: dim layer of an unlit tile, the code label, the start-side blend into the content column. */
+  --photo-tile-dim: #0a34408c;
+  --photo-tile-label: #0a3440d9;
+}
+
+/* ---- Banner frame (ProjectHero and ProjectMosaic) ---- */
+.ui-photo-banner {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  min-block-size: 240px;
+  border-radius: var(--radius-card);
+  background-color: var(--photo-deep);
+  color: var(--photo-fg);
+  box-shadow: var(--glass-card-shadow);
+  /* The content follows the banner's own width (so the settings preview at 1120 px looks like the dashboard). */
+  container: photo-banner / inline-size;
+}
+@media (min-width: 640px) {
+  .ui-photo-banner {
+    min-block-size: 300px;
+  }
+}
+@media (min-width: 1024px) {
+  .ui-photo-banner {
+    min-block-size: 340px;
+  }
+}
+
+/* No photo (or still loading): deep ocean with a soft ocean glow and the brand rings at the end edge. */
+.ui-photo-fallback {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  overflow: hidden;
+  background:
+    radial-gradient(60% 90% at 88% 8%, var(--photo-glow), transparent 70%),
+    linear-gradient(160deg, var(--photo-deep) 0%, var(--photo-deep-end) 100%);
+  color: var(--photo-rings);
+}
+.ui-photo-fallback > svg {
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-end: -12%;
+  translate: 0 -50%;
+  inline-size: auto;
+  block-size: 160%;
+}
+
+/* The photo: cover + focal object-position (the same crop as background-size: cover + background-position). */
+.ui-photo-img {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+  opacity: 0;
+  transition: opacity var(--dur-photo-in) var(--ease-out-quart);
+}
+.ui-photo-img[data-loaded] {
+  opacity: 1;
+}
+.ui-photo-img[data-loaded][data-kenburns] {
+  animation: ui-kenburns var(--dur-kenburns) var(--ease-out-expo) both;
+}
+@keyframes ui-kenburns {
+  from {
+    transform: scale(1.04);
+  }
+}
+
+.ui-photo-fade {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: linear-gradient(
+    to top,
+    var(--photo-fade-base) 0,
+    var(--photo-fade-content) 200px,
+    var(--photo-fade-mid) 270px,
+    var(--photo-fade-top) 100%
+  );
+}
+
+.ui-photo-content {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-inline-size: 48rem;
+  padding: 20px;
+}
+@container photo-banner (min-width: 600px) {
+  .ui-photo-content {
+    padding: 28px 32px;
+    gap: 12px;
+  }
+}
+.ui-photo-actions {
+  position: absolute;
+  z-index: 2;
+  inset-block-start: 16px;
+  inset-inline-end: 16px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.ui-photo-eyebrow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+}
+.ui-photo-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-block-size: 24px;
+  padding-inline: 10px;
+  border-radius: var(--radius-full);
+  border: 1px solid var(--photo-pill-edge);
+  background: var(--photo-pill);
+  -webkit-backdrop-filter: blur(12px) saturate(140%);
+  backdrop-filter: blur(12px) saturate(140%);
+  color: var(--photo-fg);
+  font-size: var(--text-overline);
+  line-height: var(--text-overline--line-height);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.ui-photo-pill--accent {
+  border-color: var(--photo-pill-accent-edge);
+  background: var(--photo-pill-accent);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  color: var(--photo-accent);
+}
+.ui-photo-pill__code {
+  text-transform: none;
+  letter-spacing: 0.02em;
+}
+.ui-photo-title {
+  margin: 0;
+  font-size: var(--text-2xl);
+  line-height: var(--text-2xl--line-height);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+@container photo-banner (min-width: 600px) {
+  .ui-photo-title {
+    font-size: var(--text-page);
+    line-height: var(--text-page--line-height);
+  }
+}
+.ui-photo-title > span {
+  display: block;
+}
+.ui-photo-accent {
+  color: var(--photo-accent);
+}
+.ui-photo-subtitle {
+  margin: 0;
+  color: var(--photo-fg-muted);
+  font-size: var(--text-sm);
+  line-height: var(--text-sm--line-height);
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  /* D54: the subtitle now carries the figures' base and time zone; balanced lines, never "Times in UTC" alone. */
+  text-wrap: balance;
+}
+.ui-photo-subtitle strong {
+  color: var(--photo-fg);
+  font-weight: 500;
+}
+
+/* D54: the facts strip folded into the banner, as a small title block: cells of an 11 px caps label above a 13 / 500
+   value, divided by 1 px hairlines, on one row (four cells fit the 48rem content column); two per row under 600 px.
+   Labels use the subtitle white (AA on the fade, like the subtitle); values full white. */
+.ui-photo-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 0;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--photo-fg);
+  font-size: var(--text-caption);
+  line-height: var(--text-caption--line-height);
+}
+.ui-photo-fact {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-inline-size: 0;
+  padding-inline: 16px;
+  border-inline-start: 1px solid var(--photo-pill-edge);
+}
+.ui-photo-fact:first-child {
+  padding-inline-start: 0;
+  border-inline-start: 0;
+}
+.ui-photo-fact__label {
+  color: var(--photo-fg-muted);
+  font-size: var(--text-overline);
+  line-height: var(--text-overline--line-height);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.ui-photo-fact__value {
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+@container photo-banner (max-width: 599px) {
+  .ui-photo-facts {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px 16px;
+  }
+  .ui-photo-fact {
+    padding-inline: 0;
+    border-inline-start: 0;
+  }
+  .ui-photo-fact__value {
+    white-space: normal;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-photo-img {
+    transition-duration: 150ms;
+  }
+  .ui-photo-img[data-loaded][data-kenburns] {
+    animation: none;
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .ui-photo-pill {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    background: var(--photo-pill-accent);
+  }
+}

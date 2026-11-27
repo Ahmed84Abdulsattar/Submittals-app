@@ -1,0 +1,1842 @@
+{
+  "source": "source-data/legacy/ (read-only profiling; gitignored). Mapping: docs/data/legacy-import-mapping.md",
+  "reportDate": "2026-10-19",
+  "note": "Computed by a script that applies the mapping profiles to every row. SD legacy drawing rows are COMBINED into one submittal record per (sourceFile, Ref, Rev) (TD answer Q11, 2026-10-20); 'imported' = records (submittals), 'drawingRows' = source drawing rows that became records. MS rows are 1:1. Combined category / locations / subcontractor / title = first NON-BLANK value among the drawing rows; MIXED_DRAWING_VALUES when non-blank values differ. Status aliases applied (fyi / for reference / Reference -> E, Reviewed -> B, closed -> TR). 'skipped' lists every skip reason including MEP_EXCLUDED (only rows without a Submittal Ref. No. and MEP rows are skipped); 'rowsSkipped' excludes MEP_EXCLUDED; D33 (2026-11): rows with a Ref but no Date Submitted are HELD FOR REVIEW, not skipped: 'review' = review rows (SD: drawing rows are combined per Ref + Rev FIRST; a submittal is held for review only when none of its drawings has a Date Submitted, an undated drawing of a dated submittal is part of that record; MS 1:1), 'reviewSourceRows' = the source rows behind them; review rows are not in 'imported' nor in any KPI until an admin accepts them; skip, MEP and per-row warnings (UNKNOWN_*, INVALID_*) count SOURCE ROWS; MIXED_DRAWING_* count records. Review days are project settings. Overdue is calculated (UR records only, report date above), not read from the files; lateVsPlan is always 0 (no planned date). 'fileOwnLatestMarks' counts source rows the file itself marks L / S (informational).",
+  "ruleSwitchesAssumed": {
+    "mepDisciplinesExcluded": [
+      "Electrical",
+      "ELV",
+      "Plumbing",
+      "HVAC",
+      "Fire Fighting",
+      "MEP",
+      "Mechanical Services",
+      "SAS",
+      "ELE",
+      "EE",
+      "ME"
+    ],
+    "legacyMandatory": [
+      "submittalRef"
+    ],
+    "legacyHeldForReview": [
+      "dateSubmitted"
+    ],
+    "revisionGroupSD": "ref (drawing rows combined per Ref + Rev)",
+    "sdAggregation": "status worst-of D>C>UR>B>A (E/TR only if all); dateSubmitted earliest; dateReturned latest only if all returned; sheets = drawing rows; first non-blank value of category/location/subcontractor/title with MIXED_DRAWING_VALUES"
+  },
+  "perProject": [
+    {
+      "project": "i120",
+      "logType": "SD",
+      "profiles": [
+        "legacy-i120-sd-v1"
+      ],
+      "reviewDays": {
+        "rev0": 7,
+        "resubmission": 7
+      },
+      "rowsRead": 15748,
+      "rowsSkipped": 0,
+      "review": 32,
+      "reviewSourceRows": 128,
+      "mepExcluded": 35,
+      "drawingRows": 15585,
+      "imported": 2412,
+      "revisionStates": {
+        "L": 1473,
+        "S": 936,
+        "X": 3
+      },
+      "latestStatusCounts": {
+        "A": 3,
+        "B": 1390,
+        "C": 47,
+        "D": 4,
+        "E": 8,
+        "TR": 0,
+        "UR": 21,
+        "NS": 0
+      },
+      "kpis": {
+        "total": 1473,
+        "approved": 1393,
+        "underReview": 21,
+        "reviseOrRejected": 51,
+        "overdue": 21,
+        "lateVsPlan": 0,
+        "approvalRate": 0.9457
+      },
+      "latestDisciplineCounts": {
+        "ARC": 410,
+        "BMU": 69,
+        "GEN": 4,
+        "INT": 313,
+        "LAN": 64,
+        "OT": 7,
+        "STU": 590,
+        "VET": 16
+      },
+      "warnings": {
+        "MIXED_DRAWING_STATUS": 252,
+        "MIXED_DRAWING_VALUES": 91,
+        "UNKNOWN_CATEGORY": 18,
+        "UNKNOWN_DISCIPLINE": 16,
+        "UNKNOWN_STATUS": 7
+      }
+    },
+    {
+      "project": "i121",
+      "logType": "SD",
+      "profiles": [
+        "legacy-i121-sd-v1"
+      ],
+      "reviewDays": {
+        "rev0": 14,
+        "resubmission": 7
+      },
+      "rowsRead": 7900,
+      "rowsSkipped": 0,
+      "review": 0,
+      "reviewSourceRows": 0,
+      "mepExcluded": 0,
+      "drawingRows": 7899,
+      "imported": 1002,
+      "revisionStates": {
+        "L": 506,
+        "S": 489,
+        "X": 7
+      },
+      "latestStatusCounts": {
+        "A": 0,
+        "B": 486,
+        "C": 11,
+        "D": 7,
+        "E": 0,
+        "TR": 0,
+        "UR": 2,
+        "NS": 0
+      },
+      "kpis": {
+        "total": 506,
+        "approved": 486,
+        "underReview": 2,
+        "reviseOrRejected": 18,
+        "overdue": 2,
+        "lateVsPlan": 0,
+        "approvalRate": 0.9605
+      },
+      "latestDisciplineCounts": {
+        "ARC": 256,
+        "BMU": 90,
+        "GEN": 1,
+        "INT": 129,
+        "LAN": 8,
+        "STU": 19,
+        "VET": 3
+      },
+      "warnings": {
+        "INVALID_REV": 8,
+        "MIXED_DRAWING_STATUS": 257,
+        "MIXED_DRAWING_VALUES": 761
+      }
+    },
+    {
+      "project": "i125",
+      "logType": "SD",
+      "profiles": [
+        "legacy-i125-sd-p08p09-v1",
+        "legacy-i125-sd-watermaster-v1"
+      ],
+      "reviewDays": {
+        "rev0": 14,
+        "resubmission": 7
+      },
+      "rowsRead": 6569,
+      "rowsSkipped": 0,
+      "review": 4,
+      "reviewSourceRows": 4,
+      "mepExcluded": 0,
+      "drawingRows": 6563,
+      "imported": 991,
+      "revisionStates": {
+        "L": 646,
+        "S": 345,
+        "X": 0
+      },
+      "latestStatusCounts": {
+        "A": 11,
+        "B": 604,
+        "C": 19,
+        "D": 4,
+        "E": 0,
+        "TR": 0,
+        "UR": 8,
+        "NS": 0
+      },
+      "kpis": {
+        "total": 646,
+        "approved": 615,
+        "underReview": 8,
+        "reviseOrRejected": 23,
+        "overdue": 8,
+        "lateVsPlan": 0,
+        "approvalRate": 0.952
+      },
+      "latestDisciplineCounts": {
+        "ARC": 7,
+        "GEN": 24,
+        "LAN": 5,
+        "STU": 608,
+        "VET": 2
+      },
+      "warnings": {
+        "INVALID_REV": 1,
+        "MIXED_DRAWING_STATUS": 161,
+        "MIXED_DRAWING_VALUES": 13
+      }
+    },
+    {
+      "project": "i128",
+      "logType": "SD",
+      "profiles": [
+        "legacy-i128-sd-v1"
+      ],
+      "reviewDays": {
+        "rev0": 14,
+        "resubmission": 7
+      },
+      "rowsRead": 10523,
+      "rowsSkipped": 0,
+      "review": 0,
+      "reviewSourceRows": 0,
+      "mepExcluded": 0,
+      "drawingRows": 10514,
+      "imported": 1832,
+      "revisionStates": {
+        "L": 1179,
+        "S": 611,
+        "X": 42
+      },
+      "latestStatusCounts": {
+        "A": 0,
+        "B": 1074,
+        "C": 24,
+        "D": 41,
+        "E": 2,
+        "TR": 0,
+        "UR": 38,
+        "NS": 0
+      },
+      "kpis": {
+        "total": 1179,
+        "approved": 1074,
+        "underReview": 38,
+        "reviseOrRejected": 65,
+        "overdue": 37,
+        "lateVsPlan": 0,
+        "approvalRate": 0.9109
+      },
+      "latestDisciplineCounts": {
+        "ARC": 346,
+        "BMU": 125,
+        "GEN": 16,
+        "INT": 184,
+        "LAN": 50,
+        "STU": 451,
+        "VET": 7
+      },
+      "warnings": {
+        "MIXED_DRAWING_STATUS": 144,
+        "MIXED_DRAWING_VALUES": 54
+      }
+    },
+    {
+      "project": "i129",
+      "logType": "SD",
+      "profiles": [
+        "legacy-i129-sd-v1"
+      ],
+      "reviewDays": {
+        "rev0": 14,
+        "resubmission": 14
+      },
+      "rowsRead": 5646,
+      "rowsSkipped": 1,
+      "review": 34,
+      "reviewSourceRows": 168,
+      "mepExcluded": 0,
+      "drawingRows": 5477,
+      "imported": 454,
+      "revisionStates": {
+        "L": 316,
+        "S": 132,
+        "X": 6
+      },
+      "latestStatusCounts": {
+        "A": 0,
+        "B": 220,
+        "C": 39,
+        "D": 0,
+        "E": 1,
+        "TR": 0,
+        "UR": 56,
+        "NS": 0
+      },
+      "kpis": {
+        "total": 316,
+        "approved": 220,
+        "underReview": 56,
+        "reviseOrRejected": 39,
+        "overdue": 55,
+        "lateVsPlan": 0,
+        "approvalRate": 0.6962
+      },
+      "latestDisciplineCounts": {
+        "ARC": 4,
+        "BMU": 23,
+        "GEN": 62,
+        "INT": 76,
+        "STU": 143,
+        "VET": 8
+      },
+      "warnings": {
+        "INVALID_REV": 25,
+        "MIXED_DRAWING_STATUS": 65,
+        "MIXED_DRAWING_VALUES": 53,
+        "UNKNOWN_STATUS": 8
+      }
+    },
+    {
+      "project": "i134",
+      "logType": "SD",
+      "profiles": [
+        "legacy-i134-sd-v1"
+      ],
+      "reviewDays": {
+        "rev0": 14,
+        "resubmission": 7
+      },
+      "rowsRead": 1302,
+      "rowsSkipped": 0,
+      "review": 2,
+      "reviewSourceRows": 2,
+      "mepExcluded": 332,
+      "drawingRows": 968,
+      "imported": 159,
+      "revisionStates": {
+        "L": 114,
+        "S": 37,
+        "X": 8
+      },
+      "latestStatusCounts": {
+        "A": 0,
+        "B": 35,
+        "C": 49,
+        "D": 0,
+        "E": 4,
+        "TR": 0,
+        "UR": 25,
+        "NS": 0
+      },
+      "kpis": {
+        "total": 113,
+        "approved": 35,
+        "underReview": 25,
+        "reviseOrRejected": 49,
+        "overdue": 25,
+        "lateVsPlan": 0,
+        "approvalRate": 0.3097
+      },
+      "latestDisciplineCounts": {
+        "ARC": 35,
+        "GEN": 2,
+        "STU": 75,
+        "VET": 1
+      },
+      "warnings": {
+        "INVALID_DATE": 1,
+        "MIXED_DRAWING_STATUS": 1,
+        "MIXED_DRAWING_VALUES": 6
+      }
+    },
+    {
+      "project": "i120",
+      "logType": "MS",
+      "profiles": [
+        "legacy-i120-ms-v1"
+      ],
+      "reviewDays": {
+        "rev0": 7,
+        "resubmission": 7
+      },
+      "rowsRead": 1078,
+      "rowsSkipped": 0,
+      "review": 51,
+      "reviewSourceRows": 51,
+      "mepExcluded": 21,
+      "drawingRows": 1006,
+      "imported": 1006,
+      "revisionStates": {
+        "L": 711,
+        "S": 293,
+        "X": 2
+      },
+      "latestStatusCounts": {
+        "A": 3,
+        "B": 579,
+        "C": 59,
+        "D": 41,
+        "E": 7,
+        "TR": 0,
+        "UR": 22,
+        "NS": 0
+      },
+      "kpis": {
+        "total": 711,
+        "approved": 582,
+        "underReview": 22,
+        "reviseOrRejected": 100,
+        "overdue": 22,
+        "lateVsPlan": 0,
+        "approvalRate": 0.8186
+      },
+      "latestDisciplineCounts": {
+        "ARC": 193,
+        "BMU": 107,
+        "INT": 104,
+        "LAN": 130,
+        "OT": 56,
+        "STU": 108,
+        "VET": 13
+      },
+      "warnings": {
+        "DUPLICATE_REF_REV": 2,
+        "UNKNOWN_DISCIPLINE": 78,
+        "UNKNOWN_STATUS": 9
+      }
+    },
+    {
+      "project": "i121",
+      "logType": "MS",
+      "profiles": [
+        "legacy-i121-ms-wp5-v1",
+        "legacy-i121-ms-wp6-v1"
+      ],
+      "reviewDays": {
+        "rev0": 14,
+        "resubmission": 7
+      },
+      "rowsRead": 1087,
+      "rowsSkipped": 0,
+      "review": 4,
+      "reviewSourceRows": 4,
+      "mepExcluded": 144,
+      "drawingRows": 939,
+      "imported": 939,
+      "revisionStates": {
+        "L": 560,
+        "S": 314,
+        "X": 65
+      },
+      "latestStatusCounts": {
+        "A": 14,
+        "B": 532,
+        "C": 5,
+        "D": 7,
+        "E": 1,
+        "TR": 0,
+        "UR": 1,
+        "NS": 0
+      },
+      "kpis": {
+        "total": 560,
+        "approved": 546,
+        "underReview": 1,
+        "reviseOrRejected": 12,
+        "overdue": 1,
+        "lateVsPlan": 0,
+        "approvalRate": 0.975
+      },
+      "latestDisciplineCounts": {
+        "ARC": 142,
+        "CIVIL": 82,
+        "INT": 94,
+        "LAN": 148,
+        "STU": 91,
+        "VET": 3
+      },
+      "warnings": {
+        "DUPLICATE_REF_REV": 17
+      }
+    },
+    {
+      "project": "i125",
+      "logType": "MS",
+      "profiles": [
+        "legacy-i125-ms-p08p09-v1",
+        "legacy-i125-ms-p13-v1",
+        "legacy-i125-ms-watermaster-v1"
+      ],
+      "reviewDays": {
+        "rev0": 14,
+        "resubmission": 7
+      },
+      "rowsRead": 1043,
+      "rowsSkipped": 0,
+      "review": 25,
+      "reviewSourceRows": 25,
+      "mepExcluded": 0,
+      "drawingRows": 632,
+      "imported": 632,
+      "revisionStates": {
+        "L": 626,
+        "S": 6,
+        "X": 0
+      },
+      "latestStatusCounts": {
+        "A": 0,
+        "B": 463,
+        "C": 128,
+        "D": 0,
+        "E": 13,
+        "TR": 0,
+        "UR": 22,
+        "NS": 0
+      },
+      "kpis": {
+        "total": 626,
+        "approved": 463,
+        "underReview": 22,
+        "reviseOrRejected": 128,
+        "overdue": 18,
+        "lateVsPlan": 0,
+        "approvalRate": 0.7396
+      },
+      "latestDisciplineCounts": {
+        "ARC": 319,
+        "BMU": 4,
+        "CIVIL": 238,
+        "INT": 56,
+        "LAN": 2,
+        "VET": 7
+      },
+      "warnings": {
+        "INVALID_REV": 4
+      }
+    },
+    {
+      "project": "i128",
+      "logType": "MS",
+      "profiles": [
+        "legacy-i128-ms-v1"
+      ],
+      "reviewDays": {
+        "rev0": 14,
+        "resubmission": 7
+      },
+      "rowsRead": 925,
+      "rowsSkipped": 0,
+      "review": 0,
+      "reviewSourceRows": 0,
+      "mepExcluded": 0,
+      "drawingRows": 905,
+      "imported": 905,
+      "revisionStates": {
+        "L": 557,
+        "S": 236,
+        "X": 112
+      },
+      "latestStatusCounts": {
+        "A": 0,
+        "B": 501,
+        "C": 13,
+        "D": 21,
+        "E": 0,
+        "TR": 0,
+        "UR": 22,
+        "NS": 0
+      },
+      "kpis": {
+        "total": 557,
+        "approved": 501,
+        "underReview": 22,
+        "reviseOrRejected": 34,
+        "overdue": 21,
+        "lateVsPlan": 0,
+        "approvalRate": 0.8995
+      },
+      "latestDisciplineCounts": {
+        "ARC": 249,
+        "INT": 133,
+        "LAN": 54,
+        "OT": 2,
+        "STU": 119
+      },
+      "warnings": {
+        "DUPLICATE_REF_REV": 12,
+        "INVALID_REV": 2,
+        "UNKNOWN_STATUS": 1
+      }
+    },
+    {
+      "project": "i129",
+      "logType": "MS",
+      "profiles": [
+        "legacy-i129-ms-v1"
+      ],
+      "reviewDays": {
+        "rev0": 14,
+        "resubmission": 14
+      },
+      "rowsRead": 434,
+      "rowsSkipped": 0,
+      "review": 6,
+      "reviewSourceRows": 6,
+      "mepExcluded": 1,
+      "drawingRows": 427,
+      "imported": 427,
+      "revisionStates": {
+        "L": 214,
+        "S": 209,
+        "X": 4
+      },
+      "latestStatusCounts": {
+        "A": 0,
+        "B": 188,
+        "C": 17,
+        "D": 4,
+        "E": 0,
+        "TR": 0,
+        "UR": 5,
+        "NS": 0
+      },
+      "kpis": {
+        "total": 214,
+        "approved": 188,
+        "underReview": 5,
+        "reviseOrRejected": 21,
+        "overdue": 4,
+        "lateVsPlan": 0,
+        "approvalRate": 0.8785
+      },
+      "latestDisciplineCounts": {
+        "ARC": 34,
+        "BMU": 24,
+        "CIVIL": 1,
+        "GEN": 2,
+        "INT": 91,
+        "STU": 62
+      },
+      "warnings": {
+        "DUPLICATE_REF_REV": 4,
+        "UNKNOWN_STATUS": 1
+      }
+    },
+    {
+      "project": "i134",
+      "logType": "MS",
+      "profiles": [
+        "legacy-i134-ms-v1"
+      ],
+      "reviewDays": {
+        "rev0": 14,
+        "resubmission": 7
+      },
+      "rowsRead": 354,
+      "rowsSkipped": 0,
+      "review": 3,
+      "reviewSourceRows": 3,
+      "mepExcluded": 153,
+      "drawingRows": 197,
+      "imported": 197,
+      "revisionStates": {
+        "L": 144,
+        "S": 53,
+        "X": 0
+      },
+      "latestStatusCounts": {
+        "A": 0,
+        "B": 89,
+        "C": 17,
+        "D": 0,
+        "E": 5,
+        "TR": 0,
+        "UR": 33,
+        "NS": 0
+      },
+      "kpis": {
+        "total": 144,
+        "approved": 89,
+        "underReview": 33,
+        "reviseOrRejected": 17,
+        "overdue": 32,
+        "lateVsPlan": 0,
+        "approvalRate": 0.6181
+      },
+      "latestDisciplineCounts": {
+        "ARC": 72,
+        "BMU": 1,
+        "OT": 1,
+        "STU": 66,
+        "VET": 4
+      },
+      "warnings": {
+        "UNKNOWN_DISCIPLINE": 1
+      }
+    }
+  ],
+  "perFile": [
+    {
+      "profile": "legacy-i120-sd-v1",
+      "project": "i120",
+      "logType": "SD",
+      "sheet": "SDS",
+      "headerRow": 15,
+      "dataStartRow": 16,
+      "rowsRead": 15748,
+      "missingColumns": [],
+      "rowsWithRef": 15748,
+      "skipped": {
+        "MEP_EXCLUDED": 35
+      },
+      "rowsSkipped": 0,
+      "review": 32,
+      "reviewSourceRows": 128,
+      "mepExcluded": 35,
+      "imported": 2412,
+      "drawingRows": 15585,
+      "revisionStates": {
+        "L": 1473,
+        "S": 936,
+        "X": 3
+      },
+      "latestStatusCounts": {
+        "A": 3,
+        "B": 1390,
+        "C": 47,
+        "D": 4,
+        "E": 8,
+        "TR": 0,
+        "UR": 21,
+        "NS": 0
+      },
+      "latestStatusBlank": 0,
+      "allRevisionStatusCounts": {
+        "A": 6,
+        "B": 1853,
+        "C": 486,
+        "D": 5,
+        "E": 33,
+        "TR": 3,
+        "UR": 26
+      },
+      "kpis": {
+        "total": 1473,
+        "approved": 1393,
+        "underReview": 21,
+        "reviseOrRejected": 51,
+        "overdue": 21,
+        "lateVsPlan": 0,
+        "approvalRate": 0.9457
+      },
+      "latestDisciplineCounts": {
+        "ARC": 410,
+        "BMU": 69,
+        "GEN": 4,
+        "INT": 313,
+        "LAN": 64,
+        "OT": 7,
+        "STU": 590,
+        "VET": 16
+      },
+      "warnings": {
+        "MIXED_DRAWING_STATUS": 252,
+        "MIXED_DRAWING_VALUES": 91,
+        "UNKNOWN_CATEGORY": 18,
+        "UNKNOWN_DISCIPLINE": 16,
+        "UNKNOWN_STATUS": 7
+      },
+      "fileOwnLatestMarks": {
+        "L": 9765,
+        "S": 5714
+      },
+      "reviewDays": {
+        "rev0": 7,
+        "resubmission": 7
+      },
+      "sourceFile": "P-i120 CIVIL TRANSMITTAL LOG - LATEST  - SD.xlsx",
+      "rowsWithoutRefIgnored": 0
+    },
+    {
+      "profile": "legacy-i121-sd-v1",
+      "project": "i121",
+      "logType": "SD",
+      "sheet": "SD-AR-ID",
+      "headerRow": 13,
+      "dataStartRow": 14,
+      "rowsRead": 7900,
+      "missingColumns": [
+        "subconTransmittalNo"
+      ],
+      "rowsWithRef": 7899,
+      "skipped": {},
+      "rowsSkipped": 0,
+      "review": 0,
+      "reviewSourceRows": 0,
+      "mepExcluded": 0,
+      "imported": 1002,
+      "drawingRows": 7899,
+      "revisionStates": {
+        "L": 506,
+        "S": 489,
+        "X": 7
+      },
+      "latestStatusCounts": {
+        "A": 0,
+        "B": 486,
+        "C": 11,
+        "D": 7,
+        "E": 0,
+        "TR": 0,
+        "UR": 2,
+        "NS": 0
+      },
+      "latestStatusBlank": 0,
+      "allRevisionStatusCounts": {
+        "B": 593,
+        "C": 374,
+        "D": 26,
+        "TR": 7,
+        "UR": 2
+      },
+      "kpis": {
+        "total": 506,
+        "approved": 486,
+        "underReview": 2,
+        "reviseOrRejected": 18,
+        "overdue": 2,
+        "lateVsPlan": 0,
+        "approvalRate": 0.9605
+      },
+      "latestDisciplineCounts": {
+        "ARC": 256,
+        "BMU": 90,
+        "GEN": 1,
+        "INT": 129,
+        "LAN": 8,
+        "STU": 19,
+        "VET": 3
+      },
+      "warnings": {
+        "INVALID_REV": 8,
+        "MIXED_DRAWING_STATUS": 257,
+        "MIXED_DRAWING_VALUES": 761
+      },
+      "fileOwnLatestMarks": {
+        "L": 5306,
+        "S": 2564
+      },
+      "reviewDays": {
+        "rev0": 14,
+        "resubmission": 7
+      },
+      "sourceFile": "121-Log - Shop Drawings - Architectural (1).xlsx",
+      "rowsWithoutRefIgnored": 1
+    },
+    {
+      "profile": "legacy-i125-sd-p08p09-v1",
+      "project": "i125",
+      "logType": "SD",
+      "sheet": "Shop Drawing (SD)",
+      "headerRow": 13,
+      "dataStartRow": 14,
+      "rowsRead": 6568,
+      "missingColumns": [],
+      "rowsWithRef": 6567,
+      "skipped": {},
+      "rowsSkipped": 0,
+      "review": 4,
+      "reviewSourceRows": 4,
+      "mepExcluded": 0,
+      "imported": 991,
+      "drawingRows": 6563,
+      "revisionStates": {
+        "L": 646,
+        "S": 345,
+        "X": 0
+      },
+      "latestStatusCounts": {
+        "A": 11,
+        "B": 604,
+        "C": 19,
+        "D": 4,
+        "E": 0,
+        "TR": 0,
+        "UR": 8,
+        "NS": 0
+      },
+      "latestStatusBlank": 0,
+      "allRevisionStatusCounts": {
+        "A": 11,
+        "B": 686,
+        "C": 282,
+        "D": 4,
+        "UR": 8
+      },
+      "kpis": {
+        "total": 646,
+        "approved": 615,
+        "underReview": 8,
+        "reviseOrRejected": 23,
+        "overdue": 8,
+        "lateVsPlan": 0,
+        "approvalRate": 0.952
+      },
+      "latestDisciplineCounts": {
+        "ARC": 7,
+        "GEN": 24,
+        "LAN": 5,
+        "STU": 608,
+        "VET": 2
+      },
+      "warnings": {
+        "INVALID_REV": 1,
+        "MIXED_DRAWING_STATUS": 161,
+        "MIXED_DRAWING_VALUES": 13
+      },
+      "fileOwnLatestMarks": {
+        "L": 4870,
+        "S": 1671
+      },
+      "reviewDays": {
+        "rev0": 14,
+        "resubmission": 7
+      },
+      "sourceFile": "i125 - SD Logs-Structural-P08&P09 (Civil).xlsx",
+      "rowsWithoutRefIgnored": 1
+    },
+    {
+      "profile": "legacy-i125-sd-watermaster-v1",
+      "project": "i125",
+      "logType": "SD",
+      "sheet": "Shop Drawing (SD)",
+      "headerRow": 13,
+      "dataStartRow": 14,
+      "rowsRead": 1,
+      "missingColumns": [],
+      "rowsWithRef": 0,
+      "skipped": {},
+      "rowsSkipped": 0,
+      "review": 0,
+      "reviewSourceRows": 0,
+      "mepExcluded": 0,
+      "imported": 0,
+      "drawingRows": 0,
+      "revisionStates": {
+        "L": 0,
+        "S": 0,
+        "X": 0
+      },
+      "latestStatusCounts": {
+        "A": 0,
+        "B": 0,
+        "C": 0,
+        "D": 0,
+        "E": 0,
+        "TR": 0,
+        "UR": 0,
+        "NS": 0
+      },
+      "latestStatusBlank": 0,
+      "allRevisionStatusCounts": {},
+      "kpis": {
+        "total": 0,
+        "approved": 0,
+        "underReview": 0,
+        "reviseOrRejected": 0,
+        "overdue": 0,
+        "lateVsPlan": 0,
+        "approvalRate": 0
+      },
+      "latestDisciplineCounts": {},
+      "warnings": {},
+      "fileOwnLatestMarks": {},
+      "reviewDays": {
+        "rev0": 14,
+        "resubmission": 7
+      },
+      "sourceFile": "i125 - Technical Submittal Logs (Watermaster)  (Civil).xlsx",
+      "rowsWithoutRefIgnored": 1
+    },
+    {
+      "profile": "legacy-i128-sd-v1",
+      "project": "i128",
+      "logType": "SD",
+      "sheet": "Shop Drawing (SD)",
+      "headerRow": 13,
+      "dataStartRow": 14,
+      "rowsRead": 10523,
+      "missingColumns": [],
+      "rowsWithRef": 10514,
+      "skipped": {},
+      "rowsSkipped": 0,
+      "review": 0,
+      "reviewSourceRows": 0,
+      "mepExcluded": 0,
+      "imported": 1832,
+      "drawingRows": 10514,
+      "revisionStates": {
+        "L": 1179,
+        "S": 611,
+        "X": 42
+      },
+      "latestStatusCounts": {
+        "A": 0,
+        "B": 1074,
+        "C": 24,
+        "D": 41,
+        "E": 2,
+        "TR": 0,
+        "UR": 38,
+        "NS": 0
+      },
+      "latestStatusBlank": 0,
+      "allRevisionStatusCounts": {
+        "B": 1249,
+        "C": 455,
+        "D": 46,
+        "E": 2,
+        "TR": 42,
+        "UR": 38
+      },
+      "kpis": {
+        "total": 1179,
+        "approved": 1074,
+        "underReview": 38,
+        "reviseOrRejected": 65,
+        "overdue": 37,
+        "lateVsPlan": 0,
+        "approvalRate": 0.9109
+      },
+      "latestDisciplineCounts": {
+        "ARC": 346,
+        "BMU": 125,
+        "GEN": 16,
+        "INT": 184,
+        "LAN": 50,
+        "STU": 451,
+        "VET": 7
+      },
+      "warnings": {
+        "MIXED_DRAWING_STATUS": 144,
+        "MIXED_DRAWING_VALUES": 54
+      },
+      "fileOwnLatestMarks": {
+        "L": 6764,
+        "S": 3741
+      },
+      "reviewDays": {
+        "rev0": 14,
+        "resubmission": 7
+      },
+      "sourceFile": "i128 - Civil Master Log - (Shop Drawings).xlsx",
+      "rowsWithoutRefIgnored": 9
+    },
+    {
+      "profile": "legacy-i129-sd-v1",
+      "project": "i129",
+      "logType": "SD",
+      "sheet": "SDS",
+      "headerRow": 16,
+      "dataStartRow": 17,
+      "rowsRead": 5646,
+      "missingColumns": [],
+      "rowsWithRef": 5645,
+      "skipped": {
+        "MISSING_MANDATORY:submittalRef": 1
+      },
+      "rowsSkipped": 1,
+      "review": 34,
+      "reviewSourceRows": 168,
+      "mepExcluded": 0,
+      "imported": 454,
+      "drawingRows": 5477,
+      "revisionStates": {
+        "L": 316,
+        "S": 132,
+        "X": 6
+      },
+      "latestStatusCounts": {
+        "A": 0,
+        "B": 220,
+        "C": 39,
+        "D": 0,
+        "E": 1,
+        "TR": 0,
+        "UR": 56,
+        "NS": 0
+      },
+      "latestStatusBlank": 0,
+      "allRevisionStatusCounts": {
+        "B": 277,
+        "C": 112,
+        "E": 2,
+        "TR": 6,
+        "UR": 57
+      },
+      "kpis": {
+        "total": 316,
+        "approved": 220,
+        "underReview": 56,
+        "reviseOrRejected": 39,
+        "overdue": 55,
+        "lateVsPlan": 0,
+        "approvalRate": 0.6962
+      },
+      "latestDisciplineCounts": {
+        "ARC": 4,
+        "BMU": 23,
+        "GEN": 62,
+        "INT": 76,
+        "STU": 143,
+        "VET": 8
+      },
+      "warnings": {
+        "INVALID_REV": 25,
+        "MIXED_DRAWING_STATUS": 65,
+        "MIXED_DRAWING_VALUES": 53,
+        "UNKNOWN_STATUS": 8
+      },
+      "fileOwnLatestMarks": {
+        "L": 3424,
+        "S": 1886
+      },
+      "reviewDays": {
+        "rev0": 14,
+        "resubmission": 14
+      },
+      "sourceFile": "P-i129 Technical Submittal Logs-Civil-Architecture- - SD.xlsx",
+      "rowsWithoutRefIgnored": 0
+    },
+    {
+      "profile": "legacy-i134-sd-v1",
+      "project": "i134",
+      "logType": "SD",
+      "sheet": "SDS",
+      "headerRow": 18,
+      "dataStartRow": 19,
+      "rowsRead": 1302,
+      "missingColumns": [],
+      "rowsWithRef": 1302,
+      "skipped": {
+        "MEP_EXCLUDED": 332
+      },
+      "rowsSkipped": 0,
+      "review": 2,
+      "reviewSourceRows": 2,
+      "mepExcluded": 332,
+      "imported": 159,
+      "drawingRows": 968,
+      "revisionStates": {
+        "L": 114,
+        "S": 37,
+        "X": 8
+      },
+      "latestStatusCounts": {
+        "A": 0,
+        "B": 35,
+        "C": 49,
+        "D": 0,
+        "E": 4,
+        "TR": 0,
+        "UR": 25,
+        "NS": 0
+      },
+      "latestStatusBlank": 0,
+      "allRevisionStatusCounts": {
+        "B": 52,
+        "C": 67,
+        "E": 6,
+        "TR": 8,
+        "UR": 26
+      },
+      "kpis": {
+        "total": 113,
+        "approved": 35,
+        "underReview": 25,
+        "reviseOrRejected": 49,
+        "overdue": 25,
+        "lateVsPlan": 0,
+        "approvalRate": 0.3097
+      },
+      "latestDisciplineCounts": {
+        "ARC": 35,
+        "GEN": 2,
+        "STU": 75,
+        "VET": 1
+      },
+      "warnings": {
+        "INVALID_DATE": 1,
+        "MIXED_DRAWING_STATUS": 1,
+        "MIXED_DRAWING_VALUES": 6
+      },
+      "fileOwnLatestMarks": {
+        "L": 1121,
+        "S": 172
+      },
+      "reviewDays": {
+        "rev0": 14,
+        "resubmission": 7
+      },
+      "sourceFile": "i134 - Technical Log.xlsx",
+      "rowsWithoutRefIgnored": 0
+    },
+    {
+      "profile": "legacy-i120-ms-v1",
+      "project": "i120",
+      "logType": "MS",
+      "sheet": "MS",
+      "headerRow": 16,
+      "dataStartRow": 17,
+      "rowsRead": 1078,
+      "missingColumns": [],
+      "rowsWithRef": 1078,
+      "skipped": {
+        "MEP_EXCLUDED": 21
+      },
+      "rowsSkipped": 0,
+      "review": 51,
+      "reviewSourceRows": 51,
+      "mepExcluded": 21,
+      "imported": 1006,
+      "drawingRows": 1006,
+      "revisionStates": {
+        "L": 711,
+        "S": 293,
+        "X": 2
+      },
+      "latestStatusCounts": {
+        "A": 3,
+        "B": 579,
+        "C": 59,
+        "D": 41,
+        "E": 7,
+        "TR": 0,
+        "UR": 22,
+        "NS": 0
+      },
+      "latestStatusBlank": 0,
+      "allRevisionStatusCounts": {
+        "A": 3,
+        "B": 671,
+        "C": 249,
+        "D": 49,
+        "E": 9,
+        "TR": 2,
+        "UR": 23
+      },
+      "kpis": {
+        "total": 711,
+        "approved": 582,
+        "underReview": 22,
+        "reviseOrRejected": 100,
+        "overdue": 22,
+        "lateVsPlan": 0,
+        "approvalRate": 0.8186
+      },
+      "latestDisciplineCounts": {
+        "ARC": 193,
+        "BMU": 107,
+        "INT": 104,
+        "LAN": 130,
+        "OT": 56,
+        "STU": 108,
+        "VET": 13
+      },
+      "warnings": {
+        "DUPLICATE_REF_REV": 2,
+        "UNKNOWN_DISCIPLINE": 78,
+        "UNKNOWN_STATUS": 9
+      },
+      "fileOwnLatestMarks": {
+        "L": 692,
+        "S": 319
+      },
+      "reviewDays": {
+        "rev0": 7,
+        "resubmission": 7
+      },
+      "sourceFile": "P-i120 CIVIL TRANSMITTAL LOG - LATEST .xlsx",
+      "rowsWithoutRefIgnored": 0
+    },
+    {
+      "profile": "legacy-i121-ms-wp5-v1",
+      "project": "i121",
+      "logType": "MS",
+      "sheet": "MAT-WP5-SE-AR-ID-VH",
+      "headerRow": 10,
+      "dataStartRow": 11,
+      "rowsRead": 562,
+      "missingColumns": [
+        "sampleRef"
+      ],
+      "rowsWithRef": 562,
+      "skipped": {},
+      "rowsSkipped": 0,
+      "review": 3,
+      "reviewSourceRows": 3,
+      "mepExcluded": 0,
+      "imported": 559,
+      "drawingRows": 559,
+      "revisionStates": {
+        "L": 330,
+        "S": 171,
+        "X": 58
+      },
+      "latestStatusCounts": {
+        "A": 0,
+        "B": 323,
+        "C": 1,
+        "D": 4,
+        "E": 1,
+        "TR": 0,
+        "UR": 1,
+        "NS": 0
+      },
+      "latestStatusBlank": 0,
+      "allRevisionStatusCounts": {
+        "B": 354,
+        "C": 133,
+        "D": 12,
+        "E": 1,
+        "TR": 58,
+        "UR": 1
+      },
+      "kpis": {
+        "total": 330,
+        "approved": 323,
+        "underReview": 1,
+        "reviseOrRejected": 5,
+        "overdue": 1,
+        "lateVsPlan": 0,
+        "approvalRate": 0.9788
+      },
+      "latestDisciplineCounts": {
+        "ARC": 142,
+        "INT": 94,
+        "STU": 91,
+        "VET": 3
+      },
+      "warnings": {
+        "DUPLICATE_REF_REV": 15
+      },
+      "fileOwnLatestMarks": {
+        "L": 369,
+        "S": 178
+      },
+      "reviewDays": {
+        "rev0": 14,
+        "resubmission": 7
+      },
+      "sourceFile": "i121-Log - Material Submittal Log.xlsx",
+      "rowsWithoutRefIgnored": 0
+    },
+    {
+      "profile": "legacy-i121-ms-wp6-v1",
+      "project": "i121",
+      "logType": "MS",
+      "sheet": "MAT-WP6-LA",
+      "headerRow": 10,
+      "dataStartRow": 11,
+      "rowsRead": 525,
+      "missingColumns": [
+        "sustainabilityReview"
+      ],
+      "rowsWithRef": 525,
+      "skipped": {
+        "MEP_EXCLUDED": 144
+      },
+      "rowsSkipped": 0,
+      "review": 1,
+      "reviewSourceRows": 1,
+      "mepExcluded": 144,
+      "imported": 380,
+      "drawingRows": 380,
+      "revisionStates": {
+        "L": 230,
+        "S": 143,
+        "X": 7
+      },
+      "latestStatusCounts": {
+        "A": 14,
+        "B": 209,
+        "C": 4,
+        "D": 3,
+        "E": 0,
+        "TR": 0,
+        "UR": 0,
+        "NS": 0
+      },
+      "latestStatusBlank": 0,
+      "allRevisionStatusCounts": {
+        "A": 14,
+        "B": 220,
+        "C": 134,
+        "D": 5,
+        "TR": 7
+      },
+      "kpis": {
+        "total": 230,
+        "approved": 223,
+        "underReview": 0,
+        "reviseOrRejected": 7,
+        "overdue": 0,
+        "lateVsPlan": 0,
+        "approvalRate": 0.9696
+      },
+      "latestDisciplineCounts": {
+        "CIVIL": 82,
+        "LAN": 148
+      },
+      "warnings": {
+        "DUPLICATE_REF_REV": 2
+      },
+      "fileOwnLatestMarks": {
+        "L": 319,
+        "S": 205
+      },
+      "reviewDays": {
+        "rev0": 14,
+        "resubmission": 7
+      },
+      "sourceFile": "i121-Log - Material Submittal Log.xlsx",
+      "rowsWithoutRefIgnored": 0
+    },
+    {
+      "profile": "legacy-i125-ms-p08p09-v1",
+      "project": "i125",
+      "logType": "MS",
+      "sheet": "Material Submittal (MAR)",
+      "headerRow": 13,
+      "dataStartRow": 14,
+      "rowsRead": 462,
+      "missingColumns": [],
+      "rowsWithRef": 462,
+      "skipped": {},
+      "rowsSkipped": 0,
+      "review": 22,
+      "reviewSourceRows": 22,
+      "mepExcluded": 0,
+      "imported": 440,
+      "drawingRows": 440,
+      "revisionStates": {
+        "L": 434,
+        "S": 6,
+        "X": 0
+      },
+      "latestStatusCounts": {
+        "A": 0,
+        "B": 320,
+        "C": 95,
+        "D": 0,
+        "E": 8,
+        "TR": 0,
+        "UR": 11,
+        "NS": 0
+      },
+      "latestStatusBlank": 0,
+      "allRevisionStatusCounts": {
+        "B": 323,
+        "C": 98,
+        "E": 8,
+        "UR": 11
+      },
+      "kpis": {
+        "total": 434,
+        "approved": 320,
+        "underReview": 11,
+        "reviseOrRejected": 95,
+        "overdue": 11,
+        "lateVsPlan": 0,
+        "approvalRate": 0.7373
+      },
+      "latestDisciplineCounts": {
+        "ARC": 241,
+        "BMU": 4,
+        "CIVIL": 131,
+        "INT": 52,
+        "LAN": 1,
+        "VET": 5
+      },
+      "warnings": {
+        "INVALID_REV": 1
+      },
+      "fileOwnLatestMarks": {
+        "L": 326,
+        "S": 109
+      },
+      "reviewDays": {
+        "rev0": 14,
+        "resubmission": 7
+      },
+      "sourceFile": "i125 - Material Submittal Logs-P08&P09 (Civil).xlsx",
+      "rowsWithoutRefIgnored": 0
+    },
+    {
+      "profile": "legacy-i125-ms-p13-v1",
+      "project": "i125",
+      "logType": "MS",
+      "sheet": "Material Submittal (MAR)",
+      "headerRow": 13,
+      "dataStartRow": 14,
+      "rowsRead": 190,
+      "missingColumns": [],
+      "rowsWithRef": 190,
+      "skipped": {},
+      "rowsSkipped": 0,
+      "review": 3,
+      "reviewSourceRows": 3,
+      "mepExcluded": 0,
+      "imported": 187,
+      "drawingRows": 187,
+      "revisionStates": {
+        "L": 187,
+        "S": 0,
+        "X": 0
+      },
+      "latestStatusCounts": {
+        "A": 0,
+        "B": 141,
+        "C": 30,
+        "D": 0,
+        "E": 5,
+        "TR": 0,
+        "UR": 11,
+        "NS": 0
+      },
+      "latestStatusBlank": 0,
+      "allRevisionStatusCounts": {
+        "B": 141,
+        "C": 30,
+        "E": 5,
+        "UR": 11
+      },
+      "kpis": {
+        "total": 187,
+        "approved": 141,
+        "underReview": 11,
+        "reviseOrRejected": 30,
+        "overdue": 8,
+        "lateVsPlan": 0,
+        "approvalRate": 0.754
+      },
+      "latestDisciplineCounts": {
+        "ARC": 78,
+        "CIVIL": 102,
+        "INT": 4,
+        "LAN": 1,
+        "VET": 2
+      },
+      "warnings": {
+        "INVALID_REV": 3
+      },
+      "fileOwnLatestMarks": {
+        "L": 156,
+        "S": 28
+      },
+      "reviewDays": {
+        "rev0": 14,
+        "resubmission": 7
+      },
+      "sourceFile": "i125 - Material Submittal Logs-P13 (Civil).xlsx",
+      "rowsWithoutRefIgnored": 0
+    },
+    {
+      "profile": "legacy-i125-ms-watermaster-v1",
+      "project": "i125",
+      "logType": "MS",
+      "sheet": "Material Submittal (MAR)",
+      "headerRow": 13,
+      "dataStartRow": 14,
+      "rowsRead": 391,
+      "missingColumns": [],
+      "rowsWithRef": 5,
+      "skipped": {},
+      "rowsSkipped": 0,
+      "review": 0,
+      "reviewSourceRows": 0,
+      "mepExcluded": 0,
+      "imported": 5,
+      "drawingRows": 5,
+      "revisionStates": {
+        "L": 5,
+        "S": 0,
+        "X": 0
+      },
+      "latestStatusCounts": {
+        "A": 0,
+        "B": 2,
+        "C": 3,
+        "D": 0,
+        "E": 0,
+        "TR": 0,
+        "UR": 0,
+        "NS": 0
+      },
+      "latestStatusBlank": 0,
+      "allRevisionStatusCounts": {
+        "B": 2,
+        "C": 3
+      },
+      "kpis": {
+        "total": 5,
+        "approved": 2,
+        "underReview": 0,
+        "reviseOrRejected": 3,
+        "overdue": 0,
+        "lateVsPlan": 0,
+        "approvalRate": 0.4
+      },
+      "latestDisciplineCounts": {
+        "CIVIL": 5
+      },
+      "warnings": {},
+      "fileOwnLatestMarks": {
+        "L": 4,
+        "S": 1
+      },
+      "reviewDays": {
+        "rev0": 14,
+        "resubmission": 7
+      },
+      "sourceFile": "i125 - Technical Submittal Logs (Watermaster)  (Civil).xlsx",
+      "rowsWithoutRefIgnored": 386
+    },
+    {
+      "profile": "legacy-i128-ms-v1",
+      "project": "i128",
+      "logType": "MS",
+      "sheet": "Material Submittals Log",
+      "headerRow": 13,
+      "dataStartRow": 14,
+      "rowsRead": 925,
+      "missingColumns": [],
+      "rowsWithRef": 905,
+      "skipped": {},
+      "rowsSkipped": 0,
+      "review": 0,
+      "reviewSourceRows": 0,
+      "mepExcluded": 0,
+      "imported": 905,
+      "drawingRows": 905,
+      "revisionStates": {
+        "L": 557,
+        "S": 236,
+        "X": 112
+      },
+      "latestStatusCounts": {
+        "A": 0,
+        "B": 501,
+        "C": 13,
+        "D": 21,
+        "E": 0,
+        "TR": 0,
+        "UR": 22,
+        "NS": 0
+      },
+      "latestStatusBlank": 0,
+      "allRevisionStatusCounts": {
+        "B": 522,
+        "C": 215,
+        "D": 34,
+        "TR": 112,
+        "UR": 22
+      },
+      "kpis": {
+        "total": 557,
+        "approved": 501,
+        "underReview": 22,
+        "reviseOrRejected": 34,
+        "overdue": 21,
+        "lateVsPlan": 0,
+        "approvalRate": 0.8995
+      },
+      "latestDisciplineCounts": {
+        "ARC": 249,
+        "INT": 133,
+        "LAN": 54,
+        "OT": 2,
+        "STU": 119
+      },
+      "warnings": {
+        "DUPLICATE_REF_REV": 12,
+        "INVALID_REV": 2,
+        "UNKNOWN_STATUS": 1
+      },
+      "fileOwnLatestMarks": {
+        "L": 660,
+        "S": 243
+      },
+      "reviewDays": {
+        "rev0": 14,
+        "resubmission": 7
+      },
+      "sourceFile": "i128 - Civil Master Log - (Material Submittal, Sample).xlsx",
+      "rowsWithoutRefIgnored": 20
+    },
+    {
+      "profile": "legacy-i129-ms-v1",
+      "project": "i129",
+      "logType": "MS",
+      "sheet": "MT",
+      "headerRow": 16,
+      "dataStartRow": 17,
+      "rowsRead": 434,
+      "missingColumns": [],
+      "rowsWithRef": 434,
+      "skipped": {
+        "MEP_EXCLUDED": 1
+      },
+      "rowsSkipped": 0,
+      "review": 6,
+      "reviewSourceRows": 6,
+      "mepExcluded": 1,
+      "imported": 427,
+      "drawingRows": 427,
+      "revisionStates": {
+        "L": 214,
+        "S": 209,
+        "X": 4
+      },
+      "latestStatusCounts": {
+        "A": 0,
+        "B": 188,
+        "C": 17,
+        "D": 4,
+        "E": 0,
+        "TR": 0,
+        "UR": 5,
+        "NS": 0
+      },
+      "latestStatusBlank": 0,
+      "allRevisionStatusCounts": {
+        "A": 1,
+        "B": 307,
+        "C": 105,
+        "D": 4,
+        "TR": 4,
+        "UR": 6
+      },
+      "kpis": {
+        "total": 214,
+        "approved": 188,
+        "underReview": 5,
+        "reviseOrRejected": 21,
+        "overdue": 4,
+        "lateVsPlan": 0,
+        "approvalRate": 0.8785
+      },
+      "latestDisciplineCounts": {
+        "ARC": 34,
+        "BMU": 24,
+        "CIVIL": 1,
+        "GEN": 2,
+        "INT": 91,
+        "STU": 62
+      },
+      "warnings": {
+        "DUPLICATE_REF_REV": 4,
+        "UNKNOWN_STATUS": 1
+      },
+      "fileOwnLatestMarks": {
+        "S": 215,
+        "L": 204
+      },
+      "reviewDays": {
+        "rev0": 14,
+        "resubmission": 14
+      },
+      "sourceFile": "P-i129 Technical Submittal Logs-Civil-Architecture-.xlsx",
+      "rowsWithoutRefIgnored": 0
+    },
+    {
+      "profile": "legacy-i134-ms-v1",
+      "project": "i134",
+      "logType": "MS",
+      "sheet": "MS",
+      "headerRow": 17,
+      "dataStartRow": 18,
+      "rowsRead": 354,
+      "missingColumns": [],
+      "rowsWithRef": 353,
+      "skipped": {
+        "MEP_EXCLUDED": 153
+      },
+      "rowsSkipped": 0,
+      "review": 3,
+      "reviewSourceRows": 3,
+      "mepExcluded": 153,
+      "imported": 197,
+      "drawingRows": 197,
+      "revisionStates": {
+        "L": 144,
+        "S": 53,
+        "X": 0
+      },
+      "latestStatusCounts": {
+        "A": 0,
+        "B": 89,
+        "C": 17,
+        "D": 0,
+        "E": 5,
+        "TR": 0,
+        "UR": 33,
+        "NS": 0
+      },
+      "latestStatusBlank": 0,
+      "allRevisionStatusCounts": {
+        "B": 93,
+        "C": 66,
+        "E": 5,
+        "UR": 33
+      },
+      "kpis": {
+        "total": 144,
+        "approved": 89,
+        "underReview": 33,
+        "reviseOrRejected": 17,
+        "overdue": 32,
+        "lateVsPlan": 0,
+        "approvalRate": 0.6181
+      },
+      "latestDisciplineCounts": {
+        "ARC": 72,
+        "BMU": 1,
+        "OT": 1,
+        "STU": 66,
+        "VET": 4
+      },
+      "warnings": {
+        "UNKNOWN_DISCIPLINE": 1
+      },
+      "fileOwnLatestMarks": {
+        "L": 257,
+        "S": 92
+      },
+      "reviewDays": {
+        "rev0": 14,
+        "resubmission": 7
+      },
+      "sourceFile": "i134 - Technical Log - MT.xlsx",
+      "rowsWithoutRefIgnored": 1
+    }
+  ],
+  "adjustments": [
+    "i120 SD MIXED_DRAWING_VALUES 76 -> 75: level text is converted to the standard level code before the drawings of a submittal are compared (legacy-import-mapping.md section 5).",
+    "i129 SD, i125 MS, i128 MS overdue -1 each: one latest UR record per project has a Date Returned but no consultant code; it is not with the consultant, so the calculated overdue (domain calculatedOverdueDays) does not count it.",
+    "i134 SD (row 641): Date Submitted is \"`\", not a date. The record is imported with INVALID_DATE and has no status, so it is not counted: UR 26 -> 25, total 114 -> 113, under review 26 -> 25, approval rate recomputed. STR latest 76 -> 75.",
+    "D33 (2026-11): rows with a Ref but no Date Submitted are no longer skipped. SD: drawing rows are combined per Ref + Rev first; 23 submittals with both dated and undated drawings (i120 18, i129 3, i121 1, i125 P08/P09 1) now include their undated drawings (74 drawing rows: drawingRows, MIXED_DRAWING_*, worst-of status and the KPIs of i120 / i121 / i129 SD updated); submittals with no dated drawing and undated MS rows are held for review ('review' / 'reviewSourceRows'), not counted until accepted.",
+    "D48 / ADR-0017 (2026-11-23): latestDisciplineCounts use the 9 canonical disciplines (STR -> STU, CIV -> CIVIL, FAC -> BMU, ID -> INT, VT -> VET); '?' (no or unknown discipline) is now OT (Others); the legacy value 'OT' means Others, no longer GEN (i129 MS: GEN 1 -> OT). Totals, KPIs and warning counts unchanged."
+  ]
+}

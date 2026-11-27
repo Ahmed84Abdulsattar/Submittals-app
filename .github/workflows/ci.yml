@@ -1,0 +1,166 @@
+name: CI
+
+# Every PR and every push to main; also called by release.yml before images are pushed (ADR-0018).
+# Branch protection on main requires the jobs below to be green before a merge (docs/ops/runbook.md, "GitHub setup").
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_call:
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Lint, typecheck, unit, architecture
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - name: Install
+        run: pnpm install --frozen-lockfile
+      - name: Lint
+        run: pnpm lint
+      - name: Typecheck
+        run: pnpm typecheck
+      - name: Unit tests
+        run: pnpm test
+      - name: Architecture boundaries
+        run: pnpm arch:check
+      # Known advisories of production dependencies (risk R10). Last, so lint / tests still report when it fails; a
+      # finding is fixed by an upgrade or a `pnpm.overrides` entry. SheetJS (CDN tarball) is not covered by the advisory
+      # database: it is pinned by URL + lockfile integrity and checked by hand on each SheetJS release.
+      - name: Dependency audit (production, high and critical)
+        run: pnpm audit --prod --audit-level high
+
+  integration:
+    name: API integration (PostgreSQL via Testcontainers)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - name: Install
+        run: pnpm install --frozen-lockfile
+      # The runner has Docker; Testcontainers starts a throw-away postgres:16 per test file.
+      - name: Integration tests
+        run: pnpm --filter @innovo/api test:int
+
+  e2e:
+    name: Build + e2e (demo mode)
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - name: Install
+        run: pnpm install --frozen-lockfile
+      # The e2e suite runs on the mock API: a demo build must be allowed explicitly (D58; the release image refuses it).
+      - name: Build (demo mode)
+        run: pnpm build
+        env:
+          ALLOW_DEMO_BUILD: "1"
+      - name: Install Playwright Chromium
+        run: pnpm exec playwright install --with-deps chromium
+      # Demo mode = the web app on its mock API (NEXT_PUBLIC_API_MODE unset), served by `next start` (playwright.config.ts).
+      - name: E2E
+        run: pnpm test:e2e --workers=2
+      - name: Upload Playwright report
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: playwright-report
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7
+
+  images:
+    name: Docker images build + smoke test
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
+      - name: Build api image
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
+        with:
+          context: .
+          file: apps/api/Dockerfile
+          load: true
+          tags: submittals-api:ci
+          cache-from: type=gha,scope=api
+          cache-to: type=gha,mode=max,scope=api
+      - name: Build web image
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
+        with:
+          context: .
+          file: apps/web/Dockerfile
+          load: true
+          tags: submittals-web:ci
+          cache-from: type=gha,scope=web
+          cache-to: type=gha,mode=max,scope=web
+      - name: Smoke test images
+        run: bash scripts/ci/smoke-images.sh submittals-api:ci submittals-web:ci
+      # Fails on fixable High / Critical vulnerabilities in the OS packages and node_modules of either image (security review).
+      - name: Vulnerability scan (api)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: submittals-api:ci
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: '1'
+      - name: Vulnerability scan (web)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: submittals-web:ci
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: '1'
+      - name: Validate docker-compose.prod.yml
+        run: |
+          printf 'IMAGE_PREFIX=ghcr.io/example/innovo-submittals\nAPP_TAG=ci\nSITE_ADDRESS=submittals.example.com\n' > .env.prod
+          printf 'POSTGRES_PASSWORD=x\nDB_MIGRATOR_PASSWORD=x\nDB_API_PASSWORD=x\nDB_WORKER_PASSWORD=x\n' >> .env.prod
+          printf 'SESSION_SECRET=x\n' > app.env
+          docker compose -f docker-compose.prod.yml --env-file .env.prod config --quiet
+
+  infra:
+    name: Bicep, shell and workflow lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Bicep build (lint + compile)
+        run: |
+          az bicep install
+          az bicep build --file infra/azure/main.bicep --stdout > /dev/null
+          az bicep build-params --file infra/azure/main.example.bicepparam --stdout > /dev/null
+        env:
+          GHCR_READ_TOKEN: dummy
+          POSTGRES_ADMIN_PASSWORD: dummy-password-for-lint
+          DB_MIGRATOR_PASSWORD: dummy-password-for-lint
+          DB_API_PASSWORD: dummy-password-for-lint
+          DB_WORKER_PASSWORD: dummy-password-for-lint
+          SESSION_SECRET: dummy-session-secret-for-lint-only-0000000000000000000000
+      - name: ShellCheck
+        run: shellcheck infra/azure/deploy.sh docker/api-entrypoint.sh scripts/ci/smoke-images.sh
+      - name: actionlint
+        run: docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:1.7.7@sha256:887a259a5a534f3c4f36cb02dca341673c6089431057242cdc931e9f133147e9 -color

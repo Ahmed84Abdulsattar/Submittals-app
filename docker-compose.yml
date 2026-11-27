@@ -1,0 +1,23 @@
+# Development infrastructure: PostgreSQL 16 only (the API and web run from `pnpm dev`). Production uses
+# docker-compose.prod.yml (ADR-0002). Credentials here are for the local dev database and are not secrets.
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: innovo-submittals-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: innovo
+      POSTGRES_PASSWORD: innovo
+      POSTGRES_DB: innovo_submittals
+    ports:
+      - '${POSTGRES_PORT:-5432}:5432'
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U innovo -d innovo_submittals']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  pgdata:

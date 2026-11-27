@@ -1,0 +1,21 @@
+flowchart TB
+  U["Browser"]
+  subgraph RUN["Runtime (Azure Container Apps, or one VM with Docker Compose + Caddy)"]
+    WEB["web — apps/web<br/>Next.js standalone server<br/>/api/* route handler forwards to the api"]
+    API["api — apps/api (dist/main.js)<br/>NestJS modular monolith<br/>REST + OpenAPI, internal ingress only"]
+    WRK["worker — same image (dist/worker.js)<br/>pg-boss handlers: SharePoint poll, log sync<br/>exactly one replica"]
+    MIG["migrate job — same image<br/>prisma migrate deploy, pg-boss migrate"]
+  end
+  PG[("PostgreSQL 16<br/>data + pg-boss queue (schema pgboss)<br/>RLS on every table")]
+  ST[("File storage — StoragePort<br/>Azure Blob container or local disk")]
+  GR["Microsoft Graph + login.microsoftonline.com<br/>outbound HTTPS, only when SHAREPOINT_ENABLED=true"]:::ext
+  U -->|"HTTPS, same origin"| WEB
+  WEB -->|"HTTP inside the environment"| API
+  API -->|"login innovo_api"| PG
+  WRK -->|"login innovo_worker"| PG
+  MIG -->|"login innovo_migrator"| PG
+  API --> ST
+  WRK --> ST
+  WRK -->|SourceFilesPort| GR
+  API -.->|"admin: SharePoint status, sign-in, poll now"| GR
+  classDef ext fill:#EEF2FA,stroke:#8FA3BE,color:#0B1628

@@ -1,0 +1,180 @@
+import type { Locator, Page } from '@playwright/test';
+import { expect, loginAs, test } from './helpers';
+
+/**
+ * D55 (24 Nov): choosing another project in a page's Project select feels instant. On every page with one, a switch
+ * does not go to the Next server (no RSC round trip: the URL is updated in the browser), does not replay the page
+ * entrance, keeps the previous figures on screen (no skeleton) until the new ones arrive, and the select shows the new
+ * project within 100 ms. `PERF_LOG=1` prints each switch: control (select shows the choice), data (first frame with
+ * the new answers on screen: nothing busy, no skeleton), settle (last DOM change, chart animations included).
+ */
+interface SwitchMetrics {
+  controlMs: number;
+  dataMs: number;
+  settleMs: number;
+  skeleton: boolean;
+  /** Where the first skeleton was (a short path of the elements around it), for the log. */
+  skeletonAt: string;
+  entranceReplays: number;
+  rscRequests: number;
+}
+type PageMetrics = Omit<SwitchMetrics, 'rscRequests'>;
+
+const main = (page: Page) => page.getByRole('main');
+const projectSelect = (page: Page): Locator => main(page).getByRole('combobox', { name: 'Project', exact: true });
+
+/** Runs in the page: watches from the select's change event until the screen has been quiet for `quiet` ms. */
+function watchInPage(quiet: number): Promise<PageMetrics> {
+  const pathOf = (el: Element): string => {
+    const names: string[] = [];
+    for (let e: Element | null = el; e && e.tagName !== 'MAIN' && names.length < 6; e = e.parentElement) {
+      const label = e.getAttribute('aria-label') ?? e.getAttribute('data-testid') ?? e.getAttribute('role');
+      names.push(label ? `${e.tagName.toLowerCase()}[${label}]` : e.tagName.toLowerCase());
+    }
+    return names.reverse().join(' > ');
+  };
+  return new Promise((resolve) => {
+    const root = document.querySelector('main') ?? document.body;
+    const startShell = document.querySelector('[data-entrance]');
+    const m = { t0: -1, wanted: '', control: -1, data: -1, last: -1, skeleton: false, skeletonAt: '', replays: 0, remounted: false };
+    const observer = new MutationObserver((records) => {
+      if (m.t0 < 0) return;
+      m.last = performance.now();
+      for (const r of records) {
+        const v = r.type === 'attributes' && r.attributeName === 'data-entrance' ? (r.target as Element).getAttribute('data-entrance') : null;
+        if (v === 'full' || v === 'fast') m.replays += 1;
+      }
+      if (!m.remounted && document.querySelector('[data-entrance]') !== startShell) {
+        m.remounted = true;
+        m.replays += 1;
+      }
+    });
+    observer.observe(document.body, { subtree: true, childList: true, attributes: true, characterData: true });
+    const onChange = (e: Event) => {
+      if (!(e.target instanceof HTMLSelectElement)) return;
+      document.removeEventListener('change', onChange, true);
+      m.t0 = performance.now();
+      m.last = m.t0;
+      m.wanted = e.target.value;
+    };
+    document.addEventListener('change', onChange, true);
+    const frame = () => {
+      const now = performance.now();
+      if (m.t0 >= 0) {
+        const shown = Array.from(root.querySelectorAll('select')).some((s) => s.value === m.wanted);
+        if (shown && m.control < 0) m.control = now;
+        if (!shown) m.control = -1;
+        const bone = root.querySelector('.ui-skeleton');
+        const loading = bone !== null;
+        if (bone && !m.skeleton) m.skeletonAt = pathOf(bone);
+        if (loading) m.skeleton = true;
+        const busy = loading || root.querySelector('[aria-busy="true"]') !== null;
+        if (!busy && shown && m.data < 0) m.data = now;
+        if (busy) m.data = -1;
+        if (!busy && now - m.last > quiet) {
+          observer.disconnect();
+          const rel = (t: number) => (t < 0 ? -1 : Math.round(t - m.t0));
+          resolve({
+            controlMs: rel(m.control),
+            dataMs: rel(m.data),
+            settleMs: rel(m.last),
+            skeleton: m.skeleton,
+            skeletonAt: m.skeletonAt,
+            entranceReplays: m.replays,
+          });
+          return;
+        }
+      }
+      requestAnimationFrame(frame);
+    };
+    requestAnimationFrame(frame);
+  });
+}
+
+async function watchSwitch(page: Page, label: string, quietMs = 600): Promise<SwitchMetrics> {
+  const rsc: string[] = [];
+  const onRequest = (r: { url: () => string; headers: () => Record<string, string> }) => {
+    if (r.headers()['rsc'] === '1' || r.url().includes('_rsc=')) rsc.push(r.url());
+  };
+  page.on('request', onRequest);
+  const watching = page.evaluate(watchInPage, quietMs);
+  await projectSelect(page).selectOption({ label });
+  const result = await watching;
+  page.off('request', onRequest);
+  const metrics = { ...result, rscRequests: rsc.length };
+  if (process.env.PERF_LOG) console.log(`[switch] ${new URL(page.url()).pathname} -> ${label} ${JSON.stringify(metrics)}`);
+  return metrics;
+}
+
+/** Two choices of the select: its first two projects, else All projects and its one project. */
+async function twoChoices(page: Page): Promise<[string, string]> {
+  const options = await projectSelect(page)
+    .locator('option')
+    .evaluateAll((els) => els.map((el) => ({ value: (el as HTMLOptionElement).value, label: el.textContent ?? '' })));
+  const projects = options.filter((o) => o.value !== '').map((o) => o.label);
+  const all = options.find((o) => o.value === '')?.label ?? '';
+  return projects.length >= 2 ? [projects[0] ?? '', projects[1] ?? ''] : [all, projects[0] ?? ''];
+}
+
+/** One warm-up switch (the dev server compiles, caches fill), then three measured ones; returns the last choice. */
+async function expectInstant(page: Page, choices?: [string, string]): Promise<string> {
+  const [from, to] = choices ?? (await twoChoices(page));
+  await watchSwitch(page, from);
+  const runs = [await watchSwitch(page, to), await watchSwitch(page, from), await watchSwitch(page, to)];
+  for (const m of runs) {
+    expect.soft(m.rscRequests, 'no server round trip').toBe(0);
+    expect.soft(m.entranceReplays, 'entrance not replayed').toBe(0);
+    expect.soft(m.skeleton, 'previous figures stay, no skeleton').toBe(false);
+    expect.soft(m.controlMs, 'select shows the choice at once').toBeGreaterThanOrEqual(0);
+    expect.soft(m.controlMs, 'select shows the choice at once').toBeLessThan(100);
+  }
+  return to;
+}
+
+test.describe('Project switch is instant (D55)', () => {
+  test.beforeEach(async ({ page }) => loginAs(page, 'admin'));
+
+  test('Register', async ({ page }) => {
+    await page.goto('/submittals');
+    await expect(projectSelect(page)).toBeVisible();
+    await expectInstant(page);
+  });
+
+  test('Portfolio dashboard', async ({ page }) => {
+    await page.goto('/');
+    await expect(projectSelect(page)).toBeVisible();
+    await expectInstant(page);
+  });
+
+  test('Project dashboard', async ({ page }) => {
+    await page.goto('/projects/i128');
+    await expect(projectSelect(page)).toBeVisible();
+    const to = await expectInstant(page);
+    const title = main(page).getByRole('heading', { level: 1 }).first();
+    await expect(title).toContainText(to);
+    await page.reload();
+    await expect(title).toContainText(to);
+  });
+
+  test('Progress', async ({ page }) => {
+    await page.goto('/progress');
+    await expect(projectSelect(page)).toBeVisible();
+    // Two projects on the same log: a switch to a project without the log on screen also switches the log, which
+    // remounts the month detail (keyed by month and log) and shows its skeleton once.
+    await expectInstant(page, ['Tower Residences', 'Marina Heights']);
+  });
+
+  test('Subcontractors', async ({ page }) => {
+    await page.goto('/subcontractors');
+    await expect(projectSelect(page)).toBeVisible();
+    await expectInstant(page);
+  });
+
+  test('Subcontractor page', async ({ page }) => {
+    await page.goto('/subcontractors');
+    await main(page).getByRole('row').nth(1).click();
+    await expect(page).toHaveURL(/\/subcontractors\/[^/?]+/);
+    await expect(projectSelect(page)).toBeVisible();
+    await expectInstant(page);
+  });
+});

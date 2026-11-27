@@ -1,0 +1,180 @@
+/*
+ * v4 craft pieces (section 14.3 / 14.5): TitleBlock, RevisionRibbon, LifecycleTrack, EmptyState v4, chart skeleton.
+ * Colours are the Option A tokens only.
+ */
+
+/* ---- TitleBlock: a ruled strip of cells, like the title block on a drawing. ----
+ * Audit 2026-11-23 (P1): the cells used to share ONE flex row with the title and the actions from 1100 px, so six cells
+ * next to a long file name were squeezed to ~60 px and overlapped ("STATUS" over "PROJECT" over "i125"). Now the title
+ * and the actions share the first row and the cells always get their own ruled row, wrapping into as many columns of
+ * >= 9.5rem as fit (2 at 360, 6 at 1440). The hairline before each cell is clipped at the start of every row. */
+.ui-title-block {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    'lead actions'
+    'cells cells';
+  column-gap: 16px;
+  border-block: 1px solid var(--line);
+}
+.ui-tb-lead {
+  grid-area: lead;
+  padding-block: 16px 12px;
+}
+.ui-tb-actions {
+  grid-area: actions;
+  align-self: center;
+}
+.ui-tb-cells {
+  grid-area: cells;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr));
+  row-gap: 12px;
+  margin: 0;
+  margin-inline-start: -17px;
+  padding-block: 12px 14px;
+  border-block-start: 1px solid var(--line);
+  overflow: hidden;
+}
+.ui-tb-cell {
+  min-inline-size: 0;
+  margin-inline-start: -1px;
+  padding-inline: 16px;
+  border-inline-start: 1px solid var(--line);
+}
+@media (max-width: 639px) {
+  .ui-title-block {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      'lead'
+      'actions'
+      'cells';
+  }
+  .ui-tb-actions {
+    padding-block-end: 12px;
+  }
+}
+.ui-overline {
+  font-size: var(--text-overline);
+  line-height: var(--text-overline--line-height);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--fg-muted);
+}
+.ui-code-tag {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 4px;
+  border: 1px solid var(--edge-tint);
+  background: var(--bg-tint);
+  padding: 2px 6px;
+  font-size: var(--text-caption);
+  line-height: var(--text-caption--line-height);
+  font-weight: 600;
+}
+
+/* ---- RevisionRibbon: chips joined by a 1 px line that draws from the start (240 ms each, in order). ---- */
+.ui-ribbon-link {
+  flex: 1 1 24px;
+  min-inline-size: 16px;
+  block-size: 1px;
+  background: var(--fg-muted);
+  transform-origin: 0 50%;
+  animation: ui-grow-x 240ms var(--ease-out-quart) backwards;
+  animation-delay: var(--ui-delay, 0ms);
+}
+.ui-ribbon-vertical .ui-ribbon-link {
+  flex: none;
+  inline-size: 1px;
+  block-size: 16px;
+  min-inline-size: 0;
+  margin-inline-start: 13px;
+  transform-origin: 50% 0;
+  animation-name: ui-grow-y;
+}
+.ui-ribbon-latest {
+  border-radius: 9999px;
+  box-shadow: 0 0 0 2px var(--bg-card, transparent), 0 0 0 3px var(--fg);
+}
+
+/* ---- LifecycleTrack: nodes on one line; the lit node is ringed; the light travels along the line on change. ---- */
+.ui-track {
+  --track-node: 12px;
+  position: relative;
+}
+.ui-track-line,
+.ui-track-fill {
+  position: absolute;
+  inset-inline: calc(var(--track-node) / 2);
+  inset-block-start: calc(var(--track-node) / 2 - 0.5px);
+  block-size: 1px;
+  background: var(--line);
+}
+.ui-track-fill {
+  background: var(--fg);
+  transform-origin: 0 50%;
+  scale: var(--track-progress, 0) 1;
+  transition: scale 420ms var(--ease-move);
+}
+.ui-track-node {
+  position: relative;
+  inline-size: var(--track-node);
+  block-size: var(--track-node);
+  border-radius: 9999px;
+  border: 1px solid var(--fg-muted);
+  background: var(--bg-card, var(--bg-page));
+  transition:
+    background-color var(--dur-state) var(--ease-out-quart),
+    box-shadow var(--dur-state) var(--ease-out-quart),
+    border-color var(--dur-state) var(--ease-out-quart);
+}
+.ui-track-node[data-state='done'] {
+  border-color: var(--fg);
+  background: var(--fg);
+}
+.ui-track-node[data-state='current'] {
+  border-color: var(--fg);
+  background: var(--fg);
+  box-shadow: 0 0 0 3px var(--color-aqua);
+}
+[data-theme='dark'] .ui-track-node[data-state='current'] {
+  background: var(--color-aqua);
+}
+
+/* ---- EmptyState v4: start-aligned, rings cropped at the surface's top-end corner. ---- */
+.ui-empty {
+  position: relative;
+  overflow: hidden;
+}
+.ui-empty-rings {
+  position: absolute;
+  inset-block-start: -48px;
+  inset-inline-end: -48px;
+  color: var(--color-slate);
+  opacity: 0.1;
+  pointer-events: none;
+}
+[data-theme='dark'] .ui-empty-rings,
+.ui-on-dark .ui-empty-rings {
+  color: var(--color-aqua);
+  opacity: 0.12;
+}
+
+/* ---- Chart skeleton: real gridlines with ghost marks at 12 %. ---- */
+.ui-ghost {
+  background: var(--fg);
+  opacity: 0.12;
+  /* Like Skeleton: invisible for the first 200 ms of a load, so quick loads never flash. */
+  animation: ui-skeleton-in 150ms var(--ease-out) var(--ui-skeleton-delay, 200ms) backwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-ribbon-link {
+    animation: none;
+  }
+  .ui-track-fill,
+  .ui-track-node {
+    transition: none;
+  }
+}

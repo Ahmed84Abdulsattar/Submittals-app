@@ -1,0 +1,251 @@
+/*
+ * Interaction layer (D36, v4 section 14.4.6; docs/design/affordance.md "Hover and press motion"). One shared set of
+ * classes that every interactive component uses, so hover, press and focus feel the same everywhere:
+ *
+ *   ui-press        every control: colour, fill, edge, shadow, opacity, translate, scale and the focus ring fade in
+ *                   140 ms and out 220 ms (quart); :active scales to --press-scale (0.97) in 90 ms.
+ *   ui-raise        buttons and pills: hover lifts 1 px and fades in a soft glow (a ::after layer, opacity only).
+ *   ui-pop          icon-only buttons (v4): a tint circle grows 0.9 -> 1 behind the icon (::after); the icon stays still;
+ *                   press 0.94.
+ *   ui-tint         rows, menu items, nav items, checkbox rows, fields: fill and colour fade only (no scale, no lift).
+ *   ui-nudge-host   a wrapper whose hover moves a descendant marker (every ui-press is a host too); a host whose
+ *                   direct child is disabled (a disabled Select) does not nudge.
+ *   ui-nudge-end | -start | -down | -up   the chevron or arrow that moves 2 px on host hover.
+ *   ui-action       the action-link pill (linkClass / TextLink): adds the chevron as a ::before flex item.
+ *   ui-magnet       the primary CTA (`Button magnetic`): follows the pointer (3 px x, 2 px y, label +1 px), snaps back
+ *                   with --spring-settle; the sheen enters from the side the pointer entered, once per hover.
+ * Focus ring landing: on ui-press / ui-tint the 2 px ring lands from a 6 px offset at 0 opacity in 160 ms.
+ *
+ * Rules: translate / scale / opacity / colour / box-shadow only (individual transform properties, so a component's own
+ * `rotate` or `transform` still composes). Nothing moves at rest, so text stays crisp. Hover movement only on fine
+ * pointers (touch: press states only); disabled never moves or glows. Reduced motion: colour, fill and glow still fade,
+ * focus rings appear at once, every movement is dropped. Unlayered on purpose: it beats a leftover Tailwind utility.
+ */
+:root {
+  --press-scale: 0.97;
+  --nudge: 2px;
+  --raise: -1px;
+  /* Option A: a soft ocean-blue glow under a raised control (light), an aqua rim and glow (dark and on slate). */
+  --hover-glow: 0 6px 16px -8px #208aae73, 0 1px 2px #1220231a;
+}
+[data-theme='dark'],
+.ui-on-dark {
+  --hover-glow: 0 0 0 1px #9ef3ee2e, 0 8px 20px -10px #9ef3ee66;
+}
+
+.ui-press,
+.ui-tint {
+  transition-property: color, background-color, border-color, text-decoration-color, box-shadow, opacity, translate,
+    scale, outline-color, outline-offset;
+  /* v4 (section 14.4.1): out 220 ms at rest, in 140 ms on hover, quart. */
+  transition-duration: var(--dur-hover-out);
+  transition-timing-function: var(--ease-out-quart);
+}
+:is(.ui-press, .ui-tint):hover {
+  transition-duration: var(--dur-hover-in);
+}
+/* Ring landing: rest is a transparent ring 6 px out; :focus-visible (tokens.css) brings it to 2 px in 160 ms. */
+:where(.ui-press, .ui-tint) {
+  outline: 2px solid transparent;
+  outline-offset: 6px;
+}
+:is(.ui-press, .ui-tint):focus-visible {
+  transition-duration: var(--dur-release);
+}
+/* Table rows keep an inset ring with no landing. */
+:where(.ui-row) {
+  outline-offset: -2px;
+}
+
+/* Glow layer for raised controls. Cross-faded by opacity: the element's own shadow (gloss, glass highlight) is kept. */
+.ui-raise {
+  position: relative;
+}
+.ui-raise::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  box-shadow: var(--hover-glow);
+  opacity: 0;
+  transition: opacity var(--dur-hover-out) var(--ease-out-quart);
+}
+
+/* Icon buttons: the hover circle sits under the icon (isolated stacking context, z-index -1). */
+.ui-pop {
+  --press-scale: 0.94;
+  position: relative;
+  isolation: isolate;
+}
+.ui-pop::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+  background-color: var(--bg-hover);
+  opacity: 0;
+  scale: 0.9;
+  transition:
+    opacity var(--dur-hover-out) var(--ease-out-quart),
+    scale var(--dur-hover-out) var(--ease-out-quart);
+}
+
+/* Markers that nudge on hover. */
+.ui-nudge-end,
+.ui-nudge-start,
+.ui-nudge-down,
+.ui-nudge-up {
+  transition:
+    translate var(--dur-hover-out) var(--ease-out-quart),
+    rotate var(--motion-base) var(--ease-spring),
+    opacity var(--dur-hover-out) var(--ease-out-quart);
+}
+
+/* Action link: the chevron is part of the class, so a router Link with only `className={linkClass}` gets it. */
+.ui-action::before {
+  content: '';
+  order: 1;
+  flex: none;
+  inline-size: 16px;
+  block-size: 16px;
+  background-color: currentColor;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 6l6 6-6 6'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+  transition: translate var(--dur-hover-out) var(--ease-out-quart);
+}
+
+/* Magnetic primary CTA: --mag-x / --mag-y are written by useMagnet in rAF (no re-render). */
+.ui-magnet {
+  transition-property: color, background-color, border-color, box-shadow, opacity, translate, scale, outline-color,
+    outline-offset;
+  transition-duration: var(--dur-settle);
+  transition-timing-function: var(--spring-settle);
+}
+.ui-magnet-label {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: inherit;
+  transition: translate var(--dur-settle) var(--spring-settle);
+}
+.ui-magnet::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background-image: linear-gradient(105deg, transparent 35%, var(--sheen) 50%, transparent 65%);
+  background-size: 300% 100%;
+  background-repeat: no-repeat;
+  opacity: 0;
+}
+.ui-magnet[data-sheen='start']::before {
+  animation: ui-sheen-from-start 500ms var(--ease-out-quart);
+}
+.ui-magnet[data-sheen='end']::before {
+  animation: ui-sheen-from-end 500ms var(--ease-out-quart);
+}
+@keyframes ui-sheen-from-start {
+  from {
+    opacity: 1;
+    background-position: 100% 0;
+  }
+  to {
+    opacity: 1;
+    background-position: 0 0;
+  }
+}
+@keyframes ui-sheen-from-end {
+  from {
+    opacity: 1;
+    background-position: 0 0;
+  }
+  to {
+    opacity: 1;
+    background-position: 100% 0;
+  }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .ui-raise:not(:disabled, [aria-disabled='true']):hover {
+    translate: 0 var(--raise);
+  }
+  .ui-raise:not(:disabled, [aria-disabled='true']):hover::after {
+    opacity: 1;
+    transition-duration: var(--dur-hover-in);
+  }
+  .ui-pop:not(:disabled, [aria-disabled='true']):hover::after {
+    opacity: 1;
+    scale: 1;
+    transition-duration: var(--dur-hover-in);
+  }
+  .ui-magnet:not(:disabled, [aria-disabled='true']):hover {
+    translate: var(--mag-x, 0) calc(var(--mag-y, 0px) + var(--raise));
+    transition-duration: 200ms;
+    transition-timing-function: var(--ease-out-quart);
+  }
+  .ui-magnet:not(:disabled, [aria-disabled='true']):hover .ui-magnet-label {
+    translate: var(--mag-label-x, 0) var(--mag-label-y, 0);
+    transition: translate 200ms var(--ease-out-quart);
+  }
+  :is(.ui-press:not(:disabled, [aria-disabled='true']), .ui-nudge-host:not(:has(> :disabled))):hover .ui-nudge-end,
+  .ui-action:not(:disabled, [aria-disabled='true']):hover::before {
+    translate: var(--nudge) 0;
+  }
+  :is(.ui-press:not(:disabled, [aria-disabled='true']), .ui-nudge-host:not(:has(> :disabled))):hover .ui-nudge-start {
+    translate: calc(var(--nudge) * -1) 0;
+  }
+  :is(.ui-press:not(:disabled, [aria-disabled='true']), .ui-nudge-host:not(:has(> :disabled))):hover .ui-nudge-down {
+    translate: 0 var(--nudge);
+  }
+  :is(.ui-press:not(:disabled, [aria-disabled='true']), .ui-nudge-host:not(:has(> :disabled))):hover .ui-nudge-up {
+    translate: 0 calc(var(--nudge) * -1);
+  }
+}
+
+/* Press: after the hover rules (same specificity), so pressing a lifted or popped control pushes it down. */
+.ui-press:not(:disabled, [aria-disabled='true']):active {
+  translate: 0 0;
+  scale: var(--press-scale);
+  transition-duration: var(--dur-press);
+}
+.ui-raise:not(:disabled, [aria-disabled='true']):active::after {
+  opacity: 0.6;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  /* Keep the colour, fill and glow fade; focus rings appear at once; drop every movement. */
+  .ui-press,
+  .ui-tint,
+  .ui-magnet {
+    transition-property: color, background-color, border-color, text-decoration-color, box-shadow, opacity;
+  }
+  :where(.ui-press, .ui-tint) {
+    outline-offset: 2px;
+  }
+  .ui-press,
+  .ui-press:hover,
+  .ui-press:active,
+  .ui-raise:hover,
+  .ui-magnet:hover,
+  .ui-magnet .ui-magnet-label,
+  .ui-pop::after {
+    translate: none !important;
+    scale: none !important;
+  }
+  .ui-nudge-end,
+  .ui-nudge-start,
+  .ui-nudge-down,
+  .ui-nudge-up,
+  .ui-action::before {
+    translate: none !important;
+    transition-property: opacity;
+  }
+  .ui-magnet::before {
+    animation: none !important;
+  }
+}

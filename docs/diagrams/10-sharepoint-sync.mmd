@@ -1,0 +1,31 @@
+flowchart LR
+  SP[("SharePoint<br/>Shop Drawings, Materials<br/>and As Built folders")]
+  UP["Manual upload<br/>(fallback)"]
+  LEG["Legacy log upload<br/>(admin, transitional, ADR-0011)<br/>project + log type + legacy profile"]
+  subgraph APP["Submittals platform (worker and api)"]
+    POLL["Poll every SHAREPOINT_POLL_MINUTES<br/>Graph delta + eTag"]
+    DL["Download changed file"]
+    PARSE["Parse workbook<br/>find columns by header<br/>(unified v1 or legacy profile)"]
+    VAL{"Required columns<br/>& project code OK?"}
+    CALC["Recalculate rules<br/>L/S/X · Status · Delay<br/>(legacy: Overdue calculated)<br/>packages/domain"]
+    DIFF["Diff vs current data<br/>added / changed / removed"]
+    HOLD{"Hold?<br/>many removed · empty file ·<br/>too many skipped · LEGACY_SWITCH"}
+    WAIT["Held run: NEEDS_CONFIRMATION<br/>last good data stays live<br/>confirm / reject"]
+    SAVE["Upsert rows<br/>(project, type, ref, rev)<br/>retire legacy rows on switch"]
+    REC["Reconcile TM corrections<br/>match → resolved<br/>Excel changed → conflict"]
+    KPI["Refresh KPIs"]
+    LOG["Sync log<br/>+ row warnings"]
+    REJ["Reject file<br/>keep last good data<br/>shown under Needs your attention"]
+  end
+  AUTH["Login mode<br/>dev: your account (delegated)<br/>prod: app registration (Sites.Selected)"]
+  SP --> POLL --> DL --> PARSE --> VAL
+  UP --> PARSE
+  LEG --> PARSE
+  VAL -->|yes| CALC --> DIFF --> HOLD
+  HOLD -->|no| SAVE
+  HOLD -->|yes| WAIT
+  WAIT -->|confirmed| SAVE
+  WAIT -->|rejected| LOG
+  SAVE --> REC --> KPI --> LOG
+  VAL -->|no| REJ --> LOG
+  AUTH -.-> POLL
