@@ -2,7 +2,7 @@
 # docker-compose.prod.yml (ADR-0002). Credentials here are for the local dev database and are not secrets.
 services:
   postgres:
-    image: postgres:16-alpine
+    image: postgres:19-alpine
     container_name: innovo-submittals-postgres
     restart: unless-stopped
     environment:
