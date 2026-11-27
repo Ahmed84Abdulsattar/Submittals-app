@@ -60,6 +60,8 @@ export abstract class ProjectRegistry {
   abstract ensureProjectFromFile(input: EnsureProjectFromFile): Promise<EnsuredProject>;
   /** Header cells, review days (I4 / I5), the project's own Lists and the last synced time. Null parts stay as they are. */
   abstract applyImported(projectId: string, patch: ImportedProjectPatch): Promise<void>;
+  /** The name an old-format log shows, given to a project still named by its code; any other name is kept. */
+  abstract nameFromFile(projectId: string, name: string): Promise<void>;
   /** Admins reach any project; everyone else only ACTIVE projects they are a member of. */
   abstract canSee(user: { id: string; role: string }, projectId: string): Promise<boolean>;
 }
@@ -173,6 +175,11 @@ export class ProjectRegistryService extends ProjectRegistry {
       templateVersion: patch.templateVersion,
       at: patch.at,
     });
+  }
+
+  nameFromFile(projectId: string, name: string): Promise<void> {
+    const trimmed = name.trim();
+    return trimmed === '' ? Promise.resolve() : this.store.nameIfUnnamed(projectId, trimmed);
   }
 
   async canSee(user: { id: string; role: string }, projectId: string): Promise<boolean> {

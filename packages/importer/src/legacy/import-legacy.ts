@@ -12,6 +12,7 @@ import type { FileRejection, FileWarning, SkippedRow } from '../unified/types';
 import { REQUIRED_LEGACY_FIELDS, type LegacyField, type LegacyProfile } from './legacy-types';
 import { LEGACY_PROFILES } from './profiles';
 import { readLegacyRow, type LegacyEnv } from './read-legacy-row';
+import { projectNameAbove } from './project-name';
 import { splitForReview, type LegacySource } from './review-rows';
 
 export interface LegacyImportOptions {
@@ -49,13 +50,15 @@ export interface LegacyImportResult {
   readonly fileWarnings: readonly FileWarning[];
   readonly rejection: FileRejection | null;
   readonly summary: LegacyImportSummary;
+  /** "Project Name: …" above the table of the log's sheet; null when absent or empty (the project keeps its code). */
+  readonly projectName: string | null;
 }
 
 const EMPTY: LegacyImportSummary = { drawingRows: 0, rowsImported: 0, rowsSkipped: 0, rowsInReview: 0, reviewSourceRows: 0, mepExcluded: 0, warningsByCode: {} };
 
 function rejected(rejection: FileRejection, profile: LegacyProfile | null = null): LegacyImportResult {
   const info = profile ? { id: profile.id, project: profile.project, logType: profile.logType } : null;
-  return { profile: info, records: [], skipped: [], review: [], warnings: [], fileWarnings: [], rejection, summary: EMPTY };
+  return { profile: info, records: [], skipped: [], review: [], warnings: [], fileWarnings: [], rejection, summary: EMPTY, projectName: null };
 }
 
 /** Column letters ("A", "AB") to zero-based indexes; "G,P" is a list. */
@@ -151,6 +154,7 @@ export function importLegacy(input: WorkbookInput, options: LegacyImportOptions)
   return {
     profile: { id: profile.id, project: profile.project, logType: profile.logType },
     records, skipped: collected.skipped, review, warnings, fileWarnings: fileWarnings(profile), rejection: null,
+    projectName: projectNameAbove(grid, profile.headerRow),
     summary: {
       drawingRows: split.recordSourceRows, rowsImported: records.length, rowsSkipped: collected.skipped.length - mepExcluded,
       rowsInReview: review.length, reviewSourceRows: split.reviewSourceRows, mepExcluded, warningsByCode: countByCode(warnings),

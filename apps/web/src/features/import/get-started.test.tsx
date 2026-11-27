@@ -1,4 +1,5 @@
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
+import type { SyncRun } from '@innovo/contracts';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ADMIN, VIEWER, chooseFile, openUpload, ready, renderImport, run, spy } from './test-utils';
 
@@ -43,5 +44,32 @@ describe('Get started (no project yet)', () => {
     await waitFor(() => expect(commitImport).toHaveBeenCalledTimes(1));
     await waitFor(() => expect(replace).toHaveBeenCalledWith('/import?project=p9', { scroll: false }));
     expect(await screen.findByText('Import finished')).toBeTruthy();
+  });
+
+  const finish = async (counts: Partial<SyncRun['counts']>) => {
+    const done = run({ projectId: 'p9', counts: { ...run().counts, ...counts } });
+    const analysis = ready({ project: { code: 'i300', name: 'New tower', exists: false, projectId: null } });
+    renderImport(ADMIN, empty({ analyseUpload: spy(analysis), commitImport: spy(done), getSyncRun: () => Promise.resolve(done) }));
+    await openUpload();
+    chooseFile();
+    fireEvent.click(await screen.findByRole('button', { name: 'Import 379 submittals' }));
+    expect(await screen.findByText('Import finished')).toBeTruthy();
+  };
+
+  it('a first file: the rows it brought, with MEP and skipped rows apart (not the rows read)', async () => {
+    await finish({ rows: 491, new: 159, changed: 0, unchanged: 0, removed: 0, skipped: 332, mepExcluded: 330, skippedByReason: { MEP_EXCLUDED: 330, MISSING_MANDATORY: 2 } });
+    expect(await screen.findByText(/^159 rows imported into /)).toBeTruthy();
+    expect(screen.getByText('330 MEP rows excluded · 2 rows skipped.')).toBeTruthy();
+  });
+
+  it('a new version of a log: only what changed since the previous file, never the total', async () => {
+    await finish({ rows: 500, new: 5, changed: 3, unchanged: 490, removed: 2 });
+    expect(await screen.findByText(/ updated: 5 new rows, 3 changed, 2 removed\.$/)).toBeTruthy();
+    expect(screen.getByText('490 rows unchanged.')).toBeTruthy();
+  });
+
+  it('the same file again: says nothing changed', async () => {
+    await finish({ rows: 500, new: 0, changed: 0, unchanged: 500, removed: 0 });
+    expect(await screen.findByText(/ is up to date: no rows changed since the previous file\.$/)).toBeTruthy();
   });
 });

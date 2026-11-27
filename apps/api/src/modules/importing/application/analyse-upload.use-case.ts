@@ -70,7 +70,7 @@ export class AnalyseUpload {
     const { detected, parsed } = read;
     const code = detected.projectCode;
     if (parsed === null) return this.mappingRequired(actor, file, detected.logType, detected.detection, code);
-    return this.checked(actor, file, { format: 'LEGACY', parsed, code, name: null });
+    return this.checked(actor, file, { format: 'LEGACY', parsed, code, name: parsed.projectName });
   }
 
   private async checked(actor: Actor, file: UploadFile, read: ReadFile): Promise<UploadAnalysis> {

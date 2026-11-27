@@ -104,6 +104,8 @@ export class CommitImport {
     const outcome = format === 'UNIFIED' ? await this.unified(input) : await this.legacyFile(input, body);
     if (outcome.rejection !== null) this.logger.warn(failureLogLine(`Import of ${upload.fileName} into ${body.projectCode} ${body.logType}`, { ...outcome.rejection, fault: false }));
     if (outcome.rejection === null) {
+      // A project still named by its code takes the name the old-format file shows (none in the file: the code stays).
+      if (format === 'LEGACY' && !target.created && upload.projectName) await this.projects.nameFromFile(target.project.id, upload.projectName);
       await this.pending.delete(uploadId);
       await this.audit.record({ projectId: target.project.id, actorId: actor.userId, action: 'import.committed', runId: outcome.run.id, detail: { fileName: upload.fileName, logType: body.logType, format, createdProject: target.created } });
     }

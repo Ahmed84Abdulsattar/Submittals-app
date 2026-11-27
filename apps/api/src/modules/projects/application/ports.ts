@@ -122,6 +122,8 @@ export interface ProjectImportStore {
   /** Idempotent per code (case-insensitive): returns the existing project when the code is already known. */
   createPending(code: string, data: ImportedProjectData): Promise<ProjectHeader>;
   applyImported(projectId: string, data: ImportedProjectData): Promise<void>;
+  /** Sets the name only while the project is named by its code (or has no name). */
+  nameIfUnnamed(projectId: string, name: string): Promise<void>;
 }
 
 export const PROJECT_IMPORT_STORE = Symbol('PROJECT_IMPORT_STORE');

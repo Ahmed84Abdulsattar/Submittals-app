@@ -42,6 +42,8 @@ export interface ParsedFile {
   readonly normalisedStatuses: number;
   /** Legacy only: rows dropped as MEP. */
   readonly mepExcluded: number;
+  /** The project name the file shows (unified: the header cell; legacy: "Project Name: …" above the table); null when none. */
+  readonly projectName: string | null;
 }
 
 export interface UnifiedParseOptions {
@@ -78,6 +80,7 @@ export function parseUnified(bytes: Uint8Array, options: UnifiedParseOptions): P
     fileLastSaved: result.fileLastSaved,
     normalisedStatuses: result.summary.normalisedStatuses,
     mepExcluded: 0,
+    projectName: result.project?.name ?? null,
   };
 }
 
@@ -100,12 +103,13 @@ export function parseLegacyMapping(bytes: Uint8Array, mapping: LegacyMapping, pr
     warnings: result.warnings,
     fileWarnings: result.fileWarnings,
     mepExcluded: result.summary.mepExcluded,
+    projectName: result.projectName,
   };
 }
 
 const EMPTY_LEGACY: ParsedFile = {
   source: 'LEGACY', logType: 'SD', profileId: null, templateVersion: null, sheet: '', project: null, records: [], skipped: [], review: [],
-  warnings: [], fileWarnings: [], rejection: null, lists: null, fileLastSaved: null, normalisedStatuses: 0, mepExcluded: 0,
+  warnings: [], fileWarnings: [], rejection: null, lists: null, fileLastSaved: null, normalisedStatuses: 0, mepExcluded: 0, projectName: null,
 };
 
 /** Reads an old-format log with the legacy profile an admin chose (ADR-0011, docs/data/legacy-import-mapping.md). */
@@ -129,5 +133,6 @@ export function parseLegacy(bytes: Uint8Array, profileId: string, sourceFileId: 
     fileLastSaved: null,
     normalisedStatuses: 0,
     mepExcluded: result.summary.mepExcluded,
+    projectName: result.projectName,
   };
 }

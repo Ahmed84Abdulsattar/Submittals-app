@@ -49,6 +49,13 @@ export class FakeProjects implements ProjectsDirectory, ProjectVisibility {
     return Promise.resolve({ project: this.add(code, input.actor.isAdmin ? 'ACTIVE' : 'PENDING'), created: true });
   }
 
+  readonly names: { projectId: string; name: string }[] = [];
+
+  nameFromFile(projectId: string, name: string): Promise<void> {
+    this.names.push({ projectId, name });
+    return Promise.resolve();
+  }
+
   applyImported(projectId: string, patch: ImportedProjectPatch): Promise<void> {
     this.patches.push({ projectId, patch });
     return Promise.resolve();

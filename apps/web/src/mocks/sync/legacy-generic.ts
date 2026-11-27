@@ -173,6 +173,7 @@ function rejectedParsed(code: string, message: string, logType: LegacyLogType): 
       warnings: [],
       fileWarnings: [],
       rejection: null,
+      projectName: null,
       summary: {
         drawingRows: 0,
         rowsImported: 0,

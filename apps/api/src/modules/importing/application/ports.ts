@@ -46,6 +46,8 @@ export interface ProjectsDirectory {
   ensureFromFile(input: { readonly code: string; readonly name: string | null; readonly actor: Actor }): Promise<{ readonly project: ProjectRef; readonly created: boolean }>;
   /** After a unified file was applied: header cells, review days, Lists, last synced time. */
   applyImported(projectId: string, patch: ImportedProjectPatch): Promise<void>;
+  /** The name the file shows, given to a project still named by its code (a name set by an admin is kept). */
+  nameFromFile(projectId: string, name: string): Promise<void>;
 }
 export const PROJECTS_DIRECTORY = Symbol('PROJECTS_DIRECTORY');
 

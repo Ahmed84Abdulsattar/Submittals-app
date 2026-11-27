@@ -35,13 +35,21 @@ function Outcome({ run, projectLabel }: { run: SyncRun; projectLabel: string }) 
     );
   }
   if (run.status === 'NEEDS_CONFIRMATION') return <p>{m.held}</p>;
-  // `counts.rows` is every row read (MEP and skipped rows included): the sentence counts the rows the log now holds.
-  const { new: added, changed, unchanged, mepExcluded, skipped, skippedByReason } = run.counts;
-  const imported = added + changed + unchanged;
-  const left = m.left(mepExcluded, Math.max(0, skipped - (skippedByReason.MEP_EXCLUDED ?? 0)));
+  // `counts.rows` is every row read (MEP and skipped rows included). A first file: the rows it brought. A new version of
+  // a log already there: only what changed since the previous file (new, changed, removed), never the total.
+  const { new: added, changed, unchanged, removed, mepExcluded, skipped, skippedByReason } = run.counts;
+  const update = changed + unchanged + removed > 0;
+  const left = [update && unchanged > 0 ? m.unchanged(unchanged) : '', m.left(mepExcluded, Math.max(0, skipped - (skippedByReason.MEP_EXCLUDED ?? 0)))]
+    .filter(Boolean)
+    .join(' · ');
+  const headline = update
+    ? m.updated(projectLabel, { added, changed, removed })
+    : added > 0
+      ? m.imported(added, projectLabel)
+      : m.importedPlain(projectLabel);
   return (
     <>
-      <p className="font-medium">{imported > 0 ? m.imported(imported, projectLabel) : m.importedPlain(projectLabel)}</p>
+      <p className="font-medium">{headline}</p>
       {left && <p className="text-fg-muted">{left}.</p>}
       {run.createdProject && <p className="text-fg-muted">{m.projectCreated(projectLabel)}</p>}
     </>

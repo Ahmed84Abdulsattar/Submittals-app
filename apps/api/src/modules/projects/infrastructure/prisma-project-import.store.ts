@@ -101,6 +101,13 @@ export class PrismaProjectImportStore implements ProjectImportStore {
     await this.storeLists(projectId, templateVersionId, data.lists);
   }
 
+  async nameIfUnnamed(projectId: string, name: string): Promise<void> {
+    const current = await this.db.project.findUnique({ where: { id: projectId }, select: { code: true, name: true } });
+    if (current === null) return;
+    const unnamed = current.name.trim() === '' || current.name.trim().toLowerCase() === current.code.toLowerCase();
+    if (unnamed) await this.db.project.update({ where: { id: projectId }, data: { name } });
+  }
+
   private async required(id: string): Promise<ProjectHeader> {
     const header = await this.projects.findById(id);
     if (header === null) throw new Error('project vanished while it was being registered');

@@ -44,6 +44,10 @@ export class ProjectsAdapter implements ProjectsDirectory, ProjectVisibility {
     return this.registry.applyImported(projectId, patch);
   }
 
+  nameFromFile(projectId: string, name: string): Promise<void> {
+    return this.registry.nameFromFile(projectId, name);
+  }
+
   async canSee(actor: Actor, projectId: string): Promise<boolean> {
     if (actor.userId === null) return true;
     return this.registry.canSee({ id: actor.userId, role: actor.isAdmin ? 'ADMIN' : 'MEMBER' }, projectId);

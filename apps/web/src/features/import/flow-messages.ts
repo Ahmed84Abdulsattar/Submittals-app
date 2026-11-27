@@ -78,6 +78,16 @@ export const flowMessages = {
     title: 'Import finished',
     running: 'Importing…',
     imported: (n: number, project: string) => `${n} row${n === 1 ? '' : 's'} imported into ${project}.`,
+    /** A new version of a log already in the project: what changed since the previous file, not the total. */
+    updated: (project: string, c: { added: number; changed: number; removed: number }) => {
+      const parts = [
+        c.added > 0 ? `${c.added} new row${c.added === 1 ? '' : 's'}` : '',
+        c.changed > 0 ? `${c.changed} changed` : '',
+        c.removed > 0 ? `${c.removed} removed` : '',
+      ].filter(Boolean);
+      return parts.length === 0 ? `${project} is up to date: no rows changed since the previous file.` : `${project} updated: ${parts.join(', ')}.`;
+    },
+    unchanged: (n: number) => `${n} row${n === 1 ? '' : 's'} unchanged`,
     /** Rows of the file that were not imported (MEP rows of an old-format log, rows without a Submittal Ref. No.). */
     left: (mep: number, skipped: number) =>
       [mep > 0 ? `${mep} MEP row${mep === 1 ? '' : 's'} excluded` : '', skipped > 0 ? `${skipped} row${skipped === 1 ? '' : 's'} skipped` : '']
