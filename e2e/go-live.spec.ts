@@ -81,12 +81,14 @@ test.describe('Register export to Excel (D58)', () => {
   test('one project: the file holds that project only, without a Project column', async ({ page }) => {
     await projectSelect(page).selectOption({ label: 'Tower Residences' });
     await expectTableLoaded(page);
-    const total = await registerTotal(page);
     const file = await download(page);
     expect(file.suggestedFilename()).toMatch(/^submittals-i128-sd-\d{4}-\d{2}-\d{2}\.xlsx$/);
     const sheets = await readExport(file);
     for (const sheet of sheets) expect(sheet.header).not.toContain('Project');
-    expect(sheets.reduce((sum, s) => sum + s.rows, 0)).toBe(total);
+    const exported = sheets.reduce((sum, s) => sum + s.rows, 0);
+    // The total can still show the All projects count right after the switch on a slow machine: wait for it to settle.
+    await expect.poll(() => registerTotal(page), { timeout: 30_000 }).toBe(exported);
+    expect(exported).toBeGreaterThan(0);
   });
 });
 

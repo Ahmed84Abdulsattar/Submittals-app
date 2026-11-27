@@ -7,7 +7,8 @@ const isCI = Boolean(process.env.CI);
 export default defineConfig({
   testDir: './e2e',
   // The production smoke suite runs against a deployed URL with its own config (e2e/smoke/playwright.smoke.config.ts).
-  testIgnore: ['**/smoke/**'],
+  // Accessibility (a11y) and cross-browser (compat) suites run nightly with playwright.compat.config.ts (nightly.yml).
+  testIgnore: ['**/smoke/**', '**/a11y/**', '**/compat/**'],
   outputDir: './test-results',
   fullyParallel: true,
   forbidOnly: isCI,

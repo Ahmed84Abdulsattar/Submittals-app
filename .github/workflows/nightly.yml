@@ -1,0 +1,54 @@
+name: Nightly
+
+# Slow browser suites that do not need to run on every push (playwright.compat.config.ts):
+# - a11y: axe WCAG 2.1 A + AA scans of every page and dialog, keyboard paths and text spacing (Chromium)
+# - compat: the core flows on Chromium and Firefox
+# WebKit (Safari engine) and the phone / tablet viewports join once their open layout follow-ups are fixed
+# (docs/testing/quality/report.md §2). Run on demand from the Actions tab with "Run workflow".
+on:
+  schedule:
+    - cron: '0 1 * * *' # 01:00 UTC every day
+  workflow_dispatch:
+
+concurrency:
+  group: nightly-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  browsers:
+    name: Accessibility + cross-browser (demo mode)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - name: Install
+        run: pnpm install --frozen-lockfile
+      # The suites run on the mock API: a demo build must be allowed explicitly (D58; the release image refuses it).
+      - name: Build (demo mode)
+        run: pnpm build
+        env:
+          ALLOW_DEMO_BUILD: "1"
+      - name: Install Playwright browsers
+        run: pnpm exec playwright install --with-deps chromium firefox
+      - name: Accessibility and cross-browser tests
+        run: >-
+          pnpm exec playwright test -c playwright.compat.config.ts
+          --project=a11y --project=compat-chromium --project=compat-firefox
+          --grep-invert @screenshots
+      - name: Upload Playwright report
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: nightly-playwright-report
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7
