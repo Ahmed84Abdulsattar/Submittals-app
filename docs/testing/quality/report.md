@@ -5,8 +5,8 @@ Scope (test plan): API testing, compatibility testing, accessibility testing, pr
 | Area | Applicable | Result |
 |---|---|---|
 | API Testing | Yes | Pass. The 162-case contract suite passes on the mock API and on the real API + PostgreSQL (2 skipped by design). API unit and integration suites; OpenAPI 3.1 snapshot-tested. Gaps in §1.5. |
-| Compatibility Testing | Yes | Concern, mostly fixed. Chromium, Firefox and Android-360 7/7 each. WebKit 0-1/7 per project on the old build (input lost before hydration, COMPAT-F1, now fixed), 17/21 on the fixed build. Remaining: COMPAT-F2 (low) plus a final rerun. |
-| Accessibility Testing | Yes | Concern, fixes delivered, browser rerun open. 0 critical; 2 serious axe rules (A11Y-D1, D2) and 1 keyboard finding (A11Y-F1), all fixed by the frontend on 26 Nov. Keyboard path, focus visible and reduced motion pass; no contrast violations. |
+| Compatibility Testing | Yes | Concern, mostly fixed. Chromium, Firefox and Android-360 7/7 each; Chromium and Firefox run nightly on GitHub since 28 Nov (green). WebKit 0-1/7 per project on the old build (input lost before hydration, COMPAT-F1, fixed), 18/21 in run 3 (COMPAT-F2 verified on iPhone). Remaining: 3 WebKit failures (desktop 1, iPad 2), then WebKit joins the nightly run. |
+| Accessibility Testing | Yes | Pass. Run 1 found 2 serious axe rules (A11Y-D1, D2) and 1 keyboard finding (A11Y-F1), all fixed by the frontend on 26 Nov; the nightly run on GitHub (fails on any serious or critical violation) is green on 28 and 29 Nov: 0 serious / critical. Keyboard path, focus visible and reduced motion pass; no contrast violations. |
 | Production Readiness | Yes | Pass locally; Azure steps pending. cf81b2d gate green; smoke suite, go-live checklist and runbook (rollback, restore, clean start) exist. Azure-only checks are go-live steps 6-18. |
 
 ## 1. API testing
@@ -141,9 +141,11 @@ Run 2, on the build with the fixes: see §3.4.
 
 Manual checks still recommended (axe covers about 30-40% of WCAG): screen reader pass (NVDA + Chrome, VoiceOver + Safari) on sign-in, register and import; 200% zoom / reflow at 320 CSS px. axe "incomplete" items (about 1.4 per scan, mostly contrast over glass/gradient backgrounds) need a human look.
 
-### 3.4 Results, run 2 (26 Nov, build with the fixes)
-Not recorded: the axe rerun on the build with the fixes did not complete in this round. The fixes for A11Y-D1, A11Y-D2
-and A11Y-F1 are covered by unit tests; re-run the command of §3.1 to confirm them in the browser.
+### 3.4 Results, run 2 (nightly on GitHub, build with the fixes)
+The suite runs every night on GitHub (`.github/workflows/nightly.yml`, from 28 Nov) together with the Chromium and
+Firefox compatibility tests: 139 tests, all passed on 28 and 29 Nov (runs 46126995423 and 46242082639, commit `6297c1b`).
+A test fails on any serious or critical axe violation (`e2e/a11y/axe.ts`), so A11Y-D1, A11Y-D2 and A11Y-F1 are verified
+fixed in the browser: 0 serious / critical.
 
 ## 4. Production readiness
 | Area | Evidence | Result | Run on Azure |
@@ -164,12 +166,12 @@ Local vs Azure: everything except the "Yes" rows was run locally (Windows laptop
 ## 5. Gaps and risks (QA)
 | # | Gap | Recommendation |
 |---|---|---|
-| R-QA1 | CI never ran on GitHub (recorded) | First push and a green run before v1.0.0 |
+| R-QA1 | CI never ran on GitHub (recorded) | Closed 27 Nov: every job green on GitHub on each push; branch protection when the repository moves to the company organisation |
 | R-QA2 | Rollback and the clean-start storage purge not exercised (recorded) | One rehearsal on Azure: deploy v1.0.0, then v1.0.1, then back |
-| R-QA3 | The compat and a11y suites (playwright.compat.config.ts) are not in CI, the root tsconfig include or the root lint script (checked by hand: tsc and eslint clean) | CI job with Firefox + WebKit; add the config to tsconfig/lint |
-| R-QA4 | The regular e2e runs on Chromium only, so WebKit-only defects (COMPAT-F1) go unseen | Add a WebKit project to CI (compat suite is enough) |
-| R-QA5 | No automated a11y gate | Run e2e/a11y in CI and fail on serious/critical |
-| R-QA6 | Since 26 Nov, e2e locators follow the new accessible names | The full e2e is re-run on the rebuilt .next in the closing gate before the commit |
+| R-QA3 | The compat and a11y suites (playwright.compat.config.ts) are not in CI, the root tsconfig include or the root lint script | Done 27 Nov: nightly job (a11y + Chromium + Firefox), config in tsconfig and lint; WebKit after R-QA4 |
+| R-QA4 | The regular e2e runs on Chromium only, so WebKit-only defects (COMPAT-F1) go unseen | Fix the 3 open WebKit failures, then add WebKit to the nightly run |
+| R-QA5 | No automated a11y gate | Done: the nightly run fails on serious / critical (green since 28 Nov) |
+| R-QA6 | Since 26 Nov, e2e locators follow the new accessible names | Closed: the full e2e (185) is green on GitHub on every push since 27 Nov |
 | R-QA7 | No staging: UAT runs on production, then clean start (accepted D58) | Keep the clean-start trace with the go-live records |
 | R-QA8 | Real devices not covered (engine emulation only) | Short manual pass on a real iPhone, iPad and Android phone, and a screen-reader + 200 % zoom pass, during UAT |
 
