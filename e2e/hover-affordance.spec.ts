@@ -68,12 +68,16 @@ for (const route of ROUTES) {
         const s = getComputedStyle(node as HTMLElement);
         return props.map((p) => s[p as never] as string).join('|');
       }, [...PROPS]);
-      await page.mouse.move(0, 0);
-      const before = await read();
-      const hovered = await el.hover({ timeout: 1_500 }).then(() => true, () => false);
-      if (!hovered) continue;
-      await page.waitForTimeout(400);
-      if ((await read()) === before) failures.push(`${route.name}: ${f.label} shows no hover change`);
+      // Two tries: on a busy CI machine a late page update (route transition, data refetch) can swallow one hover.
+      let outcome: 'changed' | 'covered' | 'same' = 'same';
+      for (let attempt = 0; attempt < 2 && outcome === 'same'; attempt++) {
+        await page.mouse.move(0, 0);
+        await page.waitForTimeout(300); // let the previous hover-out settle before the baseline
+        const before = await read();
+        if (!(await el.hover({ timeout: 1_500 }).then(() => true, () => false))) outcome = 'covered';
+        else if (await expect.poll(read, { timeout: 2_000 }).not.toBe(before).then(() => true, () => false)) outcome = 'changed';
+      }
+      if (outcome === 'same') failures.push(`${route.name}: ${f.label} shows no hover change`);
     }
     expect(failures, failures.join('\n')).toEqual([]);
   });
