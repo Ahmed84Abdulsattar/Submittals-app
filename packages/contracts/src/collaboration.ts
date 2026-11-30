@@ -22,7 +22,8 @@ export const CreateCommentSchema = z.strictObject({
 
 export const SubmittalCommentPageSchema = pageOf(SubmittalCommentSchema);
 
-export const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024;
+/** 50 MB, the same as an uploaded log (`UPLOAD_MAX_MB`): drawing PDFs are often larger than 10 MB (R-OPS2, 26 Nov). */
+export const MAX_ATTACHMENT_BYTES = 50 * 1024 * 1024;
 
 export const AttachmentSchema = z.object({
   id: IdSchema,

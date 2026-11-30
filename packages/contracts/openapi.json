@@ -32544,7 +32544,7 @@
                           "sizeBytes": {
                             "type": "integer",
                             "minimum": 0,
-                            "maximum": 10485760
+                            "maximum": 52428800
                           },
                           "uploadedBy": {
                             "type": "object",
@@ -32638,7 +32638,7 @@
         "tags": [
           "Collaboration"
         ],
-        "summary": "Upload an attachment (PDF, PNG, JPG, DOCX, XLSX, TXT; max 10 MB). The content must match the extension: a disguised file, a macro-enabled Office file (VBA project) or text that is not UTF-8 is a 415 (errors[0].code CONTENT_MISMATCH, MACRO_ENABLED, TEXT_NOT_PLAIN). Multipart limits: one file, few short fields (400 naming the limit), 413 when too large",
+        "summary": "Upload an attachment (PDF, PNG, JPG, DOCX, XLSX, TXT; max 50 MB). The content must match the extension: a disguised file, a macro-enabled Office file (VBA project) or text that is not UTF-8 is a 415 (errors[0].code CONTENT_MISMATCH, MACRO_ENABLED, TEXT_NOT_PLAIN). Multipart limits: one file, few short fields (400 naming the limit), 413 when too large",
         "operationId": "postProjectsProjectIdSubmittalsSubmittalIdAttachments",
         "x-permission": "attachments:write",
         "parameters": [
@@ -32702,7 +32702,7 @@
                     "sizeBytes": {
                       "type": "integer",
                       "minimum": 0,
-                      "maximum": 10485760
+                      "maximum": 52428800
                     },
                     "uploadedBy": {
                       "type": "object",

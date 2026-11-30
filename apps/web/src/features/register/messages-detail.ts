@@ -106,7 +106,7 @@ export const detailMessages = {
     upload: 'Attach a file',
     downloadButton: 'Download',
     removeButton: 'Remove',
-    uploadHint: 'Files stay in the app. Maximum 10 MB.',
+    uploadHint: 'Files stay in the app. Maximum 50 MB.',
     uploadFailed: 'The file could not be uploaded. Check its size and type.',
     download: (name: string) => `Download ${name}`,
     remove: (name: string) => `Remove ${name}`,

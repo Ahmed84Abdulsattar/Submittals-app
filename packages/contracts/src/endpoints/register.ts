@@ -141,7 +141,7 @@ export const REGISTER_ENDPOINTS: readonly Endpoint[] = [
     path: `${P}/submittals/{submittalId}/attachments`,
     tag: 'Collaboration',
     summary:
-      'Upload an attachment (PDF, PNG, JPG, DOCX, XLSX, TXT; max 10 MB). The content must match the extension: a disguised ' +
+      'Upload an attachment (PDF, PNG, JPG, DOCX, XLSX, TXT; max 50 MB). The content must match the extension: a disguised ' +
       'file, a macro-enabled Office file (VBA project) or text that is not UTF-8 is a 415 (errors[0].code CONTENT_MISMATCH, ' +
       'MACRO_ENABLED, TEXT_NOT_PLAIN). Multipart limits: one file, few short fields (400 naming the limit), 413 when too large',
     access: 'attachments:write',

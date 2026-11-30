@@ -1,6 +1,6 @@
 import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { AttachmentListSchema, AttachmentSchema, SubmittalCommentPageSchema, SubmittalCommentSchema } from '@innovo/contracts';
+import { AttachmentListSchema, AttachmentSchema, MAX_ATTACHMENT_BYTES, SubmittalCommentPageSchema, SubmittalCommentSchema } from '@innovo/contracts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { SubmittalLog } from '../../src/modules/submittals';
 import { startTestDatabase, type TestDatabase } from '../db/test-database';
@@ -108,7 +108,7 @@ describe('comments and attachments (HTTP, PostgreSQL, local storage)', () => {
     const refused = [
       await engineer.upload(`${base()}/attachments`, { name: 'run.exe', bytes: Buffer.from('MZ'), type: 'application/x-msdownload' }),
       await engineer.upload(`${base()}/attachments`, { name: 'page.pdf', bytes: Buffer.from('x'), type: 'text/html' }),
-      await engineer.upload(`${base()}/attachments`, { name: 'huge.pdf', bytes: Buffer.alloc(10 * 1024 * 1024 + 1), type: 'application/pdf' }),
+      await engineer.upload(`${base()}/attachments`, { name: 'huge.pdf', bytes: Buffer.alloc(MAX_ATTACHMENT_BYTES + 1), type: 'application/pdf' }),
       await engineer.post(`${base()}/attachments`, {}),
     ];
     for (const reply of refused) expect(reply.body).toMatchObject({ code: 'VALIDATION_FAILED' });
@@ -143,7 +143,7 @@ describe('comments and attachments (HTTP, PostgreSQL, local storage)', () => {
       expect(reply.status).toBe(400);
       expect(reply.body).toMatchObject({ code: 'VALIDATION_FAILED' });
     }
-    const huge = await engineer.upload(path, { name: 'huge.pdf', bytes: Buffer.alloc(10 * 1024 * 1024 + 2), type: 'application/pdf' });
+    const huge = await engineer.upload(path, { name: 'huge.pdf', bytes: Buffer.alloc(MAX_ATTACHMENT_BYTES + 2), type: 'application/pdf' });
     expect(huge).toMatchObject({ status: 413, body: { code: 'PAYLOAD_TOO_LARGE' } });
     expect(storedFiles()).toEqual([]);
   });

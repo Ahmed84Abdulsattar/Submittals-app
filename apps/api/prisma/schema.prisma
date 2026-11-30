@@ -881,7 +881,7 @@ model Attachment {
   submittalId String   @map("submittal_id") @db.Uuid
   fileName    String   @map("file_name")
   contentType String   @map("content_type")
-  /// At most 10 MB (CHECK in the migration, contracts MAX_ATTACHMENT_BYTES).
+  /// At most 50 MB (CHECK in the migrations, contracts MAX_ATTACHMENT_BYTES).
   sizeBytes   Int      @map("size_bytes")
   /// Key behind the StoragePort (local disk or Azure Blob).
   storageKey  String   @map("storage_key")

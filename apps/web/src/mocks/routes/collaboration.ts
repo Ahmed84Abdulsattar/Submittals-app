@@ -29,7 +29,7 @@ const REFUSALS: Readonly<Record<ContentRefusal, string>> = {
 function checkedContentType(file: File, bytes: Uint8Array): string {
   if (file.size > MAX_ATTACHMENT_BYTES) {
     throw new MockProblem('VALIDATION_FAILED', 'The file is too large.', [
-      { path: 'file', message: 'Larger than 10 MB.' },
+      { path: 'file', message: 'Larger than 50 MB.' },
     ]);
   }
   const type = contentTypeOf(file.name);
