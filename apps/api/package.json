@@ -1,6 +1,6 @@
 {
   "name": "@innovo/api",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
   "description": "NestJS modular monolith: HTTP API (dist/main.js) and pg-boss worker (dist/worker.js) from one build and one image.",
   "type": "module",

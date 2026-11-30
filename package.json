@@ -1,7 +1,7 @@
 {
   "name": "innovo-submittals",
   "private": true,
-  "version": "0.1.0",
+  "version": "1.0.0",
   "packageManager": "pnpm@12.10.1",
   "engines": {
     "node": ">=20"
