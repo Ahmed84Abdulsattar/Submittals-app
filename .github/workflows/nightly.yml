@@ -2,8 +2,7 @@ name: Nightly
 
 # Slow browser suites that do not need to run on every push (playwright.compat.config.ts):
 # - a11y: axe WCAG 2.1 A + AA scans of every page and dialog, keyboard paths and text spacing (Chromium)
-# - compat: the core flows on Chromium and Firefox
-# WebKit (Safari engine) and the phone / tablet viewports join once their open layout follow-ups are fixed
+# - compat: the core flows on Chromium, Firefox and WebKit (Safari engine: desktop, iPhone 390 px, iPad 768 px)
 # (docs/testing/quality/report.md §2). Run on demand from the Actions tab with "Run workflow".
 on:
   schedule:
@@ -37,11 +36,12 @@ jobs:
         env:
           ALLOW_DEMO_BUILD: "1"
       - name: Install Playwright browsers
-        run: pnpm exec playwright install --with-deps chromium firefox
+        run: pnpm exec playwright install --with-deps chromium firefox webkit
       - name: Accessibility and cross-browser tests
         run: >-
           pnpm exec playwright test -c playwright.compat.config.ts
           --project=a11y --project=compat-chromium --project=compat-firefox
+          --project=compat-webkit --project=compat-iphone-390 --project=compat-tablet-768
           --grep-invert @screenshots
       - name: Upload Playwright report
         if: failure()

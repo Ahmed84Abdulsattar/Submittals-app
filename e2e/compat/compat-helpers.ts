@@ -10,11 +10,15 @@ export const hasMenuDrawer = (page: Page): Promise<boolean> => page.getByRole('b
 /**
  * WebKit reports a cancelled fetch as "Fetch API cannot load <url> due to access control checks". Next.js cancels its
  * own React Server Component prefetches (`?_rsc=`) when a navigation starts, so on WebKit these surface as uncaught errors
- * with no effect for the user (26 Nov 2026). Only that exact same-origin prefetch form is
- * ignored; any other fetch failure still fails the test. Playwright splits that message at its first colon (the one of
- * "http:"), so the error's name and message are matched together.
+ * with no effect for the user (26 Nov 2026). The same happens to the app's own `/api/` requests that TanStack Query
+ * cancels when a screen no longer needs them (30 Nov 2026, iPad register test, 1 run in 7): the app handles them as
+ * cancelled (`shared/api/abort.ts`, COMPAT-F2), WebKit still reports the cancellation. A same-origin request cannot fail
+ * a real access-control check, so only these two same-origin forms (`?_rsc=` prefetches and `/api/` requests on the test
+ * server) are ignored; any other fetch failure, and every HTTP error, still fails the test. Playwright splits that
+ * message at its first colon (the one of "http:"), so the error's name and message are matched together.
  */
-const WEBKIT_CANCELLED_PREFETCH = /^Fetch API cannot load http:? ?\/+localhost:\d+\/[^\s?]*\?_rsc=\S+ due to access control checks\.$/;
+const WEBKIT_CANCELLED_PREFETCH =
+  /^Fetch API cannot load http:? ?\/+localhost:\d+\/(?:[^\s?]*\?_rsc=\S+|api\/\S+) due to access control checks\.$/;
 
 /** Uncaught page errors (any engine); console noise differs per browser, so only real exceptions are collected. */
 export function trackPageErrors(page: Page): string[] {

@@ -39,7 +39,7 @@ export const CHECK_PROBES: Readonly<Record<string, string>> = {
   corrections_identity_fields_forbidden: firstOf('corrections', `field = 'rev'`),
   corrections_reason_required: firstOf('corrections', `reason = '   '`),
   comments_body_not_empty: firstOf('comments', `body = ' '`),
-  attachments_size_range: firstOf('attachments', 'size_bytes = 10485761'),
+  attachments_size_range: firstOf('attachments', 'size_bytes = 52428801'), // MAX_ATTACHMENT_BYTES (50 MB) + 1
   month_snapshots_month_format: copyOf('month_snapshots', 'true', { month: '2026-13' }),
   month_snapshots_reclose_needs_reason: copyOf('month_snapshots', 'true', { trigger: 'RECLOSE', version: 2 }),
   // version < 1 always breaks reclose_needs_reason too, which sorts first: the probe uses RECLOSE with a reason and

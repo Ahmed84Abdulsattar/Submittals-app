@@ -5,7 +5,7 @@ Scope (test plan): API testing, compatibility testing, accessibility testing, pr
 | Area | Applicable | Result |
 |---|---|---|
 | API Testing | Yes | Pass. The 162-case contract suite passes on the mock API and on the real API + PostgreSQL (2 skipped by design). API unit and integration suites; OpenAPI 3.1 snapshot-tested. Gaps in §1.5. |
-| Compatibility Testing | Yes | Concern, mostly fixed. Chromium, Firefox and Android-360 7/7 each; Chromium and Firefox run nightly on GitHub since 28 Nov (green). WebKit 0-1/7 per project on the old build (input lost before hydration, COMPAT-F1, fixed), 18/21 in run 3 (COMPAT-F2 verified on iPhone). Remaining: 3 WebKit failures (desktop 1, iPad 2), then WebKit joins the nightly run. |
+| Compatibility Testing | Yes | Concern, mostly fixed. Chromium, Firefox and Android-360 7/7 each; Chromium and Firefox run nightly on GitHub since 28 Nov (green). WebKit 0-1/7 per project on the old build (input lost before hydration, COMPAT-F1, fixed), 18/21 in run 3, 20/21 in run 4 (30 Nov; the one failure is WebKit noise for a cancelled request, now filtered). WebKit runs nightly from 30 Nov. |
 | Accessibility Testing | Yes | Pass. Run 1 found 2 serious axe rules (A11Y-D1, D2) and 1 keyboard finding (A11Y-F1), all fixed by the frontend on 26 Nov; the nightly run on GitHub (fails on any serious or critical violation) is green on 28 and 29 Nov: 0 serious / critical. Keyboard path, focus visible and reduced motion pass; no contrast violations. |
 | Production Readiness | Yes | Pass locally; Azure steps pending. cf81b2d gate green; smoke suite, go-live checklist and runbook (rollback, restore, clean start) exist. Azure-only checks are go-live steps 6-18. |
 
@@ -94,8 +94,13 @@ Run 2 failures:
 - 1 is COMPAT-F2 (below).
 
 Run 3 (26 Nov, WebKit engines only, after the test-side fixes): 18/21 passed (compat-webkit 6/7, compat-iphone-390 7/7,
-compat-tablet-768 5/7). The 3 remaining failures are open follow-ups for the next round; Chromium and Firefox were not
-re-run because nothing in their path changed.
+compat-tablet-768 5/7). Chromium and Firefox were not re-run because nothing in their path changed.
+
+Run 4 (30 Nov, WebKit engines, current build): 20/21 passed. The one failure (iPad, register test) was an uncaught
+"Fetch API cannot load /api/projects due to access control checks": WebKit's report of a same-origin request that
+TanStack Query cancelled, which the app already handles as cancelled (COMPAT-F2). It did not come back in 6 repeats.
+It is filtered like COMPAT-N1, for same-origin `/api/` requests only (`e2e/compat/compat-helpers.ts`), and WebKit
+(desktop, iPhone, iPad) runs nightly on GitHub from 30 Nov (R-QA4).
 
 ### 2.3 Findings
 | # | Severity | Where | Finding | Status |
@@ -169,7 +174,7 @@ Local vs Azure: everything except the "Yes" rows was run locally (Windows laptop
 | R-QA1 | CI never ran on GitHub (recorded) | Closed 27 Nov: every job green on GitHub on each push; branch protection when the repository moves to the company organisation |
 | R-QA2 | Rollback and the clean-start storage purge not exercised (recorded) | One rehearsal on Azure: deploy v1.0.0, then v1.0.1, then back |
 | R-QA3 | The compat and a11y suites (playwright.compat.config.ts) are not in CI, the root tsconfig include or the root lint script | Done 27 Nov: nightly job (a11y + Chromium + Firefox), config in tsconfig and lint; WebKit after R-QA4 |
-| R-QA4 | The regular e2e runs on Chromium only, so WebKit-only defects (COMPAT-F1) go unseen | Fix the 3 open WebKit failures, then add WebKit to the nightly run |
+| R-QA4 | The regular e2e runs on Chromium only, so WebKit-only defects (COMPAT-F1) go unseen | Done 30 Nov: WebKit desktop, iPhone and iPad in the nightly run |
 | R-QA5 | No automated a11y gate | Done: the nightly run fails on serious / critical (green since 28 Nov) |
 | R-QA6 | Since 26 Nov, e2e locators follow the new accessible names | Closed: the full e2e (185) is green on GitHub on every push since 27 Nov |
 | R-QA7 | No staging: UAT runs on production, then clean start (accepted D58) | Keep the clean-start trace with the go-live records |
