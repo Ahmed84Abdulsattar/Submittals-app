@@ -15,7 +15,7 @@
 # Base images are pinned by digest (security review D3); Dependabot (.github/dependabot.yml) proposes the bumps.
 
 # ---------------------------------------------------------------------------------------------------------------------
-FROM node:24-alpine@sha256:116b800c3754b440ee0aa3ed2f20f5bf3d99a554bfd9adeea09ea8017f6e85f5 AS base
+FROM node:24-alpine@sha256:da569d43a16b0fb87cfd57abdbf55e8bf7175a19683ebca4328bbddb68061a4c AS base
 ENV PNPM_HOME=/pnpm \
     COREPACK_ENABLE_DOWNLOAD_PROMPT=0 \
     NEXT_TELEMETRY_DISABLED=1 \
@@ -46,7 +46,7 @@ RUN pnpm --filter @innovo/web build \
     && rm -f apps/web/public/mockServiceWorker.js
 
 # ---------------------------------------------------------------------------------------------------------------------
-FROM node:24-alpine@sha256:116b800c3754b440ee0aa3ed2f20f5bf3d99a554bfd9adeea09ea8017f6e85f5 AS runtime
+FROM node:24-alpine@sha256:da569d43a16b0fb87cfd57abdbf55e8bf7175a19683ebca4328bbddb68061a4c AS runtime
 ARG APP_VERSION=dev
 ARG GIT_SHA=unknown
 LABEL org.opencontainers.image.title="innovo-submittals-web" \
