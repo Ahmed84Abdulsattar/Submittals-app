@@ -1,7 +1,14 @@
 'use client';
 
 import { keepPreviousData, useQuery, type UseQueryResult } from '@tanstack/react-query';
-import type { KpiSummary, SubcontractorProfile, SubcontractorQuery } from '@innovo/contracts';
+import type {
+  KpiSummary,
+  PortfolioSubmittalQuery,
+  SubcontractorLogs,
+  SubcontractorProfile,
+  SubcontractorQuery,
+  SubmittalPage,
+} from '@innovo/contracts';
 import { ApiError, queryKeys, useApiClient } from '@/shared/api';
 import type { ReportFilters } from '@/shared/filters';
 
@@ -11,10 +18,17 @@ export function profileQuery(filters: ReportFilters): SubcontractorQuery {
   return { logType, ...(from ? { from } : {}), ...(to ? { to } : {}) };
 }
 
-/** Their figures across every project, per project side by side, and their monthly history (D42). */
-export function useSubcontractorProfile(key: string, filters: ReportFilters): UseQueryResult<SubcontractorProfile> {
+/**
+ * Their figures across every project, per project side by side, and their monthly history (D42). With a project: the same
+ * answer for that project alone, so their place and the whole-log figures are those of the project.
+ */
+export function useSubcontractorProfile(
+  key: string,
+  filters: ReportFilters,
+  projectId: string | null = null,
+): UseQueryResult<SubcontractorProfile> {
   const client = useApiClient();
-  const query = profileQuery(filters);
+  const query: SubcontractorQuery = { ...profileQuery(filters), ...(projectId === null ? {} : { projectIds: [projectId] }) };
   return useQuery({
     queryKey: queryKeys.subcontractor(key, query),
     queryFn: () => client.getSubcontractor(key, query),
@@ -34,6 +48,29 @@ export function useScopeKpis(key: string, filters: ReportFilters, projectId: str
   return useQuery({
     queryKey: projectId === null ? queryKeys.portfolioKpis(scoped) : queryKeys.kpis(projectId, scoped),
     queryFn: () => (projectId === null ? client.getPortfolioKpis(scoped) : client.getKpis(projectId, scoped)),
+    placeholderData: keepPreviousData,
+  });
+}
+
+/** Their three logs side by side over every project (each with its own figures, D40). */
+export function useSubcontractorLogs(key: string, filters: ReportFilters): UseQueryResult<SubcontractorLogs> {
+  const client = useApiClient();
+  const { logType, ...query } = profileQuery(filters);
+  void logType;
+  return useQuery({
+    queryKey: queryKeys.subcontractorLogs(key, query),
+    queryFn: () => client.getSubcontractorLogs(key, query),
+    placeholderData: keepPreviousData,
+    retry: (count, error) => !isNotFound(error) && count < 2,
+  });
+}
+
+/** One short list of their submittals (the API filters and sorts). */
+export function useShortList(query: PortfolioSubmittalQuery): UseQueryResult<SubmittalPage> {
+  const client = useApiClient();
+  return useQuery({
+    queryKey: queryKeys.portfolioSubmittals(query),
+    queryFn: () => client.listPortfolioSubmittals(query),
     placeholderData: keepPreviousData,
   });
 }

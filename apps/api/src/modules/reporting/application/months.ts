@@ -50,3 +50,28 @@ export function monthStatuses(
   );
 }
 
+/** Ended months not closed yet, each with the log types that wait. Nothing for a project without live rows. */
+export function waitingMonths(input: ProjectInput, versions: readonly StoredVersion[], today: IsoDate): Map<IsoMonth, LogType[]> {
+  const byMonth = new Map<IsoMonth, LogType[]>();
+  if (!input.data.rows.some((r) => !r.retired)) return byMonth;
+  for (const logType of logTypesOf(input))
+    for (const m of monthStatuses(input, versions, today, logType))
+      if (m.state === 'NOT_CLOSED') byMonth.set(m.month, [...(byMonth.get(m.month) ?? []), logType]);
+  return byMonth;
+}
+
+/**
+ * The logs the month-end report of `month` is about, with the newest closed version of each: closed ones, and open ones
+ * with data up to that month. A log that starts later (or has a file but no dated rows) does not keep the month open.
+ */
+export function reportLogsOf(
+  input: ProjectInput,
+  versions: readonly StoredVersion[],
+  today: IsoDate,
+  month: IsoMonth,
+): { readonly logType: LogType; readonly closedVersion: number | null }[] {
+  const closed = closedVersionsOf(versions, month);
+  return logTypesOf(input)
+    .filter((lt) => closed[lt] !== undefined || monthStatuses(input, versions, today, lt).some((m) => m.month === month))
+    .map((logType) => ({ logType, closedVersion: closed[logType] ?? null }));
+}

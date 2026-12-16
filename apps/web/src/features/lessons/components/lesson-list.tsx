@@ -2,6 +2,7 @@
 
 import { useEffect } from 'react';
 import type { Lesson } from '@innovo/contracts';
+import type { LessonControls } from '../lib/controls';
 import { lessonsMessages as m } from '../messages';
 import { LessonRow } from './lesson-row';
 
@@ -12,9 +13,7 @@ interface LessonListProps {
   onToggle: (lesson: Lesson) => void;
   onCollapse: () => void;
   query: string;
-  canWrite: boolean;
-  onEdit: (lesson: Lesson) => void;
-  onDelete: (lesson: Lesson) => void;
+  controls: LessonControls;
 }
 
 /** Esc closes the open lesson and returns focus to its row (unless a dialog above it handles the key first). */

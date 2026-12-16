@@ -11,7 +11,7 @@ export interface FreezeRequest {
   readonly version: number;
   readonly trigger: SnapshotTrigger;
   readonly reason: string | null;
-  readonly closedById: string;
+  readonly closedById: string | null;
   /** ISO timestamp of the close. */
   readonly closedAt: string;
   /** The live latest rows of this log type as of the last day of the month (contract shape). */

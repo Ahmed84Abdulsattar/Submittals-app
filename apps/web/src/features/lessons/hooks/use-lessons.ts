@@ -1,25 +1,41 @@
 'use client';
 
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { CreateLesson, LessonListQuery, UpdateLesson } from '@innovo/contracts';
-import { useApiClient } from '@/shared/api';
-
-const ROOT = 'lessons';
+import type {
+  CreateLesson,
+  LessonListQuery,
+  ProposeLessonChange,
+  ReviewLesson,
+  UpdateLesson,
+} from '@innovo/contracts';
+import { queryKeys, useApiClient } from '@/shared/api';
 
 /** Lessons learned are company-wide (D46): one list, not scoped by a project. */
 export function useLessons(query: LessonListQuery) {
   const client = useApiClient();
   return useQuery({
-    queryKey: [ROOT, query] as const,
+    queryKey: queryKeys.lessons(query),
     queryFn: () => client.listLessons(query),
     placeholderData: keepPreviousData,
   });
 }
 
-/** Every lesson list is stale after a write. */
+/** How many lessons and proposed changes wait for a reviewer; asked for reviewers only (`lessons:approve`). */
+export function useWaitingCount(canApprove: boolean): number | undefined {
+  const client = useApiClient();
+  const query = { review: 'waiting', page: 1, pageSize: 1 } as const;
+  const waiting = useQuery({
+    queryKey: queryKeys.lessons(query),
+    queryFn: () => client.listLessons(query),
+    enabled: canApprove,
+  });
+  return waiting.data?.total;
+}
+
+/** Every lesson list is stale after a write, also after a refused one: a conflict means somebody else changed it. */
 function useRefreshLessons() {
   const queryClient = useQueryClient();
-  return () => queryClient.invalidateQueries({ queryKey: [ROOT] });
+  return () => queryClient.invalidateQueries({ queryKey: queryKeys.lessonsAll() });
 }
 
 export function useCreateLesson() {
@@ -27,7 +43,7 @@ export function useCreateLesson() {
   const refresh = useRefreshLessons();
   return useMutation({
     mutationFn: (input: CreateLesson) => client.createLesson(input),
-    onSuccess: refresh,
+    onSettled: refresh,
   });
 }
 
@@ -37,7 +53,7 @@ export function useUpdateLesson() {
   return useMutation({
     mutationFn: ({ lessonId, input }: { lessonId: string; input: UpdateLesson }) =>
       client.updateLesson(lessonId, input),
-    onSuccess: refresh,
+    onSettled: refresh,
   });
 }
 
@@ -46,6 +62,42 @@ export function useDeleteLesson() {
   const refresh = useRefreshLessons();
   return useMutation({
     mutationFn: (lessonId: string) => client.deleteLesson(lessonId),
-    onSuccess: refresh,
+    onSettled: refresh,
+  });
+}
+
+export function useSubmitLesson() {
+  const client = useApiClient();
+  const refresh = useRefreshLessons();
+  return useMutation({
+    mutationFn: (lessonId: string) => client.submitLesson(lessonId),
+    onSettled: refresh,
+  });
+}
+
+export function useReviewLesson() {
+  const client = useApiClient();
+  const refresh = useRefreshLessons();
+  return useMutation({
+    mutationFn: ({ lessonId, input }: { lessonId: string; input: ReviewLesson }) => client.reviewLesson(lessonId, input),
+    onSettled: refresh,
+  });
+}
+
+export function useProposeChange() {
+  const client = useApiClient();
+  const refresh = useRefreshLessons();
+  return useMutation({
+    mutationFn: ({ lessonId, input }: { lessonId: string; input: ProposeLessonChange }) => client.proposeLessonChange(lessonId, input),
+    onSettled: refresh,
+  });
+}
+
+export function useWithdrawChange() {
+  const client = useApiClient();
+  const refresh = useRefreshLessons();
+  return useMutation({
+    mutationFn: (lessonId: string) => client.withdrawLessonChange(lessonId),
+    onSettled: refresh,
   });
 }

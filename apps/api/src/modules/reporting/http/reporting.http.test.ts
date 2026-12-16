@@ -105,6 +105,16 @@ describe('reporting HTTP', () => {
       expect((await http().post('/api/projects/p1/snapshots/2026-9/close').set(as('admin', true))).status).toBe(400);
     });
 
+    it('closes old months together for an admin with a reason (A5)', async () => {
+      const url = '/api/projects/p1/months/baseline';
+      const body = { upTo: '2026-07', reason: 'Months from before the app' };
+      expect((await http().post(url).set(as('tm', true)).send(body)).status).toBe(403);
+      expect((await http().post(url).set(as('admin', true)).send({ upTo: '2026-07' })).status).toBe(400);
+      const done = await http().post(url).set(as('admin', true)).send(body);
+      expect(done.status).toBe(201);
+      expect((done.body as { months: string[] }).months.at(-1)).toBe('2026-07');
+    });
+
     it('closes a month: 201, frozen, readable, with versions, rows and exports', async () => {
       const closed = await http().post(`/api/projects/p1/snapshots/${month}/close`).set(as('admin', true));
       expect(closed.status).toBe(201);

@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { ReferenceLists, StatusCodeDefinition } from '@innovo/contracts';
+import type { SubcontractorAlias } from '@innovo/domain';
 import { TransactionRunner, type DbClient } from '../../../database';
 import type { ReferenceReader } from '../application';
 import { TEMPLATE_SCOPE_KEY, appliedSets, groupBy, type AppliedSets } from './reference-sets';
@@ -24,6 +25,10 @@ export class PrismaReferenceReader implements ReferenceReader {
   async statusCodesOf(projectId: string): Promise<StatusCodeDefinition[]> {
     const setId = (await this.applied(onlyUuids([projectId]))).get(projectId)?.statusCodes ?? null;
     return setId === null ? [] : ((await this.statusCodes([setId])).get(setId) ?? []);
+  }
+
+  subcontractorAliases(): Promise<readonly SubcontractorAlias[]> {
+    return this.db.subcontractorAlias.findMany({ select: { fromKey: true, toKey: true, toName: true }, orderBy: { fromKey: 'asc' } });
   }
 
   async listsOf(projectId: string): Promise<Lists> {

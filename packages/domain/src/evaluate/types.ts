@@ -1,5 +1,7 @@
 import type { KpiCategory, LogType, RevisionState, Status } from '../codes';
 import type { IsoDate } from '../dates';
+import type { NextStep } from '../rules/look-ahead';
+import type { SubcontractorIdentity } from '../rules/subcontractor-alias';
 import type { SubmittalRowData } from '../submittal';
 import type { RowWarning } from '../warnings';
 
@@ -21,10 +23,12 @@ export interface Classification {
 export interface EvaluatedRow {
   readonly row: SubmittalRowData;
   readonly revisionState: RevisionState;
-  /** null = neither code nor dates: the row is imported but not counted. */
+  /** null = neither code nor dates: the row is in the Total and in no status, as in the Excel. */
   readonly status: Status | null;
   readonly kpiCategory: KpiCategory | null;
   readonly classification: Classification;
+  /** Who the Subcontractor text stands for (`row.subcontractor` keeps the Excel value). */
+  readonly subcontractor: SubcontractorIdentity;
   /** Review days that apply (Rev 0 / resubmission). */
   readonly reviewPeriod: number;
   readonly dueDate: IsoDate | null;
@@ -36,6 +40,8 @@ export interface EvaluatedRow {
   readonly withConsultant: boolean;
   readonly overdue: boolean;
   readonly lateVsPlan: boolean;
+  /** The next dated step: our submission or the consultant's answer; null when nothing is expected. */
+  readonly nextStep: NextStep | null;
   readonly clearCopyReminder: boolean;
   readonly warnings: readonly RowWarning[];
 }

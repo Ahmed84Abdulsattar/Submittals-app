@@ -17,6 +17,10 @@ describe('contracts stay compatible with @innovo/domain', () => {
     expectTypeOf<contracts.OverdueSource>().toEqualTypeOf<domain.OverdueSource>();
     expectTypeOf<contracts.RowWarningCode>().toEqualTypeOf<domain.RowWarningCode>();
     expectTypeOf<contracts.IssueStatus>().toEqualTypeOf<domain.IssueStatus>();
+    expectTypeOf<contracts.LookAhead>().toEqualTypeOf<domain.LookAhead>();
+    expectTypeOf<contracts.DataCheckId>().toEqualTypeOf<domain.DataCheckId>();
+    expectTypeOf<contracts.UpdateGroupId>().toEqualTypeOf<domain.UpdateGroupId>();
+    expectTypeOf<contracts.UpdatePeriod>().toEqualTypeOf<domain.UpdatePeriod>();
   });
 
   it('project settings and status codes', () => {
@@ -48,6 +52,13 @@ describe('contracts stay compatible with @innovo/domain', () => {
   it('subcontractor drill-down (ADR-0015 C)', () => {
     expectTypeOf<contracts.SubcontractorDirectoryEntry>().toExtend<domain.SubcontractorDirectoryEntry>();
     expectTypeOf<contracts.SubcontractorProfile>().toExtend<domain.SubcontractorProfile>();
+    expectTypeOf<contracts.SubcontractorPerformance>().toExtend<domain.SubcontractorPerformance>();
+    expectTypeOf<contracts.SubcontractorLogs>().toExtend<domain.SubcontractorLogs>();
+  });
+
+  it('packages and issue categories (ADR-0023)', () => {
+    expectTypeOf<Pick<contracts.PackageBreakdown, 'hasPackages' | 'packages' | 'totals'>>().toExtend<domain.PackageBreakdown>();
+    expectTypeOf<contracts.IssueCategoryGroup>().toEqualTypeOf<{ -readonly [K in keyof domain.IssueCategoryGroup]: domain.IssueCategoryGroup[K] }>();
   });
 
   it('corrections', () => {

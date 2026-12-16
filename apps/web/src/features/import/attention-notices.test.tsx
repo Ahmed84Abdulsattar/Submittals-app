@@ -24,6 +24,7 @@ const september: MonthAwaitingClose = {
   project: { id: 'p1', code: 'i128', name: 'Project i128' },
   month: '2026-09',
   logTypes: ['SD', 'MS'],
+  autoFreezeOn: '2026-10-06',
 };
 
 describe('Needs your attention: the notices that used to come by e-mail (D62)', () => {
@@ -39,8 +40,8 @@ describe('Needs your attention: the notices that used to come by e-mail (D62)', 
     expect(screen.queryByText('All clear')).toBeNull();
   });
 
-  it('lists every ended month not closed yet, each a link to Progress on that project, month and log', async () => {
-    const october: MonthAwaitingClose = { project: { id: 'p2', code: 'i125', name: 'Marina' }, month: '2026-10', logTypes: ['AB'] };
+  it('lists the ended months not closed yet, each a link to Month-end on that project and month', async () => {
+    const october: MonthAwaitingClose = { project: { id: 'p2', code: 'i125', name: 'Marina' }, month: '2026-10', logTypes: ['AB'], autoFreezeOn: null };
     renderImport(ADMIN, { listMonthsAwaitingClose: () => Promise.resolve({ items: [october, september] }) });
     const section = await screen.findByRole('region', { name: '2 ended months are not closed' });
     const links = within(section).getAllByRole('link');
@@ -48,8 +49,16 @@ describe('Needs your attention: the notices that used to come by e-mail (D62)', 
       'Close October 2026 for i125, As Built',
       'Close September 2026 for i128, Shop Drawings, Materials',
     ]);
-    expect(links[1]?.getAttribute('href')).toBe('/progress?project=p1&month=2026-09&logType=SD');
+    expect(links[1]?.getAttribute('href')).toBe('/month-end?project=p1&month=2026-09');
     expect(screen.queryByText('All clear')).toBeNull();
+  });
+
+  it('shows the newest five open months and one link to all of them', async () => {
+    const items = ['09', '08', '07', '06', '05', '04', '03'].map((mm) => ({ ...september, month: `2026-${mm}` }));
+    renderImport(ADMIN, { listMonthsAwaitingClose: () => Promise.resolve({ items }) });
+    const section = await screen.findByRole('region', { name: '7 ended months are not closed' });
+    expect(within(section).getAllByRole('link')).toHaveLength(6);
+    expect(within(section).getByRole('link', { name: 'All 7 open months' }).getAttribute('href')).toBe('/month-end');
   });
 
   it('is all clear only when nothing failed, waits, needs review or awaits closing', async () => {

@@ -84,7 +84,7 @@ export class RecloseReasonRequiredError extends DomainError {
   readonly code = 'RECLOSE_REASON_REQUIRED';
 
   constructor() {
-    super('A re-close needs a reason');
+    super('Closing a month again, or old months together, needs a reason');
     this.name = 'RecloseReasonRequiredError';
   }
 }

@@ -1,17 +1,18 @@
-import type { KpiSummary, MonthEndSnapshot, Submittal } from '@innovo/contracts';
+import type { MonthEndSnapshot, Submittal } from '@innovo/contracts';
 import { registerSheets, type SheetData } from './register-sheets';
 
 const percent = (rate: number | null): string =>
   rate === null ? '-' : `${(rate * 100).toFixed(1)} %`;
 
-/** The summary page of a closed month: percent first, count second (docs/05 section 10.9). */
-export function summaryLines(snapshot: MonthEndSnapshot): string[] {
+/** The summary page of a closed month (`closedOn`: the business day it was closed): percent first, count second (docs/05 section 10.9). */
+export function summaryLines(snapshot: MonthEndSnapshot, closedOn: string): string[] {
   const { tiles, rejection } = snapshot.kpis;
   const tile = (label: string, t: { count: number; rate: number | null }, of: number) =>
     `${label}: ${percent(t.rate)}  (${t.count} of ${of})`;
   return [
     `Month-end report ${snapshot.month} (${snapshot.logType}), version ${snapshot.version}`,
-    `Report date ${snapshot.reportDate}. Closed ${snapshot.closedAt.slice(0, 10)} by ${snapshot.closedBy.name}.`,
+    `Report date ${snapshot.reportDate}. Closed ${closedOn} ${snapshot.closedBy === null ? 'automatically' : `by ${snapshot.closedBy.name}`}.`,
+    ...(snapshot.trigger === 'BASELINE' ? [`Reconstructed at go-live from the log as it was on ${closedOn}.`] : []),
     snapshot.reason === null ? '' : `Reason: ${snapshot.reason}`,
     '',
     `Total submittals: ${tiles.total}`,
@@ -57,12 +58,12 @@ const subcontractorsSheet = (snapshot: MonthEndSnapshot): SheetData => ({
   ]),
 });
 
-const summarySheet = (snapshot: MonthEndSnapshot, kpis: KpiSummary): SheetData => ({
+const summarySheet = (snapshot: MonthEndSnapshot, closedOn: string): SheetData => ({
   name: 'Summary',
   header: ['Figure'],
   rows: [
-    ...summaryLines(snapshot).map((l) => [l]),
-    ...kpis.byDiscipline.map((b) => [
+    ...summaryLines(snapshot, closedOn).map((l) => [l]),
+    ...snapshot.kpis.byDiscipline.map((b) => [
       `${b.label}: ${b.total} (approved ${percent(b.approved.rate)})`,
     ]),
   ],
@@ -72,10 +73,10 @@ const summarySheet = (snapshot: MonthEndSnapshot, kpis: KpiSummary): SheetData =
 export function snapshotSheets(
   snapshot: MonthEndSnapshot,
   rows: readonly Submittal[],
-  kpis: KpiSummary,
+  closedOn: string,
 ): SheetData[] {
   return [
-    summarySheet(snapshot, kpis),
+    summarySheet(snapshot, closedOn),
     subcontractorsSheet(snapshot),
     progressSheet(snapshot),
     ...registerSheets(rows),

@@ -44,6 +44,12 @@ export function describeReconciliation(
         }),
       );
       expect(run.counts.correctionsInConflict).toBe(1);
+      // ADR-0024: the history keeps what the files said, not the correction made in the app.
+      const { changes } = await viewer.getSubmittalHistory(shared.projectId, row().id);
+      const remarks = changes.filter((c) => c.field === 'remarks' && c.rev === row().rev).map((c) => c.newValue);
+      expect(remarks[0]).toBe('Changed in Excel');
+      expect(remarks).toContain('Checked on site');
+      expect(remarks).not.toContain('Corrected in the app');
       const warnings = await admin.listRowWarnings(shared.projectId, {
         syncRunId: run.id,
         code: ['CORRECTION_CONFLICT'],

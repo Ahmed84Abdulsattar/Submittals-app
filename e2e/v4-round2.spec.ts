@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { expect, lessonTitleOf, loginAs, openProjectSettings, test, uploadLog } from './helpers';
+import { expect, lessonTitleOf, loginAs, openProjectSettings, test, uploadLog, selectProject } from './helpers';
 import { SD_EXPECTED, sdSyntheticFile } from './workbooks';
 
 /**
@@ -127,7 +127,7 @@ test('Progress: picking a month on the axis selects it and the month below follo
   await loginAs(page, 'engineer');
   await page.goto('/progress', { waitUntil: 'networkidle' });
   // The seed closes August and September 2026 for Tower Residences only (ADR-0010).
-  await page.getByLabel('Project').selectOption({ label: 'Tower Residences' });
+  await selectProject(page, 'Tower Residences');
   const axis = page.getByRole('radiogroup', { name: 'Pick a month' });
   await expect(axis).toBeVisible({ timeout: 30_000 });
   // Opens on the live month with its live table.
@@ -151,7 +151,7 @@ test('Progress: picking a month on the axis selects it and the month below follo
 });
 
 test('Lessons: a lesson opens in place (no drawer), the others dim, and Esc closes it', async ({ page }) => {
-  await loginAs(page, 'engineer');
+  await loginAs(page, 'viewer');
   await page.goto('/lessons', { waitUntil: 'networkidle' });
   const toggle = page.getByRole('list', { name: 'Lessons' }).locator('button[data-lesson-toggle]').first();
   await expect(toggle).toBeVisible({ timeout: 30_000 });
@@ -166,8 +166,9 @@ test('Lessons: a lesson opens in place (no drawer), the others dim, and Esc clos
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(row).toBeVisible();
   await expect(row).toContainText('Recommendation');
-  // A reader has no Edit / Delete in the open lesson.
-  await expect(row.getByRole('button', { name: 'Edit' })).toHaveCount(0);
+  // A viewer only reads: no Edit / Delete in the open lesson (writers and their own drafts: lessons.spec.ts).
+  await expect(row.getByRole('button', { name: 'Edit', exact: true })).toHaveCount(0);
+  await expect(row.getByRole('button', { name: 'Delete' })).toHaveCount(0);
   await page.keyboard.press('Escape');
   await expect(toggle).toHaveAttribute('aria-expanded', 'false');
   await expect(row).toHaveCount(0);

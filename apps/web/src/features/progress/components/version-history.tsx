@@ -4,6 +4,7 @@ import { formatDateTime } from '@/shared/kpi';
 import { progressMessages } from '../messages';
 
 const text = progressMessages.versions;
+const TRIGGER: Record<SnapshotVersion['trigger'], string> = { CLOSE: text.close, AUTO: text.auto, BASELINE: text.baseline, RECLOSE: text.reclose };
 
 interface VersionHistoryProps {
   versions: readonly SnapshotVersion[];
@@ -26,8 +27,8 @@ function columns({ shown, onShow }: Pick<VersionHistoryProps, 'shown' | 'onShow'
           </Button>
         ),
     },
-    { id: 'trigger', header: text.trigger, cell: (v) => (v.trigger === 'CLOSE' ? text.close : text.reclose) },
-    { id: 'by', header: text.by, cell: (v) => v.closedBy.name },
+    { id: 'trigger', header: text.trigger, cell: (v) => TRIGGER[v.trigger] },
+    { id: 'by', header: text.by, cell: (v) => v.closedBy?.name ?? text.system },
     { id: 'when', header: text.when, cell: (v) => formatDateTime(v.closedAt) },
     { id: 'reason', header: text.reason, wrap: true, className: 'min-w-56', cell: (v) => v.reason ?? text.noReason },
   ];

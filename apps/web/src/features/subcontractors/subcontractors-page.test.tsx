@@ -6,6 +6,7 @@ import { currentPath, currentSearch, navigationMock, resetUrl } from '@/shared/f
 import { renderScreen } from '@/shared/filters/test-utils';
 import { emptyKpis, kpis } from '@/shared/project/test-utils';
 import { SubcontractorsPage } from './subcontractors-page';
+import { pickProject, chosenProject } from '@/shared/filters/test-pick-project';
 
 vi.mock('next/navigation', () => navigationMock('/subcontractors'));
 
@@ -26,10 +27,9 @@ function names(table: HTMLElement): string[] {
   return within(table)
     .getAllByRole('row')
     .slice(1)
-    .map((row) => within(row).getAllByRole('cell')[1]?.textContent ?? '');
+    .map((row) => within(row).getAllByRole('cell')[0]?.textContent ?? '');
 }
 
-const ranks = () => screen.getAllByTestId('league-rank').map((el) => el.textContent);
 
 /** One project chosen (`projectIds=p1`): the project's KPI summary carries the rows. */
 function renderProject(getKpis: () => Promise<KpiSummary>, extra: Partial<ApiClient> = {}) {
@@ -58,7 +58,7 @@ describe('Subcontractors across projects (D42)', () => {
     expect(row.textContent).toContain('3');
     expect(listSubcontractors).toHaveBeenCalledWith({ logType: 'SD' });
     expect(getPortfolioKpis).toHaveBeenCalledWith({ logType: 'SD' });
-    expect((screen.getByLabelText('Project') as HTMLSelectElement).value).toBe('');
+    expect(chosenProject()).toBe('');
   });
 
   it("opens the subcontractor's page on a row, carrying the log", async () => {
@@ -81,8 +81,7 @@ describe('Subcontractors across projects (D42)', () => {
     const getKpis = vi.fn(withSubs([sub('a', 'Alpha', 10, 0.5)]));
     renderPortfolio([], { getKpis });
     await screen.findByText('No subcontractors yet');
-    await screen.findByRole('option', { name: 'Project i128' });
-    fireEvent.change(screen.getByLabelText('Project'), { target: { value: 'p1' } });
+    await pickProject('p1');
     await waitFor(() => expect(currentSearch().get('projectIds')).toBe('p1'));
   });
 
@@ -91,8 +90,7 @@ describe('Subcontractors across projects (D42)', () => {
     const getKpis = vi.fn(() => new Promise<KpiSummary>((resolve) => (answer = resolve)));
     renderPortfolio([entry(sub('alfuttaim', 'Al Futtaim', 30, 0.5), 3)], { getKpis });
     await screen.findByText('Al Futtaim');
-    await screen.findByRole('option', { name: 'Project i128' });
-    fireEvent.change(screen.getByLabelText('Project'), { target: { value: 'p1' } });
+    await pickProject('p1');
     await waitFor(() => expect(getKpis).toHaveBeenCalled());
     const kept = screen.getByText('Al Futtaim');
     expect(kept.closest('[aria-busy="true"]')).not.toBeNull();
@@ -124,24 +122,22 @@ describe('Subcontractors of one project', () => {
     expect(bar.querySelectorAll('[data-segment]')).toHaveLength(3);
   });
 
-  it('ranks by Revise / rejected (most first) and re-ranks when the order changes', async () => {
+  it('starts with the most Revise / rejected and follows the chosen order', async () => {
     renderProject(withSubs([sub('a', 'Alpha', 10, 0.5, 1), sub('b', 'Beta', 20, 0.9, 5), sub('c', 'Gamma', 5, 0.2, 3)]));
     const table = await screen.findByRole('table', { name: 'Subcontractors' });
     await screen.findByText('Alpha');
     expect(names(table)).toEqual(['Beta', 'Gamma', 'Alpha']);
-    expect(ranks()).toEqual(['1', '2', '3']);
     fireEvent.click(within(table).getByRole('button', { name: /^Total/ }));
     fireEvent.click(within(table).getByRole('button', { name: /^Total/ }));
     expect(names(table)).toEqual(['Beta', 'Alpha', 'Gamma']);
   });
 
-  it('keeps the league place of a row found by the search, and says when nothing matches', async () => {
+  it('finds a row by the search, and says when nothing matches', async () => {
     renderProject(withSubs([sub('a', 'Alpha', 10, 0.5, 1), sub('b', 'Beta', 20, 0.9, 5)]));
     await screen.findByText('Alpha');
     const search = screen.getByRole('searchbox', { name: 'Search subcontractors' });
     fireEvent.change(search, { target: { value: 'alp' } });
     await waitFor(() => expect(screen.queryByText('Beta')).toBeNull());
-    expect(ranks()).toEqual(['2']);
     fireEvent.change(search, { target: { value: 'zzz' } });
     expect(await screen.findByText('No subcontractors match')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
@@ -188,9 +184,9 @@ describe('Subcontractors of one project', () => {
     expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
   });
 
-  it('keeps the Log control at equal segments (content fit is the register only)', async () => {
+  it('sizes the Log control to its labels, as every control row does (the row stays one line on a laptop)', async () => {
     renderProject(withSubs([sub('a', 'Alpha', 10, 0.5)]));
     await screen.findByText('Alpha');
-    expect(screen.getByRole('radiogroup', { name: 'Log' }).getAttribute('data-fit')).toBeNull();
+    expect(screen.getByRole('radiogroup', { name: 'Log' }).getAttribute('data-fit')).toBe('content');
   });
 });

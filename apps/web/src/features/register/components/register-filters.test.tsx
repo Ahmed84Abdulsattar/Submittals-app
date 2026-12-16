@@ -5,6 +5,7 @@ import { projectMethods } from '@/shared/project/test-utils';
 import { LOG_TYPES } from '@innovo/contracts';
 import { logTypeLabel } from '@/shared/filters';
 import { approvedRow, msRow, pageOf, project, renderRegister, row } from '../test/harness';
+import { chosenProject, pickProject } from '@/shared/filters/test-pick-project';
 
 const LOG_LABELS = LOG_TYPES.map(logTypeLabel);
 
@@ -46,7 +47,6 @@ describe('filters', () => {
     renderRegister({ listSubmittals });
     await ready();
     openPanel();
-    await screen.findByRole('option', { name: 'Acme Facades' });
 
     fireEvent.change(screen.getByLabelText('Subcontractor'), { target: { value: 'Acme Facades' } });
     fireEvent.change(screen.getByLabelText('Category'), { target: { value: 'Doors' } });
@@ -119,7 +119,6 @@ describe('filters', () => {
     renderRegister({ listSubmittals });
     await ready();
     openPanel();
-    await screen.findByRole('option', { name: 'Tower A' });
     fireEvent.change(screen.getByLabelText('Location 1'), { target: { value: 'Tower A' } });
     await waitFor(() => expect(lastQuery(listSubmittals)).toEqual({ logType: 'SD', location1: ['Tower A'] }));
   });
@@ -136,16 +135,16 @@ describe('filters', () => {
     const second = { ...project, id: 'p2', name: 'Project two' };
     renderRegister({ ...projectMethods([project, second]), listSubmittals });
     await ready();
-    await screen.findByRole('option', { name: 'Project two' });
 
-    fireEvent.change(screen.getByLabelText('Project'), { target: { value: 'p2' } });
+    await pickProject('p2');
     fireEvent.click(within(screen.getByRole('radiogroup', { name: 'Log' })).getByRole('radio', { name: 'Materials' }));
 
     await waitFor(() => expect(listSubmittals).toHaveBeenLastCalledWith('p2', { logType: 'MS' }));
     expect(currentSearch().get('project')).toBe('p2');
     expect(currentSearch().get('logType')).toBe('MS');
     expect(window.sessionStorage.getItem('innovo.project')).toBe('p2');
-    await waitFor(() => expect(screen.getAllByText('Project two').length).toBeGreaterThan(1));
+    await waitFor(() => expect(screen.getAllByText('Project two').length).toBeGreaterThan(0));
+    expect(chosenProject()).toBe('p2');
   });
 
   it('keeps the rows of the previous project on screen, busy and not openable, until the new project loads (D55)', async () => {
@@ -155,9 +154,8 @@ describe('filters', () => {
     );
     renderRegister({ ...projectMethods([project, second]), listSubmittals });
     await ready();
-    await screen.findByRole('option', { name: 'Project two' });
 
-    fireEvent.change(screen.getByLabelText('Project'), { target: { value: 'p2' } });
+    await pickProject('p2');
 
     const table = await screen.findByRole('table', { name: 'Submittal register' });
     await waitFor(() => expect(table.closest('[aria-busy="true"]')).not.toBeNull());
@@ -219,6 +217,15 @@ describe('register columns', () => {
     expect(within(table).queryByText('Z-4')).toBeNull();
     expect(within(table).queryByText('Tower A')).toBeNull();
     expect(within(table).queryByText(/%/)).toBeNull();
+  });
+
+  it('leads with Category and Subcontractor when a row has no title, instead of a dash over small text', async () => {
+    const untitled = row({ title: null, category: '3.04 Tiling', subcontractor: 'Gulf Interiors Co.' });
+    renderRegister({ listSubmittals: () => Promise.resolve(pageOf([untitled])) }, 'logType=SD');
+    const table = await screen.findByRole('table', { name: 'Submittal register' });
+    const lead = await within(table).findByText('3.04 Tiling · Gulf Interiors Co.');
+    expect(lead.hasAttribute('data-no-title')).toBe(true);
+    expect(lead.className).not.toContain('text-xs');
   });
 
   it('puts Category and Subcontractor under the title while the table is narrow', async () => {

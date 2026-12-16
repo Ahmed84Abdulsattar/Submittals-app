@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { canAnimate } from '../../lib/motion';
+import { useStackRole } from './stack';
 
 /** Grid rows 0fr -> 1fr in 320 ms --ease-move (data-table.css); the row stays mounted while it closes. */
 const CLOSE_MS = 320;
@@ -37,10 +38,12 @@ export interface ExpansionRowProps {
 /** The inline expansion under a row (section 14.3 revision ribbon): one full-width cell that opens by grid rows. */
 export function ExpansionRow({ id, expanded, colSpan, children }: ExpansionRowProps) {
   const { mounted, open } = useExpandPresence(expanded);
+  const rowRole = useStackRole('row');
+  const cellRole = useStackRole('cell');
   if (!mounted) return null;
   return (
-    <tr id={id} className="ui-expansion-row" data-flip-key={`${id}-x`}>
-      <td colSpan={colSpan} className="border-b border-row p-0">
+    <tr id={id} role={rowRole} className="ui-expansion-row" data-flip-key={`${id}-x`}>
+      <td role={cellRole} colSpan={colSpan} className="border-b border-row p-0">
         <div className="ui-expand" data-open={open}>
           <div className="ui-expand__inner">
             <div className="px-4 py-3">{children}</div>

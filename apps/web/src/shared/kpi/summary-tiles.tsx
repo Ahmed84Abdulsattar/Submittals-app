@@ -4,10 +4,11 @@ import { categoryLabel, formatCount } from '../project';
 import { kpiMessages as text } from './messages';
 import { formatSavedAt } from './format';
 
-/** What a tile opens in the register: its status letters and/or the overdue filter. Total opens the unfiltered register. */
+/** What a tile opens in the register: its status letters, the overdue or the late vs plan filter. Total opens the unfiltered register. */
 export interface TileTarget {
   status?: readonly string[];
   overdue?: boolean;
+  lateVsPlan?: boolean;
 }
 
 export interface SummaryTilesProps {
@@ -25,7 +26,7 @@ interface RateSpec {
   label: string;
   /** Letters this tile counts; their meaning comes from the API's status list. */
   codes?: readonly string[];
-  /** Register filter behind the tile; none for Late vs plan, which the register cannot filter on. */
+  /** Register filter behind the tile. */
   open?: TileTarget;
   caption?: (k: KpiSummary | undefined) => string | undefined;
   captionIcon?: IconName;
@@ -43,7 +44,7 @@ const RATE_TILES: readonly RateSpec[] = [
   { id: 'kpi-under-review', label: text.underReviewLabel, codes: ['UR'], open: { status: ['UR'] }, meter: 'UR', figure: (k) => k.tiles.underReview, base: (k) => k.bases.total },
   { id: 'kpi-revise-rejected', label: categoryLabel('REJECTED'), codes: ['C', 'D'], open: { status: ['C', 'D'] }, meter: 'C', figure: (k) => k.tiles.reviseOrRejected, base: (k) => k.bases.total },
   { id: 'kpi-overdue', label: text.overdue, caption: overdueCaption, captionIcon: 'clock', open: { overdue: true }, meter: 'aqua', figure: (k) => k.tiles.overdue, base: (k) => k.bases.withConsultant },
-  { id: 'kpi-late-vs-plan', label: text.lateVsPlan, caption: () => text.lateVsPlanCaption, meter: 'aqua', figure: (k) => k.tiles.lateVsPlan, base: (k) => k.bases.notSubmitted },
+  { id: 'kpi-late-vs-plan', label: text.lateVsPlan, caption: () => text.lateVsPlanCaption, open: { lateVsPlan: true }, meter: 'aqua', figure: (k) => k.tiles.lateVsPlan, base: (k) => k.bases.notSubmitted },
 ];
 
 /** Letter chips with the description the API sent for that status (never hard-coded here). */

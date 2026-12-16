@@ -2,9 +2,11 @@ import { useId } from 'react';
 import { cx } from '@innovo/ui';
 import type { Lesson } from '@innovo/contracts';
 import { formatDate } from '@/shared/kpi';
+import type { LessonControls } from '../lib/controls';
 import { highlight } from '../lib/highlight';
 import { lessonsMessages as m } from '../messages';
 import { LessonDetail } from './lesson-detail';
+import { ChangePendingTag, LessonStatusTag } from './lesson-status-tag';
 
 const dayMonth = new Intl.DateTimeFormat('en-GB', {
   day: 'numeric',
@@ -22,10 +24,8 @@ export interface LessonRowProps {
   /** Another lesson is open: this one dims to 72 %. */
   dimmed: boolean;
   query: string;
-  canWrite: boolean;
+  controls: LessonControls;
   onToggle: () => void;
-  onEdit: (lesson: Lesson) => void;
-  onDelete: (lesson: Lesson) => void;
 }
 
 /** Title 17 / 600, then the takeaway ("Next time", the recommendation) in 15 / 400. No project tag (D46). */
@@ -63,7 +63,7 @@ function ReadInPlace({ id, ...props }: LessonRowProps & { id: string }) {
       )}
     >
       <div className="min-h-0 overflow-hidden" style={{ contain: 'layout paint' }}>
-        <LessonDetail lesson={lesson} query={props.query} canWrite={props.canWrite} onEdit={props.onEdit} onDelete={props.onDelete} />
+        <LessonDetail lesson={lesson} query={props.query} controls={props.controls} />
       </div>
     </div>
   );
@@ -96,7 +96,11 @@ export function LessonRow(props: LessonRowProps) {
             <Summary {...{ lesson, open, query }} />
           </button>
           {/* The date is said once, in the gutter (the year heading above gives the year; audit 2026-11-23). */}
-          <p className="mt-2 text-caption text-fg-muted">{m.list.by(lesson.author.name)}</p>
+          <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
+            <p className="text-caption text-fg-muted">{m.list.by(lesson.author.name)}</p>
+            <LessonStatusTag status={lesson.status} />
+            {lesson.changePending && <ChangePendingTag />}
+          </div>
           <ReadInPlace {...props} id={regionId} />
         </div>
       </article>

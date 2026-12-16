@@ -2,7 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { TransactionRunner } from '../../../database';
 import type { LessonAuditEntry, LessonAuditTrail, LessonUnitOfWork } from '../application/ports';
 
-/** `audit_log` writer of lessons (lesson.created / updated / deleted); company-wide, so no project (D46). */
+/** `audit_log` writer of lessons (text changes and every review step, ADR-0022); company-wide, so no project (D46). */
 @Injectable()
 export class PrismaLessonAuditTrail implements LessonAuditTrail {
   constructor(@Inject(TransactionRunner) private readonly runner: TransactionRunner) {}

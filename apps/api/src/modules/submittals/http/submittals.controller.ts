@@ -10,6 +10,7 @@ import {
   type Submittal,
   type SubmittalComment,
   type SubmittalCommentPage,
+  type SubmittalHistory,
   type SubmittalListQuery,
   type SubmittalPage,
 } from '@innovo/contracts';
@@ -19,6 +20,7 @@ import { AddComment, ListComments } from '../application/comments';
 import { CreateCorrectionUseCase } from '../application/create-correction';
 import { ListRowCorrections } from '../application/list-corrections';
 import { GetRevisionHistory, GetSubmittal, ListSubmittals } from '../application/register-queries';
+import { GetSubmittalHistory } from '../application/submittal-history';
 import { SubmittalsErrorInterceptor } from './submittals-error.interceptor';
 
 /** `/api/projects/:projectId/submittals`: the register, one row, its history, comments and corrections. Thin. */
@@ -28,7 +30,8 @@ export class SubmittalsController {
   constructor(
     @Inject(ListSubmittals) private readonly list: ListSubmittals,
     @Inject(GetSubmittal) private readonly get: GetSubmittal,
-    @Inject(GetRevisionHistory) private readonly history: GetRevisionHistory,
+    @Inject(GetRevisionHistory) private readonly revisions: GetRevisionHistory,
+    @Inject(GetSubmittalHistory) private readonly history: GetSubmittalHistory,
     @Inject(ListComments) private readonly comments: ListComments,
     @Inject(AddComment) private readonly addComment: AddComment,
     @Inject(ListRowCorrections) private readonly rowCorrections: ListRowCorrections,
@@ -59,6 +62,15 @@ export class SubmittalsController {
     @Param('projectId') projectId: string,
     @Param('submittalId') submittalId: string,
   ): Promise<RevisionHistory> {
+    return this.revisions.execute(projectId, submittalId);
+  }
+
+  @Get(':submittalId/history')
+  @RequirePermission('submittals:read')
+  getHistory(
+    @Param('projectId') projectId: string,
+    @Param('submittalId') submittalId: string,
+  ): Promise<SubmittalHistory> {
     return this.history.execute(projectId, submittalId);
   }
 

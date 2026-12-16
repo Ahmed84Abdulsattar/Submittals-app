@@ -3,62 +3,56 @@ import {
   MAX_PAGE_SIZE,
   type CreateLesson,
   type Lesson,
+  type LessonListQuery,
   type LessonPage,
   type UpdateLesson,
 } from '@innovo/contracts';
+import type { LessonActor } from '@innovo/domain';
 import { Inject, Injectable } from '@nestjs/common';
 import { LessonNotFoundError } from '../domain/errors';
+import { textOf, viewLesson } from './lesson-view';
+import { LessonWriter } from './lesson-writer';
 import {
   LESSON_AUDIT,
   LESSON_REPOSITORY,
   LESSON_UNIT_OF_WORK,
-  type LessonAuditFields,
   type LessonAuditTrail,
-  type LessonQuery,
   type LessonRepository,
   type LessonUnitOfWork,
 } from './ports';
 
-const TEXT_FIELDS = ['title', 'date', 'description', 'recommendation'] as const;
-
-/** The audited text of a lesson: every field, or only the ones a patch names. */
-function auditFields(lesson: Lesson, only?: UpdateLesson): LessonAuditFields {
-  const keys = TEXT_FIELDS.filter((key) => only === undefined || only[key] !== undefined);
-  return Object.fromEntries(keys.map((key) => [key, lesson[key]]));
-}
-
-export interface ListLessonsInput extends LessonQuery {
-  readonly page?: number | undefined;
-  readonly pageSize?: number | undefined;
-}
-
-/** GET /lessons: every lesson, company-wide (D46); search, date range, sort (newest first) and paging in the database. */
+/**
+ * GET /lessons: the lessons the viewer may see, company-wide (D46, ADR-0022). Visibility, search, date range, sort
+ * (newest first) and paging in the database.
+ */
 @Injectable()
 export class ListLessons {
   constructor(@Inject(LESSON_REPOSITORY) private readonly lessons: LessonRepository) {}
 
-  async execute(input: ListLessonsInput): Promise<LessonPage> {
+  async execute(input: LessonListQuery, viewer: LessonActor): Promise<LessonPage> {
     const { page: p, pageSize: s, ...filters } = input;
     const page = Math.max(1, p ?? 1);
     const pageSize = Math.min(MAX_PAGE_SIZE, Math.max(1, s ?? DEFAULT_PAGE_SIZE));
-    const { items, total } = await this.lessons.list(filters, { skip: (page - 1) * pageSize, take: pageSize });
-    return { items: [...items], page, pageSize, total, totalPages: Math.ceil(total / pageSize) };
+    const window = { skip: (page - 1) * pageSize, take: pageSize };
+    const { items, total } = await this.lessons.list(filters, viewer, window);
+    const visible = items.map((lesson) => viewLesson(lesson, viewer));
+    return { items: visible, page, pageSize, total, totalPages: Math.ceil(total / pageSize) };
   }
 }
 
-/** GET /lessons/{lessonId}. */
+/** GET /lessons/{lessonId}: 404 also for a lesson the viewer may not see. */
 @Injectable()
 export class GetLesson {
   constructor(@Inject(LESSON_REPOSITORY) private readonly lessons: LessonRepository) {}
 
-  async execute(lessonId: string): Promise<Lesson> {
-    const found = await this.lessons.find(lessonId);
+  async execute(lessonId: string, viewer: LessonActor): Promise<Lesson> {
+    const found = await this.lessons.find(lessonId, viewer);
     if (found === null) throw new LessonNotFoundError(lessonId);
-    return found;
+    return viewLesson(found, viewer);
   }
 }
 
-/** POST /lessons (admin): the author is the signed-in user; no project (D46). Audited (`lesson.created`, L5). */
+/** POST /lessons: a draft of the signed-in user; no project (D46). Audited (`lesson.created`, L5). */
 @Injectable()
 export class AddLesson {
   constructor(
@@ -67,55 +61,40 @@ export class AddLesson {
     @Inject(LESSON_UNIT_OF_WORK) private readonly unitOfWork: LessonUnitOfWork,
   ) {}
 
-  execute(input: CreateLesson, authorId: string): Promise<Lesson> {
+  execute(input: CreateLesson, author: LessonActor): Promise<Lesson> {
     return this.unitOfWork.run(async () => {
-      const lesson = await this.lessons.create(input, authorId);
-      await this.audit.record({ actorId: authorId, action: 'lesson.created', lessonId: lesson.id, before: null, after: auditFields(lesson) });
-      return lesson;
+      const lesson = await this.lessons.create(input, author.id);
+      await this.audit.record({
+        actorId: author.id,
+        action: 'lesson.created',
+        lessonId: lesson.id,
+        before: null,
+        after: textOf(lesson),
+      });
+      return viewLesson(lesson, author);
     });
   }
 }
 
-/** PATCH /lessons/{lessonId} (admin): only the fields sent change; the author stays. Audited with old and new text. */
+/** PATCH /lessons/{lessonId}: the author edits a draft or a returned lesson. Audited with old and new text. */
 @Injectable()
 export class ChangeLesson {
-  constructor(
-    @Inject(LESSON_REPOSITORY) private readonly lessons: LessonRepository,
-    @Inject(LESSON_AUDIT) private readonly audit: LessonAuditTrail,
-    @Inject(LESSON_UNIT_OF_WORK) private readonly unitOfWork: LessonUnitOfWork,
-  ) {}
+  constructor(@Inject(LessonWriter) private readonly writer: LessonWriter) {}
 
-  execute(lessonId: string, patch: UpdateLesson, actorId: string): Promise<Lesson> {
-    return this.unitOfWork.run(async () => {
-      const before = await this.lessons.find(lessonId);
-      const updated = before === null ? null : await this.lessons.update(lessonId, patch);
-      if (before === null || updated === null) throw new LessonNotFoundError(lessonId);
-      await this.audit.record({
-        actorId,
-        action: 'lesson.updated',
-        lessonId,
-        before: auditFields(before, patch),
-        after: auditFields(updated, patch),
-      });
-      return updated;
-    });
+  execute(lessonId: string, patch: UpdateLesson, actor: LessonActor): Promise<Lesson> {
+    return this.writer.run({ lessonId, actor, action: 'edit' }, (lesson) => ({
+      write: patch,
+      audit: { action: 'lesson.updated', before: textOf(lesson, patch), after: { ...patch } },
+    }));
   }
 }
 
-/** DELETE /lessons/{lessonId} (admin). Audited with the whole text, so a deleted lesson can be rebuilt. */
+/** DELETE /lessons/{lessonId}: a reviewer, or the author until the lesson is approved. */
 @Injectable()
 export class DeleteLesson {
-  constructor(
-    @Inject(LESSON_REPOSITORY) private readonly lessons: LessonRepository,
-    @Inject(LESSON_AUDIT) private readonly audit: LessonAuditTrail,
-    @Inject(LESSON_UNIT_OF_WORK) private readonly unitOfWork: LessonUnitOfWork,
-  ) {}
+  constructor(@Inject(LessonWriter) private readonly writer: LessonWriter) {}
 
-  execute(lessonId: string, actorId: string): Promise<void> {
-    return this.unitOfWork.run(async () => {
-      const before = await this.lessons.find(lessonId);
-      if (before === null || !(await this.lessons.remove(lessonId))) throw new LessonNotFoundError(lessonId);
-      await this.audit.record({ actorId, action: 'lesson.deleted', lessonId, before: auditFields(before), after: null });
-    });
+  execute(lessonId: string, actor: LessonActor): Promise<void> {
+    return this.writer.remove(lessonId, actor);
   }
 }

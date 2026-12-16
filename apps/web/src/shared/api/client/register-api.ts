@@ -7,25 +7,34 @@ import type {
   CreateComment,
   CreateCorrection,
   CreateLesson,
+  DataChecks,
+  DataChecksQuery,
   Issue,
+  IssueCategoryList,
   IssueCreate,
   IssueListQuery,
   IssuePage,
+  IssueType,
   IssueUpdate,
   Lesson,
   LessonListQuery,
   LessonPage,
+  ProposeLessonChange,
+  ReviewLesson,
   PortfolioFilters,
   PortfolioSubmittalQuery,
+  ProjectUpdates,
   ResolveCorrection,
   RevisionHistory,
   Submittal,
+  SubmittalHistory,
   SubmittalComment,
   SubmittalCommentPage,
   SubmittalFilters,
   SubmittalListQuery,
   SubmittalPage,
   UpdateLesson,
+  UpdatesQuery,
   WithdrawCorrection,
 } from '@innovo/contracts';
 
@@ -37,6 +46,12 @@ export interface RegisterApi {
   getSubmittal(projectId: string, submittalId: string): Promise<Submittal>;
   /** Every revision of the same Ref. (L, S, X and retired legacy rows), oldest first. */
   listRevisions(projectId: string, submittalId: string): Promise<RevisionHistory>;
+  /** Over every revision of the same Ref.: who had it and for how long, and what later files changed (ADR-0024). */
+  getSubmittalHistory(projectId: string, submittalId: string): Promise<SubmittalHistory>;
+  /** What the Excel files changed in one log: since the latest file that changed it, or in the last 7 or 30 days. */
+  getUpdates(projectId: string, query: UpdatesQuery): Promise<ProjectUpdates>;
+  /** The mistakes to put right in the Excel of one log, and subcontractor names that look like one another. */
+  getDataChecks(projectId: string, query: DataChecksQuery): Promise<DataChecks>;
   /** The register of one log type (with the given filters) as an .xlsx file. */
   exportSubmittals(projectId: string, filters: SubmittalFilters): Promise<Blob>;
   /** All projects the caller may see (or `projectIds`), one log type, as one .xlsx sheet led by a Project column. */
@@ -75,14 +90,23 @@ export interface RegisterApi {
 
   /** Impact Log and Area of Concern items: company-wide, never tied to a project (D46). */
   listIssues(query?: IssueListQuery): Promise<IssuePage>;
+  /** ADR-0023: open and closed issues per category, over the whole sheet. */
+  listIssueCategories(type: IssueType): Promise<IssueCategoryList>;
   createIssue(input: IssueCreate): Promise<Issue>;
   updateIssue(issueId: string, input: IssueUpdate): Promise<Issue>;
 
-  /** Lessons learned: company-wide, never tied to a project (D46). */
+  /** Lessons learned: company-wide, never tied to a project (D46); the ones the caller may see (ADR-0022). */
   listLessons(query?: LessonListQuery): Promise<LessonPage>;
   getLesson(lessonId: string): Promise<Lesson>;
-  /** Admin (`lessons:write`): add, change, delete. The author and times are set by the server. */
+  /** `lessons:write`: a new lesson is a draft of the caller, who edits it until it is submitted. */
   createLesson(input: CreateLesson): Promise<Lesson>;
   updateLesson(lessonId: string, input: UpdateLesson): Promise<Lesson>;
   deleteLesson(lessonId: string): Promise<void>;
+  /** The author sends a draft or a returned lesson to the reviewers. */
+  submitLesson(lessonId: string): Promise<Lesson>;
+  /** `lessons:approve`: approve or return (with a note) what is waiting, the lesson or its proposed change. */
+  reviewLesson(lessonId: string, input: ReviewLesson): Promise<Lesson>;
+  /** A change to an approved lesson, kept beside the approved text until a reviewer approves it. */
+  proposeLessonChange(lessonId: string, input: ProposeLessonChange): Promise<Lesson>;
+  withdrawLessonChange(lessonId: string): Promise<Lesson>;
 }

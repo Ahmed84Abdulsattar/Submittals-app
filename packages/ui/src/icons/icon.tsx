@@ -54,6 +54,8 @@ const paths = {
   table: 'M4 5h16v14H4zM4 10h16M4 15h16M10 5v14',
   chart: 'M4 20h16M7 16v-5M12 16V6M17 16v-8',
   'arrow-up-right': 'M7 17L17 7M8 7h9v9',
+  // Box: packages (Location 1).
+  packages: 'M4 8l8-4 8 4v8l-8 4-8-4zM4 8l8 4 8-4M12 12v8',
   // Lightbulb: lessons learned.
   lessons:
     'M9 18h6M10 21h4M12 3a6 6 0 00-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0012 3z',

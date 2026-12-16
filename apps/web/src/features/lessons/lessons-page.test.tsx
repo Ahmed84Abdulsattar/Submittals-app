@@ -1,37 +1,11 @@
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { Lesson, LessonPage, Permission } from '@innovo/contracts';
-import { renderScreen } from '@/shared/filters/test-utils';
-import { LessonsPage } from './lessons-page';
+import { ADMIN, WRITER, draft, lesson, lessonPage as page, renderPage } from './test-utils';
 
 afterEach(cleanup);
 
-const lesson: Lesson = {
-  id: 'l1',
-  title: 'Order glazing early',
-  date: '2026-09-14',
-  description: 'Glazing arrived six weeks late.',
-  recommendation: 'Release the order with the shop drawings.',
-  author: { id: 'u1', name: 'Sara Admin' },
-  createdAt: '2026-09-15T08:00:00.000Z',
-  updatedAt: '2026-09-15T08:00:00.000Z',
-};
-const older: Lesson = { ...lesson, id: 'l2', title: 'Check crane reach', date: '2026-05-02' };
-
-const page = (items: Lesson[]): LessonPage => ({ items, page: 1, pageSize: 12, total: items.length, totalPages: 1 });
-const READER: readonly Permission[] = ['kpis:read'];
-const ADMIN: readonly Permission[] = ['kpis:read', 'lessons:write'];
-
-function renderPage(overrides: Parameters<typeof renderScreen>[1] = {}, permissions = READER) {
-  return renderScreen(
-    <LessonsPage />,
-    { listLessons: () => Promise.resolve(page([lesson, older])), ...overrides },
-    permissions,
-  );
-}
-
 describe('Lessons learned', () => {
-  it('lists lessons by year with their takeaway, and reads one in place, read-only for non-admins', async () => {
+  it('lists lessons by year with their takeaway, and reads one in place, read-only for a viewer', async () => {
     renderPage();
     const list = await screen.findByRole('list', { name: 'Lessons' });
     expect(within(list).getAllByRole('listitem')).toHaveLength(2);
@@ -101,13 +75,14 @@ describe('Lessons learned', () => {
   });
 });
 
-describe('Lessons learned: admin', () => {
+describe('Lessons learned: writing', () => {
   it('checks the form with the API schema, then adds a company-wide lesson', async () => {
     const createLesson = vi.fn((input: { title: string }) => Promise.resolve({ ...lesson, ...input }));
-    renderPage({ createLesson }, ADMIN);
+    renderPage({ createLesson }, WRITER);
     fireEvent.click(await screen.findByRole('button', { name: 'New lesson' }));
     const dialog = await screen.findByRole('dialog', { name: 'New lesson' });
     expect(within(dialog).queryByLabelText(/^Project/)).toBeNull();
+    expect(within(dialog).getByText(/starts as a draft that only you see/)).toBeTruthy();
     fireEvent.click(within(dialog).getByRole('button', { name: 'Save lesson' }));
     expect(createLesson).not.toHaveBeenCalled();
     expect(await within(dialog).findByText('Enter the title.')).toBeTruthy();
@@ -123,9 +98,9 @@ describe('Lessons learned: admin', () => {
     });
   });
 
-  it('edits a lesson from its detail', async () => {
+  it('the author edits a draft from its detail', async () => {
     const updateLesson = vi.fn((_id: string, input: { title?: string }) => Promise.resolve({ ...lesson, ...input }));
-    renderPage({ updateLesson }, ADMIN);
+    renderPage({ updateLesson, listLessons: () => Promise.resolve(page([draft])) }, WRITER);
     fireEvent.click(await screen.findByRole('button', { name: /^Order glazing early Next time / }));
     fireEvent.click(within(await screen.findByRole('region', { name: 'Order glazing early' })).getByRole('button', { name: 'Edit' }));
     const dialog = await screen.findByRole('dialog', { name: 'Edit lesson' });
@@ -135,7 +110,7 @@ describe('Lessons learned: admin', () => {
     await waitFor(() => expect(updateLesson).toHaveBeenCalledWith('l1', expect.objectContaining({ title: 'Order glazing sooner' })));
   });
 
-  it('deletes a lesson only after the confirm dialog', async () => {
+  it('an admin deletes a lesson only after the confirm dialog', async () => {
     const deleteLesson = vi.fn(() => Promise.resolve());
     renderPage({ deleteLesson }, ADMIN);
     fireEvent.click(await screen.findByRole('button', { name: /^Order glazing early Next time / }));

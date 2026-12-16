@@ -1,4 +1,5 @@
 import {
+  CloseBaselineSchema,
   CloseMonthSchema,
   IsoMonthSchema,
   logTypeQueryFromParams,
@@ -7,22 +8,23 @@ import {
   snapshotRowQueryFromParams,
   type LogType,
 } from '@innovo/contracts';
+import { baselineMonths } from '@innovo/domain';
 import { http, HttpResponse } from 'msw/http';
 import { canSee, requirePermission } from '../auth';
 import { created, param, readBody, type HandlerContext } from '../context';
 import { paginate } from '../model/filters';
+import { freezeMonth, openDraftDates, runMonthEnd } from '../model/month-reports';
 import { monthsAwaitingClose } from '../model/months-awaiting-close';
 import { portfolioSnapshot, type ProjectSnapshots } from '../model/portfolio-snapshot';
 import { loadProjectData, type ProjectData } from '../model/project-data';
 import {
-  closeMonth,
   findSnapshot,
   logTypesOf,
   monthStatuses,
   versionsOf,
 } from '../model/snapshots';
 import { MockProblem, fieldProblems, methodNotAllowed, notFound } from '../problem';
-import type { StoredProject, StoredSnapshot, StoredUser } from '../stored';
+import type { StoredProject, StoredUser } from '../stored';
 
 function monthParam(params: Parameters<typeof param>[0]): string {
   const parsed = IsoMonthSchema.safeParse(param(params, 'month'));
@@ -39,19 +41,7 @@ function logTypeOf(request: Request): LogType {
   return parsed.data.logType;
 }
 
-/** Saves the new versions next to the older ones (append-only: closed months are never updated or deleted). */
-async function persist(
-  ctx: HandlerContext,
-  projectId: string,
-  added: readonly StoredSnapshot[],
-): Promise<void> {
-  await ctx.db.save(projectId, 'snapshots', [
-    ...(await ctx.db.all(projectId, 'snapshots')),
-    ...added,
-  ]);
-}
-
-async function closeOne(
+function closeOne(
   ctx: HandlerContext,
   user: StoredUser,
   project: StoredProject,
@@ -59,20 +49,7 @@ async function closeOne(
   reason: string | null,
   logTypes?: readonly LogType[],
 ) {
-  const data = await loadProjectData(ctx.db, project);
-  const existing = await ctx.db.all(project.id, 'snapshots');
-  const added = closeMonth({
-    ctx,
-    user,
-    data,
-    existing,
-    month,
-    trigger: reason === null ? 'CLOSE' : 'RECLOSE',
-    reason,
-    logTypes,
-  });
-  await persist(ctx, project.id, added);
-  return versionsOf(added);
+  return freezeMonth(ctx, { user, project, month, trigger: reason === null ? 'CLOSE' : 'RECLOSE', reason, logTypes });
 }
 
 async function portfolioData(ctx: HandlerContext, user: StoredUser): Promise<ProjectSnapshots[]> {
@@ -172,6 +149,22 @@ const postProjectsByProjectIdSnapshotsByMonthClose = (ctx: HandlerContext) =>
     }),
   );
 
+const postProjectsByProjectIdMonthsBaseline = (ctx: HandlerContext) =>
+  http.post(`${base}/months/baseline`, ({ request, params }) =>
+    ctx.respond(async () => {
+      const { user, project } = await ctx.scope(request, param(params, 'projectId'), 'snapshot:close');
+      const { upTo, reason } = await readBody(request, CloseBaselineSchema);
+      const data = { data: await loadProjectData(ctx.db, project), snapshots: await ctx.db.all(project.id, 'snapshots') };
+      const waiting = monthsAwaitingClose([data], ctx.today());
+      const months = baselineMonths(waiting.map((w) => w.month), upTo, ctx.today());
+      for (const month of months) {
+        const logTypes = waiting.find((w) => w.month === month)?.logTypes;
+        await freezeMonth(ctx, { user, project, month, trigger: 'BASELINE', reason, logTypes });
+      }
+      return created({ months });
+    }),
+  );
+
 const postProjectsByProjectIdSnapshotsByMonthReclose = (ctx: HandlerContext) =>
   http.post(`${base}/snapshots/:month/reclose`, ({ request, params }) =>
     ctx.respond(async () => {
@@ -228,8 +221,11 @@ const getMonthsAwaitingClose = (ctx: HandlerContext) =>
     ctx.respond(async () => {
       const user = await ctx.caller(request);
       requirePermission(user, 'snapshot:close');
+      const active = (await ctx.db.projects()).filter((p) => p.status === 'ACTIVE' && canSee(user, p));
+      await runMonthEnd(ctx, active);
+      const drafts = await openDraftDates(ctx, active);
       return HttpResponse.json({
-        items: monthsAwaitingClose(await portfolioData(ctx, user), ctx.today()),
+        items: monthsAwaitingClose(await portfolioData(ctx, user), ctx.today(), drafts),
       });
     }),
   );
@@ -248,6 +244,7 @@ export function snapshotHandlers(ctx: HandlerContext) {
     getProjectsByProjectIdSnapshotsByMonth(ctx),
     getProjectsByProjectIdSnapshotsByMonthVersions(ctx),
     getProjectsByProjectIdSnapshotsByMonthRows(ctx),
+    postProjectsByProjectIdMonthsBaseline(ctx),
     postProjectsByProjectIdSnapshotsByMonthClose(ctx),
     postProjectsByProjectIdSnapshotsByMonthReclose(ctx),
     postPortfolioSnapshotsByMonthClose(ctx),

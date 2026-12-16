@@ -73,12 +73,21 @@ export const BreakdownBarSchema = z.object({
   withConsultant: count,
 });
 
-export const StatusByGroupRowSchema = z.object({
-  group: z.string(),
-  groupCode: z.string().nullable(),
+/** One line of the template's Dashboard tables, as the Excel counts it. */
+const StatusTableRowSchema = z.object({
   total: count,
   statuses: z.array(StatusShareSchema),
+  /** Null only in months frozen before 16 Dec 2026. */
+  overdue: count.nullable().default(null),
+  /** "% Approved": (A + B) / total; null for a line without submittals. */
+  approvalRate: RateSchema.default(null),
 });
+
+/** "Status by group": every group of the Lists sheet, empty ones too. */
+export const StatusByGroupRowSchema = StatusTableRowSchema.extend({ group: z.string(), groupCode: z.string().nullable() });
+
+/** "Status by category": every category of the Lists sheet, empty ones too. */
+export const StatusByCategoryRowSchema = StatusTableRowSchema.extend({ category: z.string() });
 
 /** Subcontractors table (detailed): counts as in Excel plus the approval rate. */
 export const SubcontractorKpisSchema = z.object({
@@ -114,6 +123,27 @@ export const MonthlyProgressSchema = z.object({
   months: z.array(MonthlyProgressPointSchema),
 });
 
+/** How long the consultant took to answer: calendar days from Date Submitted to Date Returned (docs/05 section 19). */
+const ReviewTimeSchema = z.object({
+  /** Revisions answered with both dates. */
+  answered: count,
+  averageDays: z.number().min(0).nullable(),
+  /** Answered within the review days of their project and revision; rate over `answered`. */
+  inTime: CountWithRateSchema,
+});
+/** `allowedDays`: the projects' review days, null when they differ. */
+const RevisionReviewTimeSchema = ReviewTimeSchema.extend({ allowedDays: count.nullable() });
+
+/** Every answered revision of the selection, not only the latest. */
+export const ReviewTimesSchema = z.object({
+  all: ReviewTimeSchema,
+  rev0: RevisionReviewTimeSchema,
+  resubmission: RevisionReviewTimeSchema,
+  byDiscipline: z.array(ReviewTimeSchema.extend({ key: z.string(), label: z.string() })),
+  /** Answered without usable dates: in none of the figures. */
+  undated: count,
+});
+
 export const KpiSummarySchema = z.object({
   scope: z.object({
     projectIds: z.array(IdSchema),
@@ -127,7 +157,7 @@ export const KpiSummarySchema = z.object({
   /** = tiles.approved.rate; the template's own percentage. */
   approvalRate: RateSchema,
   rejection: RejectionVsTargetSchema,
-  /** Unified v1: A, B, C, UR, NS; D, E, TR are left out of the chart but counted in the total. */
+  /** Every status code of the template's Lists sheet: A, B, C, D, E, TR, UR, NS. TR is 0: a terminated row is never a latest one. */
   statusDistribution: z.array(StatusShareSchema),
   statusCounts: z.record(StatusSchema, count),
   /** Every non-retired row of the selection by L / S / X. */
@@ -139,10 +169,14 @@ export const KpiSummarySchema = z.object({
   /** Shop Drawings only; empty for Material. */
   byLocation2: z.array(BreakdownBarSchema),
   statusByGroup: z.array(StatusByGroupRowSchema),
+  /** Empty in months frozen before 16 Dec 2026. */
+  statusByCategory: z.array(StatusByCategoryRowSchema).default([]),
   clearCopyReminders: count,
   /** The Subcontractors tab. */
   subcontractors: z.array(SubcontractorKpisSchema),
   monthlyProgress: MonthlyProgressSchema,
+  /** Live figures only: null in a closed month, whose frozen figures have none. */
+  reviewTimes: ReviewTimesSchema.nullable().default(null),
   /** Portfolio only (empty for a project): one row per project, the same tiles as the dashboard. */
   byProject: z.array(
     z.object({ projectId: IdSchema, code: z.string(), name: z.string(), tiles: KpiTilesSchema }),
@@ -151,6 +185,7 @@ export const KpiSummarySchema = z.object({
   fileLastSavedAt: IsoDateTimeSchema.nullable(),
 });
 
+export type ReviewTimes = z.infer<typeof ReviewTimesSchema>;
 export type Rate = z.infer<typeof RateSchema>;
 export type CountWithRate = z.infer<typeof CountWithRateSchema>;
 export type RateBases = z.infer<typeof RateBasesSchema>;
@@ -159,6 +194,7 @@ export type RejectionVsTarget = z.infer<typeof RejectionVsTargetSchema>;
 export type StatusShare = z.infer<typeof StatusShareSchema>;
 export type BreakdownBar = z.infer<typeof BreakdownBarSchema>;
 export type StatusByGroupRow = z.infer<typeof StatusByGroupRowSchema>;
+export type StatusByCategoryRow = z.infer<typeof StatusByCategoryRowSchema>;
 export type SubcontractorKpis = z.infer<typeof SubcontractorKpisSchema>;
 export type MonthlyProgressPoint = z.infer<typeof MonthlyProgressPointSchema>;
 export type MonthlyProgress = z.infer<typeof MonthlyProgressSchema>;

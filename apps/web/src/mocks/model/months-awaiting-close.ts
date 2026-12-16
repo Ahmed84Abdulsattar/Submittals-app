@@ -6,7 +6,7 @@ import { logTypesOf, monthStatuses } from './snapshots';
 const newestFirst = (a: MonthAwaitingClose, b: MonthAwaitingClose): number =>
   b.month.localeCompare(a.month) || a.project.code.localeCompare(b.project.code);
 
-function ofProject({ data, snapshots }: ProjectSnapshots, today: IsoDate): MonthAwaitingClose[] {
+function ofProject({ data, snapshots }: ProjectSnapshots, today: IsoDate, drafts: ReadonlyMap<string, string>): MonthAwaitingClose[] {
   if (!data.rows.some((r) => r.removedAt === null && !r.data.retired)) return [];
   const byMonth = new Map<string, LogType[]>();
   for (const logType of logTypesOf(data)) {
@@ -15,7 +15,12 @@ function ofProject({ data, snapshots }: ProjectSnapshots, today: IsoDate): Month
     }
   }
   const { id, code, name } = data.project;
-  return [...byMonth].map(([month, logTypes]) => ({ project: { id, code, name }, month, logTypes }));
+  return [...byMonth].map(([month, logTypes]) => ({
+    project: { id, code, name },
+    month,
+    logTypes,
+    autoFreezeOn: drafts.get(`${id}:${month}`) ?? null,
+  }));
 }
 
 /**
@@ -25,6 +30,8 @@ function ofProject({ data, snapshots }: ProjectSnapshots, today: IsoDate): Month
 export function monthsAwaitingClose(
   projects: readonly ProjectSnapshots[],
   today: IsoDate,
+  /** Automatic freeze dates of the drafts, by `projectId:month`. */
+  drafts: ReadonlyMap<string, string> = new Map(),
 ): MonthAwaitingClose[] {
-  return projects.flatMap((p) => ofProject(p, today)).sort(newestFirst);
+  return projects.flatMap((p) => ofProject(p, today, drafts)).sort(newestFirst);
 }

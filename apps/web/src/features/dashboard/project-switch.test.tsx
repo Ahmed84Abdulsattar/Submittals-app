@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
+import { cleanup, screen, waitFor } from '@testing-library/react';
 import { useSyncExternalStore } from 'react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { KpiSummary } from '@innovo/contracts';
@@ -7,6 +7,7 @@ import { followHistory } from '@/shared/navigation/follow-history';
 import { kpis, project, projectMethods } from '@/shared/project/test-utils';
 import { projectCodeOf } from './lib/project-link';
 import { ProjectDashboardPage } from './project-dashboard-page';
+import { pickProject, chosenProject } from '@/shared/filters/test-pick-project';
 
 /** next/navigation whose pathname and query follow the History API, as the Next router does (D55). */
 const nav = vi.hoisted(() => ({ listeners: new Set<() => void>(), push: vi.fn() }));
@@ -55,9 +56,8 @@ describe('Project dashboard project switch (D55)', () => {
     const push = vi.spyOn(window.history, 'pushState');
     renderScreen(<ProjectDashboardPage projectCode="i128" />, { ...projectMethods([project, second]), getKpis });
     await screen.findByTestId('kpi-approved-count');
-    await screen.findByRole('option', { name: 'Marina Heights' });
 
-    fireEvent.change(screen.getByLabelText('Project'), { target: { value: 'p2' } });
+    await pickProject('p2');
 
     expect(push).toHaveBeenCalledWith(null, '', '/projects/i125');
     expect(nav.push).not.toHaveBeenCalled();
@@ -69,6 +69,6 @@ describe('Project dashboard project switch (D55)', () => {
 
     answer({ ...kpis });
     await waitFor(() => expect(screen.getByTestId('kpi-approved-count').closest('[aria-busy="true"]')).toBeNull());
-    expect((screen.getByLabelText('Project') as HTMLSelectElement).value).toBe('p2');
+    expect(chosenProject()).toBe('p2');
   });
 });

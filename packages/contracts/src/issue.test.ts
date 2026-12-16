@@ -28,9 +28,13 @@ describe('issue status (D57)', () => {
   });
 
   it('is required in a response', () => {
-    const issue = { id: 'i1', type: 'IMPACT', title: 'x', buildingCodes: [] };
+    const issue = { id: 'i1', type: 'IMPACT', title: 'x', buildingCodes: [], projectIds: [], submittals: [], createdAt: '2026-12-01T08:00:00.000Z' };
     const nulls = Object.fromEntries(
       [
+        'category',
+        'resolution',
+        'actionsTaken',
+        'closedAt',
         'issuedAt',
         'actionBy',
         'targetDate',
@@ -44,6 +48,22 @@ describe('issue status (D57)', () => {
     );
     expect(IssueSchema.safeParse({ ...issue, ...nulls }).success).toBe(false);
     expect(IssueSchema.safeParse({ ...issue, ...nulls, status: 'OPEN' }).success).toBe(true);
+  });
+
+  it('takes the submittals it affects as a Ref. in a log, at most 20, nothing of a row', () => {
+    const link = { projectId: 'p1', logType: 'SD', submittalRef: ' SD-1 ' };
+    const create = (submittals: object[]) => IssueCreateSchema.safeParse({ type: 'CONCERN', title: 'x', submittals });
+    expect(create([link]).data?.submittals).toEqual([{ ...link, submittalRef: 'SD-1' }]);
+    expect(create([{ ...link, submittalId: 's1' }]).success).toBe(false);
+    expect(create(Array.from({ length: 21 }, () => link)).success).toBe(false);
+  });
+
+  it('names projects optionally and never takes the server fields from a client', () => {
+    expect(IssueCreateSchema.safeParse({ type: 'CONCERN', title: 'x', projectIds: ['p1'], resolution: 'Fixed on site' }).success).toBe(true);
+    expect(IssueCreateSchema.safeParse({ type: 'CONCERN', title: 'x', closedAt: '2026-12-01T08:00:00.000Z' }).success).toBe(false);
+    expect(IssueUpdateSchema.safeParse({ createdAt: '2026-12-01T08:00:00.000Z' }).success).toBe(false);
+    const q = issueQueryFromParams(new URLSearchParams('project=p1,p2'));
+    expect(q.success && q.data.project).toEqual(['p1', 'p2']);
   });
 
   it('filters the list by the enum values only', () => {

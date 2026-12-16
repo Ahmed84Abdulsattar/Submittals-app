@@ -62,7 +62,7 @@ function ColumnHeaders({ columns }: { columns: readonly string[] }) {
           key={c}
           scope="col"
           className={cx(
-            'sticky top-0 border-b border-row bg-card/96 px-3 py-2 text-xs font-semibold',
+            'sticky top-0 border-b border-row bg-card/96 px-2.5 py-2 text-xs font-semibold',
             i === 0 ? 'text-start' : 'text-end',
           )}
         >
@@ -75,7 +75,7 @@ function ColumnHeaders({ columns }: { columns: readonly string[] }) {
 
 function DataTableView({ table, caption }: { table: ChartTable; caption: string }) {
   return (
-    <ScrollRegion label={`${caption} (table)`} className="max-h-80">
+    <ScrollRegion label={`${caption} (table)`} className="max-h-[32rem]">
       <table className="w-full border-separate border-spacing-0 text-sm">
         <caption className="sr-only">{caption}</caption>
         <thead>
@@ -89,12 +89,12 @@ function DataTableView({ table, caption }: { table: ChartTable; caption: string 
                   <th
                     key={i}
                     scope="row"
-                    className="border-b border-row px-3 py-2 text-start font-medium"
+                    className="border-b border-row px-2.5 py-2 text-start font-medium"
                   >
                     {cell}
                   </th>
                 ) : (
-                  <td key={i} className="border-b border-row px-3 py-2 text-end tabular-nums">
+                  <td key={i} className="border-b border-row px-2.5 py-2 text-end tabular-nums">
                     {cell}
                   </td>
                 ),

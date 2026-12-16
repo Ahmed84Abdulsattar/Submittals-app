@@ -60,6 +60,32 @@ export function describeSubcontractors(
       );
     });
 
+    it('says how they perform next to the whole log, with the sample their place is based on', async () => {
+      const entry = await inBoth();
+      const { performance, tiles } = await viewer.getSubcontractor(entry.key, both());
+      const kpis = await viewer.getPortfolioKpis(both());
+      expect(performance.rejection.rate).toBe(tiles.reviseOrRejected.rate);
+      expect(performance.wholeLog.approvalRate).toBe(kpis.approvalRate);
+      const { rank, ranked, sample, minimum } = performance.ranking;
+      expect(sample).toBe(entry.total);
+      expect(rank === null).toBe(sample < minimum);
+      if (rank !== null) expect(rank).toBeLessThanOrEqual(ranked);
+      expect(performance.firstTimeApproval.count).toBeLessThanOrEqual(performance.firstTimeApproval.reviewed);
+    });
+
+    it('shows their three logs side by side, each with its own figures and no total (D40)', async () => {
+      const entry = await inBoth();
+      const { projectIds } = both();
+      const found = await viewer.getSubcontractorLogs(entry.key, { projectIds });
+      expect(found.logs.map((l) => l.logType)).toEqual(['SD', 'MS', 'AB']);
+      const material = found.logs.find((l) => l.logType === 'MS');
+      const profile = await viewer.getSubcontractor(entry.key, both());
+      expect(material).toMatchObject({ projectCount: 2, tiles: profile.tiles, performance: profile.performance });
+      for (const log of found.logs) expect(log.performance === null).toBe(log.tiles.total === 0);
+      await expectProblem(viewer.getSubcontractorLogs('no-such-firm', { projectIds }), 404, 'NOT_FOUND');
+      await expectProblem(viewer.getSubcontractorLogs('(none)', { projectIds }), 404, 'NOT_FOUND');
+    });
+
     it('their records and their dashboard on one project use the subcontractor filter', async () => {
       const entry = await inBoth();
       const profile = await viewer.getSubcontractor(entry.key, both());

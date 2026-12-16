@@ -1,15 +1,22 @@
 import {
+  LOG_TYPES,
   SubcontractorDirectorySchema,
+  SubcontractorLogsSchema,
   SubcontractorProfileSchema,
   type SubcontractorDirectory,
+  type SubcontractorLogs,
+  type SubcontractorLogsQuery,
   type SubcontractorProfile,
   type SubcontractorQuery,
 } from '@innovo/contracts';
 import {
+  combineSubcontractorLogs,
   computeSubcontractorProfile,
   subcontractorDirectory,
+  subcontractorLogPart,
   type IdentifiedProjectRows,
   type KpiOptions,
+  type SubcontractorLogPart,
 } from '@innovo/domain';
 import { Inject, Injectable } from '@nestjs/common';
 import { CLOCK, type Clock } from '../../../platform/clock';
@@ -29,6 +36,11 @@ export interface SubcontractorRequest {
   /** Active projects the caller may see (the edge decides); `query.projectIds` narrows them further. */
   readonly visibleProjectIds: readonly string[];
   readonly query: SubcontractorQuery;
+}
+
+export interface SubcontractorLogsRequest {
+  readonly visibleProjectIds: readonly string[];
+  readonly query: SubcontractorLogsQuery;
 }
 
 interface LoadedScope {
@@ -98,5 +110,25 @@ export class GetSubcontractorProfile {
         return header === undefined ? [] : [{ ...p, code: header.code, name: header.name }];
       }),
     });
+  }
+}
+
+/**
+ * GET /portfolio/subcontractors/{key}/logs: their Shop Drawings, Materials and As Built side by side, each with its own
+ * figures (D40: no total over the logs). One log's rows are read at a time, so a request never holds the three in memory.
+ */
+@Injectable()
+export class GetSubcontractorLogs {
+  constructor(@Inject(SubcontractorScope) private readonly scope: SubcontractorScope) {}
+
+  async execute(key: string, request: SubcontractorLogsRequest): Promise<SubcontractorLogs> {
+    const parts: SubcontractorLogPart[] = [];
+    for (const logType of LOG_TYPES) {
+      const { projects, options } = await this.scope.load({ ...request, query: { ...request.query, logType } });
+      parts.push(subcontractorLogPart(projects, key, logType, options));
+    }
+    const logs = combineSubcontractorLogs(key, parts);
+    if (logs === null) throw new SubcontractorNotFoundError(key);
+    return SubcontractorLogsSchema.parse(logs);
   }
 }

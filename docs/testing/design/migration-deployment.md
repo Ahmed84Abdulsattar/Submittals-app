@@ -42,9 +42,9 @@ User Access Administrator only for Key Vault mode), resource providers, DNS reco
 SharePoint — an Entra app registration with `Sites.Selected` read on the site. No SMTP (D62).
 
 ## 3. Go-live sequence (summary of `docs/ops/go-live-checklist.md`)
-0. `main` green, tag `v1.0.0`, Release workflow green, security review closed.
+0. `main` green, tag `v1.1.0`, Release workflow green, security review closed.
 1–5. Azure access, providers, GitHub OIDC identity, GitHub environment + branch protection, secrets in the company vault.
-6. Infrastructure run 1 (`az deployment group create … main.bicep`, `imageTag=v1.0.0`). 6b. `db-roles` job (four logins).
+6. Infrastructure run 1 (`az deployment group create … main.bicep`, `imageTag=v1.1.0`). 6b. `db-roles` job (four logins).
 7. **Deploy to Azure** workflow (approved): migrate job → api → worker → web → `/api/ready`.
 8. Smoke on the default host; 8b client-IP spoofing check.
 9–10. DNS, custom domain with a managed certificate (runs 2 and 3).

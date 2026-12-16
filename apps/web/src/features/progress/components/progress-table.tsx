@@ -22,7 +22,7 @@ const columns: readonly Column<MonthlyProgressPoint>[] = [
 export function ProgressTable({ progress }: { progress: MonthlyProgress }) {
   return (
     <Card title={text.heading} flush>
-      <DataTable caption={text.caption} columns={columns} rows={progress.months} getRowId={(p) => p.month} />
+      <DataTable stacked caption={text.caption} columns={columns} rows={progress.months} getRowId={(p) => p.month} />
     </Card>
   );
 }

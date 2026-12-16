@@ -5,8 +5,8 @@ import type { ReviewDays } from './types';
 
 /** Unified v1 status table (docs/05 §5): A+B approved, UR under review, C+D revise / rejected, NS not submitted, E+TR other. */
 const STATUS_BUCKETS: readonly (readonly [Status, KpiCategory, boolean])[] = [
-  ['A', 'APPROVED', true], ['B', 'APPROVED', true], ['C', 'REJECTED', true], ['D', 'REJECTED', false],
-  ['E', 'OTHER', false], ['TR', 'OTHER', false], ['UR', 'UNDER_REVIEW', true], ['NS', 'NOT_SUBMITTED', true],
+  ['A', 'APPROVED', true], ['B', 'APPROVED', true], ['C', 'REJECTED', true], ['D', 'REJECTED', true],
+  ['E', 'OTHER', true], ['TR', 'OTHER', true], ['UR', 'UNDER_REVIEW', true], ['NS', 'NOT_SUBMITTED', true],
 ];
 
 

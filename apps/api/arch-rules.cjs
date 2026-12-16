@@ -19,11 +19,12 @@ const ALLOWED = {
   subcontractors: ['projects', 'submittals', 'identity'],
   files: ['identity'],
   submittals: ['projects', 'files', 'identity'],
-  issues: ['projects', 'identity'],
+  issues: ['projects', 'submittals', 'identity'], // ADR-0017 A2: the submittals an issue affects
   lessons: ['projects', 'identity'],
+  ideas: ['identity'],
   'integrations/sharepoint': ['files', 'identity'],
   importing: ['submittals', 'projects', 'integrations/sharepoint', 'files', 'identity'],
-  reporting: ['submittals', 'projects', 'subcontractors', 'importing', 'identity'],
+  reporting: ['submittals', 'projects', 'subcontractors', 'importing', 'issues', 'identity'],
   'project-admin': ['projects', 'importing', 'submittals', 'reporting', 'issues', 'lessons', 'files', 'identity'],
 };
 const KNOWN = `${MOD}(${Object.keys(ALLOWED).join('|')})/`;

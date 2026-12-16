@@ -1,8 +1,12 @@
-import type { Issue, IssueCreate, IssueListQuery, IssueUpdate } from '@innovo/contracts';
-import type { IssueStatus } from '@innovo/domain';
+import type { Issue, IssueCreate, IssueListQuery, IssueType, IssueUpdate } from '@innovo/contracts';
+import type { IssueCategoryCount, IssueStatus, SubmittalRefOf } from '@innovo/domain';
 
 /** The fields of a new issue; the status is decided by the use case (D57). */
-export type NewIssueFields = Omit<IssueCreate, 'status'>;
+export type NewIssueFields = Omit<IssueCreate, 'status' | 'submittals'>;
+export type IssueFieldsPatch = Omit<IssueUpdate, 'submittals'>;
+
+/** An issue as stored in its own table; the submittals it affects are kept apart (`IssueLinkStore`). */
+export type StoredIssue = Omit<Issue, 'submittals'>;
 
 /**
  * Storage of the issues (Area of Concern + Impact Log). Issues are company-wide (D46, ADR-0017 B): no call is scoped to
@@ -13,14 +17,22 @@ export interface IssueRepository {
   list(
     query: IssueListQuery,
     window: { readonly skip: number; readonly take: number },
-  ): Promise<{ readonly items: readonly Issue[]; readonly total: number }>;
+    /** Only these issues (those of one submittal). */
+    ids?: readonly string[],
+  ): Promise<{ readonly items: readonly StoredIssue[]; readonly total: number }>;
+  /** Every issue of one sheet, counted per category text (as typed) and status. */
+  countByCategory(type: IssueType): Promise<readonly IssueCategoryCount[]>;
   /** Stored with `status` (always the initial status, D57). */
-  create(input: NewIssueFields, status: IssueStatus, createdBy: string): Promise<Issue>;
+  create(input: NewIssueFields, status: IssueStatus, createdBy: string): Promise<StoredIssue>;
   /**
    * Only the fields in `patch` change; null when there is no such issue. With `whileStatus` the update applies only
    * while the issue still has that status (a concurrent status change wins), else null.
    */
-  update(issueId: string, patch: IssueUpdate, whileStatus?: IssueStatus): Promise<Issue | null>;
+  update(issueId: string, patch: IssueFieldsPatch, whileStatus?: IssueStatus): Promise<StoredIssue | null>;
+  /** The projects the issue names; null when there is no such issue. */
+  projectsOf(issueId: string): Promise<readonly string[] | null>;
+  /** How many of `projectIds` exist and are open to the signed-in user. */
+  countVisibleProjects(projectIds: readonly string[]): Promise<number>;
   /** The current status; null when there is no such issue. */
   statusOf(issueId: string): Promise<IssueStatus | null>;
 }
@@ -46,3 +58,13 @@ export interface IssueUnitOfWork {
 export const ISSUE_REPOSITORY = Symbol('ISSUE_REPOSITORY');
 export const ISSUE_AUDIT_TRAIL = Symbol('ISSUE_AUDIT_TRAIL');
 export const ISSUE_UNIT_OF_WORK = Symbol('ISSUE_UNIT_OF_WORK');
+
+/** The submittals issues affect (ADR-0017 A2). Row-level security: only links to projects the user can open are seen or written. */
+export interface IssueLinkStore {
+  of(issueIds: readonly string[]): Promise<ReadonlyMap<string, readonly SubmittalRefOf[]>>;
+  /** Makes the links the user sees equal to `refs`. */
+  replace(issueId: string, refs: readonly SubmittalRefOf[]): Promise<void>;
+  /** The issues that affect a submittal. */
+  issuesOf(ref: SubmittalRefOf): Promise<readonly string[]>;
+}
+export const ISSUE_LINK_STORE = Symbol('ISSUE_LINK_STORE');

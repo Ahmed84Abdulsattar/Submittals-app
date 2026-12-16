@@ -179,6 +179,9 @@ codes, disciplines, categories, material items, warning / skip / hold codes are 
    ignored): closed / done / resolved / complete / completed / cancelled to `CLOSED`, reopened / re-opened to `REOPENED`, anything
    else (incl. "In progress" and blank) to `OPEN`. The transitions (Close, Reopen) are application rules, not SQL. The
    `issues (type, status)` index was rebuilt on the enum column.
+17. **Review of lessons (ADR-0022, migration 20261214120000).** `lessons.status` (`LessonStatus`), `review_note`, `submitted_at`,
+   `reviewed_by`, `reviewed_at`, and the one pending change of an approved lesson in `change_*`. CHECKs: the change columns are
+   set together or all empty; a returned lesson or change has a note. Who sees which lesson is a filter of the API's queries.
 
 ## 4. Indexes
 

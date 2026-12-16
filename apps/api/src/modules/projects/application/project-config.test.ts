@@ -24,6 +24,7 @@ function service(headers: readonly ProjectHeader[]) {
   } as unknown as ProjectRepository;
   const reference: ReferenceReader = {
     statusCodesOf: () => Promise.resolve([]),
+    subcontractorAliases: () => Promise.resolve([{ fromKey: 'gulfstl', toKey: 'gulfsteel', toName: 'Gulf Steel' }]),
     listsOf: (id) => {
       calls.push(`one:${id}`);
       return Promise.resolve(listsFor(id));
@@ -43,6 +44,8 @@ describe('ProjectConfigService', () => {
     expect(calls).toEqual(['many:a,b']);
     expect(active.map((p) => [p.id, p.settings.locations.location1])).toEqual([['a', ['a']], ['b', ['b']]]);
     expect(active[0]?.settings).toMatchObject({ reviewDaysRev0: 14, reviewDaysResubmission: 7, rejectionTarget: 0.1 });
+    // ADR-0015 A2: the merged subcontractor names are part of every project's rule settings.
+    for (const p of active) expect(p.settings.subcontractorAliases?.map((a) => [a.fromKey, a.toKey])).toEqual([['gulfstl', 'gulfsteel']]);
   });
 
   it('getProjectConfigs: the existing projects of the ids (any status) in one read; none asked, nothing read', async () => {
@@ -54,7 +57,7 @@ describe('ProjectConfigService', () => {
 
   it('getProjectConfig keeps reading one project', async () => {
     const { calls, config } = service([header('a')]);
-    expect((await config.getProjectConfig('a'))?.settings.categories[0]?.name).toBe('cat-a');
+    expect((await config.getProjectConfig('a'))?.settings).toMatchObject({ categories: [{ name: 'cat-a' }], subcontractorAliases: [{ toName: 'Gulf Steel' }] });
     expect(await config.getProjectConfig('zz')).toBeNull();
     expect(calls).toEqual(['one:a']);
   });

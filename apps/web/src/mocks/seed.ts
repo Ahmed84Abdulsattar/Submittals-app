@@ -11,7 +11,8 @@ import {
   type DemoProject,
 } from './seed-data';
 import { syncUnifiedFile } from './sync/service';
-import { DEMO_LESSONS } from './seed-lessons';
+import { demoLessons } from './seed-lessons';
+import { seedIdeas } from './seed-ideas';
 import { loadUser } from './users';
 import { canvasAvailable } from './images/renditions';
 import { placeholderPhoto } from './images/placeholder';
@@ -79,25 +80,19 @@ async function seedConflict(ctx: HandlerContext, project: DemoProject): Promise<
   });
 }
 
-/** Company-wide issues (D46): seeded once, tied to no project. */
+/** Company-wide issues (D46): seeded once; they name the first demo project (ADR-0017 A1), still shown to everyone. */
 async function seedIssues(ctx: HandlerContext): Promise<void> {
-  const issues: Issue[] = DEMO_ISSUES.map((issue) => ({ ...issue, id: ctx.newId() }));
+  const first = (await ctx.db.projects())[0];
+  const issues: Issue[] = DEMO_ISSUES.map((issue) => ({ ...issue, projectIds: first ? [first.id] : [], id: ctx.newId() }));
   await ctx.db.saveIssues(issues);
 }
 
-/** Company-wide lessons learned (D46), authored by the demo admin. */
+/** Company-wide lessons learned (D46): approved ones of the demo admin, and one for every step of the review (ADR-0022). */
 async function seedLessons(ctx: HandlerContext): Promise<void> {
-  const admin = await loadUser(ctx.db, 'u-admin');
-  const now = ctx.nowIso();
-  await ctx.db.saveLessons(
-    DEMO_LESSONS.flat().map((lesson) => ({
-      ...lesson,
-      id: ctx.newId(),
-      author: { id: admin.id, name: admin.name },
-      createdAt: now,
-      updatedAt: now,
-    })),
+  const people = Object.fromEntries(
+    (await ctx.db.users()).map((user) => [user.id, { id: user.id, name: user.name }]),
   );
+  await ctx.db.saveLessons(demoLessons(people, ctx.nowIso(), ctx.newId));
 }
 
 /** Generated placeholder photos (no real photos in git), stored through the upload rules; full size in a browser. */
@@ -136,6 +131,7 @@ export async function seedDemoData(ctx: HandlerContext): Promise<void> {
     await activate(ctx, project);
   }
   await seedLessons(ctx);
+  await seedIdeas(ctx);
   for (const project of DEMO_PROJECTS) await seedPhoto(ctx, project);
   const [first, , palm] = DEMO_PROJECTS;
   await seedIssues(ctx);

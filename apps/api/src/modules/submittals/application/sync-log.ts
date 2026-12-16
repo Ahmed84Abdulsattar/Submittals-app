@@ -1,11 +1,12 @@
-import type { LogType, RowSource, SubmittalRowData } from '@innovo/domain';
+import { fieldChangesOf, type LogType, type RowSource, type SubmittalRowData } from '@innovo/domain';
 import { Inject, Injectable } from '@nestjs/common';
 import { CLOCK, type Clock } from '../../../platform/clock';
 import { EVENT_BUS, type EventBus } from '../../../platform/events';
-import { planSyncChanges, type FileRecord } from '../domain/sync-plan';
+import { planSyncChanges, type FileRecord, type RowChange } from '../domain/sync-plan';
 import { CorrectionConflictRaised } from './events';
 import { ReadModelRefresher } from './read-model-refresher';
 import { CorrectionReconciler, type RaisedConflict } from './reconcile-corrections';
+import { SUBMITTAL_CHANGE_STORE, type RecordedChange, type SubmittalChangeStore } from './submittal-history';
 import {
   LOG_LOCK,
   LOG_ROW_WRITER,
@@ -56,6 +57,12 @@ const scopeOf = (input: Pick<ApplySyncInput, 'projectId' | 'logType' | 'source' 
   sourceFileId: input.source === 'LEGACY' ? input.sourceFileId : undefined,
 });
 
+/** ADR-0024: the input columns a file changed in rows that were already stored. New and removed rows are not changes. */
+const changesOf = (changed: readonly RowChange[]): RecordedChange[] =>
+  changed.flatMap(({ row, record }) =>
+    fieldChangesOf(row.data, record.data).map((change) => ({ ...change, submittalId: row.id })),
+  );
+
 /** Rows of one scope as the planner needs them (`loadRows`). */
 @Injectable()
 export class LoadLogRows {
@@ -85,6 +92,7 @@ export class ApplySync {
     @Inject(ReadModelRefresher) private readonly refresher: ReadModelRefresher,
     @Inject(EVENT_BUS) private readonly bus: EventBus,
     @Inject(LOG_LOCK) private readonly lock: LogLock,
+    @Inject(SUBMITTAL_CHANGE_STORE) private readonly changes: SubmittalChangeStore,
   ) {}
 
   execute(input: ApplySyncInput): Promise<ApplySyncResult> {
@@ -113,6 +121,7 @@ export class ApplySync {
     const withId = (c: { row: { id: string }; record: FileRecord }) => ({ ...write(c.record), rowId: c.row.id });
     await this.writer.insert(projectId, plan.added.map(write));
     await this.writer.update(plan.changed.map(withId));
+    await this.changes.record({ projectId, sourceFileId, syncRunId, at: now, changes: changesOf(plan.changed) });
     await this.writer.touch(plan.touched.map(withId));
     await this.writer.softRemove(plan.removed.map((r) => r.id), syncRunId, now);
     const reconciled = await this.reconciler.reconcile(projectId, logType, plan.changed, now);

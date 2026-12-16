@@ -8,6 +8,7 @@ import {
   computeKpis,
   computeMonthlyProgress,
   computePortfolioKpis,
+  computeReviewTimes,
   computeSubcontractorKpis,
   type IsoDate,
   type ProjectRows,
@@ -27,7 +28,7 @@ export function kpiRows(data: ProjectData, today: IsoDate): ProjectRows {
 }
 
 /** The oldest "last saved" time among the active files in scope: how current the Overdue figures are. */
-function fileLastSavedAt(projects: readonly ProjectData[], logType: LogType): string | null {
+export function fileLastSavedAt(projects: readonly ProjectData[], logType: LogType): string | null {
   const times = projects.flatMap((p) =>
     p.files
       .filter((f) => f.status === 'ACTIVE' && f.logType === logType)
@@ -63,6 +64,7 @@ export function buildKpiSummary(request: KpiRequest): KpiSummary {
     scope: { projectIds: projects.map((p) => p.project.id), filters: { ...filters } },
     subcontractors: computeSubcontractorKpis(sources, options),
     monthlyProgress: computeMonthlyProgress(sources, options),
+    reviewTimes: computeReviewTimes(sources, options),
     byProject: portfolio
       ? projects.map((p, i) => ({
           projectId: p.project.id,

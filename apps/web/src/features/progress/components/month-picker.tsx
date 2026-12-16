@@ -73,7 +73,6 @@ export function MonthPicker(props: MonthsListProps & { current: MonthStatus | un
         <MonthsList
           {...list}
           onSelect={thenClose(close, list.onSelect)}
-          onClose={thenClose(close, list.onClose)}
           onReclose={thenClose(close, list.onReclose)}
         />
       </div>

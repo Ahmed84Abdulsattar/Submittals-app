@@ -14,7 +14,7 @@ import type { MonthCloseTrigger } from './types';
 
 /**
  * Month-end close rules (ADR-0010 as amended): the current month is LIVE, an ended month is NOT_CLOSED until an admin
- * closes it, then CLOSED. Closing creates version 1 per log type; a re-close (admin + reason) adds the next version and
+ * confirms it (or its draft is frozen automatically, A4), then CLOSED. Closing creates version 1 per log type; a re-close (admin + reason) adds the next version and
  * keeps every earlier one. Only ACTIVE projects close, and only ended months.
  */
 export type MonthState = 'LIVE' | 'NOT_CLOSED' | 'CLOSED';
@@ -71,11 +71,11 @@ export interface MonthCloseRequest {
   readonly month: IsoMonth;
   readonly today: IsoDate;
   readonly trigger: MonthCloseTrigger;
-  /** Required (non-blank) for RECLOSE. */
+  /** Required (non-blank) for RECLOSE and BASELINE. */
   readonly reason: string | null;
   /** Log types the project has data for. */
   readonly available: readonly LogType[];
-  /** Log types asked for; default: CLOSE = the ones not closed yet, RECLOSE = every available one. */
+  /** Log types asked for; default: CLOSE, AUTO and BASELINE = the ones not closed yet, RECLOSE = every available one. */
   readonly logTypes?: readonly LogType[];
   /** What is already stored for the month. */
   readonly closed: ClosedVersions;
@@ -89,7 +89,8 @@ export interface PlannedClose {
 function checkRequest(req: MonthCloseRequest): void {
   if (req.projectStatus !== 'ACTIVE') throw new ProjectNotActiveError();
   if (!canCloseMonth(req.month, req.today)) throw new MonthNotEndedError(req.month);
-  if (req.trigger === 'RECLOSE' && (req.reason ?? '').trim() === '') {
+  const needsReason = req.trigger === 'RECLOSE' || req.trigger === 'BASELINE';
+  if (needsReason && (req.reason ?? '').trim() === '') {
     throw new RecloseReasonRequiredError();
   }
   if (req.available.length === 0) throw new NothingToCloseError(req.month);
@@ -99,20 +100,32 @@ function checkRequest(req: MonthCloseRequest): void {
  * Which log types a close or re-close freezes, and the version each gets. Pure: the caller builds the snapshots
  * (`buildMonthEndSnapshot`) and stores them append-only.
  * @throws ProjectNotActiveError, MonthNotEndedError, RecloseReasonRequiredError, NothingToCloseError,
- *   MonthAlreadyClosedError (CLOSE of a closed log), MonthNotClosedError (RECLOSE of a log never closed).
+ *   MonthAlreadyClosedError (any other trigger on a closed log), MonthNotClosedError (RECLOSE of a log never closed).
  */
 export function planMonthClose(req: MonthCloseRequest): PlannedClose[] {
   checkRequest(req);
   const open = req.available.filter((lt) => req.closed[lt] === undefined);
-  const targets = req.logTypes ?? (req.trigger === 'CLOSE' ? open : req.available);
+  const targets = req.logTypes ?? (req.trigger === 'RECLOSE' ? req.available : open);
   if (targets.length === 0) throw new MonthAlreadyClosedError(req.month);
   return targets.map((logType) => {
     const latest = req.closed[logType];
-    if (req.trigger === 'CLOSE' && latest !== undefined)
+    if (req.trigger !== 'RECLOSE' && latest !== undefined)
       throw new MonthAlreadyClosedError(req.month);
     if (req.trigger === 'RECLOSE' && latest === undefined) {
       throw new MonthNotClosedError(req.month, logType);
     }
     return { logType, version: nextSnapshotVersion(latest) };
   });
+}
+
+/**
+ * The old months of a project closed together when it starts with the app (ADR-0010 A5): every waiting month up to and
+ * including `upTo`, oldest first. The months after it stay as they are.
+ * @throws MonthNotEndedError when `upTo` still runs, NothingToCloseError when no month up to it waits.
+ */
+export function baselineMonths(waiting: readonly IsoMonth[], upTo: IsoMonth, today: IsoDate): IsoMonth[] {
+  if (!canCloseMonth(upTo, today)) throw new MonthNotEndedError(upTo);
+  const months = [...new Set(waiting)].filter((m) => m <= upTo).sort();
+  if (months.length === 0) throw new NothingToCloseError(upTo);
+  return months;
 }

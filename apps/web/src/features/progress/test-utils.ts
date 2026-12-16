@@ -1,5 +1,5 @@
 import { fireEvent, screen } from '@testing-library/react';
-import type { MonthEndSnapshot, MonthStatus, SnapshotVersion } from '@innovo/contracts';
+import type { MonthChange, MonthEndSnapshot, MonthReport, MonthStatus, SnapshotVersion } from '@innovo/contracts';
 import { kpis } from '@/shared/project/test-utils';
 
 /** Fixtures of the Progress screen tests: four months, a closed August with two versions. */
@@ -43,7 +43,49 @@ export async function monthsList() {
   return screen.findByRole('list', { name: 'Months' });
 }
 
+const sep = { id: 'p1', code: 'i128', name: 'Project i128' };
+
+const change: MonthChange = {
+  previousMonth: '2026-08',
+  figures: [
+    { id: 'TOTAL', before: 10, now: 14, change: 4 },
+    { id: 'OVERDUE', before: 3, now: 3, change: 0 },
+    { id: 'APPROVAL_RATE', before: 0.25, now: 0.4, change: 0.15 },
+  ],
+};
+
+/** September of i128 as a draft: one warning, one issue, no notes. */
+export const draftReport: MonthReport = {
+  project: sep,
+  month: '2026-09',
+  state: 'DRAFT',
+  text: { technicalIssues: '', actionsTaken: '', impactNotes: '' },
+  issues: [
+    { id: 'i1', type: 'CONCERN', title: 'Curtain wall brackets late', category: 'Procurement', raisedOn: '2026-09-04', closedOn: '2026-09-20', resolution: 'Second supplier', actionsTaken: null },
+  ],
+  checklist: [
+    { id: 'FILE_SAVED_AFTER_MONTH_END', ok: true, logType: 'SD', count: null },
+    { id: 'NO_CONFLICTS', ok: true, logType: null, count: 0 },
+    { id: 'ROWS_REVIEWED', ok: false, logType: null, count: 3 },
+    { id: 'REPORT_WRITTEN', ok: false, logType: null, count: null },
+  ],
+  logs: [{ logType: 'SD', closedVersion: null, tiles: kpis.tiles, change }],
+  autoFreezeOn: '2026-10-06',
+  versions: [],
+};
+
+/** The same month once the admin confirmed it. */
+export const frozenReport: MonthReport = {
+  ...draftReport,
+  state: 'FROZEN',
+  text: { technicalIssues: 'Brackets arrived late.', actionsTaken: '', impactNotes: '' },
+  logs: [{ logType: 'SD', closedVersion: 1, tiles: null, change }],
+  autoFreezeOn: null,
+  versions: [{ version: 1, trigger: 'CLOSE', reason: null, frozenAt: '2026-10-02T08:00:00.000Z', frozenBy: closedBy }],
+};
+
 export const api = () => ({
+  getMonthReport: () => Promise.resolve(frozenReport),
   listMonths: () => Promise.resolve({ items: months }),
   getKpis: () => Promise.resolve(kpis),
   getSnapshot: (_p: string, month: string, query: { version?: number }) =>

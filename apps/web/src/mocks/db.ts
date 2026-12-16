@@ -2,8 +2,10 @@ import {
   IssueSchema,
   IssueStatusSchema,
   LessonSchema,
+  SubcontractorMergeSchema,
   type Issue,
   type Lesson,
+  type SubcontractorMerge,
 } from '@innovo/contracts';
 import { z } from 'zod';
 import { notFound } from './problem';
@@ -17,6 +19,7 @@ import {
   type StoredProject,
   type StoredUser,
 } from './stored';
+import { StoredIdeaCommentSchema, StoredIdeaSchema, type StoredIdea, type StoredIdeaComment } from './stored-idea';
 
 /**
  * Bump when a stored shape changes incompatibly: the old keys are then simply never read again.
@@ -33,6 +36,9 @@ const SESSION_KEY = `${STORAGE_VERSION}:session`;
 const CONFIG_KEY = `${STORAGE_VERSION}:config`;
 const ISSUES_KEY = `${STORAGE_VERSION}:issues`;
 const LESSONS_KEY = `${STORAGE_VERSION}:lessons`;
+const IDEAS_KEY = `${STORAGE_VERSION}:ideas`;
+const IDEA_COMMENTS_KEY = `${STORAGE_VERSION}:idea-comments`;
+const SUBCONTRACTOR_MERGES_KEY = `${STORAGE_VERSION}:subcontractor-merges`;
 
 /** Closed-looking free text of issues stored before D57 (same list as the database migration). */
 const CLOSED_WORDS = ['closed', 'done', 'resolved', 'complete', 'completed', 'cancelled'];
@@ -49,10 +55,21 @@ function legacyIssueStatus(value: unknown): unknown {
 const StoredIssueSchema = z.preprocess(
   (raw) =>
     typeof raw === 'object' && raw !== null && 'status' in raw
-      ? { ...raw, status: legacyIssueStatus(raw.status) }
+      ? { submittals: [], ...raw, status: legacyIssueStatus(raw.status) }
       : raw,
   IssueSchema,
 );
+
+/**
+ * Lessons stored before the management review (ADR-0022) were all published: read them as approved by their author,
+ * like the database migration. Stored with the proposed change whoever may read it; the routes shape the answers.
+ */
+const StoredLessonSchema = z.preprocess((raw) => {
+  if (typeof raw !== 'object' || raw === null || 'status' in raw) return raw;
+  const old = raw as Partial<Lesson>;
+  const reviewed = { submittedAt: old.createdAt, reviewedBy: old.author, reviewedAt: old.updatedAt };
+  return { ...raw, ...reviewed, status: 'APPROVED', reviewNote: null, changePending: false, pendingChange: null };
+}, LessonSchema);
 
 const AttemptSchema = z.object({
   failed: z.number().int().min(0),
@@ -173,11 +190,37 @@ export class MockDb {
 
   /** Company-wide lessons learned (D46), like the issues. */
   lessons(): Promise<Lesson[]> {
-    return this.validRows(LESSONS_KEY, LessonSchema, 'lessons');
+    return this.validRows(LESSONS_KEY, StoredLessonSchema, 'lessons');
   }
 
   saveLessons(lessons: Lesson[]): Promise<void> {
     return this.enqueue(() => this.store.set(LESSONS_KEY, lessons));
+  }
+
+  /** The company-wide Ideas board (ADR-0021): ideas with their voters, and the comments of all ideas. */
+  ideas(): Promise<StoredIdea[]> {
+    return this.validRows(IDEAS_KEY, StoredIdeaSchema, 'ideas');
+  }
+
+  saveIdeas(ideas: StoredIdea[]): Promise<void> {
+    return this.enqueue(() => this.store.set(IDEAS_KEY, ideas));
+  }
+
+  ideaComments(): Promise<StoredIdeaComment[]> {
+    return this.validRows(IDEA_COMMENTS_KEY, StoredIdeaCommentSchema, 'ideaComments');
+  }
+
+  saveIdeaComments(comments: StoredIdeaComment[]): Promise<void> {
+    return this.enqueue(() => this.store.set(IDEA_COMMENTS_KEY, comments));
+  }
+
+  /** Subcontractor names merged by hand (ADR-0015 A2), newest first. */
+  subcontractorMerges(): Promise<SubcontractorMerge[]> {
+    return this.validRows(SUBCONTRACTOR_MERGES_KEY, SubcontractorMergeSchema, 'subcontractorMerges');
+  }
+
+  saveSubcontractorMerges(merges: SubcontractorMerge[]): Promise<void> {
+    return this.enqueue(() => this.store.set(SUBCONTRACTOR_MERGES_KEY, merges));
   }
 
   /** Removes a whole collection of a project (project delete). */

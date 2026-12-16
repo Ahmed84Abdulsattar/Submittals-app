@@ -29,6 +29,17 @@ export interface ProjectSettings {
   readonly materialItems: readonly MaterialItemDefinition[];
   /** Location values of the SD Lists sheet (3 lines). Empty lists = no check. */
   readonly locations: LocationLists;
+  /** Names an admin merged by hand, the same list for every project (ADR-0015 A2). Absent = none. */
+  readonly subcontractorAliases?: readonly SubcontractorAlias[];
+}
+
+/** One merged name: rows written `fromKey` count as `toKey`, shown as `toName`. The Excel value never changes. */
+export interface SubcontractorAlias {
+  /** `subcontractorKey` of the name that was merged. */
+  readonly fromKey: string;
+  /** `subcontractorKey` of `toName`. */
+  readonly toKey: string;
+  readonly toName: string;
 }
 
 /** One status of the Lists sheet, e.g. { code: 'B', description: 'Approved as Noted', category: 'APPROVED' }. */
@@ -37,7 +48,7 @@ export interface StatusCodeDefinition {
   readonly description: string;
   readonly nextAction: string | null;
   readonly category: KpiCategory;
-  /** Shown in the status distribution chart (unified v1: A, B, C, UR, NS; D, E, TR excluded — docs/05 §5). */
+  /** Shown in the status distribution chart (unified v1: every code — docs/05 §5). */
   readonly inDistribution: boolean;
 }
 

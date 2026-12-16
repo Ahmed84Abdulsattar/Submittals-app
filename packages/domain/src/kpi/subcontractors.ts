@@ -1,10 +1,12 @@
 import { NO_SUBCONTRACTOR } from '../codes';
-import { subcontractorKey } from '../evaluate/filter';
 import type { EvaluatedRow } from '../evaluate/types';
 import { ratio } from '../ratio';
+import { resolveSubcontractorKey } from '../rules/subcontractor-alias';
+import { subcontractorKey } from '../rules/subcontractor-key';
 import { bySubcontractor } from './breakdowns';
 import { selectRows, type KpiOptions, type ProjectRows } from './compute-kpis';
 import { computeMonthlyProgress } from './progress';
+import { computeSubcontractorPerformance, type SubcontractorPerformance } from './subcontractor-performance';
 import { isCounted, tallyOf, tilesOf } from './tally';
 import type { KpiTiles, MonthlyProgress, SubcontractorKpis } from './types';
 
@@ -15,7 +17,7 @@ export interface IdentifiedProjectRows extends ProjectRows {
 
 /** One subcontractor of the portfolio list (D42): their KPIs over every selected project. */
 export interface SubcontractorDirectoryEntry extends SubcontractorKpis {
-  /** Every spelling seen, most frequent first (the first one is `name`). */
+  /** Every spelling seen, most frequent first; the first one is `name` unless names were merged (ADR-0015 A2). */
   readonly aliases: readonly string[];
   /** Projects with at least one of their latest rows. */
   readonly projectCount: number;
@@ -35,6 +37,8 @@ export interface SubcontractorProfile {
   readonly aliases: readonly string[];
   readonly tiles: KpiTiles;
   readonly totals: SubcontractorKpis;
+  /** First-time approval, rejection vs target, review rounds and their place among the others (docs/05 §15). */
+  readonly performance: SubcontractorPerformance;
   /** Largest first. */
   readonly projects: readonly SubcontractorProjectKpis[];
   /** Every revision of theirs over all selected projects (docs/05 §5). */
@@ -50,9 +54,10 @@ export interface SubcontractorProfile {
 export function summariseSubcontractors(population: readonly EvaluatedRow[]): SubcontractorKpis[] {
   const counted = population.filter(isCounted);
   const spellings = spellingsByKey(counted);
+  const mergedNames = new Map(counted.map((e) => [e.subcontractor.key, e.subcontractor.mergedName] as const));
   return bySubcontractor(counted).map((bar) => ({
     key: bar.key,
-    name: aliasesOf(spellings.get(bar.key))[0] ?? bar.label,
+    name: mergedNames.get(bar.key) ?? aliasesOf(spellings.get(bar.key))[0] ?? bar.label,
     total: bar.total,
     approved: bar.approved.count,
     underReview: bar.underReview.count,
@@ -98,7 +103,7 @@ export function computeSubcontractorProfile(
   nameOrKey: string,
   options: KpiOptions,
 ): SubcontractorProfile | null {
-  const key = subcontractorKey(nameOrKey);
+  const key = subcontractorKeyIn(projects, nameOrKey);
   if (key === subcontractorKey(NO_SUBCONTRACTOR)) return null;
   const scoped: KpiOptions = { ...options, filter: { ...options.filter, subcontractors: [key] } };
   const mine = projects
@@ -108,13 +113,15 @@ export function computeSubcontractorProfile(
     .sort((a, b) => b.counted.length - a.counted.length);
   const counted = mine.flatMap((x) => x.counted);
   const totals = summariseSubcontractors(counted)[0];
-  if (totals === undefined) return null;
+  const performance = computeSubcontractorPerformance(projects, key, options);
+  if (totals === undefined || performance === null) return null;
   return {
     key,
     name: totals.name,
     aliases: aliasesOf(spellingsByKey(counted).get(key)),
     tiles: tilesOf(tallyOf(counted)),
     totals,
+    performance,
     projects: mine.flatMap((x) => projectKpis(x.project.projectId, x.counted)),
     monthlyProgress: computeMonthlyProgress(
       mine.map((x) => x.project),
@@ -135,8 +142,13 @@ function projectKpis(
   return kpis === undefined ? [] : [{ projectId, kpis, tiles: tilesOf(tallyOf(counted)) }];
 }
 
+/** The key of a name or key in these projects: every project carries the same merged names. */
+export function subcontractorKeyIn(projects: readonly ProjectRows[], nameOrKey: string): string {
+  return resolveSubcontractorKey(nameOrKey, projects[0]?.settings.subcontractorAliases);
+}
+
 function keyOfRow(e: EvaluatedRow): string {
-  return subcontractorKey(e.row.subcontractor);
+  return e.subcontractor.key;
 }
 
 /** key -> spelling (trimmed) -> count, in first-seen order. */
@@ -150,6 +162,11 @@ function spellingsByKey(rows: readonly EvaluatedRow[]): Map<string, Map<string, 
     byKey.set(key, counts);
   }
   return byKey;
+}
+
+/** The spellings of one subcontractor's rows with their row counts, in first-seen order. */
+export function spellingsOf(rows: readonly EvaluatedRow[]): (readonly [string, number])[] {
+  return [...spellingsByKey(rows).values()].flatMap((counts) => [...counts]);
 }
 
 /** Spellings, most frequent first; ties keep first-seen order (stable sort). */

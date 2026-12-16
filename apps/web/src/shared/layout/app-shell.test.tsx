@@ -5,8 +5,10 @@ import { AppShell } from './app-shell';
 import type { NavPreference } from './preferences';
 
 let pathname = '/submittals';
+let search = '';
 vi.mock('next/navigation', () => ({
   usePathname: () => pathname,
+  useSearchParams: () => new URLSearchParams(search),
   useRouter: () => ({ replace: vi.fn(), push: vi.fn() }),
 }));
 
@@ -43,13 +45,15 @@ afterEach(() => {
   cleanup();
   clearCookie();
   pathname = '/submittals';
+  search = '';
+  window.sessionStorage.clear();
 });
 
 describe('side panel', () => {
   it('lists the links in sections and marks the current route', () => {
     renderShell();
     const nav = within(rail()).getByRole('navigation', { name: 'Main' });
-    expect(nav.querySelectorAll('a')).toHaveLength(7);
+    expect(nav.querySelectorAll('a')).toHaveLength(11);
     expect(within(nav).getByRole('link', { name: 'Register' }).getAttribute('aria-current')).toBe('page');
     expect(within(nav).getByRole('link', { name: 'Dashboard' }).getAttribute('aria-current')).toBeNull();
     expect(within(nav).getByText('Overview')).toBeTruthy();
@@ -63,6 +67,39 @@ describe('side panel', () => {
     renderShell(asViewer);
     await within(rail()).findByRole('button', { name: /Amira Admin/ });
     expect(within(rail()).queryByRole('link', { name: 'Users' })).toBeNull();
+  });
+
+  it('groups the links by task and reaches Files through Import, for administrators too (ADR-0026)', async () => {
+    renderShell(asAdmin);
+    const nav = within(rail()).getByRole('navigation', { name: 'Main' });
+    await within(nav).findByRole('link', { name: 'Projects' });
+    expect(['Overview', 'Submittals', 'Team', 'Manage'].map((name) => within(nav).getByRole('region', { name }))).toHaveLength(4);
+    expect(within(nav).queryByRole('link', { name: 'Files' })).toBeNull();
+    expect(nav.querySelectorAll('a')).toHaveLength(14);
+  });
+
+  it('keeps the project and the log in view when moving to another page', () => {
+    search = 'project=p-125&logType=MS&status=C';
+    renderShell();
+    const href = (name: string) => within(rail()).getByRole('link', { name }).getAttribute('href');
+    expect(href('Dashboard')).toBe('/?projectIds=p-125&logType=MS');
+    expect(href('Progress')).toBe('/progress?project=p-125&logType=MS');
+    expect(href('Subcontractors')).toBe('/subcontractors?projectIds=p-125&logType=MS');
+    expect(href('Issues')).toBe('/issues');
+  });
+
+  it('remembers the scope on a page that has none (Issues), and forgets the project after All projects', () => {
+    search = 'project=p-125';
+    renderShell();
+    cleanup();
+    pathname = '/issues';
+    search = '';
+    renderShell();
+    expect(within(rail()).getByRole('link', { name: 'Register' }).getAttribute('href')).toBe('/submittals?project=p-125');
+    cleanup();
+    pathname = '/';
+    renderShell();
+    expect(within(rail()).getByRole('link', { name: 'Register' }).getAttribute('href')).toBe('/submittals');
   });
 
   it('collapses and expands with the toggle, and saves the choice in a cookie', () => {

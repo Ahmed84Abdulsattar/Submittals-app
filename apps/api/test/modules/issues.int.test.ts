@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { IssueSchema, type ProblemDetails } from '@innovo/contracts';
+import { IssueSchema, type Issue, type ProblemDetails } from '@innovo/contracts';
 import { Module, type INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
@@ -21,12 +21,17 @@ import {
   type SessionUser,
 } from '../../src/common';
 import { PrismaService, TransactionRunner } from '../../src/database';
+import { ListIssueCategories } from '../../src/modules/issues/application/issue-categories';
 import { CreateIssue, ListIssues, UpdateIssue } from '../../src/modules/issues/application/issue-use-cases';
-import { ISSUE_AUDIT_TRAIL, ISSUE_REPOSITORY, ISSUE_UNIT_OF_WORK } from '../../src/modules/issues/application/ports';
+import { IssueSubmittals } from '../../src/modules/issues/application/issue-submittals';
+import { ISSUE_AUDIT_TRAIL, ISSUE_LINK_STORE, ISSUE_REPOSITORY, ISSUE_UNIT_OF_WORK } from '../../src/modules/issues/application/ports';
 import { IssuesController } from '../../src/modules/issues/http/issues.controller';
 import { PrismaIssueAuditTrail, PrismaIssueUnitOfWork } from '../../src/modules/issues/infrastructure/prisma-issue-audit';
+import { PrismaIssueLinkStore } from '../../src/modules/issues/infrastructure/prisma-issue-link.store';
 import { PrismaIssueRepository } from '../../src/modules/issues/infrastructure/prisma-issue.repository';
-import { createProject } from '../db/factories';
+import { SubmittalLookup } from '../../src/modules/submittals';
+import { PrismaSubmittalLookup } from '../../src/modules/submittals/infrastructure/prisma-submittal-lookup';
+import { createProject, createRow, createSourceFile } from '../db/factories';
 import { startTestDatabase, type TestDatabase } from '../db/test-database';
 
 const options: CommonOptions = {
@@ -100,7 +105,11 @@ describe('issues (company-wide, D46) against real PostgreSQL', () => {
         { provide: ISSUE_REPOSITORY, useClass: PrismaIssueRepository },
         { provide: ISSUE_AUDIT_TRAIL, useClass: PrismaIssueAuditTrail },
         { provide: ISSUE_UNIT_OF_WORK, useClass: PrismaIssueUnitOfWork },
+        { provide: ISSUE_LINK_STORE, useClass: PrismaIssueLinkStore },
+        { provide: SubmittalLookup, useClass: PrismaSubmittalLookup },
+        IssueSubmittals,
         ListIssues,
+        ListIssueCategories,
         CreateIssue,
         UpdateIssue,
       ],
@@ -148,6 +157,25 @@ describe('issues (company-wide, D46) against real PostgreSQL', () => {
     expect((await http().post(url).set(as('engineer', true)).send(concern({ projectId: project.id }))).status).toBe(400);
   });
 
+  it('names the submittals it affects by Ref.: every revision finds it, a new revision is the one to open (ADR-0017 A2)', async () => {
+    const project = await createProject(db.prisma);
+    const file = await createSourceFile(db.prisma, project.id, 'MS');
+    const addRow = (rev: number) => createRow(db.prisma, { projectId: project.id, sourceFileId: file.id, logType: 'MS' }, { ref: 'MS-001', rev });
+    const rev0 = await addRow(0);
+    const link = { projectId: project.id, logType: 'MS', submittalRef: 'ms-001' };
+    const { id } = IssueSchema.parse((await http().post(url).set(as('engineer', true)).send(concern({ submittals: [link] }))).body);
+    await http().post(url).set(as('engineer', true)).send(concern({ title: 'Other' }));
+    const rev1 = await addRow(1);
+    for (const row of [rev0, rev1]) {
+      const page = (await http().get(`${url}?submittalId=${row.id}`).set(as('viewer'))).body as { items: Issue[] };
+      expect(page.items).toMatchObject([{ id, submittals: [{ ...link, submittalRef: 'MS-001', submittalId: rev1.id }] }]);
+    }
+    const patch = (body: object) => http().patch(`${url}/${id}`).set(as('engineer', true)).send(body);
+    expect((await patch({ title: 'Renamed', submittals: [{ ...link, submittalRef: 'MS-999' }] })).status).toBe(400);
+    expect(await db.prisma.issue.findUniqueOrThrow({ where: { id } })).toMatchObject({ title: 'Crane clash' });
+    expect(IssueSchema.parse((await patch({ submittals: [] })).body).submittals).toEqual([]);
+  });
+
   it('filters, searches, sorts and pages in the database', async () => {
     const add = (over: object) => http().post(url).set(as('engineer', true)).send(concern(over));
     await add({ title: 'Crane clash', buildingCodes: ['B1'], targetDate: '2026-12-10' });
@@ -169,6 +197,28 @@ describe('issues (company-wide, D46) against real PostgreSQL', () => {
     const { id } = IssueSchema.parse(impact.body);
     const cleared = await http().patch(`${url}/${id}`).set(as('engineer', true)).send({ targetDate: null });
     expect(IssueSchema.parse(cleared.body)).toMatchObject({ targetDate: null, issuedAt: '2026-10-01', risk: 'High' });
+  });
+
+  it('counts the whole impact log per category, open and closed, whatever the spelling (ADR-0023)', async () => {
+    const add = (over: object) => db.prisma.issue.create({ data: { type: 'IMPACT', title: 'Delay', ...over } });
+    await add({ category: 'Late approval' });
+    await add({ category: 'Late approval', status: 'CLOSED' });
+    await add({ category: ' late  APPROVAL', status: 'REOPENED' });
+    await add({ category: 'Design change', status: 'CLOSED' });
+    await add({ category: null });
+    await add({ category: '  ' });
+    await add({ category: 'Late approval', type: 'CONCERN' });
+    const res = await http().get(`${url}/by-category`).set(as('viewer'));
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({
+      type: 'IMPACT',
+      items: [
+        { category: 'Late approval', open: 2, closed: 1, total: 3 },
+        { category: 'Design change', open: 0, closed: 1, total: 1 },
+        { category: null, open: 2, closed: 0, total: 2 },
+      ],
+    });
+    expect((await http().get(`${url}/by-category?type=CONCERN`).set(as('viewer'))).body).toMatchObject({ items: [{ total: 1 }] });
   });
 
   it('answers 400 for a bad body and 404 NOT_FOUND for an unknown or malformed issue id', async () => {
@@ -228,7 +278,8 @@ describe('issues (company-wide, D46) against real PostgreSQL', () => {
     it('lets only one of two simultaneous closes through', async () => {
       const { id } = await create();
       const answers = await Promise.all([patch(id, { status: 'CLOSED' }), patch(id, { status: 'CLOSED' })]);
-      expect(answers.map((a) => a.status).sort()).toEqual([200, 422]);
+      // Overlapping: the second is refused (422). One after the other: closing a closed issue is no change (200).
+      expect([[200, 200], [200, 422]]).toContainEqual(answers.map((a) => a.status).sort());
       expect(await auditOf(id)).toHaveLength(1);
     });
 

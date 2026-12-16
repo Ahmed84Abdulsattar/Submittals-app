@@ -10,6 +10,7 @@ import {
   projectCard,
   submitLogin,
   test,
+  selectProject,
 } from './helpers';
 import { sdUnifiedFileFor } from './workbooks';
 import { Recorder } from './walkthrough-recorder';
@@ -71,9 +72,11 @@ async function overview(page: Page, rec: Rec): Promise<void> {
   // A "session ended" toast left from the sign-in page would sit on every shot: start the session on a fresh load.
   await page.reload({ waitUntil: 'networkidle' });
   await expect(page.getByRole('heading', { level: 1, name: 'Portfolio' })).toBeVisible({ timeout: 30_000 });
-  const tile = page.getByRole('navigation', { name: 'Projects' }).getByRole('link', { name: 'i128, Tower Residences', exact: true });
-  await expect(tile.locator('img')).toHaveCount(1, { timeout: 30_000 });
-  await rec.shot(page, { id: 'portfolio', group: 'Overview', title: 'Portfolio dashboard', caption: 'The Portfolio dashboard shows every project at a glance: a photo tile per project and the key figures for the whole company. Click a project to open it.' }, tile, { focus: page.getByRole('heading', { level: 1 }) });
+  // The banner shows one active project at a time (Tower Residences first); its link opens the project.
+  const banner = page.locator('header.ui-photo-banner', { has: page.getByRole('heading', { level: 1, name: 'Portfolio' }) });
+  const tile = banner.getByRole('link', { name: /^i128\s*Tower Residences/ });
+  await expect(banner.locator('img')).toHaveCount(1, { timeout: 30_000 });
+  await rec.shot(page, { id: 'portfolio', group: 'Overview', title: 'Portfolio dashboard', caption: 'The Portfolio dashboard shows every project at a glance: the projects one at a time in the banner and the key figures for the whole company. Open a project from the banner or choose it by typing its code.' }, tile, { focus: page.getByRole('heading', { level: 1 }) });
   await tile.click();
   await expect(page).toHaveURL(/\/projects\/i128$/);
   const help = page.getByTestId('kpi-approved').getByRole('button', { name: 'How is Approved counted?' });
@@ -105,7 +108,7 @@ async function logs(page: Page, rec: Rec): Promise<void> {
     await expectTableLoaded(page);
   }
   const target = ref === '' ? row : rows.filter({ hasText: ref }).first();
-  await rec.shot(page, { id: 'register', group: 'Logs', title: 'Register (all projects)', caption: 'The Register lists the submittals of every project, one log at a time: Shop Drawings, Materials or As Built. Search, filter, or click a row to open it.' }, target.getByRole('cell').nth(1), { focus: page.getByRole('heading', { level: 1 }) });
+  await rec.shot(page, { id: 'register', group: 'Logs', title: 'Register', caption: 'The Register lists the submittals one log at a time: Shop Drawings, Materials or As Built. It opens on the project you were looking at; choose "All projects" to see every project. Search, filter, or click a row to open it.' }, target.getByRole('cell').nth(1), { focus: page.getByRole('heading', { level: 1 }) });
   const drawer = await openRow(page, ref === '' ? /.+/ : ref);
   const tab = drawer.getByRole('tab', { name: 'Revisions' });
   await rec.shot(page, { id: 'submittal', group: 'Logs', title: 'Submittal details', caption: 'A submittal opens on the side with its dates, consultant code, status and comments, exactly as in the Excel log.' }, tab);
@@ -129,7 +132,7 @@ async function importFlow(page: Page, rec: Rec): Promise<void> {
   await rec.shot(page, { id: 'summary', group: 'Import', title: 'Check before importing', caption: 'A summary shows what the file contains and what it will change. Nothing is saved until you click Import.' }, importButton);
   await importButton.click();
   await expect(dialog.getByRole('region', { name: 'Import finished' })).toBeVisible({ timeout: 60_000 });
-  await rec.shot(page, { id: 'import-done', group: 'Import', title: 'Import finished', caption: 'The import is done. The dashboards and the register show the new figures straight away.' }, nav(page, 'Files'));
+  await rec.shot(page, { id: 'import-done', group: 'Import', title: 'Import finished', caption: 'The import is done. The dashboards and the register show the new figures straight away.' }, nav(page, 'Import'));
 }
 
 async function filesFlow(page: Page, rec: Rec): Promise<void> {
@@ -151,7 +154,7 @@ async function filesFlow(page: Page, rec: Rec): Promise<void> {
 
 async function followUp(page: Page, rec: Rec): Promise<void> {
   await navTo(page, 'Progress');
-  await page.getByRole('combobox', { name: 'Project', exact: true }).selectOption({ label: 'Tower Residences' });
+  await selectProject(page, 'Tower Residences');
   const axis = page.getByRole('radiogroup', { name: 'Pick a month' });
   await expect(axis).toBeVisible({ timeout: 30_000 });
   await rec.shot(page, { id: 'progress', group: 'Follow-up', title: 'Progress', caption: 'Progress shows the last 12 months. Closed months are frozen month-end reports; the current month is live.' }, nav(page, 'Subcontractors'), { focus: axis, block: 'end' });
@@ -199,14 +202,15 @@ async function admin(page: Page, rec: Rec): Promise<void> {
   await expect(palette).toBeVisible();
   await palette.getByRole('combobox').fill('Tower');
   await expect(palette.getByRole('option').first()).toBeVisible({ timeout: 30_000 });
-  const themeButton = page.getByRole('button', { name: 'Switch to dark theme' });
-  await rec.shot(page, { id: 'search', group: 'Admin', title: 'Search anywhere (Ctrl+K)', caption: 'Press Ctrl+K on any page to search pages, projects, submittals and files, and jump straight there.' }, themeButton);
+  const accountMenu = page.getByRole('button', { name: /account menu$/ });
+  await rec.shot(page, { id: 'search', group: 'Admin', title: 'Search anywhere (Ctrl+K)', caption: 'Press Ctrl+K on any page to search pages, projects, submittals and files, and jump straight there.' }, accountMenu);
   await closeDialogs(page);
-  await themeButton.click();
+  await accountMenu.click();
+  await page.getByRole('button', { name: 'Switch to dark theme' }).click();
   await page.goto('/', { waitUntil: 'networkidle' });
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   await expect(page.getByRole('heading', { level: 1, name: 'Portfolio' })).toBeVisible({ timeout: 30_000 });
-  await rec.shot(page, { id: 'dark', group: 'Admin', title: 'Dark theme', caption: 'A dark theme is one click away in the side panel, for anyone who prefers it. That is the end of the tour.' }, null, { focus: page.getByRole('heading', { level: 1 }) });
+  await rec.shot(page, { id: 'dark', group: 'Admin', title: 'Dark theme', caption: 'A dark theme is in the menu under your name, for anyone who prefers it. That is the end of the tour.' }, null, { focus: page.getByRole('heading', { level: 1 }) });
 }
 
 test('stakeholder walkthrough @screenshots', async ({ page }) => {

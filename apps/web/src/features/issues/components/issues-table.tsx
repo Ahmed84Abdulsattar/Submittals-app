@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import type { Issue, IssueListQuery, IssueStatus, IssueType } from '@innovo/contracts';
 import { ISSUE_SORT_FIELDS, ISSUE_STATUSES, ISSUE_STATUS_LABELS, IssueStatusSchema } from '@innovo/contracts';
-import { Button, DataTable, EmptyState, ErrorState, Select, formatDate, type Column, type SortState } from '@innovo/ui';
+import { Button, DataTable, EmptyState, ErrorState, FilterRow, Select, formatDate, type Column, type SortState } from '@innovo/ui';
 import { SearchField } from '@/shared/filters';
 import { useCan } from '@/shared/session';
 import { useIssues } from '../hooks/use-issues';
@@ -20,8 +20,13 @@ const common: readonly Column<Issue>[] = [
     id: 'title',
     header: m.table.columns.title,
     sortable: true,
-    cell: (r) => <span className="font-medium">{r.title}</span>,
-    className: 'min-w-64 max-w-md',
+    cell: (r) => (
+      <>
+        <span className="font-medium">{r.title}</span>
+        {r.submittals.length > 0 && <span className="block text-caption text-fg-muted">{m.table.affects(r.submittals.length)}</span>}
+      </>
+    ),
+    className: 'min-w-48 max-w-md',
     wrap: true,
   },
   {
@@ -168,6 +173,7 @@ export function IssuesTable({ type, selectedId, onOpen, onCreate }: IssuesTableP
     <DataTable
       caption={label}
       columns={columnsByType[type]}
+      density="compact"
       rows={issues.data?.items ?? []}
       getRowId={(r) => r.id}
       loading={issues.isPending}
@@ -182,6 +188,7 @@ export function IssuesTable({ type, selectedId, onOpen, onCreate }: IssuesTableP
       onRowClick={onOpen}
       selectedRowId={selectedId}
       scroll="page"
+      stacked
       toolbar={<Toolbar label={label} state={state} showNew={(issues.data?.items.length ?? 0) > 0 || state.filtered} onNew={() => onCreate(type)} />}
       empty={<EmptyIssues searching={state.filtered} onClear={state.clear} onNew={() => onCreate(type)} />}
     />
@@ -196,33 +203,31 @@ interface ToolbarProps {
 }
 
 /**
- * The register's toolbar pattern (14.3): the inline search takes the free width (`/` focuses it, debounced), the status
+ * The shared control row geometry (`FilterRow`): the inline search takes the free width (`/` focuses it, debounced), the status
  * filter (Open / Closed / Reopened, D57), then New issue (for those who may create). While the sheet is empty the empty
  * state carries the button instead.
  */
 function Toolbar({ label, state, showNew, onNew }: ToolbarProps) {
   const canWrite = useCan('issues:write');
+  const add = canWrite && showNew ? <Button icon="plus" onClick={onNew}>{m.newIssue}</Button> : undefined;
   return (
-    <div className="flex w-full flex-wrap items-end gap-3">
-      <SearchField
-        label={m.table.searchLabel(label.toLowerCase())}
-        placeholder={m.table.searchPlaceholder}
-        value={state.q}
-        onSearch={(q) => state.search(q ?? '')}
-      />
-      <Select
-        label={m.table.statusFilter}
-        placeholder={m.table.allStatuses}
-        options={STATUS_OPTIONS}
-        value={state.status ?? ''}
-        onChange={(e) => state.filterStatus(e.target.value)}
-        wrapperClassName="w-40 max-sm:w-full"
-      />
-      {canWrite && showNew && (
-        <Button icon="plus" onClick={onNew}>
-          {m.newIssue}
-        </Button>
-      )}
+    <div className="w-full">
+      <FilterRow trailing={add}>
+        <SearchField
+          label={m.table.searchLabel(label.toLowerCase())}
+          placeholder={m.table.searchPlaceholder}
+          value={state.q}
+          onSearch={(q) => state.search(q ?? '')}
+        />
+        <Select
+          label={m.table.statusFilter}
+          placeholder={m.table.allStatuses}
+          options={STATUS_OPTIONS}
+          value={state.status ?? ''}
+          onChange={(e) => state.filterStatus(e.target.value)}
+          wrapperClassName="w-40 max-sm:w-full"
+        />
+      </FilterRow>
     </div>
   );
 }

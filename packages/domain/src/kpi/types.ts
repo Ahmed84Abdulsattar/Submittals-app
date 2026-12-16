@@ -71,12 +71,25 @@ export interface BreakdownBar {
   readonly withConsultant: number;
 }
 
-/** Status by group: latest rows of one group by status (all 8 statuses, settings order). */
-export interface StatusByGroupRow {
-  readonly group: string;
-  readonly groupCode: string | null;
+/** One line of the template's Dashboard tables: the latest rows by status (all 8, settings order), as the Excel counts them. */
+export interface StatusTableRow {
   readonly total: number;
   readonly statuses: readonly StatusShare[];
+  /** Null only in months frozen before 16 Dec 2026. */
+  readonly overdue: number | null;
+  /** "% Approved": (A + B) ÷ total; null for an empty line (blank in the Excel). */
+  readonly approvalRate: Rate;
+}
+
+/** The table "Status by group": every group of the Lists sheet, empty ones too, then groups not in it. */
+export interface StatusByGroupRow extends StatusTableRow {
+  readonly group: string;
+  readonly groupCode: string | null;
+}
+
+/** The table "Status by category": every category of the Lists sheet, empty ones too, then categories not in it. */
+export interface StatusByCategoryRow extends StatusTableRow {
+  readonly category: string;
 }
 
 /** Everything the dashboards show (summary rule: % first, count second). */
@@ -87,7 +100,7 @@ export interface KpiSummary {
   /** = tiles.approved.rate; the template's own percentage. */
   readonly approvalRate: Rate;
   readonly rejection: RejectionVsTarget;
-  /** Statuses with `inDistribution` (unified v1: A, B, C, UR, NS), settings order, zero counts kept. */
+  /** Statuses with `inDistribution` (unified v1: every code), settings order, zero counts kept. */
   readonly statusDistribution: readonly StatusShare[];
   /** All 8 statuses of the latest rows (counts as in Excel). */
   readonly statusCounts: Readonly<Record<Status, number>>;
@@ -100,6 +113,7 @@ export interface KpiSummary {
   /** SD rows only (D4); blank = "(not set)". Empty for an MS-only selection. */
   readonly byLocation2: readonly BreakdownBar[];
   readonly statusByGroup: readonly StatusByGroupRow[];
+  readonly statusByCategory: readonly StatusByCategoryRow[];
   /** Latest SD rows with status B and Clear Copy not "Y" (docs/05 §4 rule 9). */
   readonly clearCopyReminders: number;
 }

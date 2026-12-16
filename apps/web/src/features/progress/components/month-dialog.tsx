@@ -9,16 +9,14 @@ import { progressMessages } from '../messages';
 
 const text = progressMessages.dialog;
 
-export type DialogRequest = { kind: 'close'; month: string } | { kind: 'reclose'; month: string };
-
 export interface MonthDialogProps {
-  request: DialogRequest | null;
+  /** The closed month to re-close, or null: no dialog. */
+  request: string | null;
   logType: LogType;
   pending: boolean;
   /** Message of the failed request, shown inside the dialog. */
   error: string | null;
   onCancel: () => void;
-  onClose: (month: string) => void;
   onReclose: (month: string, reason: string) => void;
 }
 
@@ -41,38 +39,36 @@ function ReasonField({ value, error, onChange }: { value: string; error?: string
   );
 }
 
-/** Confirmation for Close month and Re-close of the log in view (one log at a time, D40); Re-close needs a reason (min 10 characters). */
-function MonthDialogBody({ request, logType, pending, error, onCancel, onClose, onReclose }: MonthDialogProps) {
+/** Re-close of the log in view (one log at a time, D40): needs a reason (min 10 characters). Closing is on Month-end. */
+function MonthDialogBody({ request, logType, pending, error, onCancel, onReclose }: MonthDialogProps) {
   const [reason, setReason] = useState('');
   const [touched, setTouched] = useState(false);
   if (request === null) return null;
-  const month = formatMonth(request.month);
+  const month = formatMonth(request);
   const log = logTypeLabel(logType);
-  const isReclose = request.kind === 'reclose';
-  const problem = isReclose && touched ? reasonError(logType, reason) : undefined;
+  const problem = touched ? reasonError(logType, reason) : undefined;
   const submit = () => {
-    if (!isReclose) return onClose(request.month);
     setTouched(true);
-    if (reasonError(logType, reason) === undefined) onReclose(request.month, reason.trim());
+    if (reasonError(logType, reason) === undefined) onReclose(request, reason.trim());
   };
   return (
     <Modal
       open
       onClose={onCancel}
-      title={isReclose ? text.recloseTitle(month, log) : text.closeTitle(month, log)}
-      description={isReclose ? text.recloseBody : text.closeBody(log)}
+      title={text.recloseTitle(month, log)}
+      description={text.recloseBody}
       footer={
         <>
           <Button variant="secondary" onClick={onCancel}>
             {text.cancel}
           </Button>
           <Button loading={pending} onClick={submit}>
-            {isReclose ? text.confirmReclose : text.confirmClose}
+            {text.confirmReclose}
           </Button>
         </>
       }
     >
-      {isReclose && <ReasonField value={reason} error={problem} onChange={setReason} />}
+      <ReasonField value={reason} error={problem} onChange={setReason} />
       {error && (
         <p role="alert" className="mt-3 text-sm">
           {text.failed} {error}
@@ -84,6 +80,5 @@ function MonthDialogBody({ request, logType, pending, error, onCancel, onClose, 
 
 /** The dialog starts empty every time it opens: a new request is a new instance. */
 export function MonthDialog(props: MonthDialogProps) {
-  const { request } = props;
-  return <MonthDialogBody key={request ? `${request.kind}-${request.month}` : 'none'} {...props} />;
+  return <MonthDialogBody key={props.request ?? 'none'} {...props} />;
 }

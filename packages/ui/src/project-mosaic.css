@@ -165,6 +165,113 @@
   }
 }
 
+/* ---- ProjectCarousel (Dec 2026): one project's photo at a time, the shown project as a link, step / pause controls ---- */
+.ui-carousel .ui-photo-img {
+  animation: ui-fade-in 600ms var(--ease-out-quart) backwards;
+}
+/* Narrow banners: the text starts under the buttons, so they never cover the month. */
+@container photo-banner (max-width: 599px) {
+  .ui-carousel .ui-photo-content {
+    padding-block-start: 72px;
+  }
+}
+/*
+ * No photo on a wide banner: the link to the shown project sits at the end edge under the step buttons, not on a line
+ * of its own, so the banner is three lines tall. Same element, same tab order.
+ */
+@container photo-banner (min-width: 900px) {
+  .ui-carousel:not([data-photo]) .ui-photo-content {
+    position: static;
+    min-block-size: 136px;
+    justify-content: flex-end;
+  }
+  .ui-carousel:not([data-photo]) .ui-carousel-link {
+    position: absolute;
+    inset-block-end: 20px;
+    inset-inline-end: 16px;
+    max-inline-size: 40%;
+    margin: 0;
+  }
+}
+.ui-carousel-link {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  margin-block-start: 12px;
+  padding: 6px 12px 6px 6px;
+  border-radius: var(--radius-full);
+  border: 1px solid var(--photo-pill-edge);
+  background: var(--photo-pill);
+  color: var(--photo-fg);
+  max-inline-size: 100%;
+  text-decoration: none;
+}
+.ui-carousel-link:hover {
+  background: var(--photo-pill-accent);
+}
+.ui-carousel-code {
+  padding: 2px 8px;
+  border-radius: var(--radius-full);
+  background: var(--photo-pill-accent);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.ui-carousel-name {
+  min-inline-size: 0;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ui-carousel-open {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  color: var(--photo-fg-muted);
+  font-size: 0.8125rem;
+}
+.ui-carousel-controls {
+  position: absolute;
+  z-index: 3;
+  inset-block-start: 16px;
+  inset-inline-end: 16px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--photo-fg);
+}
+.ui-carousel-button {
+  display: inline-grid;
+  place-items: center;
+  inline-size: 44px;
+  block-size: 44px;
+  border-radius: var(--radius-full);
+  border: 1px solid var(--photo-pill-edge);
+  background: var(--photo-tile-label);
+  color: var(--photo-fg);
+  cursor: pointer;
+}
+.ui-carousel-button:hover {
+  background: var(--photo-pill-accent);
+}
+.ui-carousel-button:focus-visible {
+  outline: 2px solid var(--color-aqua);
+  outline-offset: 2px;
+}
+.ui-carousel-count {
+  min-inline-size: 3.5em;
+  text-align: center;
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 1px 2px #0008;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ui-carousel .ui-photo-img {
+    animation-duration: 150ms;
+  }
+}
+
 /* ---- ProjectThumb: 28 / 36 / 48 px, 8 px radius, photo or rings + code ---- */
 .ui-thumb {
   position: relative;

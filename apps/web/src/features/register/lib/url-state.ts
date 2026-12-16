@@ -21,6 +21,8 @@ const QUERY_KEYS = [
   'from',
   'to',
   'overdue',
+  'lateVsPlan',
+  'lookAhead',
   'includeRetired',
   'includeRemoved',
   'q',
@@ -57,7 +59,7 @@ export function parseRegisterParams(params: URLSearchParams): RegisterUrlState {
 /** Query keys that narrow the register (everything but the log, which picks the view, sort and paging). */
 const FILTER_KEYS = [
   'discipline', 'group', 'category', 'subcontractor', 'status', 'revisionState',
-  'location1', 'location2', 'location3', 'from', 'to', 'overdue', 'includeRetired', 'includeRemoved', 'q',
+  'location1', 'location2', 'location3', 'from', 'to', 'overdue', 'lateVsPlan', 'lookAhead', 'includeRetired', 'includeRemoved', 'q',
 ] as const;
 
 /** True when a search text or any filter narrows the register. */

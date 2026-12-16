@@ -29,7 +29,7 @@ export interface LedgerFigure {
   help: string;
   /** Said instead of "0 of 0" when the figure has no base (v4 14.3 Progress). */
   noBase: string;
-  /** Register filter behind the figure; none for Late vs plan, which the register cannot filter on. */
+  /** Register filter behind the figure. */
   open?: TileTarget;
 }
 
@@ -66,7 +66,7 @@ const SPECS: readonly Spec[] = [
   { id: 'kpi-under-review', label: text.underReviewLabel, letters: ['UR'], figure: (k) => k.tiles.underReview, base: (k) => k.bases.total, help: text.help.underReview, open: { status: ['UR'] } },
   { id: 'kpi-revise-rejected', label: text.reviseOrRejected, letters: ['C', 'D'], figure: (k) => k.tiles.reviseOrRejected, base: (k) => k.bases.total, help: text.help.reviseOrRejected, open: { status: ['C', 'D'] } },
   { id: 'kpi-overdue', label: text.overdue, letters: [], figure: (k) => k.tiles.overdue, base: (k) => k.bases.withConsultant, help: text.help.overdue, noBase: text.noBase.overdue, open: { overdue: true }, extra: (k) => (k.fileLastSavedAt ? [text.excelSaved(formatSavedShort(k.fileLastSavedAt))] : []) },
-  { id: 'kpi-late-vs-plan', label: text.lateVsPlan, letters: [], figure: (k) => k.tiles.lateVsPlan, base: (k) => k.bases.notSubmitted, help: text.help.lateVsPlan, noBase: text.noBase.lateVsPlan },
+  { id: 'kpi-late-vs-plan', label: text.lateVsPlan, letters: [], figure: (k) => k.tiles.lateVsPlan, base: (k) => k.bases.notSubmitted, help: text.help.lateVsPlan, noBase: text.noBase.lateVsPlan, open: { lateVsPlan: true } },
 ];
 
 function figureOf(spec: Spec, kpis: KpiSummary): LedgerFigure {

@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import { ROLE_LABELS } from './messages';
+import { ThemeSwitch } from './theme-switch';
 import { CHANGE_PASSWORD_PATH, isBareRoute, sessionMessages as text, useLogout, useMe } from '../session';
 
 /** Closes the menu on Escape (focus returns to the button) and on a click outside it. */
@@ -66,7 +67,7 @@ function UserBlock({ me, compact, collapsed, open }: { me: Me; compact: boolean;
 
 /**
  * User menu for the foot of the side panel (and the phone bar with `compact`): initials, name and role;
- * the menu offers change password and sign out. Hidden on the sign-in screens.
+ * the menu offers the theme switch, change password and sign out. Hidden on the sign-in screens.
  */
 export function UserMenu({ compact = false }: { compact?: boolean }) {
   const pathname = usePathname();
@@ -102,6 +103,7 @@ function MenuPanel({ me, compact, onNavigate }: { me: Me; compact: boolean; onNa
       <p className="truncate text-xs text-fg-muted">{me.email}</p>
       <p className="mb-3 text-xs text-fg-muted">{ROLE_LABELS[me.role]}</p>
       <div className="flex flex-col gap-2">
+        <ThemeSwitch />
         <Link
           href={CHANGE_PASSWORD_PATH}
           onClick={onNavigate}

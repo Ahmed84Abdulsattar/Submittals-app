@@ -128,7 +128,7 @@ test.describe('filter chips', () => {
     // D49: /submittals opens on All projects; the status list merges the codes of every project in view.
     await page.goto('/submittals', { waitUntil: 'networkidle' });
     await expectTableLoaded(page);
-    await expect(page.getByRole('main').getByRole('combobox', { name: 'Project', exact: true })).toHaveValue('');
+    await expect(page.getByRole('main').getByRole('combobox', { name: 'Project', exact: true })).toHaveAttribute('data-value', '');
     await expect(page.getByRole('button', { name: /^Filters/ })).toHaveAttribute('aria-expanded', 'false');
 
     await openFilters(page);
@@ -149,6 +149,6 @@ test.describe('filter chips', () => {
     await page.getByRole('list', { name: 'Active filters' }).getByRole('button', { name: 'Clear filters' }).click();
     await expect(page).not.toHaveURL(/status=/);
     await expect(page).not.toHaveURL(/[?&]project=/);
-    await expect(page.getByRole('main').getByRole('combobox', { name: 'Project', exact: true })).toHaveValue('');
+    await expect(page.getByRole('main').getByRole('combobox', { name: 'Project', exact: true })).toHaveAttribute('data-value', '');
   });
 });

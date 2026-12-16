@@ -9,6 +9,7 @@ import { meOf } from '@/shared/session/test-utils';
 export function fakeClient(methods: Partial<ApiClient>): ApiClient {
   const base: Partial<ApiClient> = {
     getMe: () => Promise.resolve(meOf('ENGINEER', { permissions: ['issues:read', 'issues:write'] })),
+    listIssueCategories: (type) => Promise.resolve({ type, items: [] }),
     ...methods,
   };
   return new Proxy(base, {
@@ -43,6 +44,13 @@ export const concern: Issue = {
   risk: null,
   affectedActivities: null,
   originator: null,
+  projectIds: [],
+  submittals: [],
+  category: null,
+  resolution: null,
+  actionsTaken: null,
+  createdAt: '2026-11-01T08:00:00.000Z',
+  closedAt: null,
 };
 
 export const impact: Issue = {

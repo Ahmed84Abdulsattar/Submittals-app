@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { ReferenceLists } from '@innovo/contracts';
-import type { ProjectSettings } from '@innovo/domain';
+import type { ProjectSettings, SubcontractorAlias } from '@innovo/domain';
 import {
   PROJECT_REPOSITORY,
   REFERENCE_READER,
@@ -58,15 +58,23 @@ export class ProjectConfigService implements ProjectConfigReader {
 
   /** The reference lists of all the projects in one batched read (P1), not one read per project. */
   private async buildAll(headers: readonly ProjectHeader[]): Promise<ProjectConfig[]> {
-    const lists = await this.reference.listsOfMany(headers.map((h) => h.id));
-    return headers.map((h) => this.build(h, lists.get(h.id)));
+    const [lists, aliases] = await Promise.all([
+      this.reference.listsOfMany(headers.map((h) => h.id)),
+      this.reference.subcontractorAliases(),
+    ]);
+    return headers.map((h) => this.build(h, lists.get(h.id), aliases));
   }
 
   private async buildOne(header: ProjectHeader): Promise<ProjectConfig> {
-    return this.build(header, await this.reference.listsOf(header.id));
+    const [lists, aliases] = await Promise.all([this.reference.listsOf(header.id), this.reference.subcontractorAliases()]);
+    return this.build(header, lists, aliases);
   }
 
-  private build(header: ProjectHeader, lists: ReferenceLists | undefined = EMPTY_LISTS): ProjectConfig {
+  private build(
+    header: ProjectHeader,
+    lists: ReferenceLists | undefined = EMPTY_LISTS,
+    subcontractorAliases: readonly SubcontractorAlias[] = [],
+  ): ProjectConfig {
     return {
       id: header.id,
       code: header.code,
@@ -81,6 +89,7 @@ export class ProjectConfigService implements ProjectConfigReader {
         categories: lists.categories,
         materialItems: lists.materialItems,
         locations: lists.locations,
+        subcontractorAliases,
       },
     };
   }

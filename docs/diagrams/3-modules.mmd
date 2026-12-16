@@ -8,6 +8,7 @@ flowchart LR
   FI["files<br/>attachments, stored files,<br/>StoragePort"]
   IS["issues<br/>concerns, impact log<br/>(company-wide)"]
   LE["lessons<br/>lessons learned<br/>(company-wide)"]
+  ID_B["ideas<br/>ideas board: votes,<br/>comments (company-wide)"]
   RE["reporting<br/>KPIs, progress,<br/>month-end snapshots, exports"]
   IM["importing<br/>source files, sync runs, holds,<br/>mapping profiles, legacy path"]
   SPI["integrations/sharepoint<br/>SourceFilesPort:<br/>Graph and upload adapters"]
@@ -21,6 +22,8 @@ flowchart LR
   RE --> PR
   RE --> SC
   RE --> IM
+  RE --> IS
+  IS --> SU
   IM --> SU
   IM --> PR
   IM --> SPI

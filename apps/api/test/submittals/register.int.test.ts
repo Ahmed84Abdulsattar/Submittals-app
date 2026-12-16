@@ -106,6 +106,9 @@ describe('submittals register (HTTP, PostgreSQL)', () => {
     expect(await refs('&logType=MS&status=UR')).toEqual(['MS-001#0']);
     expect(await refs('&subcontractor=ALPHA%20CO')).toEqual(['SD-001#1']);
     expect(await refs('&overdue=true')).toEqual(['SD-001#1']);
+    expect(await refs('&lateVsPlan=true')).toEqual(['SD-002#0']);
+    expect((await viewer.get(`${base()}/submittals?lookAhead=SUBMIT_14`)).status).toBe(200);
+    expect((await viewer.get(`${base()}/submittals?lookAhead=SOON`)).status).toBe(400);
     expect(await refs('&q=SLAB%20REINF')).toEqual(['SD-003#0']);
     expect(await refs('&location2=tower%20a')).toEqual(['SD-001#1']);
     expect(await refs('&logType=AB&location2=Tower%20A')).toEqual([]);

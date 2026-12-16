@@ -1,8 +1,11 @@
 import {
   IssueCreateSchema,
   IssueUpdateSchema,
+  issueCategoryQueryFromParams,
   issueQueryFromParams,
   type Issue,
+  type IssueCategoryList,
+  type IssueCategoryQuery,
   type IssueCreate,
   type IssueListQuery,
   type IssuePage,
@@ -10,6 +13,7 @@ import {
 } from '@innovo/contracts';
 import { Body, Controller, Get, Inject, Param, Patch, Post, Query } from '@nestjs/common';
 import { Auth, RequirePermission, ZodBody, ZodQuery, type RequestAuth } from '../../../common';
+import { ListIssueCategories } from '../application/issue-categories';
 import { CreateIssue, ListIssues, UpdateIssue } from '../application/issue-use-cases';
 
 /**
@@ -20,6 +24,7 @@ import { CreateIssue, ListIssues, UpdateIssue } from '../application/issue-use-c
 export class IssuesController {
   constructor(
     @Inject(ListIssues) private readonly list: ListIssues,
+    @Inject(ListIssueCategories) private readonly categories: ListIssueCategories,
     @Inject(CreateIssue) private readonly create: CreateIssue,
     @Inject(UpdateIssue) private readonly update: UpdateIssue,
   ) {}
@@ -28,6 +33,14 @@ export class IssuesController {
   @RequirePermission('issues:read')
   get(@Query(new ZodQuery<IssueListQuery>(issueQueryFromParams)) query: IssueListQuery): Promise<IssuePage> {
     return this.list.execute(query);
+  }
+
+  @Get('by-category')
+  @RequirePermission('issues:read')
+  byCategory(
+    @Query(new ZodQuery<IssueCategoryQuery>(issueCategoryQueryFromParams)) query: IssueCategoryQuery,
+  ): Promise<IssueCategoryList> {
+    return this.categories.execute(query.type);
   }
 
   @Post()

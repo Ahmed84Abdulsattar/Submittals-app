@@ -1,10 +1,13 @@
 import { cleanup, screen } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ReportFilterBar, type ReportFilterBarProps } from './report-filter-bar';
 import { SearchField } from './search-field';
 import { renderScreen } from './test-utils';
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
 
 /** D53 toolbar row geometry (audit 2026-11-23, toolbar findings 2, 4 and 5). */
 function renderBar(extra: Partial<ReportFilterBarProps> = {}) {
@@ -25,6 +28,11 @@ const end = () => document.querySelector('[data-filter-end]') as HTMLElement;
 const classes = (el: Element | null | undefined) => el?.className.split(/\s+/) ?? [];
 
 describe('ReportFilterBar row (D53)', () => {
+  it('says that it sticks to the top edge, so the compact page title never covers its labels', () => {
+    renderBar();
+    expect(screen.getByRole('group', { name: 'Filters' }).closest('[data-sticky-toolbar]')).not.toBeNull();
+  });
+
   it('keeps Filters right after the last control when the row has no search (no lone button at the far edge)', () => {
     renderBar();
     expect(end().dataset.filterEnd).toBe('after');
@@ -43,12 +51,31 @@ describe('ReportFilterBar row (D53)', () => {
     expect(classes(document.querySelector('[data-search-field]'))).toEqual(expect.arrayContaining(['min-w-48', 'flex-1']));
   });
 
-  it('sizes the Log segments equally by default (content fit only where a screen asks, e.g. the Register)', () => {
+  it('sizes the Log segments to their labels by default, so the row stays one line on a laptop', () => {
     renderBar();
-    expect(screen.getByRole('radiogroup', { name: 'Log' }).dataset.fit).toBeUndefined();
-    cleanup();
-    renderBar({ logFit: 'content' });
     expect(screen.getByRole('radiogroup', { name: 'Log' }).dataset.fit).toBe('content');
+    cleanup();
+    renderBar({ logFit: 'equal' });
+    expect(screen.getByRole('radiogroup', { name: 'Log' }).dataset.fit).toBeUndefined();
+  });
+
+  it('on a laptop, a row that holds the search keeps its dates behind Filters and counts them there', () => {
+    vi.stubGlobal('matchMedia', (media: string) => ({
+      matches: media.includes('max-width: 1535px'),
+      media,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+    }));
+    renderBar({ filters: { logType: 'SD', from: '2026-09-01' }, search: <SearchField value="" onSearch={() => undefined} /> });
+    const toggle = screen.getByRole('button', { name: /Filters/ });
+    expect(toggle.textContent).toContain('1');
+    expect(screen.queryByRole('button', { name: /^Date submitted: / })).toBeNull();
+    const panel = document.getElementById(toggle.getAttribute('aria-controls') ?? '');
+    expect(panel?.contains(screen.getByLabelText('Submitted from'))).toBe(true);
+    cleanup();
+    // Without a search the row has the room: the dates stay one button in the row.
+    renderBar();
+    expect(screen.getByRole('button', { name: /^Date submitted: / })).toBeTruthy();
   });
 
   it('puts every row control on one 20 px label line and a 44 px control line (Filters too)', () => {
@@ -62,5 +89,22 @@ describe('ReportFilterBar row (D53)', () => {
       const text = classes(line).includes('text-caption') ? line : line?.querySelector('.text-caption');
       expect(classes(text)).toEqual(expect.arrayContaining(['text-caption', 'leading-5', 'font-medium']));
     }
+  });
+
+  it('keeps the Log switch in the row on a phone (full width, compact labels) and moves only the dates to the panel', () => {
+    vi.stubGlobal('matchMedia', (media: string) => ({
+      matches: media.includes('max-width: 639px'),
+      media,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+    }));
+    renderBar();
+    const toggle = screen.getByRole('button', { name: /Filters/ });
+    const panel = document.getElementById(toggle.getAttribute('aria-controls') ?? '');
+    const log = screen.getByRole('radiogroup', { name: 'Log' });
+    expect(panel?.contains(log)).toBe(false);
+    expect(log.dataset.fit).toBe('content');
+    expect(panel?.contains(screen.getByLabelText('Submitted from'))).toBe(true);
+    expect(screen.queryByRole('button', { name: /^Date submitted: / })).toBeNull();
   });
 });

@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
+import { cleanup, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { KpiSummary, MonthStatus, SourceFileRef } from '@innovo/contracts';
 import { navigationMock, resetUrl } from '@/shared/filters/test-navigation';
@@ -6,6 +6,7 @@ import { renderScreen } from '@/shared/filters/test-utils';
 import { kpis, project, projectMethods } from '@/shared/project/test-utils';
 import { ProgressPage } from './progress-page';
 import { api, months } from './test-utils';
+import { pickProject } from '@/shared/filters/test-pick-project';
 
 vi.mock('next/navigation', () => navigationMock('/progress'));
 
@@ -35,9 +36,8 @@ describe('Progress: project switch that also changes the log (D55)', () => {
     );
     renderScreen(<ProgressPage />, { ...api(), ...projectMethods([project, materialOnly]), getKpis, listMonths });
     await screen.findByRole('table', { name: 'Monthly progress, last 12 months' });
-    await screen.findByRole('option', { name: 'Marina Heights' });
 
-    fireEvent.change(screen.getByLabelText('Project'), { target: { value: 'p2' } });
+    await pickProject('p2');
 
     await waitFor(() => expect(listMonths).toHaveBeenCalledWith('p2', 'MS'));
     await waitFor(() => expect(getKpis).toHaveBeenCalledWith('p2', { logType: 'MS' }));

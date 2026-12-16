@@ -132,6 +132,7 @@ export const kpis: KpiSummary = {
   bySubcontractor: [],
   byLocation2: [],
   statusByGroup: [],
+  statusByCategory: [],
   clearCopyReminders: 0,
   subcontractors: [
     {
@@ -156,6 +157,7 @@ export const kpis: KpiSummary = {
     },
   ],
   monthlyProgress: { reportMonth: '2026-10', months: [] },
+  reviewTimes: null,
   byProject: [],
   fileLastSavedAt: null,
 };

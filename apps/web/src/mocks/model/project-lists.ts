@@ -33,7 +33,7 @@ export function filterOptionsOf(views: readonly RowView[], logType: LogType): Fi
   const rows = hasLocations(logType) ? live.map((v) => v.effective.row) : [];
   return {
     subcontractors: unique(
-      live.map((v) => v.effective.row.subcontractor),
+      live.map((v) => v.ev.subcontractor.mergedName ?? v.effective.row.subcontractor),
       subcontractorKey,
     ),
     location1: unique(rows.map((r) => r.location1)),

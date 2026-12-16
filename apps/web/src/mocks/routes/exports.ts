@@ -18,7 +18,9 @@ import {
 } from '../export/sheets';
 import { downloadResponse } from '../download';
 import { writePdf } from '../export/pdf';
+import { changeLines, changeSheet, reportLines, reportSheet } from '../export/report';
 import { registerPredicate, sortSubmittals } from '../model/filters';
+import { changeSincePreviousMonth } from '../model/month-change';
 import { loadProjectData, settingsOf } from '../model/project-data';
 import { filesById, presentSubmittal, viewRows } from '../model/rows';
 import { findSnapshot } from '../model/snapshots';
@@ -44,6 +46,12 @@ function snapshotToExport(
   const found = findSnapshot(all, query.data.logType, month);
   if (found === null) throw notFound(`Closed ${query.data.logType} snapshot of ${month}`);
   return [found];
+}
+
+/** The newest frozen written report of the month, when there is one. */
+async function frozenReport(ctx: HandlerContext, projectId: string, month: string) {
+  const stored = (await ctx.db.all(projectId, 'monthReports')).find((r) => r.month === month);
+  return stored?.versions[0] ?? null;
 }
 
 const base = '*/api/projects/:projectId';
@@ -98,10 +106,15 @@ const getProjectsByProjectIdSnapshotsByMonthExportXlsx = (ctx: HandlerContext) =
     ctx.respond(async () => {
       const { project } = await ctx.scope(request, param(params, 'projectId'), 'snapshot:read');
       const month = param(params, 'month');
-      const found = snapshotToExport(await ctx.db.all(project.id, 'snapshots'), month, request);
-      const sheets = found.flatMap((s) =>
-        prefixed(s.snapshot.logType, snapshotSheets(s.snapshot, s.rows, s.snapshot.kpis)),
-      );
+      const all = await ctx.db.all(project.id, 'snapshots');
+      const sheets = snapshotToExport(all, month, request).flatMap(({ snapshot, rows }) => {
+        const change = changeSincePreviousMonth(all, { logType: snapshot.logType, month, tiles: snapshot.kpis.tiles });
+        const extra = change === null ? [] : [changeSheet(month, change)];
+        const [summary, ...details] = snapshotSheets(snapshot, rows, snapshot.kpis);
+        return prefixed(snapshot.logType, [...(summary === undefined ? [] : [summary]), ...extra, ...details]);
+      });
+      const report = await frozenReport(ctx, project.id, month);
+      if (report !== null) sheets.push(reportSheet(report));
       return download(writeWorkbook(sheets), XLSX_TYPE, `${project.code}-${month}.xlsx`);
     }),
   );
@@ -111,12 +124,18 @@ const getProjectsByProjectIdSnapshotsByMonthExportPdf = (ctx: HandlerContext) =>
     ctx.respond(async () => {
       const { project } = await ctx.scope(request, param(params, 'projectId'), 'snapshot:read');
       const month = param(params, 'month');
-      const found = snapshotToExport(await ctx.db.all(project.id, 'snapshots'), month, request);
+      const all = await ctx.db.all(project.id, 'snapshots');
+      const found = snapshotToExport(all, month, request);
+      const report = await frozenReport(ctx, project.id, month);
       const lines = [
         `${project.code} - ${project.name}`,
         'Innovo - Submittals',
         '',
-        ...found.flatMap((s) => [...summaryLines(s.snapshot), '']),
+        ...found.flatMap(({ snapshot }) => {
+          const change = changeSincePreviousMonth(all, { logType: snapshot.logType, month, tiles: snapshot.kpis.tiles });
+          return [...summaryLines(snapshot), '', ...(change === null ? [] : changeLines(month, change))];
+        }),
+        ...(report === null ? [] : reportLines(report)),
       ];
       return download(writePdf(lines), 'application/pdf', `${project.code}-${month}.pdf`);
     }),

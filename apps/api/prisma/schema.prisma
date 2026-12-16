@@ -129,8 +129,12 @@ enum CorrectionResolution {
   ACCEPT_EXCEL
 }
 
+/// CLOSE = confirmed by an admin; AUTO = frozen by the system after the confirm days (ADR-0010 A4); RECLOSE = a new version;
+/// BASELINE = an old month closed together with others at go-live, with a reason (A5).
 enum SnapshotTrigger {
   CLOSE
+  AUTO
+  BASELINE
   RECLOSE
 }
 
@@ -144,6 +148,21 @@ enum IssueStatus {
   OPEN
   CLOSED
   REOPENED
+}
+
+/// ADR-0022: management review of lessons learned. DRAFT (author only) -> IN_REVIEW -> APPROVED (everyone; locked) or
+/// CHANGES_REQUESTED (with a review note; the author edits and resubmits).
+enum LessonStatus {
+  DRAFT
+  IN_REVIEW
+  CHANGES_REQUESTED
+  APPROVED
+}
+
+/// ADR-0022: state of a proposed change to an approved lesson.
+enum LessonChangeStatus {
+  IN_REVIEW
+  CHANGES_REQUESTED
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -169,11 +188,20 @@ model User {
   updatedAt          DateTime   @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
   createdBy          String?    @map("created_by") @db.Uuid
 
-  sessions      Session[]
-  memberships   ProjectMember[]
-  loginAttempts LoginAttempt[]
-  lessons       Lesson[]
-  projectImages ProjectImage[]
+  sessions        Session[]
+  memberships     ProjectMember[]
+  loginAttempts   LoginAttempt[]
+  lessons         Lesson[]             @relation("LessonAuthor")
+  /// ADR-0022: lessons whose last review decision this user made, and pending lesson changes this user proposed.
+  reviewedLessons Lesson[]             @relation("LessonReviewer")
+  lessonChanges   Lesson[]             @relation("LessonChangeProposer")
+  projectImages   ProjectImage[]
+  /// Ideas board (ADR-0021).
+  ideas           Idea[]
+  ideaComments    IdeaComment[]
+  ideaVotes       IdeaVote[]
+  /// Subcontractor names this admin merged (ADR-0015 A2).
+  mergedNames     SubcontractorAlias[]
 
   @@map("users")
 }
@@ -426,21 +454,25 @@ model Project {
   updatedAt              DateTime      @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
   createdBy              String?       @map("created_by") @db.Uuid
 
-  templateVersion TemplateVersion? @relation(fields: [templateVersionId], references: [id], onDelete: Restrict)
-  members         ProjectMember[]
-  referenceSets   ReferenceSet[]
-  locations       LocationValue[]
-  sourceFiles     SourceFile[]
-  syncRuns        SyncRun[]
-  submittals      SubmittalRow[]
-  reviewRows      ReviewRow[]
-  corrections     Correction[]
-  comments        Comment[]
-  attachments     Attachment[]
-  issues          Issue[]
-  lessons         Lesson[]
-  snapshots       MonthSnapshot[]
-  image           ProjectImage?
+  templateVersion     TemplateVersion?     @relation(fields: [templateVersionId], references: [id], onDelete: Restrict)
+  members             ProjectMember[]
+  referenceSets       ReferenceSet[]
+  locations           LocationValue[]
+  sourceFiles         SourceFile[]
+  syncRuns            SyncRun[]
+  submittals          SubmittalRow[]
+  reviewRows          ReviewRow[]
+  corrections         Correction[]
+  comments            Comment[]
+  attachments         Attachment[]
+  submittalChanges    SubmittalChange[]
+  issueSubmittals     IssueSubmittal[]
+  issues              Issue[]
+  lessons             Lesson[]
+  snapshots           MonthSnapshot[]
+  monthReports        MonthReport[]
+  monthReportVersions MonthReportVersion[]
+  image               ProjectImage?
 
   @@index([status])
   @@map("projects")
@@ -794,11 +826,12 @@ model SubmittalRow {
   updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
   createdBy String?  @map("created_by") @db.Uuid
 
-  project     Project      @relation(fields: [projectId], references: [id], onDelete: Restrict)
-  sourceFile  SourceFile   @relation(fields: [sourceFileId], references: [id], onDelete: Restrict)
+  project     Project           @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  sourceFile  SourceFile        @relation(fields: [sourceFileId], references: [id], onDelete: Restrict)
   corrections Correction[]
   comments    Comment[]
   attachments Attachment[]
+  changes     SubmittalChange[]
 
   @@unique([projectId, rowKey])
   // Revision history of a Ref. and the sync diff.
@@ -898,6 +931,27 @@ model Attachment {
   @@map("attachments")
 }
 
+/// What a sync changed in the input columns of a row (ADR-0024). Append-only; goes with its row (D32, D34 purges).
+model SubmittalChange {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  projectId   String   @map("project_id") @db.Uuid
+  submittalId String   @map("submittal_id") @db.Uuid
+  field       String
+  oldValue    Json?    @map("old_value")
+  newValue    Json?    @map("new_value")
+  /// Name of the file that brought the new value (kept as text: the file may be deleted later).
+  fileName    String   @map("file_name")
+  syncRunId   String   @map("sync_run_id") @db.Uuid
+  changedAt   DateTime @map("changed_at") @db.Timestamptz(3)
+
+  project   Project      @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  submittal SubmittalRow @relation(fields: [submittalId], references: [id], onDelete: Restrict)
+
+  @@index([submittalId, changedAt(sort: Desc)])
+  @@index([projectId, changedAt])
+  @@map("submittal_changes")
+}
+
 /// Area of Concern and Impact Log (managed in the app, no Excel import: Q10).
 /// Company-wide (D46, ADR-0017 B): project_id is the hidden legacy link, NULL for new issues.
 model Issue {
@@ -916,16 +970,42 @@ model Issue {
   risk               String?
   affectedActivities String?     @map("affected_activities")
   originator         String?
+  /// Projects the issue concerns (ADR-0017 A1); no FK (array), cleared by the project purge.
+  projectIds         String[]    @default([]) @map("project_ids") @db.Uuid
+  category           String?
+  /// How it was solved.
+  resolution         String?
+  actionsTaken       String?     @map("actions_taken")
+  closedAt           DateTime?   @map("closed_at") @db.Timestamptz(3)
   createdAt          DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt          DateTime    @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
   createdBy          String?     @map("created_by") @db.Uuid
 
-  project Project? @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  project    Project?         @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  submittals IssueSubmittal[]
 
   @@index([type, status])
   @@index([targetDate])
   @@index([projectId])
+  @@index([projectIds], type: Gin, map: "issues_project_ids_idx")
+  @@index([closedAt], map: "issues_closed_at_idx")
   @@map("issues")
+}
+
+/// A submittal an issue affects (ADR-0017 A2): the Ref. in one log of one project, whatever the revision.
+model IssueSubmittal {
+  issueId      String   @map("issue_id") @db.Uuid
+  projectId    String   @map("project_id") @db.Uuid
+  logType      LogType  @map("log_type")
+  submittalRef String   @map("submittal_ref")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  issue   Issue   @relation(fields: [issueId], references: [id], onDelete: Cascade)
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@id([issueId, projectId, logType, submittalRef])
+  @@index([projectId, logType])
+  @@map("issue_submittals")
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -941,10 +1021,11 @@ model MonthSnapshot {
   /// 1, 2, 3 ... per project + log type + month.
   version                Int
   trigger                SnapshotTrigger
-  /// Required for RECLOSE (CHECK in the migration).
+  /// Required for RECLOSE and BASELINE (CHECK in the migration).
   reason                 String?
   closedAt               DateTime        @default(now()) @map("closed_at") @db.Timestamptz(3)
-  closedBy               String          @map("closed_by") @db.Uuid
+  /// NULL only for AUTO (CHECK in the migration).
+  closedBy               String?         @map("closed_by") @db.Uuid
   reportDate             DateTime        @map("report_date") @db.Date
   rejectionTarget        Decimal         @map("rejection_target") @db.Decimal(5, 4)
   reviewDaysRev0         Int             @map("review_days_rev0")
@@ -988,6 +1069,53 @@ model MonthSnapshotRow {
   @@map("month_snapshot_rows")
 }
 
+/// The draft of the written month-end report (ADR-0010 A4): made on the 1st for the month that ended, edited by admins.
+/// Frozen text lives in month_report_versions; this row keeps the latest text for the next version.
+model MonthReport {
+  projectId       String    @map("project_id") @db.Uuid
+  /// YYYY-MM (CHECK in the migration).
+  month           String    @db.VarChar(7)
+  technicalIssues String    @default("") @map("technical_issues")
+  actionsTaken    String    @default("") @map("actions_taken")
+  impactNotes     String    @default("") @map("impact_notes")
+  /// The day the job freezes the month if nobody confirmed it; NULL for a month the job never drafted.
+  autoFreezeOn    DateTime? @map("auto_freeze_on") @db.Date
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  updatedBy       String?   @map("updated_by") @db.Uuid
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@id([projectId, month])
+  @@index([autoFreezeOn])
+  @@map("month_reports")
+}
+
+/// A frozen written report: append-only, every version kept (trigger in the migration).
+model MonthReportVersion {
+  id              String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  projectId       String          @map("project_id") @db.Uuid
+  month           String          @db.VarChar(7)
+  version         Int
+  trigger         SnapshotTrigger
+  /// Required for RECLOSE and BASELINE (CHECK in the migration).
+  reason          String?
+  technicalIssues String          @map("technical_issues")
+  actionsTaken    String          @map("actions_taken")
+  impactNotes     String          @map("impact_notes")
+  /// Copies, never links: the issues of the month and the checklist as they were.
+  issues          Json
+  checklist       Json
+  frozenAt        DateTime        @default(now()) @map("frozen_at") @db.Timestamptz(3)
+  /// NULL only for AUTO (CHECK in the migration).
+  frozenBy        String?         @map("frozen_by") @db.Uuid
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Restrict)
+
+  @@unique([projectId, month, version])
+  @@map("month_report_versions")
+}
+
 // ---------------------------------------------------------------------------------------------------------------------
 // Audit log: append-only (trigger in the migration)
 // ---------------------------------------------------------------------------------------------------------------------
@@ -1025,26 +1153,141 @@ model AuditLog {
 /// Lessons learned of a project (managed in the app, no Excel import).
 /// Company-wide (D46): project_id is the hidden legacy link, NULL for new lessons.
 model Lesson {
-  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  projectId      String?  @map("project_id") @db.Uuid
+  id                   String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  projectId            String?             @map("project_id") @db.Uuid
   /// At most 200 characters (CHECK in the migration).
-  title          String
-  date           DateTime @db.Date
-  description    String
-  recommendation String
-  authorId       String   @map("author_id") @db.Uuid
+  title                String
+  date                 DateTime            @db.Date
+  description          String
+  recommendation       String
+  authorId             String              @map("author_id") @db.Uuid
   /// Maintained by a trigger: title, description, recommendation. Feeds the pg_trgm index.
-  searchText     String   @default("") @map("search_text")
-  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt      DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
-  createdBy      String?  @map("created_by") @db.Uuid
+  searchText           String              @default("") @map("search_text")
+  createdAt            DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt            DateTime            @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdBy            String?             @map("created_by") @db.Uuid
+  /// ADR-0022 management review. New lessons start DRAFT; the migration set the lessons before it to APPROVED.
+  status               LessonStatus        @default(DRAFT)
+  /// The note of the last return; set while CHANGES_REQUESTED (CHECK in the migration).
+  reviewNote           String?             @map("review_note")
+  submittedAt          DateTime?           @map("submitted_at") @db.Timestamptz(3)
+  /// Who made the last review decision (on an approved lesson: who approved the text shown).
+  reviewedById         String?             @map("reviewed_by") @db.Uuid
+  reviewedAt           DateTime?           @map("reviewed_at") @db.Timestamptz(3)
+  /// The pending change of an approved lesson: all change_* columns set together or all NULL (CHECK in the migration).
+  changeTitle          String?             @map("change_title")
+  changeDate           DateTime?           @map("change_date") @db.Date
+  changeDescription    String?             @map("change_description")
+  changeRecommendation String?             @map("change_recommendation")
+  changeStatus         LessonChangeStatus? @map("change_status")
+  changeById           String?             @map("change_by") @db.Uuid
+  changeAt             DateTime?           @map("change_at") @db.Timestamptz(3)
+  /// The note when the change was returned.
+  changeNote           String?             @map("change_note")
 
-  project Project? @relation(fields: [projectId], references: [id], onDelete: SetNull)
-  author  User     @relation(fields: [authorId], references: [id], onDelete: Restrict)
+  project        Project? @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  author         User     @relation("LessonAuthor", fields: [authorId], references: [id], onDelete: Restrict)
+  reviewer       User?    @relation("LessonReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+  changeProposer User?    @relation("LessonChangeProposer", fields: [changeById], references: [id], onDelete: Restrict)
 
   @@index([date(sort: Desc), id])
   @@index([projectId])
   @@index([authorId])
+  @@index([status])
+  @@index([changeStatus])
   @@index([searchText(ops: raw("gin_trgm_ops"))], type: Gin)
   @@map("lessons")
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Ideas board (ADR-0021): company-wide, managed in the app only
+// ---------------------------------------------------------------------------------------------------------------------
+
+enum IdeaStatus {
+  NEW
+  UNDER_REVIEW
+  ACCEPTED
+  DONE
+  REJECTED
+}
+
+/// One idea. Company-wide: no project. Comments and votes go with it (cascade).
+model Idea {
+  id          String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// At most 200 characters (CHECK in the migration).
+  title       String
+  /// At most 4000 characters (CHECK in the migration).
+  description String
+  /// Optional free short text, at most 60 characters (CHECK in the migration).
+  category    String?
+  status      IdeaStatus @default(NEW)
+  /// The reviewer's note on the last status change.
+  statusNote  String?    @map("status_note")
+  authorId    String     @map("author_id") @db.Uuid
+  createdAt   DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime   @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdBy   String?    @map("created_by") @db.Uuid
+
+  author   User          @relation(fields: [authorId], references: [id], onDelete: Restrict)
+  comments IdeaComment[]
+  votes    IdeaVote[]
+
+  @@index([createdAt(sort: Desc), id])
+  @@index([status])
+  @@index([authorId])
+  @@index([title(ops: raw("gin_trgm_ops"))], type: Gin)
+  @@map("ideas")
+}
+
+/// A comment on an idea; a flat list, oldest first.
+model IdeaComment {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  ideaId    String   @map("idea_id") @db.Uuid
+  authorId  String   @map("author_id") @db.Uuid
+  /// At most 2000 characters (CHECK in the migration).
+  text      String
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  idea   Idea @relation(fields: [ideaId], references: [id], onDelete: Cascade)
+  author User @relation(fields: [authorId], references: [id], onDelete: Restrict)
+
+  @@index([ideaId, createdAt, id])
+  @@index([authorId])
+  @@map("idea_comments")
+}
+
+/// One vote per user per idea (the primary key).
+model IdeaVote {
+  ideaId    String   @map("idea_id") @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  idea Idea @relation(fields: [ideaId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([ideaId, userId])
+  @@index([userId])
+  @@map("idea_votes")
+}
+
+/// A subcontractor name merged into another one by an admin (ADR-0015 A2). Company-wide; rows keep their Excel value.
+/// One step deep (trigger in the migration): a merged name is never a target. Undo = delete; the history is in audit_log.
+model SubcontractorAlias {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// `subcontractorKey` of the merged name.
+  fromKey   String   @unique @map("from_key")
+  fromName  String   @map("from_name")
+  /// `subcontractorKey` of `toName`.
+  toKey     String   @map("to_key")
+  toName    String   @map("to_name")
+  /// Required, at most 1000 characters (CHECK in the migration).
+  reason    String
+  createdBy String   @map("created_by") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  author User @relation(fields: [createdBy], references: [id], onDelete: Restrict)
+
+  @@index([toKey])
+  @@index([createdBy])
+  @@map("subcontractor_aliases")
 }

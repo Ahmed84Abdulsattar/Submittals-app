@@ -37,10 +37,14 @@ test.describe('the viewer has read access only', () => {
     await expect(page.getByRole('button', { name: /new user|add user|create user/i })).toHaveCount(0);
   });
 
-  test('no Close month on the progress page', async ({ page }) => {
+  test('no closing on the progress page or the Month-end page', async ({ page }) => {
     await page.goto('/progress');
     await expect(page.getByRole('main')).toBeVisible();
-    await expect(page.getByRole('button', { name: /close month|re-close/i })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /re-close/i })).toHaveCount(0);
+    await expect(page.getByRole('link', { name: /review and close|month-end/i })).toHaveCount(0);
+    await page.goto('/month-end');
+    await expect(page.getByText('Only administrators close months')).toBeVisible();
+    await expect(page.getByRole('button', { name: /confirm and close/i })).toHaveCount(0);
   });
 
   test('no Approve, upload or Correct field actions', async ({ page }) => {

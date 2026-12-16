@@ -6,7 +6,7 @@ import {
   type SubmittalFilters,
   type SubmittalSortField,
 } from '@innovo/contracts';
-import { matchesFilter, type KpiFilter } from '@innovo/domain';
+import { isAhead, matchesFilter, type KpiFilter } from '@innovo/domain';
 import type { RowView } from './rows';
 
 /** Filter, sort and paginate of the mock lists. Pure functions; the handlers only wire them to HTTP. */
@@ -58,6 +58,8 @@ export function registerPredicate(filters: Filters): (view: RowView) => boolean 
       states.includes(ev.revisionState) &&
       (!present(filters.status) || (ev.status !== null && filters.status.includes(ev.status))) &&
       (filters.overdue !== true || ev.overdueDays > 0) &&
+      (filters.lateVsPlan !== true || ev.lateVsPlan) &&
+      (filters.lookAhead === undefined || isAhead(ev.nextStep, filters.lookAhead)) &&
       (!needle || matchesText(view, needle))
     );
   };

@@ -10,7 +10,7 @@ import { RouteTransitionProvider } from './route-transition';
 import { MockUnavailableBanner } from './mock-unavailable-banner';
 import { AuthGate, isBareRoute } from '../session';
 import { useNavState } from './nav-state';
-import type { NavPreference, Theme } from './preferences';
+import type { NavPreference } from './preferences';
 import { SidePanel } from './side-panel';
 import { SkipLink } from './skip-link';
 import { TopBar } from './top-bar';
@@ -19,7 +19,6 @@ interface AppShellProps {
   children: ReactNode;
   /** Saved panel preference, read from the cookie on the server (no layout jump on load). */
   initialNav?: NavPreference;
-  initialTheme?: Theme;
 }
 
 /** Content margin beside the fixed panel: 100 px for the rail; 272 px for the expanded panel from 1280 px (v3 §12.3). */
@@ -30,7 +29,7 @@ const contentOffset = (collapsed: boolean): string => (collapsed ? 'lg:ms-[100px
  * where its content ends: the API / demo-mode note lives in the side panel foot (audit A12).
  * The sign-in screens have no panel. The AuthGate keeps signed-out visitors on /login.
  */
-export function AppShell({ children, initialNav = 'expanded', initialTheme = 'light' }: AppShellProps) {
+export function AppShell({ children, initialNav = 'expanded' }: AppShellProps) {
   const pathname = usePathname();
   const nav = useNavState(initialNav);
   const bare = isBareRoute(pathname);
@@ -42,10 +41,10 @@ export function AppShell({ children, initialNav = 'expanded', initialTheme = 'li
       <div className="min-h-dvh" data-nav={nav.collapsed ? 'collapsed' : 'expanded'}>
         <SkipLink />
         {!bare && (
-          <SidePanel collapsed={nav.collapsed} onCollapsedChange={nav.setCollapsed} overlay={nav.overlay} theme={initialTheme} />
+          <SidePanel collapsed={nav.collapsed} onCollapsedChange={nav.setCollapsed} overlay={nav.overlay} />
         )}
         <div className={`flex min-h-dvh min-w-0 flex-col ${bare ? '' : contentOffset(nav.collapsed)}`}>
-          <TopBar drawerOpen={nav.drawerOpen} onDrawerOpenChange={nav.setDrawerOpen} theme={initialTheme} />
+          <TopBar drawerOpen={nav.drawerOpen} onDrawerOpenChange={nav.setDrawerOpen} />
           <MockUnavailableBanner />
           {!bare && <CompactHeader />}
           {/* `ui-vt-page`: the one root named "page" in route transitions (v4 §14.4.3); panel and canvas stay live. */}

@@ -22,8 +22,10 @@ describe('computeKpis', () => {
       row({ submittalRef: 'BLANK' }),
     ];
     const k = computeKpis(rows, settings, { today });
-    expect(k.tiles.total).toBe(1);
-    expect(k.tiles.approved).toEqual({ count: 1, rate: 1 });
+    // BLANK has no code and no dates: in the Total as in the Excel, in no status.
+    expect(k.tiles.total).toBe(2);
+    expect(k.tiles.approved).toEqual({ count: 1, rate: 0.5 });
+    expect(Object.values(k.statusCounts).reduce((a, b) => a + b, 0)).toBe(1);
     expect(k.revisionStates).toEqual({ L: 2, S: 1, X: 0 });
   });
 
@@ -123,7 +125,7 @@ describe('computeKpis', () => {
     const structure = k.statusByGroup.find((g) => g.group === '1. Structure');
     expect(structure?.total).toBe(9);
     expect(structure?.statuses).toHaveLength(8);
-    expect(k.statusDistribution.map((s) => s.status)).toEqual(['A', 'B', 'C', 'UR', 'NS']);
+    expect(k.statusDistribution.map((s) => s.status)).toEqual(['A', 'B', 'C', 'D', 'E', 'TR', 'UR', 'NS']);
   });
 });
 

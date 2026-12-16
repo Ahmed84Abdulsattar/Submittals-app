@@ -29,7 +29,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
       <body className="bg-page text-fg antialiased">
         <AuraBackdrop />
         <AppProviders>
-          <AppShell initialNav={nav} initialTheme={theme}>
+          <AppShell initialNav={nav}>
             {children}
           </AppShell>
         </AppProviders>

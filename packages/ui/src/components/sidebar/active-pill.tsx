@@ -21,6 +21,15 @@ function measure(nav: HTMLElement): Box | null {
   };
 }
 
+/** Scrolls only the list itself, and only when the current item is not fully visible. */
+function keepInView(nav: HTMLElement | null) {
+  const box = nav && measure(nav);
+  if (!nav || !box) return;
+  const end = box.top + box.height;
+  if (box.top < nav.scrollTop) nav.scrollTop = box.top;
+  else if (end > nav.scrollTop + nav.clientHeight) nav.scrollTop = end - nav.clientHeight + 8;
+}
+
 const same = (a: Box | null, b: Box | null) =>
   a === b ||
   (a !== null &&
@@ -38,6 +47,11 @@ const same = (a: Box | null, b: Box | null) =>
 export function ActivePill({ navRef }: { navRef: RefObject<HTMLElement | null> }) {
   const [box, setBox] = useState<Box | null>(null);
   const [ready, setReady] = useState(false);
+  const top = box?.top;
+  // A list longer than the window opens scrolled to the current page.
+  useEffect(() => {
+    if (top !== undefined) keepInView(navRef.current);
+  }, [navRef, top]);
   useEffect(() => {
     const nav = navRef.current;
     if (!nav) return undefined;

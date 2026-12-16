@@ -1,5 +1,7 @@
 import { listOf } from '../common';
 import {
+  BaselineResultSchema,
+  CloseBaselineSchema,
   CloseMonthSchema,
   LogTypeQuerySchema,
   MonthEndSnapshotSchema,
@@ -32,6 +34,16 @@ export const SNAPSHOTS_ENDPOINTS: readonly Endpoint[] = [
     access: 'snapshot:read',
     query: LogTypeQuerySchema,
     response: MonthStatusListSchema,
+  },
+  {
+    method: 'post',
+    path: `${P}/months/baseline`,
+    tag: 'Snapshots',
+    summary: 'Close every waiting month up to one month as a baseline, with a reason',
+    access: 'snapshot:close',
+    body: CloseBaselineSchema,
+    response: BaselineResultSchema,
+    status: 201,
   },
   {
     method: 'get',

@@ -10,6 +10,10 @@ import {
 import { LogTypeSchema, RevisionStateSchema } from './enums';
 import { queryFromParams, queryToParams, type QueryShape } from './query-string';
 
+/** The look-ahead windows of the register (docs/05 section 16). */
+export const LookAheadSchema = z.enum(['SUBMIT_14', 'SUBMIT_28', 'RETURN_14', 'RETURN_28']);
+export type LookAhead = z.infer<typeof LookAheadSchema>;
+
 export const SUBMITTAL_SORT_FIELDS = [
   'submittalRef',
   'rev',
@@ -53,6 +57,10 @@ const filterFields = {
   to: IsoDateSchema.optional(),
   /** Only rows whose Overdue Days is above zero. */
   overdue: z.stringbool().optional(),
+  /** Only rows not submitted yet although their planned date has passed (what "Late vs plan" counts). */
+  lateVsPlan: z.stringbool().optional(),
+  /** Only rows planned for submission (SUBMIT) or due back from the consultant (RETURN) in the next 14 / 28 days. */
+  lookAhead: LookAheadSchema.optional(),
   /** Include retired legacy rows (history). Never changes KPI figures. */
   includeRetired: z.stringbool().optional(),
   /** Include rows soft-removed from the file. */
@@ -101,6 +109,18 @@ export const SubcontractorQuerySchema = z
   .omit({ subcontractor: true })
   .superRefine(checkFilters);
 
+/**
+ * The scope of a subcontractor's three logs side by side (docs/05 §15): projects and dates, no `logType` because the answer
+ * holds each log on its own. The other filters belong to one log's template, so they are refused here.
+ */
+export const SubcontractorLogsQuerySchema = z
+  .strictObject({
+    projectIds: IdListSchema.optional(),
+    from: filterFields.from,
+    to: filterFields.to,
+  })
+  .superRefine((value, ctx) => checkFilters({ logType: 'SD', ...value }, ctx));
+
 /** Filters only (KPIs, export). */
 export const SubmittalFiltersSchema = z
   .strictObject({ ...filterFields, sort: sortField.optional() })
@@ -135,6 +155,7 @@ export type SubmittalListQuery = z.infer<typeof SubmittalListQuerySchema>;
 export type PortfolioSubmittalQuery = z.infer<typeof PortfolioSubmittalQuerySchema>;
 export type PortfolioFilters = z.infer<typeof PortfolioFiltersSchema>;
 export type SubcontractorQuery = z.infer<typeof SubcontractorQuerySchema>;
+export type SubcontractorLogsQuery = z.infer<typeof SubcontractorLogsQuerySchema>;
 export type SubmittalSortField = (typeof SUBMITTAL_SORT_FIELDS)[number];
 
 export const SUBMITTAL_QUERY_SHAPE: QueryShape = {
@@ -159,7 +180,8 @@ type AnyFilters =
   | SubmittalFilters
   | PortfolioSubmittalQuery
   | PortfolioFilters
-  | SubcontractorQuery;
+  | SubcontractorQuery
+  | SubcontractorLogsQuery;
 
 export function submittalQueryToParams(query: AnyFilters): URLSearchParams {
   return queryToParams(query, SUBMITTAL_QUERY_SHAPE);
@@ -183,4 +205,8 @@ export function portfolioFiltersFromParams(params: URLSearchParams) {
 
 export function subcontractorQueryFromParams(params: URLSearchParams) {
   return queryFromParams(params, SUBMITTAL_QUERY_SHAPE, SubcontractorQuerySchema);
+}
+
+export function subcontractorLogsQueryFromParams(params: URLSearchParams) {
+  return queryFromParams(params, SUBMITTAL_QUERY_SHAPE, SubcontractorLogsQuerySchema);
 }

@@ -12,6 +12,7 @@ import { groupShortcuts } from './shortcut-sheet';
 const push = vi.fn();
 vi.mock('next/navigation', () => ({
   usePathname: () => '/',
+  useSearchParams: () => new URLSearchParams(),
   useRouter: () => ({ replace: vi.fn(), push }),
 }));
 
@@ -121,7 +122,7 @@ describe('shortcuts', () => {
 
   it('binds g-keys only to pages the user can open', () => {
     const keys = goToBindings(NAV_ITEMS).map((b) => b.key);
-    expect(keys).toEqual(['d', 'p', 'r', 's', 'i', 'l', 'u']);
+    expect(keys).toEqual(['d', 'p', 'n', 'c', 'r', 'k', 's', 'i', 'l', 'e', 'u']);
   });
 
   it('groups the sheet with General first and no duplicates', () => {

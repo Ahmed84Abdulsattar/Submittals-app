@@ -44,6 +44,7 @@ describe('registerPredicate', () => {
   it('filters by status, overdue and text, case-insensitively', () => {
     expect(refs({ statuses: ['UR'] })).toEqual(['A-3#0', 'M-1#0', 'A-1#1']);
     expect(refs({ overdue: true })).toEqual(['A-3#0']);
+    expect(refs({ lateVsPlan: true })).toEqual(['A-2#0']);
     expect(refs({ q: 'SLAB REINF' })).toEqual(['A-3#0']);
     expect(refs({ q: 'concrete' })).toEqual(['M-1#0']);
   });

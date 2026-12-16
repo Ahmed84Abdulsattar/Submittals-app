@@ -4,16 +4,18 @@ import { startTestDatabase, type TestDatabase } from '../db/test-database';
 import { failureOf, ID, insertWorld } from './world';
 
 /**
- * "Database testing / data integrity" (D63): every trigger of the schema (13) is exercised, and the append-only
+ * "Database testing / data integrity" (D63): every trigger of the schema (16) is exercised, and the append-only
  * tables are attacked as the superuser, the owner (migrator) and the runtime role. The trigger list is read from the
  * catalog, so a new trigger without a test here fails the first assertion. Every probe runs in its own transaction that
  * is rolled back, so the world stays as inserted and no client holds locks another one waits for.
  */
 const TESTED_TRIGGERS = [
   'audit_log.audit_log_append_only', 'corrections.corrections_no_delete', 'discipline_variants.discipline_variants_check',
-  'disciplines.disciplines_code_not_variant', 'lessons.lessons_search_text', 'month_snapshot_rows.month_snapshot_rows_append_only',
+  'disciplines.disciplines_code_not_variant', 'lessons.lessons_search_text',
+  'month_report_versions.month_report_versions_append_only', 'month_snapshot_rows.month_snapshot_rows_append_only',
   'month_snapshots.month_snapshots_append_only', 'project_images.project_images_version',
-  'projects.projects_guard_privileged_columns', 'submittal_rows.submittal_rows_search_text', 'users.users_clear_principals',
+  'projects.projects_guard_privileged_columns', 'subcontractor_aliases.subcontractor_aliases_one_step', 'submittal_changes.submittal_changes_append_only',
+  'submittal_rows.submittal_rows_search_text', 'users.users_clear_principals',
   'users.users_guard_privileged_columns', 'users.users_sync_principal',
 ];
 
@@ -79,9 +81,12 @@ describe('data integrity: every trigger and the append-only tables (D63)', () =>
     expect(await codeOf('app', `INSERT INTO audit_log (actor_id, action, entity_type) VALUES ('${ID.author}', 'spoof', 't')`)).toBe('42501');
   });
 
-  it('month snapshots and their rows: no UPDATE for anyone; DELETE only by the owner (the purge functions)', async () => {
-    for (const table of ['month_snapshots', 'month_snapshot_rows']) {
-      for (const who of ['su', 'migrator'] as const) expect(await codeOf(who, `UPDATE ${table} SET id = id`), `${who} ${table}`).toBe('23001');
+  it('month snapshots, their rows, written reports and submittal changes: no UPDATE for anyone; DELETE only by the owner (the purge functions)', async () => {
+    for (const table of ['month_snapshots', 'month_snapshot_rows', 'month_report_versions', 'submittal_changes']) {
+      expect(await codeOf('su', `UPDATE ${table} SET id = id`), table).toBe('23001');
+      // The written reports have no UPDATE policy: the owner sees no row to change, before the trigger is asked.
+      if (table === 'month_report_versions') expect(await rowCount('migrator', `UPDATE ${table} SET id = id`)).toBe(0);
+      else expect(await codeOf('migrator', `UPDATE ${table} SET id = id`), table).toBe('23001');
       expect(await codeOf('su', `DELETE FROM ${table}`), table).toBe('23001');
       expect(await codeOf('app', `UPDATE ${table} SET id = id`), table).toBe('42501');
       expect(await codeOf('app', `DELETE FROM ${table}`), table).toBe('42501');
@@ -137,11 +142,19 @@ describe('data integrity: every trigger and the append-only tables (D63)', () =>
       await c.query(`UPDATE users SET role = 'VIEWER', status = 'DISABLED' WHERE id = $1`, [ID.author]);
       expect(await principal()).toEqual({ role: 'VIEWER', active: false });
       await c.query('DELETE FROM lessons');
+      await c.query('DELETE FROM ideas');
       await c.query('DELETE FROM users WHERE id = $1', [ID.author]);
       expect(await principal()).toBeUndefined();
       await c.query('TRUNCATE users CASCADE');
       expect((await c.query('SELECT count(*)::int AS n FROM app_private.principals')).rows[0].n).toBe(0);
     });
+  });
+
+  it('subcontractor merges stay one step deep: no chain, no cycle; a second name into the same firm is fine (ADR-0015 A2)', async () => {
+    const merge = (from: string, to: string) =>
+      `INSERT INTO subcontractor_aliases (from_key, from_name, to_key, to_name, reason, created_by) VALUES ('${from}', 'f', '${to}', 't', 'r', '${ID.user}')`;
+    for (const sql of [merge('gulfsteel', 'gulfstl'), merge('gulfsteel', 'beta'), merge('beta', 'gulfstl')]) expect(await codeOf('su', sql), sql).toBe('23514');
+    expect(await codeOf('su', merge('gsteel', 'gulfsteel'))).toBeNull();
   });
 
   it('discipline codes and variants never collide within a reference set; a variant stays in its own set', async () => {

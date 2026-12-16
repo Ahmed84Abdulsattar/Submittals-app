@@ -1,7 +1,9 @@
 import {
+  isAhead,
   matchesFilter,
   type KpiFilter,
   type LogType,
+  type LookAhead,
   type RevisionState,
 } from '@innovo/domain';
 import type { RowView } from './row-model';
@@ -27,6 +29,10 @@ export interface RegisterCriteria {
   readonly to?: string | undefined;
   /** Only rows whose Overdue Days is above zero. */
   readonly overdue?: boolean | undefined;
+  /** Only rows not submitted yet although their planned date has passed. */
+  readonly lateVsPlan?: boolean | undefined;
+  /** Only rows whose next step (submission or return) falls in the window. */
+  readonly lookAhead?: LookAhead | undefined;
   readonly includeRetired?: boolean | undefined;
   readonly includeRemoved?: boolean | undefined;
   /** Case-insensitive substring of Ref. No., title or description. */
@@ -65,7 +71,7 @@ function matchesText(view: RowView, needle: string): boolean {
 }
 
 /**
- * Register predicate: the dimension filters plus status, revision state (default L), overdue, text, retired and removed.
+ * Register predicate: the dimension filters plus status, revision state (default L), overdue, late vs plan, text, retired and removed.
  * Rows removed from the file and retired legacy rows are hidden unless asked for.
  */
 export function registerPredicate(criteria: RegisterCriteria): (view: RowView) => boolean {
@@ -84,6 +90,8 @@ export function registerPredicate(criteria: RegisterCriteria): (view: RowView) =
       (!present(criteria.statuses) ||
         (ev.status !== null && criteria.statuses.includes(ev.status))) &&
       (criteria.overdue !== true || ev.overdueDays > 0) &&
+      (criteria.lateVsPlan !== true || ev.lateVsPlan) &&
+      (criteria.lookAhead === undefined || isAhead(ev.nextStep, criteria.lookAhead)) &&
       (!needle || matchesText(view, needle))
     );
   };

@@ -1,10 +1,9 @@
 import { BarChart, DonutChart, PercentBarChart, formatAxisPercent } from '@innovo/ui';
-import type { BreakdownBar, KpiSummary } from '@innovo/contracts';
+import type { KpiSummary } from '@innovo/contracts';
 import { formatCount, formatPercent } from '@/shared/project';
+import { BreakdownChart } from '@/shared/kpi';
 import { useWideScreen } from '../hooks/use-wide-screen';
 import {
-  breakdownRows,
-  breakdownSeries,
   donutSlices,
   rejectionLimit,
   rejectionRows,
@@ -12,6 +11,7 @@ import {
   statusByGroupSeries,
 } from '../chart-data';
 import { dashboardMessages } from '../messages';
+import { categoryTable, groupTable } from '../status-table';
 
 const text = dashboardMessages.charts;
 
@@ -76,32 +76,22 @@ export function GroupChart({ kpis }: { kpis: KpiSummary }) {
       data={statusByGroupRows(kpis.statusByGroup)}
       categoryLabel={text.groupCategory}
       series={statusByGroupSeries(kpis.statusByGroup)}
+      table={groupTable(kpis)}
     />
   );
 }
 
-interface BreakdownProps {
-  title: string;
-  description: string;
-  category: string;
-  bars: readonly BreakdownBar[];
-  /** Nominal categories (disciplines, locations) sort by total; ordinal ones keep the template's code order. */
-  ordinal?: boolean;
-  /** Rows shown before "Show all". */
-  limit?: number;
-}
-
-export function BreakdownChart({ title, description, category, bars, ordinal, limit }: BreakdownProps) {
+/** By category in the template's order; as a table it is the Excel's "Status by category". */
+export function CategoryChart({ kpis, limit }: { kpis: KpiSummary; limit: number }) {
   return (
-    <PercentBarChart
-      className="h-full"
-      title={title}
-      description={description}
-      data={breakdownRows(bars)}
-      categoryLabel={category}
-      series={breakdownSeries()}
-      sort={ordinal ? 'given' : 'total'}
+    <BreakdownChart
+      title={text.categoryTitle}
+      description={text.categoryDescription}
+      category={text.categoryCategory}
+      bars={kpis.byCategory}
+      ordinal
       limit={limit}
+      table={categoryTable(kpis)}
     />
   );
 }

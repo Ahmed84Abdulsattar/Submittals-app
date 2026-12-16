@@ -1,33 +1,37 @@
-import { randomUUID } from 'node:crypto';
-import { MonthEndSnapshotSchema } from '@innovo/contracts';
+import { MonthEndSnapshotSchema, MonthReportSchema } from '@innovo/contracts';
 import { Module, type INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
-  CSRF_COOKIE,
-  CSRF_HEADER,
   CommonModule,
   PROJECT_ACCESS,
-  SESSION_COOKIE,
   SESSION_STORE,
-  SessionCookies,
   configureApp,
   createLogger,
-  sha256,
-  type CommonOptions,
   type ProjectAccess,
-  type SessionStore,
-  type SessionUser,
 } from '../../src/common';
-import { PrismaService, TransactionRunner, type Prisma } from '../../src/database';
+import { PrismaService, TransactionRunner } from '../../src/database';
 import { CLOCK } from '../../src/platform/clock';
 import { EVENT_BUS } from '../../src/platform/events';
+import { CloseBaseline } from '../../src/modules/reporting/application/close-baseline';
 import { CloseMonth, ClosePortfolioMonth, RecloseMonth } from '../../src/modules/reporting/application/close-month';
 import { ExportSnapshot } from '../../src/modules/reporting/application/export-snapshot';
+import { MonthReportPdf } from '../../src/modules/reporting/application/month-report-pdf';
+import { BrandedMonthReportPdf } from '../../src/modules/reporting/infrastructure/pdf/month-report-pdf';
 import { GetPortfolioSnapshot } from '../../src/modules/reporting/application/get-portfolio-snapshot';
 import { ListMonths } from '../../src/modules/reporting/application/list-months';
 import { MonthCloser } from '../../src/modules/reporting/application/month-closer';
+import { GetMonthReport, SaveMonthReport } from '../../src/modules/reporting/application/month-report';
+import { MonthReportFreezer } from '../../src/modules/reporting/application/month-report-freezer';
+import {
+  BUSINESS_DAY,
+  IMPORT_STATE,
+  MONTH_REPORT_STORE,
+  REPORTING_UNIT_OF_WORK,
+  REPORT_ISSUES,
+  type MonthReportStore,
+} from '../../src/modules/reporting/application/month-report.ports';
 import {
   PROJECT_DIRECTORY,
   SNAPSHOT_STORE,
@@ -38,52 +42,18 @@ import {
 import { GetSnapshot, ListSnapshotRows, ListSnapshotVersions } from '../../src/modules/reporting/application/read-snapshots';
 import { createWorld, projectOf } from '../../src/modules/reporting/application/reporting.fixture';
 import { ExportsController } from '../../src/modules/reporting/http/exports.controller';
+import { MonthReportsController } from '../../src/modules/reporting/http/month-reports.controller';
 import { PortfolioSnapshotsController } from '../../src/modules/reporting/http/portfolio-snapshots.controller';
 import { SnapshotsController } from '../../src/modules/reporting/http/snapshots.controller';
+import {
+  PrismaMonthReportStore,
+  PrismaReportingUnitOfWork,
+} from '../../src/modules/reporting/infrastructure/prisma-month-report.store';
 import { PrismaSnapshotStore } from '../../src/modules/reporting/infrastructure/prisma-snapshot.store';
 import { createProject } from '../db/factories';
 import { startTestDatabase, type TestDatabase } from '../db/test-database';
-
-const options: CommonOptions = {
-  nodeEnv: 'test',
-  cookieSecure: true,
-  sessionIdleMinutes: 30,
-  csrfSecret: 'k'.repeat(32),
-  allowedOrigins: [],
-  docsEnabled: false,
-  logLevel: 'silent',
-};
-const ROLES = { admin: 'ADMIN', engineer: 'ENGINEER', viewer: 'VIEWER' } as const;
-const userOf = (role: SessionUser['role']): SessionUser => ({
-  id: randomUUID(),
-  email: `${role}@innovogroup.com`,
-  name: role,
-  role,
-  status: 'ACTIVE',
-  mustChangePassword: false,
-});
-const USERS = new Map(Object.values(ROLES).map((role) => [role, userOf(role)]));
-
-const sessions: SessionStore = {
-  findByTokenHash: (hash) => {
-    for (const [role, user] of USERS)
-      if (sha256(role) === hash)
-        return Promise.resolve({ id: role, user, expiresAt: new Date(Date.now() + 600_000), createdAt: new Date(), lastSeenAt: new Date() });
-    return Promise.resolve(null);
-  },
-  extend: () => Promise.resolve(),
-};
-
-const as = (role: keyof typeof ROLES, write = false): Record<string, string> => {
-  const token = ROLES[role];
-  const csrf = new SessionCookies(options).csrfTokenFor(sha256(token));
-  return { cookie: `${SESSION_COOKIE}=${token}; ${CSRF_COOKIE}=${csrf}`, ...(write ? { [CSRF_HEADER]: csrf } : {}) };
-};
-
-/** Old (pre-D48) code for a canonical one, as months closed before 23 Nov 2026 store them. */
-const OLD_CODE: Record<string, string> = { STU: 'STR', CIVIL: 'CIV', BMU: 'FAC', INT: 'ID', VET: 'VT', OT: '?' };
-const oldCode = (code: string): string => OLD_CODE[code] ?? code;
-type Json = Prisma.InputJsonValue;
+import { oldCodeSnapshot } from './old-code-snapshot';
+import { USERS, as, options, sessions } from './reporting-harness';
 
 describe('reporting against real PostgreSQL', () => {
   let db: TestDatabase;
@@ -91,29 +61,6 @@ describe('reporting against real PostgreSQL', () => {
   let projectIds: string[] = [];
   const world = createWorld();
   const http = () => request(app.getHttpServer());
-
-  /** A copy of the closed month as another month, its discipline codes written the old way (inserts only: append-only). */
-  async function oldCodeSnapshot(projectId: string, month: string): Promise<string> {
-    const frozen = await db.prisma.monthSnapshot.findFirstOrThrow({ where: { projectId }, include: { rows: true } });
-    const summary = frozen.kpis as { byDiscipline: { key: string; label: string }[] };
-    const byDiscipline = summary.byDiscipline.map((b) => ({ ...b, key: oldCode(b.label).toLowerCase(), label: oldCode(b.label) }));
-    const created = await db.prisma.monthSnapshot.create({
-      data: {
-        projectId, logType: frozen.logType, month, version: 1, trigger: 'CLOSE', closedBy: frozen.closedBy,
-        reportDate: frozen.reportDate, rejectionTarget: frozen.rejectionTarget, reviewDaysRev0: frozen.reviewDaysRev0,
-        reviewDaysResubmission: frozen.reviewDaysResubmission, kpis: { ...summary, byDiscipline } as Json,
-        subcontractors: frozen.subcontractors as Json, monthlyProgress: frozen.monthlyProgress as Json,
-      },
-    });
-    await db.prisma.monthSnapshotRow.createMany({
-      data: frozen.rows.map((row) => {
-        const code = row.discipline === null ? null : oldCode(row.discipline);
-        const data = { ...(row.data as object), discipline: code } as Json;
-        return { snapshotId: created.id, seq: row.seq, submittalRef: row.submittalRef, rev: row.rev, status: row.status, discipline: code, data };
-      }),
-    });
-    return created.id;
-  }
 
   beforeAll(async () => {
     db = await startTestDatabase();
@@ -134,7 +81,7 @@ describe('reporting against real PostgreSQL', () => {
 
     @Module({
       imports: [CommonModule.forRoot(options, [PortsModule])],
-      controllers: [SnapshotsController, PortfolioSnapshotsController, ExportsController],
+      controllers: [SnapshotsController, MonthReportsController, PortfolioSnapshotsController, ExportsController],
       providers: [
         { provide: PrismaService, useValue: { base: db.prisma, client: db.prisma } },
         TransactionRunner,
@@ -145,16 +92,26 @@ describe('reporting against real PostgreSQL', () => {
         { provide: USER_DIRECTORY, useValue: world.ports.users },
         { provide: CLOCK, useValue: world.clock },
         { provide: EVENT_BUS, useValue: world.events },
+        { provide: MONTH_REPORT_STORE, useClass: PrismaMonthReportStore },
+        { provide: REPORTING_UNIT_OF_WORK, useClass: PrismaReportingUnitOfWork },
+        { provide: BUSINESS_DAY, useValue: { of: (instant: string) => instant.slice(0, 10) } },
+        { provide: REPORT_ISSUES, useValue: { ofProject: () => Promise.resolve([]) } },
+        { provide: IMPORT_STATE, useValue: { rowsToReview: () => Promise.resolve(0) } },
+        MonthReportFreezer,
+        GetMonthReport,
+        SaveMonthReport,
         MonthCloser,
         ListMonths,
         GetSnapshot,
         ListSnapshotVersions,
         ListSnapshotRows,
+        CloseBaseline,
         CloseMonth,
         RecloseMonth,
         ClosePortfolioMonth,
         GetPortfolioSnapshot,
         ExportSnapshot,
+        { provide: MonthReportPdf, useClass: BrandedMonthReportPdf },
       ],
     })
     class TestAppModule {}
@@ -188,7 +145,7 @@ describe('reporting against real PostgreSQL', () => {
       const snap = await http().get(`/api/projects/${id}/snapshots/${month}?logType=MS`).set(as('viewer'));
       const parsed = MonthEndSnapshotSchema.parse(snap.body);
       expect(parsed).toMatchObject({ version: 1, reportDate: '2026-09-30', rejectionTarget: 0.1 });
-      expect(parsed.closedBy.id).toBe(USERS.get('ADMIN')?.id);
+      expect(parsed.closedBy?.id).toBe(USERS.get('ADMIN')?.id);
       expect(await db.prisma.monthSnapshot.count()).toBe(1);
       expect(await db.prisma.monthSnapshotRow.count()).toBe(40);
 
@@ -204,6 +161,57 @@ describe('reporting against real PostgreSQL', () => {
       await expect(db.prisma.monthSnapshotRow.deleteMany({})).rejects.toThrow();
     });
 
+    it('freezes the written report with the month, keeps its versions and refuses to rewrite them', async () => {
+      const id = projectIds[0] ?? '';
+      const url = `/api/projects/${id}/month-reports/${month}`;
+      const text = { technicalIssues: 'Brackets late.', actionsTaken: '', impactNotes: '' };
+      expect((await http().get(url).set(as('viewer'))).status).toBe(404);
+      expect((await http().put(url).set(as('engineer', true)).send({ text })).status).toBe(403);
+      expect((await http().put(url).set(as('admin', true)).send({ text })).body).toMatchObject({ state: 'DRAFT', text });
+      await http().post(`/api/projects/${id}/snapshots/${month}/close`).set(as('admin', true));
+      const frozen = MonthReportSchema.parse((await http().get(url).set(as('viewer'))).body);
+      expect(frozen).toMatchObject({ state: 'FROZEN', text, versions: [{ version: 1, trigger: 'CLOSE' }] });
+
+      const next = { ...text, impactNotes: 'Five days.' };
+      expect((await http().put(url).set(as('admin', true)).send({ text: next })).status).toBe(400);
+      const reason = 'The impact note was missing.';
+      const changed = await http().put(url).set(as('admin', true)).send({ text: next, reason });
+      expect((changed.body as { versions: { version: number }[] }).versions.map((v) => v.version)).toEqual([2, 1]);
+      await expect(db.prisma.monthReportVersion.updateMany({ data: { impactNotes: 'x' } })).rejects.toThrow();
+      await expect(db.prisma.monthReportVersion.deleteMany({})).rejects.toThrow();
+    });
+
+    it('drafts are started once and no longer open when the report is frozen', async () => {
+      const id = projectIds[0] ?? '';
+      const store = app.get<MonthReportStore>(MONTH_REPORT_STORE);
+      await store.saveText(id, month, { technicalIssues: 'Early note', actionsTaken: '', impactNotes: '' }, USERS.get('ADMIN')?.id ?? '');
+      await store.startDraft(id, month, '2026-10-06');
+      await store.startDraft(id, month, '2026-10-09');
+      expect(await store.openDrafts()).toEqual([{ projectId: id, month, autoFreezeOn: '2026-10-06' }]);
+      expect((await store.draft(id, month))?.text.technicalIssues).toBe('Early note');
+      await http().post(`/api/projects/${id}/snapshots/${month}/close`).set(as('admin', true));
+      expect(await store.openDrafts()).toEqual([]);
+    });
+
+    it('a month frozen by the system has no person; a person is required for every other close', async () => {
+      const id = projectIds[0] ?? '';
+      await app.get(MonthCloser).close(projectOf(id), { month, trigger: 'AUTO', reason: null, closedById: null });
+      expect(await db.prisma.monthSnapshot.findFirstOrThrow()).toMatchObject({ trigger: 'AUTO', closedBy: null, version: 1 });
+      expect(await db.prisma.monthReportVersion.findFirstOrThrow()).toMatchObject({ trigger: 'AUTO', frozenBy: null });
+      const other = projectOf(projectIds[1] ?? '');
+      await expect(app.get(MonthCloser).close(other, { month, trigger: 'CLOSE', reason: null, closedById: null })).rejects.toThrow();
+      expect(await db.prisma.monthReportVersion.count()).toBe(1);
+    });
+
+    it('closes the old months together as a baseline; the database refuses one without a reason', async () => {
+      const [id = '', other = ''] = projectIds;
+      const request = http().post(`/api/projects/${id}/months/baseline`).set(as('admin', true));
+      expect((await request.send({ upTo: month, reason: 'Before the app was used' })).status).toBe(201);
+      expect(await db.prisma.monthReportVersion.count({ where: { trigger: 'BASELINE', month } })).toBe(1);
+      const closedById = USERS.get('ADMIN')?.id ?? '';
+      await expect(app.get(MonthCloser).close(projectOf(other), { month, trigger: 'BASELINE', reason: null, closedById })).rejects.toThrow();
+    });
+
     it('keeps every version: re-close adds version 2, version 1 stays readable', async () => {
       const id = projectIds[0] ?? '';
       await http().post(`/api/projects/${id}/snapshots/${month}/close`).set(as('admin', true));
@@ -211,10 +219,8 @@ describe('reporting against real PostgreSQL', () => {
       const next = await http().post(`/api/projects/${id}/snapshots/${month}/reclose`).set(as('admin', true)).send({ reason });
       expect(next.status).toBe(201);
       const versions = await http().get(`/api/projects/${id}/snapshots/${month}/versions?logType=MS`).set(as('viewer'));
-      expect((versions.body as { items: { version: number; trigger: string }[] }).items.map((v) => [v.version, v.trigger])).toEqual([
-        [1, 'CLOSE'],
-        [2, 'RECLOSE'],
-      ]);
+      const listed = (versions.body as { items: { version: number; trigger: string }[] }).items;
+      expect(listed.map((v) => `${v.version} ${v.trigger}`)).toEqual(['1 CLOSE', '2 RECLOSE']);
       const v1 = await http().get(`/api/projects/${id}/snapshots/${month}?logType=MS&version=1`).set(as('viewer'));
       expect(MonthEndSnapshotSchema.parse(v1.body).reason).toBeNull();
       expect(await db.prisma.monthSnapshot.count()).toBe(2);
@@ -257,7 +263,7 @@ describe('reporting against real PostgreSQL', () => {
     it('shows a month frozen with old discipline codes as the current codes, without rewriting it (D48)', async () => {
       const id = projectIds[0] ?? '';
       await http().post(`/api/projects/${id}/snapshots/${month}/close`).set(as('admin', true));
-      const old = await oldCodeSnapshot(id, '2026-08');
+      const old = await oldCodeSnapshot(db.prisma, id, '2026-08');
       const snap = MonthEndSnapshotSchema.parse(
         (await http().get(`/api/projects/${id}/snapshots/2026-08?logType=MS`).set(as('viewer'))).body,
       );

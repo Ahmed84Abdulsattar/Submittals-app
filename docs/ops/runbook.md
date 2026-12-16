@@ -30,7 +30,7 @@ Infrastructure details and the variable map: [infra/azure/README.md](../../infra
 2. **Database roles**: `az containerapp job start -g $RG -n $P-db-roles`, wait for `Succeeded`
    (`az containerapp job execution list -g $RG -n $P-db-roles -o table`). Until then api / worker restart in a loop
    (their logins do not exist yet); that is expected.
-3. GitHub -> Actions -> **Deploy to Azure** -> tag `v1.0.0` -> approve. It runs the migrations, rolls out, checks health.
+3. GitHub -> Actions -> **Deploy to Azure** -> tag `v1.1.0` -> approve. It runs the migrations, rolls out, checks health.
 4. **Bootstrap the first administrator** (password printed once, to your terminal only, never to central logs):
    ```bash
    az containerapp exec -g $RG -n $P-api --command sh

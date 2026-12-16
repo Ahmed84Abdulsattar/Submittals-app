@@ -18,6 +18,8 @@ export function criteriaOf(filters: Omit<SubmittalFilters, 'sort'>): RegisterCri
     from: filters.from,
     to: filters.to,
     overdue: filters.overdue,
+    lateVsPlan: filters.lateVsPlan,
+    lookAhead: filters.lookAhead,
     includeRetired: filters.includeRetired,
     includeRemoved: filters.includeRemoved,
     q: filters.q,

@@ -5,6 +5,7 @@ import type { ContractTarget } from './target';
 
 const MONTH = '2026-09';
 const OLDER = '2026-08';
+const NOTES = { technicalIssues: 'Brackets late.', actionsTaken: 'Second supplier.', impactNotes: '' };
 
 /** Frozen month-end reports (ADR-0010): admin-only close and re-close, read-only, every version kept. */
 export function describeSnapshots(clients: Clients, target: ContractTarget, shared: Shared): void {
@@ -42,6 +43,22 @@ export function describeSnapshots(clients: Clients, target: ContractTarget, shar
         404,
         'NOT_FOUND',
       );
+    });
+  });
+
+  describe('the written report before closing (ADR-0010 A4)', () => {
+    it('is a draft for admins, with the figures closing would freeze; everyone else reads 404 and cannot write', async () => {
+      const draft = await admin.getMonthReport(shared.projectId, MONTH);
+      expect(draft).toMatchObject({ state: 'DRAFT', month: MONTH, versions: [] });
+      expect(draft.logs.find((l) => l.logType === 'MS')?.tiles?.total).toBeGreaterThan(0);
+      await expectProblem(viewer.getMonthReport(shared.projectId, MONTH), 404, 'NOT_FOUND');
+      await expectProblem(engineer.saveMonthReport(shared.projectId, MONTH, { text: NOTES }), 403, 'FORBIDDEN');
+    });
+
+    it('keeps the notes an admin saves', async () => {
+      const saved = await admin.saveMonthReport(shared.projectId, MONTH, { text: NOTES });
+      expect(saved).toMatchObject({ state: 'DRAFT', text: NOTES });
+      expect(saved.checklist.find((c) => c.id === 'REPORT_WRITTEN')?.ok).toBe(true);
     });
   });
 
@@ -108,6 +125,19 @@ export function describeSnapshots(clients: Clients, target: ContractTarget, shar
       await tm.withdrawCorrection(shared.projectId, correction?.id ?? '', {
         reason: 'Test data, taking it back.',
       });
+    });
+
+    it('freezes the written report with the figures; new text needs a reason and becomes a new version', async () => {
+      const report = await viewer.getMonthReport(shared.projectId, MONTH);
+      expect(report).toMatchObject({ state: 'FROZEN', text: NOTES, autoFreezeOn: null });
+      expect(report.versions.map((v) => [v.version, v.trigger])).toEqual([[1, 'CLOSE']]);
+      const text = { ...NOTES, impactNotes: 'Five days.' };
+      await expectProblem(admin.saveMonthReport(shared.projectId, MONTH, { text }), 400, 'VALIDATION_FAILED');
+      const reason = 'The impact note was missing.';
+      const changed = await admin.saveMonthReport(shared.projectId, MONTH, { text, reason });
+      expect(changed.text).toEqual(text);
+      expect(changed.versions.map((v) => v.version)).toEqual([2, 1]);
+      expect((await viewer.getSnapshot(shared.projectId, MONTH, { logType: 'MS' })).version).toBe(1);
     });
 
     it('has no update or delete routes for closed months (405)', async () => {

@@ -38,6 +38,7 @@ const revisionOptions: readonly SelectOption[] = [
 
 const toggleOptions = [
   { value: 'overdue', label: labels.overdue },
+  { value: 'lateVsPlan', label: labels.lateVsPlan },
   { value: 'includeRetired', label: labels.includeRetired },
   { value: 'includeRemoved', label: labels.includeRemoved },
 ];

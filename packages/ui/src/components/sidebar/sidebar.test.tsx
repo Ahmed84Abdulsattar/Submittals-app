@@ -1,11 +1,11 @@
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { Sidebar } from './sidebar';
 import { SidebarButton, SidebarItem, SidebarSection } from './sidebar-item';
 
-function Harness(props: { start?: boolean; variant?: 'rail' | 'drawer'; onClose?: () => void }) {
+function Harness(props: { start?: boolean; variant?: 'rail' | 'drawer'; onClose?: () => void; noLogo?: boolean }) {
   const [collapsed, setCollapsed] = useState(props.start ?? false);
   return (
     <>
@@ -16,7 +16,7 @@ function Harness(props: { start?: boolean; variant?: 'rail' | 'drawer'; onClose?
         variant={props.variant}
         open
         onClose={props.onClose}
-        logo={<span>Innovo</span>}
+        logo={props.noLogo ? undefined : <span>Innovo</span>}
         footer={<SidebarButton icon="theme" label="Dark theme" onClick={() => undefined} />}
       >
         <SidebarSection label="Overview">
@@ -106,15 +106,50 @@ describe('Sidebar fit (D56)', () => {
     expect(screen.getByRole('navigation', { name: 'Main' })).toHaveClass('[scrollbar-width:none]');
   });
 
-  it('tightens the rail (40 px rows, 36 px on short windows) but not the drawer', () => {
+  it('tightens the rail (40 px rows, 36 px and 32 px on short windows); the drawer has 40 px rows and no empty head', () => {
     const { container, unmount } = render(<Harness />);
     const rail = container.querySelector('[data-collapsed]') as HTMLElement;
     expect(rail.className).toContain('[--nav-row:2.5rem]');
-    expect(rail.className).toContain('[@media(max-height:760px)]:[--nav-row:2.25rem]');
+    expect(rail.className).toContain('[@media(min-height:861px)_and_(max-height:960px)]:[--nav-row:2.25rem]');
+    expect(rail.className).toContain('[@media(max-height:860px)]:[--nav-row:2rem]');
+    expect(rail.querySelector('[data-nav-head]')).not.toBeNull();
     unmount();
-    render(<Harness variant="drawer" />);
+    render(<Harness variant="drawer" noLogo />);
     const dialog = screen.getByRole('dialog', { name: 'Menu' });
-    expect(dialog.innerHTML).not.toContain('--nav-row:');
+    expect(dialog.innerHTML).toContain('[--nav-row:2.5rem]');
+    expect(dialog.innerHTML).not.toContain('max-height:860px');
+    // The drawer's own title bar heads it: without a logo there is no second, empty head above the first group.
+    expect(dialog.querySelector('[data-nav-head]')).toBeNull();
+    expect(rail.isConnected).toBe(false);
+  });
+});
+
+describe('Sidebar entries below the fold', () => {
+  const sized = (nav: HTMLElement, scrollHeight: number, clientHeight: number) => {
+    Object.defineProperty(nav, 'scrollHeight', { configurable: true, value: scrollHeight });
+    Object.defineProperty(nav, 'clientHeight', { configurable: true, value: clientHeight });
+  };
+
+  it('shows no cue when every entry fits', () => {
+    render(<Harness />);
+    expect(screen.queryByRole('button', { name: 'More pages below' })).toBeNull();
+    expect(screen.getByRole('navigation', { name: 'Main' })).toHaveAttribute('data-more', 'false');
+  });
+
+  it('fades the list and offers a button that scrolls on while entries are hidden, until the end is reached', () => {
+    render(<Harness />);
+    const nav = screen.getByRole('navigation', { name: 'Main' });
+    sized(nav, 600, 300);
+    fireEvent.scroll(nav);
+    expect(nav).toHaveAttribute('data-more', 'true');
+    expect(nav.className).toContain('mask-image');
+    const scrollTo = vi.fn();
+    nav.scrollTo = scrollTo;
+    fireEvent.click(screen.getByRole('button', { name: 'More pages below' }));
+    expect(scrollTo).toHaveBeenCalledWith({ top: 600, behavior: 'smooth' });
+    nav.scrollTop = 300;
+    fireEvent.scroll(nav);
+    expect(screen.queryByRole('button', { name: 'More pages below' })).toBeNull();
   });
 });
 

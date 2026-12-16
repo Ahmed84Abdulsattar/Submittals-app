@@ -139,12 +139,17 @@ export function describeRegister(clients: Clients, target: ContractTarget, share
         [...history.items.map((s) => s.rev)].sort((a, b) => a - b),
       );
       expect(history.items.at(-1)?.revisionState).toBe('L');
+      const { stages, changes } = await viewer.getSubmittalHistory(shared.projectId, detail.id);
+      expect(stages.length).toBeGreaterThan(0);
+      expect(stages.slice(0, -1).every((s) => s.to !== null)).toBe(true);
+      expect(changes).toEqual([]);
       const count = history.items.length;
       expect(detail.revisionCount).toBe(count);
       expect(history.items.every((s) => s.revisionCount === count)).toBe(true);
       const listed = rows.filter((s) => s.submittalRef === detail.submittalRef);
       expect(listed.every((s) => s.revisionCount === count)).toBe(true);
       await expectProblem(viewer.getSubmittal(shared.projectId, 'nope'), 404, 'NOT_FOUND');
+      await expectProblem(viewer.getSubmittalHistory(shared.projectId, 'nope'), 404, 'NOT_FOUND');
     });
 
     it('has no routes to create a row or a revision, or to patch a row', async () => {

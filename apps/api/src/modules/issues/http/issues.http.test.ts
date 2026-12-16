@@ -19,9 +19,12 @@ import {
   type SessionStore,
   type SessionUser,
 } from '../../../common';
+import { ListIssueCategories } from '../application/issue-categories';
 import { CreateIssue, ListIssues, UpdateIssue } from '../application/issue-use-cases';
-import { MemoryIssueAudit, MemoryIssues, directUnitOfWork } from '../application/issues.fakes.fixture';
-import { ISSUE_AUDIT_TRAIL, ISSUE_REPOSITORY, ISSUE_UNIT_OF_WORK } from '../application/ports';
+import { IssueSubmittals } from '../application/issue-submittals';
+import { MemoryIssueAudit, MemoryIssueLinks, MemoryIssues, MemorySubmittals, directUnitOfWork } from '../application/issues.fakes.fixture';
+import { SubmittalLookup } from '../../submittals';
+import { ISSUE_AUDIT_TRAIL, ISSUE_LINK_STORE, ISSUE_REPOSITORY, ISSUE_UNIT_OF_WORK } from '../application/ports';
 import { IssuesController } from './issues.controller';
 
 const options: CommonOptions = {
@@ -74,7 +77,11 @@ class PortsModule {}
     { provide: ISSUE_REPOSITORY, useClass: MemoryIssues },
     { provide: ISSUE_AUDIT_TRAIL, useClass: MemoryIssueAudit },
     { provide: ISSUE_UNIT_OF_WORK, useValue: directUnitOfWork },
+    { provide: ISSUE_LINK_STORE, useClass: MemoryIssueLinks },
+    { provide: SubmittalLookup, useValue: new MemorySubmittals() },
+    IssueSubmittals,
     ListIssues,
+    ListIssueCategories,
     CreateIssue,
     UpdateIssue,
   ],
@@ -112,6 +119,23 @@ describe('issues HTTP', () => {
     const patched = await http().patch(`/api/issues/${issue.id}`).set(as('engineer', true)).send({ status: 'CLOSED' });
     expect(IssueSchema.parse(patched.body)).toMatchObject({ status: 'CLOSED', title: 'Crane clash' });
     expect((await http().get('/api/projects/p1/issues').set(as('viewer'))).status).toBe(404);
+  });
+
+  it('counts the impact log per category for every reader; one sheet at a time (ADR-0023)', async () => {
+    const add = (over: object) => http().post('/api/issues').set(as('engineer', true)).send({ type: 'IMPACT', title: 'Delay', ...over });
+    await add({ category: 'Late approval' });
+    await add({});
+    const res = await http().get('/api/issues/by-category').set(as('viewer'));
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({
+      type: 'IMPACT',
+      items: [
+        { category: 'Late approval', open: 1, closed: 0, total: 1 },
+        { category: null, open: 1, closed: 0, total: 1 },
+      ],
+    });
+    expect((await http().get('/api/issues/by-category?type=IMPACT,CONCERN').set(as('viewer'))).status).toBe(400);
+    expect((await http().get('/api/issues/by-category')).status).toBe(401);
   });
 
   it('answers 400 for a bad body (unknown field, empty patch, missing title) and 404 for an unknown issue', async () => {

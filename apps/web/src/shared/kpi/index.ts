@@ -1,5 +1,6 @@
 export { SummaryTiles } from './summary-tiles';
 export type { SummaryTilesProps, TileTarget } from './summary-tiles';
+export { BreakdownChart, breakdownRows, breakdownSeries, displayLabel } from './breakdown-chart';
 export { MonthlyProgressChart } from './monthly-progress-chart';
 export { formatDate, formatDateTime, formatMonth, formatMonthShort, formatSavedAt, formatSavedShort } from './format';
 export { KpiLedger, LedgerSkeleton } from './kpi-ledger';

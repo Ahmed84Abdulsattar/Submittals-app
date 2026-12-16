@@ -19,3 +19,13 @@ export class SubcontractorNotFoundError extends DomainError {
     this.name = 'SubcontractorNotFoundError';
   }
 }
+
+/** The written month-end report is still a draft: only admins see it until it is frozen (ADR-0010 A4). */
+export class MonthReportNotFrozenError extends DomainError {
+  readonly code = 'MONTH_NOT_CLOSED';
+
+  constructor(readonly month: string) {
+    super(`The month-end report of ${month} is not confirmed yet`);
+    this.name = 'MonthReportNotFrozenError';
+  }
+}

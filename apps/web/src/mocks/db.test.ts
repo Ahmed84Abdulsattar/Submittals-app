@@ -32,6 +32,13 @@ const issue = (id: string): Issue => ({
   risk: null,
   affectedActivities: null,
   originator: null,
+  projectIds: [],
+  submittals: [],
+  category: null,
+  resolution: null,
+  actionsTaken: null,
+  createdAt: '2026-11-01T08:00:00.000Z',
+  closedAt: null,
 });
 
 /** Two tabs of the same browser: separate MockDb instances over one IndexedDB database. */

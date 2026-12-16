@@ -199,6 +199,11 @@ describe('Files page', () => {
     expect(await screen.findByText('The files could not be loaded')).toBeTruthy();
   });
 
+  it('leads back to Import, the page it is opened from (ADR-0026)', async () => {
+    renderFiles(<FilesPage />, { listFiles: () => Promise.resolve(page([fileSummary()])) });
+    expect((await screen.findByRole('link', { name: 'Import' })).getAttribute('href')).toBe('/import');
+  });
+
   it('is for administrators only', async () => {
     renderFiles(<FilesPage />, {}, 'ENGINEER');
     expect(await screen.findByText('Only administrators can see the uploaded files.')).toBeTruthy();

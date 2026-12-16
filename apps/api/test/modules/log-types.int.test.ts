@@ -3,9 +3,11 @@ import {
   MonthAwaitingCloseListSchema,
   MonthEndSnapshotSchema,
   MonthStatusListSchema,
+  PackageBreakdownSchema,
   PortfolioSnapshotSchema,
   ProjectListSchema,
   SubcontractorDirectorySchema,
+  SubcontractorLogsSchema,
   SubcontractorProfileSchema,
   SubmittalPageSchema,
   type LogType,
@@ -50,7 +52,7 @@ async function seedStatusCodes(prisma: PrismaClient, projectIds: readonly string
 }
 
 const MONTH = '2026-09';
-const ALFUTTAIM = 'alfuttaimllc';
+const ALFUTTAIM = 'alfuttaim';
 
 /**
  * D40-D42 end to end over the whole app and real PostgreSQL: every KPI, subcontractor and snapshot endpoint answers for
@@ -113,6 +115,20 @@ describe('one log type per view, As Built and subcontractors (HTTP, PostgreSQL)'
       expect((await admin.get(`/projects/${h.projectId}/kpis?${query}`)).status, query).toBe(400);
   });
 
+  it('splits one log into packages (Location 1) that add up to its KPIs; Materials have none (ADR-0023)', async () => {
+    const packages = async (query: string) => PackageBreakdownSchema.parse(await json(`/projects/${h.projectId}/packages${query}`));
+    const sd = await packages('');
+    expect(sd).toMatchObject({ logType: 'SD', hasPackages: true, totals: { total: 2, approved: 1, approvalRate: 0.5 } });
+    expect(sd.packages.map((p) => [p.name, p.total])).toEqual([['(not set)', 2]]);
+    const ab = await packages('?logType=AB');
+    expect(ab.packages.map((p) => [p.name, p.total, p.reviseOrRejected])).toEqual([['Podium', 1, 1]]);
+    const register = SubmittalPageSchema.parse(await json(`/projects/${h.projectId}/submittals?logType=AB&location1=Podium`));
+    expect(register.total).toBe(1);
+    const blank = SubmittalPageSchema.parse(await json(`/projects/${h.projectId}/submittals?location1=${encodeURIComponent('(not set)')}`));
+    expect(blank.total).toBe(2);
+    expect(await packages('?logType=MS')).toMatchObject({ hasPackages: false, packages: [] });
+  });
+
   it('shows the project list figures of one log, current right after a sync (KPI read models refreshed)', async () => {
     const row = (body: unknown) => ProjectListSchema.parse(body).items.find((p) => p.id === h.projectId);
     expect(row(await json('/projects?logType=AB'))).toMatchObject({ logType: 'AB', logTypes: ['SD', 'AB'], total: 1, reviseOrRejected: 1 });
@@ -157,6 +173,10 @@ describe('one log type per view, As Built and subcontractors (HTTP, PostgreSQL)'
     const onP1 = KpiSummarySchema.parse(await json(`/projects/${h.projectId}/kpis?logType=AB&subcontractor=${ALFUTTAIM}`));
     expect(onP1.tiles.total).toBe(1);
     expect((await admin.get(`/portfolio/subcontractors/${ALFUTTAIM}?logType=MS`)).status).toBe(404);
+    // Two submittals are no sample: no place, whatever the approval rate (docs/05 §15).
+    expect(profile.performance.ranking).toMatchObject({ rank: null, sample: 2, minimum: 10 });
+    const { logs } = SubcontractorLogsSchema.parse(await json(`/portfolio/subcontractors/${ALFUTTAIM}/logs`));
+    expect(logs.map((l) => [l.logType, l.projectCount, l.tiles.total])).toEqual([['SD', 2, 2], ['MS', 0, 0], ['AB', 1, 1]]);
     expect((await admin.get('/portfolio/subcontractors/nobody')).status).toBe(404);
   });
 
@@ -196,7 +216,7 @@ describe('one log type per view, As Built and subcontractors (HTTP, PostgreSQL)'
     // D62: the ended months nobody closed, shown in the app (no e-mail): p2's Shop Drawings for September only.
     const awaiting = MonthAwaitingCloseListSchema.parse(await json('/months/awaiting-close'));
     expect(awaiting.items.filter((i) => i.month === MONTH)).toEqual([
-      { project: expect.objectContaining({ id: p2 }), month: MONTH, logTypes: ['SD'] },
+      { project: expect.objectContaining({ id: p2 }), month: MONTH, logTypes: ['SD'], autoFreezeOn: null },
     ]);
   });
 });

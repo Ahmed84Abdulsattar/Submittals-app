@@ -62,14 +62,32 @@ describe('demo seed', () => {
     expect((await admin.listLessons()).total).toBeGreaterThan(0);
   });
 
+  it('seeds a lesson for every step of the review (ADR-0022)', async () => {
+    const engineer = new HttpApiClient(BASE_URL, undefined, { 'x-mock-user': 'u-eng' });
+    const own = (await engineer.listLessons()).items.map((l) => l.status);
+    expect(own).toEqual(expect.arrayContaining(['DRAFT', 'CHANGES_REQUESTED', 'APPROVED']));
+    const waiting = (await admin.listLessons({ review: 'waiting' })).items;
+    expect(waiting.map((l) => l.status).sort()).toEqual(['APPROVED', 'IN_REVIEW']);
+    expect(waiting.find((l) => l.status === 'APPROVED')?.pendingChange?.proposedBy.id).toBe('u-eng');
+  });
+
+  it('seeds the ideas board with ideas, comments and votes (ADR-0021)', async () => {
+    const { items } = await admin.listIdeas();
+    expect(items.map((i) => [i.status, i.voteCount, i.commentCount, i.votedByMe])).toEqual([
+      ['UNDER_REVIEW', 3, 2, true],
+      ['ACCEPTED', 1, 1, false],
+      ['NEW', 0, 0, false],
+    ]);
+  });
+
   it('has subcontractors spelled differently across projects, shown as one firm', async () => {
     const { items } = await admin.listSubcontractors({ logType: 'SD' });
-    const nasr = items.find((e) => e.key === 'alnasrcontractingllc');
+    const nasr = items.find((e) => e.key === 'alnasrcontracting');
     expect(nasr?.projectCount).toBe(2);
     expect(nasr?.aliases).toEqual(
       expect.arrayContaining(['Al Nasr Contracting LLC', 'AL NASR CONTRACTING L.L.C.']),
     );
-    const profile = await admin.getSubcontractor('alnasrcontractingllc', { logType: 'SD' });
+    const profile = await admin.getSubcontractor('alnasrcontracting', { logType: 'SD' });
     expect(profile.projects.map((p) => p.code).sort()).toEqual(['i125', 'i128']);
     const material = await admin.listSubcontractors({ logType: 'MS' });
     expect(material.items.some((e) => e.projectCount >= 2 && e.aliases.length >= 2)).toBe(true);

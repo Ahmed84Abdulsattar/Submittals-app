@@ -1,5 +1,5 @@
 import type { Locator, Page } from '@playwright/test';
-import { expect, logRadio, expectRegisterTotal, expectTableLoaded, loginAs, openFilters, openRow, test } from './helpers';
+import { expect, logRadio, expectRegisterTotal, expectTableLoaded, loginAs, openFilters, openRow, test, selectProject } from './helpers';
 
 test.setTimeout(90_000);
 test.use({ reducedMotion: 'reduce', viewport: { width: 1440, height: 900 } });
@@ -19,7 +19,7 @@ test.describe('register on the seeded demo projects', () => {
     const first = page.getByRole('row').nth(1);
     const before = await first.innerText();
     // Tower Residences has all three logs (seed), so every option of the Log switch is there.
-    await page.getByLabel('Project').selectOption({ label: 'Tower Residences' });
+    await selectProject(page, 'Tower Residences');
     await expect(page).toHaveURL(/[?&]project=[^&]+/);
     await expect(first).not.toHaveText(before);
 
@@ -35,8 +35,8 @@ test.describe('register on the seeded demo projects', () => {
   test('first load shows every project on All projects with a Project column; choosing one narrows it (D49)', async ({ page }) => {
     // No project is picked by the app: All projects is first and chosen, the URL has no ?project=, rows came without a reload.
     const select = projectSelect(page);
-    await expect(select).toHaveValue('');
-    await expect(select.locator('option').first()).toHaveText('All projects');
+    await expect(select).toHaveAttribute('data-value', '');
+    await expect(select).toHaveValue('All projects');
     expect(page.url()).not.toMatch(/[?&]project=/);
     await expect(projectColumn(page)).toBeVisible();
     // Each row names its project by code (the code tag in the first column).
@@ -45,9 +45,9 @@ test.describe('register on the seeded demo projects', () => {
     await expect(page.getByTestId('register-total')).toHaveText(/^[\d,]+ submittals?$/);
     const allTotal = await page.getByTestId('register-total').innerText();
 
-    await select.selectOption({ label: 'Tower Residences' });
+    await selectProject(page, 'Tower Residences');
     await expect(page).toHaveURL(/[?&]project=[^&]+/);
-    await expect(select).not.toHaveValue('');
+    await expect(select).not.toHaveAttribute('data-value', '');
     await expect(projectColumn(page)).toHaveCount(0);
     await expectTableLoaded(page);
     await expect(page.getByTestId('register-total')).not.toHaveText(allTotal);
@@ -55,10 +55,10 @@ test.describe('register on the seeded demo projects', () => {
     await page.reload();
     await expectTableLoaded(page);
     await expect(projectColumn(page)).toHaveCount(0);
-    await expect(projectSelect(page)).not.toHaveValue('');
+    await expect(projectSelect(page)).not.toHaveAttribute('data-value', '');
 
     // Back to All projects: ?project= goes and the Project column returns.
-    await projectSelect(page).selectOption({ index: 0 });
+    await selectProject(page, 'All projects');
     await expect(page).not.toHaveURL(/[?&]project=/);
     await expect(projectColumn(page)).toBeVisible();
     await expect(page.getByTestId('register-total')).toHaveText(allTotal);
@@ -67,10 +67,10 @@ test.describe('register on the seeded demo projects', () => {
   // D58 replaces D49's "choose a project first": Export to Excel works under All projects too (go-live.spec.ts covers the file).
   test('Export to Excel is available under All projects and for one project (D58)', async ({ page }) => {
     const exportButton = page.getByRole('button', { name: 'Export to Excel' });
-    await expect(projectSelect(page)).toHaveValue('');
+    await expect(projectSelect(page)).toHaveAttribute('data-value', '');
     await expect(exportButton).toBeEnabled();
     await expect(exportButton).not.toHaveAttribute('aria-disabled', 'true');
-    await projectSelect(page).selectOption({ label: 'Tower Residences' });
+    await selectProject(page, 'Tower Residences');
     await expect(exportButton).not.toHaveAttribute('aria-disabled', 'true');
   });
 
@@ -78,11 +78,11 @@ test.describe('register on the seeded demo projects', () => {
     const log = page.getByRole('radiogroup', { name: 'Log' });
     // A project offers only the logs it has: Palm Court (seed) has a Material log only, so it opens on Materials, stated as
     // text with no switch (D53).
-    await page.getByLabel('Project').selectOption({ label: 'Palm Court' });
+    await selectProject(page, 'Palm Court');
     await expect(page.getByRole('group', { name: 'Log' })).toContainText('Materials');
     await expect(log).toHaveCount(0);
     // Tower Residences has all three logs.
-    await page.getByLabel('Project').selectOption({ label: 'Tower Residences' });
+    await selectProject(page, 'Tower Residences');
     await expect(log.getByRole('radio')).toHaveText(['Shop Drawings', 'Materials', 'As Built']);
     await logRadio(page, 'Shop Drawings').click();
     await expect(logRadio(page, 'Shop Drawings')).toHaveAttribute('aria-checked', 'true');
@@ -102,7 +102,7 @@ test.describe('register on the seeded demo projects', () => {
 
   test('the chosen log is visibly highlighted: one thumb under the checked option, no stray box (D45)', async ({ page }) => {
     const log = page.getByRole('radiogroup', { name: 'Log' });
-    await page.getByLabel('Project').selectOption({ label: 'Tower Residences' });
+    await selectProject(page, 'Tower Residences');
     await expect(log.getByRole('radio')).toHaveText(['Shop Drawings', 'Materials', 'As Built']);
     // Shop Drawings is chosen by default when the project has it.
     await expect(logRadio(page, 'Shop Drawings')).toHaveAttribute('aria-checked', 'true');
@@ -178,8 +178,8 @@ const pickerOpened = (page: Page): Promise<string[]> =>
 test('a date field opens the calendar on a click anywhere in it and has a 44 px Open calendar button (D51)', async ({ page }) => {
   await page.addInitScript(spyOnShowPicker);
   await loginAs(page, 'engineer');
-  await page.goto('/submittals');
-  await expectTableLoaded(page);
+  // The dashboard keeps the dates in its row; on a laptop the register has them behind Filters (the search needs the room).
+  await page.goto('/');
   await page.getByRole('button', { name: /^Date submitted: / }).click();
   const range = page.getByRole('group', { name: 'Date submitted' });
   await expect(range).toBeVisible();
@@ -203,7 +203,17 @@ test('a date field opens the calendar on a click anywhere in it and has a 44 px 
   await expect(range.getByLabel('Submitted to')).toBeFocused();
   await expect.poll(() => pickerOpened(page)).toEqual(['Submitted from', 'Submitted to']);
 
-  // Typing still works: the field takes a date and the register filters by it.
+  // Typing still works: the field takes a date and the page filters by it.
   await from.fill('2026-09-01');
   await expect(page).toHaveURL(/2026-09-01/);
+});
+
+test('on a laptop the register has its dates behind Filters, and they filter the rows', async ({ page }) => {
+  await loginAs(page, 'engineer');
+  await page.goto('/submittals');
+  await expectTableLoaded(page);
+  await page.getByRole('button', { name: /^Filters/ }).click();
+  await page.getByRole('group', { name: 'Date submitted' }).getByLabel('Submitted from').fill('2026-09-01');
+  await expect(page).toHaveURL(/2026-09-01/);
+  await expectTableLoaded(page);
 });

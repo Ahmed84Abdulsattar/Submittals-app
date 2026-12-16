@@ -53,11 +53,11 @@ const OPENERS: Record<string, Opener> = {
     await page.getByTestId('kpi-approved').getByRole('button', { name: 'How is Approved counted?' }).click();
     return dialog(page, 'How is this counted?');
   },
-  'progress-months-and-close': async (page) => {
-    const id = await projectIdOf(page, 'Palm Court');
+  'progress-months-and-reclose': async (page) => {
+    const id = await projectIdOf(page, 'Tower Residences');
     await page.goto(`/progress?project=${id}`, { waitUntil: 'networkidle' });
     await openMonths(page);
-    await page.getByRole('button', { name: 'Close month: July 2026', exact: true }).click();
+    await page.getByRole('button', { name: 'Re-close September 2026', exact: true }).click();
     return dialog(page);
   },
   'issue-new': async (page) => {

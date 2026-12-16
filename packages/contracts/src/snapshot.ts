@@ -14,7 +14,10 @@ import { KpiSummarySchema, MonthlyProgressSchema, SubcontractorKpisSchema } from
 import { queryFromParams, queryToParams, type QueryShape } from './query-string';
 import { SubmittalSchema } from './submittal';
 
-/** Frozen month-end reports (ADR-0010): closed manually by an admin, read-only, every version kept. */
+/**
+ * Frozen month-end reports (ADR-0010): confirmed by an admin, or frozen automatically when nobody confirms the draft in
+ * time (A4); read-only, every version kept. The written part is in month-report.ts.
+ */
 
 export const MonthStateSchema = z.enum(['LIVE', 'NOT_CLOSED', 'CLOSED']);
 
@@ -25,7 +28,11 @@ export const MonthStatusSchema = z.object({
   latestVersion: z.number().int().min(1).nullable(),
 });
 
-export const SnapshotTriggerSchema = z.enum(['CLOSE', 'RECLOSE']);
+/**
+ * CLOSE: confirmed by an admin; AUTO: frozen by the system when nobody confirmed in time (ADR-0010 A4); BASELINE: an old
+ * month closed at go-live from the log as it was that day, so shown as reconstructed (A5); RECLOSE: a new version.
+ */
+export const SnapshotTriggerSchema = z.enum(['CLOSE', 'AUTO', 'BASELINE', 'RECLOSE']);
 const UserRefSchema = z.object({ id: IdSchema, name: z.string() });
 
 /** Audit-trail entry of one snapshot version. */
@@ -35,10 +42,11 @@ export const SnapshotVersionSchema = z.object({
   month: IsoMonthSchema,
   version: z.number().int().min(1),
   trigger: SnapshotTriggerSchema,
-  /** Required for RECLOSE. */
+  /** Required for RECLOSE and BASELINE. */
   reason: z.string().nullable(),
   closedAt: IsoDateTimeSchema,
-  closedBy: UserRefSchema,
+  /** Null when the system froze the month (AUTO). */
+  closedBy: UserRefSchema.nullable(),
 });
 
 /** The frozen figures: `kpis` is a summary (rates included), the rest is detail. */
@@ -80,13 +88,16 @@ export const MonthStatusListSchema = listOf(MonthStatusSchema);
 
 /**
  * GET /months/awaiting-close (admin, D62: shown in the app instead of the reminder e-mail). Every ended month an admin
- * has not closed yet, over the ACTIVE projects, newest month first, then by project code. Nothing is closed for them.
+ * has not closed yet, over the ACTIVE projects, newest month first, then by project code. Only a month with a draft
+ * (the one that just ended) has `autoFreezeOn`; older months wait until an admin closes them.
  */
 export const MonthAwaitingCloseSchema = z.object({
   project: z.object({ id: IdSchema, code: z.string(), name: z.string() }),
   month: IsoMonthSchema,
   /** The log types with data that are not closed for the month (each log type is closed on its own, D40). */
   logTypes: z.array(LogTypeSchema).min(1),
+  /** The day the draft is frozen automatically if nobody confirms it; null without a draft. */
+  autoFreezeOn: IsoDateSchema.nullable(),
 });
 export const MonthAwaitingCloseListSchema = listOf(MonthAwaitingCloseSchema);
 export const SnapshotVersionListSchema = listOf(SnapshotVersionSchema);
@@ -102,6 +113,14 @@ export const RecloseSnapshotSchema = z.strictObject({
   logType: LogTypeSchema.optional(),
   reason: z.string().trim().min(10).max(MAX_LONG_TEXT),
 });
+
+/** POST /projects/{projectId}/months/baseline (admin): closes every waiting month up to and including `upTo`, oldest first. */
+export const CloseBaselineSchema = z.strictObject({
+  upTo: IsoMonthSchema,
+  reason: z.string().trim().min(10).max(MAX_LONG_TEXT),
+});
+/** The months that were closed, oldest first. */
+export const BaselineResultSchema = z.object({ months: z.array(IsoMonthSchema).min(1) });
 
 export const SnapshotQuerySchema = z.strictObject({
   /** A snapshot is per log type: the SD, MS and AB reports are separate; SD when absent (ADR-0015 B). */
@@ -142,6 +161,8 @@ export type MonthStatusList = z.infer<typeof MonthStatusListSchema>;
 export type SnapshotVersionList = z.infer<typeof SnapshotVersionListSchema>;
 export type SnapshotRowPage = z.infer<typeof SnapshotRowPageSchema>;
 export type RecloseSnapshot = z.infer<typeof RecloseSnapshotSchema>;
+export type CloseBaseline = z.infer<typeof CloseBaselineSchema>;
+export type BaselineResult = z.infer<typeof BaselineResultSchema>;
 export type CloseMonth = z.infer<typeof CloseMonthSchema>;
 export type SnapshotQuery = z.infer<typeof SnapshotQuerySchema>;
 export type SnapshotRowQuery = z.infer<typeof SnapshotRowQuerySchema>;

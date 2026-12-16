@@ -82,6 +82,7 @@ flowchart LR
   FI["files<br/>attachments, stored files,<br/>StoragePort"]
   IS["issues<br/>concerns, impact log<br/>(company-wide)"]
   LE["lessons<br/>lessons learned<br/>(company-wide)"]
+  ID_B["ideas<br/>ideas board: votes,<br/>comments (company-wide)"]
   RE["reporting<br/>KPIs, progress,<br/>month-end snapshots, exports"]
   IM["importing<br/>source files, sync runs, holds,<br/>mapping profiles, legacy path"]
   SPI["integrations/sharepoint<br/>SourceFilesPort:<br/>Graph and upload adapters"]
@@ -95,6 +96,8 @@ flowchart LR
   RE --> PR
   RE --> SC
   RE --> IM
+  RE --> IS
+  IS --> SU
   IM --> SU
   IM --> PR
   IM --> SPI
@@ -113,7 +116,7 @@ flowchart LR
   ID -. "every module may use identity" .- SU
 ```
 
-**Enforced** by `apps/api/arch-rules.cjs` (`ALLOWED`, ADR-0014); updated 2026-11-17 (B1, B2: `lessons`), 2026-11-19 (`project-admin`), 2026-11-23 (`projects` → `files`: the project photo bytes, D43, ADR-0016). A solid arrow
+**Enforced** by `apps/api/arch-rules.cjs` (`ALLOWED`, ADR-0014); updated 2026-11-17 (B1, B2: `lessons`), 2026-11-19 (`project-admin`), 2026-11-23 (`projects` → `files`: the project photo bytes, D43, ADR-0016), 2026-12-15 (`ideas`, ADR-0021; `issues` → `submittals`, ADR-0017 A2). A solid arrow
 A → B = A imports B's `index.ts`. A dashed event arrow A -.-> B = B subscribes to A's event, so **B imports A's `index.ts`**
 (the publisher owns the event definition). Every module may also import `identity`.
 
@@ -124,23 +127,25 @@ A → B = A imports B's `index.ts`. A dashed event arrow A -.-> B = B subscribes
 | subcontractors | projects, submittals, identity |
 | files | identity |
 | submittals | projects, files, identity |
-| issues | identity (company-wide, D46 / ADR-0017) |
+| issues | submittals, identity (company-wide, D46 / ADR-0017) |
 | lessons | identity (company-wide, D46 / ADR-0017) |
+| ideas | identity (company-wide, ADR-0021) |
 | integrations/sharepoint | files, identity |
 | importing | submittals, projects, integrations/sharepoint, files, identity |
-| reporting | submittals, projects, subcontractors, importing, identity |
+| reporting | submittals, projects, subcontractors, importing, issues, identity |
 | project-admin | projects, importing, submittals, reporting, issues, lessons, files, identity |
 
 | Module | Owns | Public API (index.ts) examples |
 |---|---|---|
 | identity | admin-managed local users (allowed e-mail domain, random first password, reset, disable), roles, permissions — no SSO (ADR-0013) | `CurrentUser`, `RequirePermission()` |
 | projects | project (code from cell C4, or admin-created active — ADR-0011 A3 review; name, client, consultant, main contractor), review days Rev 0 / resubmission, per-project code lists (disciplines, categories + groups, material items, status codes → KPI category, locations), the **project photo** (D43, ADR-0016: admins upload, re-encoded to WebP banner + thumb by `sharp`, bytes behind files' `StoragePort`, table `project_images`) | `getProjectConfig(projectId)`, `findProjectByCode(code)` |
-| subcontractors | subcontractor names as they appear in the logs' Subcontractor column (filter values) | `listSubcontractors(projectId)` |
-| submittals | submittal rows of both log types and both sources (unified, legacy; row-shaped revisions), **Technical Manager corrections** (field overrides, audit, conflict review list — ADR-0012), app-only comments; no row or revision creation | `upsertLogRows`, `markRemoved`, `retireLegacyRows`, `reconcileCorrections`, `correctField`, `resolveConflict`, `addComment` |
+| subcontractors | subcontractor names as they appear in the logs' Subcontractor column (filter values); the names an **admin merged by hand** (`subcontractor_aliases`, company-wide, `subcontractors:merge`, ADR-0015 A2). `projects` reads that table into the rule settings (`ProjectSettings.subcontractorAliases`), so the rules apply a merge everywhere | `listSubcontractors(projectId)` |
+| submittals | submittal rows of both log types and both sources (unified, legacy; row-shaped revisions), **Technical Manager corrections** (field overrides, audit, conflict review list — ADR-0012), app-only comments; history of a submittal (who had it, what each file changed: `submittal_changes`, ADR-0024); no row or revision creation | `upsertLogRows`, `markRemoved`, `retireLegacyRows`, `reconcileCorrections`, `correctField`, `resolveConflict`, `addComment` |
 | files | attachments (app-only), uploaded log files, signed upload/download URLs | `createUploadUrl()` |
-| issues | area-of-concern, impact log, **managed in the app** (no Excel import, Q10), **company-wide** — no project link (D46, ADR-0017) | `raiseIssue`, `closeIssue` |
-| lessons | lessons learned (product owner D17), **company-wide** — no project link (D46, ADR-0017); title, date, description, recommendation, author; admins write (`lessons:write`), everyone with `projects:read` reads | (HTTP only) |
-| reporting | KPI and monthly-progress read models (calculation delegated to `@innovo/domain`, the single source of truth), portfolio + project scope, frozen month-end snapshots (ADR-0010), exports (Excel/PDF) | `getKpis(scope, filters, asOf)` |
+| issues | area-of-concern, impact log, **managed in the app** (no Excel import, Q10), **company-wide** (D46, ADR-0017); an issue may name one or more projects (ADR-0017 A1) and the submittals it affects (A2); open and closed issues per category of a sheet (ADR-0023) | `ProjectIssues.namingProject(projectId)` |
+| lessons | lessons learned (product owner D17), **company-wide** — no project link (D46, ADR-0017); title, date, description, recommendation, author; management review (ADR-0022): everyone except viewers writes (`lessons:write`), admins approve (`lessons:approve`), everyone with `projects:read` reads the approved ones | (HTTP only) |
+| ideas | the Ideas board (ADR-0021), **company-wide** — title, description, category, status with a note, flat comments, one vote per user; everyone except viewers writes (`ideas:write`), admins set the status (`ideas:review`), everyone with `projects:read` reads | (HTTP only) |
+| reporting | KPI and monthly-progress read models (calculation delegated to `@innovo/domain`, the single source of truth), portfolio + project scope, frozen month-end snapshots and the written month-end report with its automatic draft and freeze (ADR-0010, A4), exports (Excel, and the branded PDF drawn in `infrastructure/pdf`, ADR-0025) | `getKpis(scope, filters, asOf)` |
 | importing | source files, sync runs (sync log), row warnings, rejected files, held runs, mapping profiles (unified + legacy); runs the pipeline of §6 and the transitional legacy path (§6, ADR-0011) | `syncFile(sourceFileRef)`, `importLegacyFile(...)`, `listSyncRuns()` |
 | integrations/sharepoint | `SourceFilesPort` and its two adapters (Microsoft Graph, manual upload), watched folders, delta tokens, Graph credentials; polling job | `SourceFilesPort`, `registerUpload(file)` |
 | project-admin | admin project delete (2026-11-19): preview counts, then ONE purge transaction (`app.purge`; issues and lessons are company-wide: their parts only clear the hidden project link, ADR-0017) calling each owning module's purge port (`SubmittalsProjectPurge`, `ReportingProjectPurge`, `IssuesProjectPurge`, `LessonsProjectPurge`, `ImportingProjectPurge` incl. `isSyncRunning`, `ProjectRemoval`), the `project.deleted` audit entry; stored bytes removed after the commit (best effort). Owns no tables | (HTTP only; a leaf) |
@@ -222,6 +227,7 @@ apps/api/src/
 |---|---|---|---|---|
 | `integrations/sharepoint.poll` | integrations/sharepoint | cron every `SHAREPOINT_POLL_MINUTES` (only when `SHAREPOINT_ENABLED=true`), or admin "poll now"; no retry | one waiting, one active | Graph delta of the SD, MS and AB folders, eTag compare → `SourceFileChanged` per new file version |
 | `importing.sync-file` | importing | sent by the `SourceFileChanged` handler (SharePoint and manual upload) | one active per source file (key) | the pipeline of §6: download → importer → domain → upsert → `LogSynced` / `SyncFailed` / `SyncHeld` |
+| `reporting.month-end` | reporting | cron every six hours (idempotent) | one waiting, one active | drafts the month that ended for every active project; freezes drafts nobody confirmed within five days (ADR-0010 A4) |
 
 - **SharePoint admin endpoints** (integrations/sharepoint, ADR-0008; permission `users:manage` = admin role; not in the web
   app's contract set yet, no screen; never return a token or secret):
@@ -370,6 +376,9 @@ backend modules. Content for the unified templates (implemented in step F2, 2026
   column for a report date), `matchesFilter` (dashboard filters incl. D5), `computePortfolioKpis`,
   `computeSubcontractorKpis`, `subcontractorKey` / `subcontractorDirectory` / `computeSubcontractorProfile` (D42: one
   subcontractor across projects = same name after removing case, spaces and punctuation; ADR-0015),
+  `computeSubcontractorPerformance` (first-time approval, rounds, target, place with a minimum sample) and
+  `subcontractorLogPart` / `combineSubcontractorLogs` (their logs side by side, never summed) — docs/05 §15,
+  `planSubcontractorMerge` / `subcontractorIdentities` (names merged by hand, one step deep — ADR-0015 A2),
   `buildMonthEndSnapshot` and `combineSnapshots` (closed-month portfolio = sum of the project snapshots of one log type,
   rates recomputed).
 - **Rates** are `number | null`: a zero base gives `null` (shown as "–", docs/05 §10.9), also for the cumulative approval %.
@@ -381,10 +390,11 @@ Definitions (docs/05 §5):
 - **KPIs count only latest rows (`L`)**: Total = L rows; Approved = A + B; Under review = UR; Revise / Rejected = C + D;
   Overdue = Excel Overdue Days > 0; Late vs plan = NS with submission delay > 0; Approval rate = Approved ÷ Total, NS and E included (confirmed, Q8).
   Retired legacy rows and soft-removed rows are never counted.
-- **Status distribution** (chart) shows A, B, C, UR, NS; **status by group** counts L rows by Group with columns A B C D E TR UR NS.
+- **Status distribution** (chart) shows A, B, C, D, E, TR, UR, NS; **status by group** counts L rows by Group with columns A B C D E TR UR NS.
 - **Rejection rate** = Revise / Rejected ÷ the Approval-rate denominator, vs the project's `rejectionTarget` (reference line, D3).
   **Breakdowns:** discipline, group / category, **subcontractor** (total, approved, UR, revise / rejected, overdue — D2),
-  **Location 2 – Building / Block** (SD only — D4). **Date-range filter:** Date Submitted, NS rows on Planned date (D5).
+  **Location 2 – Building / Block** (SD only — D4), **packages** = Location 1, one project and one log, the blank ones as one
+  group so they add up to the project (`computePackageKpis`, ADR-0023). **Date-range filter:** Date Submitted, NS rows on Planned date (D5).
 - **Rates** (D11 as narrowed by R7, docs/05 §10.9 / §11, also at the contract level): **summary** results of `computeKpis` carry
   a rate next to every count — base = Total latest rows,
   except Overdue (÷ rows with the consultant: Date Submitted, no Date Returned) and Late vs plan (÷ NS rows); breakdown bars
@@ -536,9 +546,9 @@ derives this from the log rows and never runs its own workflow: no row or revisi
   Values are the **effective** ones (TM corrections applied, each corrected field also keeps its Excel value), legacy rows of
   projects not yet switched are included, retired rows are not (ADR-0010 A3). The closed-month detail shows counts as in Excel;
   percentages only in its summary tiles (R7).
-- **Closing is always manual, by an admin** (ADR-0010 A1, decision D10): `snapshot:close` (admin; ended months only; one
-  project or all active projects) → `MonthClosed` event; re-close `snapshot:reclose` (admin, reason required). No scheduler,
-  no update or delete path. Admins see every ended month that is still open under "Needs your attention"
+- **Closing** (ADR-0010 A4): the month-end job drafts the month that ended; an admin (`snapshot:close`) confirms it, or it is
+  frozen automatically after five days → `MonthClosed` event per log. The written report (notes, the month's issues, checklist)
+  is frozen in the same transaction. Re-close `snapshot:reclose` (admin, reason required). No update or delete path. Admins see every ended month that is still open under "Needs your attention"
   (`GET /months/awaiting-close`, D62; no e-mail).
 - **Reading:** Progress and month-to-month comparisons read the newest version of each closed month; the current month is
   **"live"** and ended months not yet closed are **"not closed"** (both computed live). Exports (Excel via the importer's workbook export, PDF) are generated from the stored snapshot.
@@ -623,8 +633,8 @@ apps/web/
   .env.example            # NEXT_PUBLIC_API_MODE
   src/
     app/                  # routes only: layout.tsx (fonts, providers, shell) + one page.tsx per screen
-    features/<name>/      # auth, dashboard (portfolio + project), register, progress, subcontractors, import, files,
-                          #   issues, lessons, projects-admin, users
+    features/<name>/      # auth, dashboard (portfolio + project), register, progress, packages, subcontractors, import, files,
+                          #   issues, lessons, ideas, projects-admin, users
       index.ts            #   the feature's public entry; routes import only this
     shared/
       api/                # ApiClient, HttpApiClient, createApiClient, ApiProvider, errors, hooks — ONLY fetch site

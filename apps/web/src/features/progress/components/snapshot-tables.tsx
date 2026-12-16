@@ -72,7 +72,7 @@ export function SnapshotFacts({ snapshot }: { snapshot: MonthEndSnapshot }) {
   const facts: [string, string][] = [
     [detail.reportDate, formatDate(snapshot.reportDate)],
     [detail.version, String(snapshot.version)],
-    [detail.closedBy, snapshot.closedBy.name],
+    [detail.closedBy, snapshot.closedBy?.name ?? progressMessages.versions.system],
     [detail.closedAt, formatDateTime(snapshot.closedAt)],
     [detail.reviewDays, detail.reviewDaysValue(snapshot.reviewDaysRev0, snapshot.reviewDaysResubmission)],
     [detail.rejectionTarget, formatPercent(snapshot.rejectionTarget)],

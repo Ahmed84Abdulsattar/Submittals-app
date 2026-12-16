@@ -6,11 +6,31 @@ import { OverdueCell } from './row-markers';
 
 const c = registerMessages.columns;
 
-/** Category and Subcontractor as one muted line under the title, when the table is too narrow for their columns. */
-function SecondLine({ row }: { row: Submittal }) {
-  const parts = [row.category, row.subcontractor].filter((part): part is string => Boolean(part));
-  if (parts.length === 0) return null;
-  return <span className="mt-0.5 block truncate text-xs text-fg-muted">{parts.join(' · ')}</span>;
+const partsOf = (row: Submittal): string[] => [row.category, row.subcontractor].filter((part): part is string => Boolean(part));
+
+/**
+ * The title, with Category and Subcontractor as one muted line beneath when the table is too narrow for their columns.
+ * A row without a title leads with that line instead: a lone dash on the main line with the only useful text small and
+ * cut under it told nobody what the row was. With nothing to say at all, one muted dash.
+ */
+function TitleCell({ row, wide }: { row: Submittal; wide: boolean }) {
+  const title = row.logType === 'MS' ? row.materialDescription : row.title;
+  const parts = wide ? [] : partsOf(row);
+  if (!title) {
+    if (parts.length === 0) return <span className="text-fg-muted">–</span>;
+    const line = parts.join(' · ');
+    return (
+      <span data-no-title="" title={line} className="line-clamp-2 min-w-0 break-words xl:line-clamp-1">
+        {line}
+      </span>
+    );
+  }
+  return (
+    <span className="block min-w-0">
+      <span className="line-clamp-2 break-words xl:line-clamp-1">{title}</span>
+      {parts.length > 0 && <span className="mt-0.5 block truncate text-xs text-fg-muted">{parts.join(' · ')}</span>}
+    </span>
+  );
 }
 
 /**
@@ -24,12 +44,7 @@ export function titleColumn(wide: boolean): Column<Submittal> {
     header: c.title,
     wrap: true,
     cellTitle: (r) => titleOf(r),
-    cell: (r) => (
-      <span className="block min-w-0">
-        <span className="line-clamp-2 break-words xl:line-clamp-1">{titleOf(r)}</span>
-        {!wide && <SecondLine row={r} />}
-      </span>
-    ),
+    cell: (r) => <TitleCell row={r} wide={wide} />,
   };
 }
 
@@ -47,7 +62,7 @@ export const disciplineColumn: Column<Submittal> = {
   id: 'discipline',
   header: c.disciplineShort,
   sortable: true,
-  width: '5rem',
+  width: '4.25rem',
   cell: (r) => <span title={c.discipline}>{formatValue(r.discipline)}</span>,
 };
 
@@ -85,8 +100,8 @@ export const reviewDatesColumn: Column<Submittal> = {
   id: 'dateSubmitted',
   header: c.submittedReturned,
   sortable: true,
-  // Wide enough for the "SUBMITTED · RETURNED" header at 1440 (it was cut at 10rem); Title gives up the width.
-  width: '11.5rem',
+  // As wide as the "SUBMITTED · RETURNED" header in the compact table; the Title gets the rest.
+  width: '10.75rem',
   cell: (r) => <ReviewDates row={r} />,
 };
 
@@ -94,7 +109,7 @@ export const overdueColumn: Column<Submittal> = {
   id: 'overdueDays',
   header: c.overdue,
   sortable: true,
-  width: '6.5rem',
+  width: '5.75rem',
   align: 'end',
   cell: (row) => <OverdueCell submittal={row} />,
 };

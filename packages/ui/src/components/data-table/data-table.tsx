@@ -10,6 +10,8 @@ import { ExpansionRow } from './expansion-row';
 import { HeaderCell, collapseBelowClass } from './header-cell';
 import { Pagination } from './pagination';
 import { SelectionBar, selectionColumn, useSelectionKey } from './selection';
+import { StackContext, useStackRole } from './stack';
+import { StackSort } from './stack-sort';
 import type { Column, DataTableProps, RowGroup } from './types';
 import { useSortFlash, type SortFlash } from './use-sort-flash';
 
@@ -31,9 +33,11 @@ interface TableHeadProps<Row> {
 }
 
 function TableHead<Row>({ columns, sort, onSort, stickyTop, chevron }: TableHeadProps<Row>) {
+  const rowRole = useStackRole('row');
+  const headRole = useStackRole('columnheader');
   return (
-    <thead>
-      <tr>
+    <thead role={useStackRole('rowgroup')}>
+      <tr role={rowRole}>
         {columns.map((c) => (
           <HeaderCell
             key={c.id}
@@ -45,6 +49,7 @@ function TableHead<Row>({ columns, sort, onSort, stickyTop, chevron }: TableHead
         ))}
         {chevron && (
           <th
+            role={headRole}
             scope="col"
             className="ui-thead sticky top-0 z-10 w-10 border-b border-head"
             style={stickyTop ? { top: stickyTop } : undefined}
@@ -66,15 +71,16 @@ function TableBody<Row>({ props }: { props: DataTableProps<Row> }) {
   useFlip(flip ? body : NO_FLIP, props.reRank ? { staggerPerPx: RERANK_MS_PER_PX } : undefined);
   const chevron = Boolean(onRowClick) && props.rowChevron !== false;
   const span = columns.length + (chevron ? 1 : 0);
+  const role = useStackRole('rowgroup');
   if (loading) {
     return (
-      <tbody>
+      <tbody role={role}>
         <SkeletonRows columns={span} count={pagination?.pageSize ?? LOADING_ROWS} aligns={columns.map((c) => c.align ?? 'start')} />
       </tbody>
     );
   }
   return (
-    <tbody ref={body}>
+    <tbody ref={body} role={role}>
       {rows.map((row, index) => (
         <RowBlock
           key={getRowId(row)}
@@ -130,9 +136,10 @@ function RowBlock<Row>({ props, row, previous, span, ...rest }: RowBlockProps<Ro
 
 /** "i125 Marina Heights · Material": 13 / 600, a group header for the rows under it. */
 function GroupRow({ group, colSpan }: { group: RowGroup; colSpan: number }) {
+  const cellRole = useStackRole('rowheader');
   return (
-    <tr className="ui-group-row" data-flip-key={`group-${group.id}`}>
-      <th scope="colgroup" colSpan={colSpan} className="border-b border-row px-4 pt-5 pb-2 text-start text-caption font-semibold text-fg">
+    <tr role={useStackRole('row')} className="ui-group-row" data-flip-key={`group-${group.id}`}>
+      <th role={cellRole} scope="colgroup" colSpan={colSpan} className="border-b border-row px-4 pt-5 pb-2 text-start text-caption font-semibold text-fg">
         {group.label}
       </th>
     </tr>
@@ -164,16 +171,22 @@ function Columns<Row>({ columns, chevron }: { columns: readonly Column<Row>[]; c
   );
 }
 
+const noSort = (): void => undefined;
+
 function TableView<Row>({ props, stickyTop }: { props: DataTableProps<Row>; stickyTop?: string }) {
   const { caption, columns, sort, onSortChange, loading, rows, empty } = props;
   const showEmpty = !loading && rows.length === 0;
   const fixed = props.layout === 'fixed';
+  const stacked = props.stacked === true;
   return (
-    <>
+    <StackContext.Provider value={stacked}>
+      {stacked && <StackSort columns={columns} sort={sort} onSort={onSortChange ?? noSort} />}
       <table
+        role={stacked ? 'table' : undefined}
         aria-busy={loading || undefined}
+        data-sortable={stacked ? columns.some((c) => c.sortable) : undefined}
         style={fixed && props.minTableWidth ? { minWidth: props.minTableWidth } : undefined}
-        className={cx('w-full border-separate border-spacing-0', fixed && 'table-fixed')}
+        className={cx('w-full border-separate border-spacing-0', fixed && 'table-fixed', stacked && 'ui-stack', props.density === 'compact' && 'ui-compact')}
       >
         <caption className="sr-only">{caption}</caption>
         <Columns columns={columns} chevron={Boolean(props.onRowClick) && props.rowChevron !== false} />
@@ -190,7 +203,7 @@ function TableView<Row>({ props, stickyTop }: { props: DataTableProps<Row>; stic
         (empty ?? (
           <EmptyState title="No results" description="Try changing or clearing the filters." />
         ))}
-    </>
+    </StackContext.Provider>
   );
 }
 

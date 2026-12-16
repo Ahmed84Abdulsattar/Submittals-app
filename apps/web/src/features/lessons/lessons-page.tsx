@@ -4,12 +4,15 @@ import { useCallback, useState } from 'react';
 import { Button, EmptyState, Pagination, Reveal, Skeleton } from '@innovo/ui';
 import type { Lesson } from '@innovo/contracts';
 import { ReportBoundary, ScreenHeader } from '@/shared/project';
-import { useCan } from '@/shared/session';
-import { DeleteLesson } from './components/delete-lesson';
-import { LessonForm, type FormTarget } from './components/lesson-form';
+import { can, useMe } from '@/shared/session';
+import { LessonDialogs } from './components/lesson-dialogs';
 import { LessonList } from './components/lesson-list';
 import { LessonsToolbar, hasFilters } from './components/lessons-toolbar';
 import { PAGE_SIZES, useLessonSearch } from './hooks/use-lesson-search';
+import { useLessonSteps } from './hooks/use-lesson-steps';
+import { useWaitingCount } from './hooks/use-lessons';
+import type { LessonControls, LessonDialog } from './lib/controls';
+import type { LessonViewer } from './lib/review';
 import { lessonsMessages as m } from './messages';
 
 /** The list's own shape: a date column and three lines per row. */
@@ -37,25 +40,23 @@ interface BodyProps {
   openId: string | null;
   onToggle: (lesson: Lesson) => void;
   onCollapse: () => void;
-  canWrite: boolean;
-  onEdit: (lesson: Lesson) => void;
-  onDelete: (lesson: Lesson) => void;
+  controls: LessonControls;
 }
 
-/** The loaded list with paging, or the empty state (which says whether a filter hides everything). */
+/** Says why the list is empty: a filter hides everything, nothing waits for review, or there is no lesson yet. */
+function NoLessons({ filters }: { filters: Search['filters'] }) {
+  if (hasFilters(filters))
+    return <EmptyState title={m.empty.filteredTitle} description={m.empty.filteredDescription} graphic={false} />;
+  if (filters.waiting)
+    return <EmptyState title={m.empty.waitingTitle} description={m.empty.waitingDescription} graphic={false} />;
+  return <EmptyState title={m.empty.title} description={m.empty.description} graphic={false} />;
+}
+
+/** The loaded list with paging, or the empty state. */
 function LessonsBody({ search, ...list }: BodyProps) {
   const { lessons, filters, paging } = search;
   const items = lessons.data?.items ?? [];
-  if (items.length === 0) {
-    const filtered = hasFilters(filters);
-    return (
-      <EmptyState
-        title={filtered ? m.empty.filteredTitle : m.empty.title}
-        description={filtered ? m.empty.filteredDescription : m.empty.description}
-        graphic={false}
-      />
-    );
-  }
+  if (items.length === 0) return <NoLessons filters={filters} />;
   return (
     <Reveal className="space-y-4">
       <LessonList lessons={items} query={filters.q} {...list} />
@@ -74,34 +75,7 @@ function LessonsBody({ search, ...list }: BodyProps) {
   );
 }
 
-interface DialogsProps {
-  onDeleted: () => void;
-  form: [FormTarget | null, (t: FormTarget | null) => void];
-  removing: [Lesson | null, (l: Lesson | null) => void];
-}
-
-/** Admins only (`lessons:write`): the lesson form and the delete confirm. Reading needs no dialog (read in place). */
-function Dialogs({
-  onDeleted,
-  form: [target, setTarget],
-  removing: [removing, setRemoving],
-}: DialogsProps) {
-  return (
-    <>
-      <LessonForm target={target} onClose={() => setTarget(null)} />
-      <DeleteLesson
-        lesson={removing}
-        onClose={() => setRemoving(null)}
-        onDeleted={() => {
-          setRemoving(null);
-          onDeleted();
-        }}
-      />
-    </>
-  );
-}
-
-/** Title row; the New lesson button is for admins only. */
+/** Title row; everyone but a viewer writes lessons (`lessons:write`). */
 function Header({ canWrite, onNew }: { canWrite: boolean; onNew: () => void }) {
   return (
     <ScreenHeader
@@ -118,22 +92,35 @@ function Header({ canWrite, onNew }: { canWrite: boolean; onNew: () => void }) {
   );
 }
 
+/** Who is looking; nothing but reading until the session has loaded. */
+function useLessonViewer(): LessonViewer {
+  const { me } = useMe();
+  return { id: me?.id ?? '', canWrite: can(me, 'lessons:write'), canApprove: can(me, 'lessons:approve') };
+}
+
 /**
- * Lessons learned `/lessons`: company-wide (D46, no project filter, field or tag), newest first, read in place; only
- * admins add, edit and delete.
+ * Lessons learned `/lessons`: company-wide (D46, no project filter, field or tag), newest first, read in place. With
+ * management review (ADR-0022): everyone but a viewer writes, admins approve or return, approved lessons are locked and
+ * take proposed changes.
  */
 export function LessonsPage() {
-  const canWrite = useCan('lessons:write');
+  const viewer = useLessonViewer();
   const search = useLessonSearch();
+  const steps = useLessonSteps();
+  const waitingCount = useWaitingCount(viewer.canApprove);
   const [openId, setOpenId] = useState<string | null>(null);
-  const form = useState<FormTarget | null>(null);
-  const removing = useState<Lesson | null>(null);
+  const [dialog, setDialog] = useState<LessonDialog | null>(null);
   const collapse = useCallback(() => setOpenId(null), []);
   const { lessons } = search;
+  const controls: LessonControls = { ...steps, viewer, onOpen: (kind, lesson) => setDialog({ kind, lesson }) };
   return (
     <div className="space-y-5">
-      <Header canWrite={canWrite} onNew={() => form[1]({ kind: 'create' })} />
-      <LessonsToolbar filters={search.filters} onChange={search.change} onClear={search.clear} />
+      <Header canWrite={viewer.canWrite} onNew={() => setDialog({ kind: 'create' })} />
+      <LessonsToolbar
+        {...{ filters: search.filters, canApprove: viewer.canApprove, waitingCount }}
+        onChange={search.change}
+        onClear={search.clear}
+      />
       <div className="max-w-[45rem]">
         <ReportBoundary
           isLoading={lessons.isPending}
@@ -142,15 +129,13 @@ export function LessonsPage() {
           skeleton={<ListSkeleton />}
         >
           <LessonsBody
-            {...{ search, openId, canWrite }}
+            {...{ search, openId, controls }}
             onToggle={(l) => setOpenId((id) => (id === l.id ? null : l.id))}
             onCollapse={collapse}
-            onEdit={(lesson) => form[1]({ kind: 'edit', lesson })}
-            onDelete={removing[1]}
           />
         </ReportBoundary>
       </div>
-      {canWrite && <Dialogs onDeleted={collapse} form={form} removing={removing} />}
+      <LessonDialogs dialog={dialog} onClose={() => setDialog(null)} onDeleted={collapse} />
     </div>
   );
 }

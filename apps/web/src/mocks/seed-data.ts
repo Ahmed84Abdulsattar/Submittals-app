@@ -143,9 +143,15 @@ const NO_FIELDS = {
   risk: null,
   affectedActivities: null,
   originator: null,
+  projectIds: [] as string[],
+  submittals: [] as Issue['submittals'],
+  category: null,
+  resolution: null,
+  actionsTaken: null,
+  closedAt: null,
 } as const;
 
-/** Area of Concern and Impact Log items of the first demo project (managed in the app, Q10). */
+/** Area of Concern and Impact Log items of the first demo project (managed in the app, Q10); seed.ts names the project. */
 export const DEMO_ISSUES: readonly Omit<Issue, 'id'>[] = [
   {
     ...NO_FIELDS,
@@ -156,6 +162,7 @@ export const DEMO_ISSUES: readonly Omit<Issue, 'id'>[] = [
     actionBy: 'Facade Engineer',
     targetDate: '2026-12-15',
     suggestion: 'Release the bracket calculations with Rev 1.',
+    createdAt: '2026-11-04T07:30:00.000Z',
   },
   {
     ...NO_FIELDS,
@@ -166,6 +173,8 @@ export const DEMO_ISSUES: readonly Omit<Issue, 'id'>[] = [
     actionBy: 'Procurement',
     targetDate: '2027-01-31',
     suggestion: 'Confirm the factory slot in writing.',
+    actionsTaken: 'Factory slot requested from the supplier; follow-up meeting held on 20 Nov.',
+    createdAt: '2026-10-12T09:00:00.000Z',
   },
   {
     ...NO_FIELDS,
@@ -178,6 +187,8 @@ export const DEMO_ISSUES: readonly Omit<Issue, 'id'>[] = [
     risk: 'High',
     affectedActivities: 'Podium slab pour',
     originator: 'Main contractor',
+    category: 'Late approval',
+    createdAt: '2026-09-10T10:00:00.000Z',
   },
   {
     ...NO_FIELDS,
@@ -190,5 +201,10 @@ export const DEMO_ISSUES: readonly Omit<Issue, 'id'>[] = [
     risk: 'Medium',
     affectedActivities: 'Ceiling works',
     originator: 'Consultant',
+    category: 'Design change',
+    resolution: 'Coordination drawings re-issued as Rev C and approved by the consultant.',
+    actionsTaken: 'Clash workshop with MEP and structure; ceiling setting-out revised.',
+    createdAt: '2026-06-02T08:00:00.000Z',
+    closedAt: '2026-11-18T12:00:00.000Z',
   },
 ];

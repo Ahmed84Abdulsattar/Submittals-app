@@ -139,4 +139,19 @@ describe('DonutChart v2', () => {
     rerender(<DonutChart title="S" description="d" data={slices} legend="hidden" />);
     expect(screen.queryByRole('button', { name: 'A, Approved' })).toBeNull();
   });
+  it('lists all eight codes of the Lists sheet: a code with nothing in it stays, muted, and the ring gives way to the list', () => {
+    const codes = ['A', 'B', 'C', 'D', 'E', 'TR', 'UR', 'NS'];
+    const counts = [8, 18, 4, 0, 2, 0, 14, 12];
+    const eight: DonutSlice[] = codes.map((code, i) => ({ label: code, value: counts[i] ?? 0, color: code as DonutSlice['color'], code, description: code, share: (counts[i] ?? 0) / 58 }));
+    const { container } = render(<DonutChart title="S" description="d" data={eight} legend="side" />);
+    const items = within(screen.getByRole('list')).getAllByRole('listitem');
+    expect(items).toHaveLength(8);
+    expect(items.filter((li) => li.hasAttribute('data-zero')).map((li) => li.textContent)).toEqual(['D0.0%0', 'TR0.0%0']);
+    expect(items[5]?.querySelectorAll('.text-fg-zero')).toHaveLength(2);
+    expect(items[0]?.querySelector('.text-fg-zero')).toBeNull();
+    expect(screen.getByRole('list')).toHaveClass('gap-1');
+    expect(screen.getByRole('list').className).toContain('shrink-0');
+    const ring = container.querySelector('[class~="@container"] > div > div') as HTMLElement;
+    expect(ring.className).toContain('min-w-32 shrink');
+  });
 });

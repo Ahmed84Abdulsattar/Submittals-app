@@ -4,13 +4,12 @@ import { evaluateRows } from '../evaluate/evaluate-rows';
 import { matchesFilter } from '../evaluate/filter';
 import type { EvaluatedRow, KpiFilter } from '../evaluate/types';
 import type { ProjectSettings } from '../project';
-import { ratio } from '../ratio';
-import { listKey } from '../rules/classification';
 import type { SubmittalRowData } from '../submittal';
 import { byCategory, byDiscipline, byGroup, byLocation2, bySubcontractor } from './breakdowns';
+import { sharesOf, statusByCategory, statusByGroup } from './status-tables';
 import { mergeDisplaySettings } from './display-settings';
-import { isCounted, rejectionOf, tallyOf, tilesOf, type Tally } from './tally';
-import type { KpiSummary, StatusByGroupRow, StatusShare } from './types';
+import { isCounted, rejectionOf, tallyOf, tilesOf } from './tally';
+import type { KpiSummary } from './types';
 
 /** The rows of one project (effective values: corrections applied) with that project's settings. */
 export interface ProjectRows {
@@ -68,32 +67,6 @@ export function selectRows(
   );
 }
 
-function sharesOf(t: Tally, settings: ProjectSettings, statuses: readonly Status[]): StatusShare[] {
-  return statuses.map((status) => {
-    const count = t.statuses[status] ?? 0;
-    const description = settings.statusCodes.find((s) => s.code === status)?.description ?? status;
-    return { status, description, count, rate: ratio(count, t.total) };
-  });
-}
-
-function statusByGroup(
-  counted: readonly EvaluatedRow[],
-  settings: ProjectSettings,
-): StatusByGroupRow[] {
-  const order = settings.statusCodes.map((s) => s.code);
-  return byGroup(counted, settings)
-    .filter((bar) => bar.total > 0)
-    .map((bar) => {
-      const rows = counted.filter((e) => listKey(e.classification.group) === bar.key);
-      return {
-        group: bar.label,
-        groupCode: rows[0]?.classification.groupCode ?? null,
-        total: bar.total,
-        statuses: sharesOf(tallyOf(rows), settings, order),
-      };
-    });
-}
-
 function countStates(rows: readonly EvaluatedRow[]): Record<RevisionState, number> {
   const states = Object.fromEntries(REVISION_STATES.map((s) => [s, 0])) as Record<
     RevisionState,
@@ -139,6 +112,7 @@ export function summariseKpis(
     bySubcontractor: bySubcontractor(counted),
     byLocation2: byLocation2(counted, settings),
     statusByGroup: statusByGroup(counted, settings),
+    statusByCategory: statusByCategory(counted, settings),
     clearCopyReminders: t.clearCopyReminders,
   };
 }

@@ -19,6 +19,9 @@ The endpoint list is defined in `docs/api/contracts-v2-impact.md` section 3 (the
 | Reference data | `/projects/{projectId}/reference-lists`, `/projects/{projectId}/filter-options`, `/mapping-profiles` | section 3 |
 | Sync | `/projects/{projectId}/source-files`, `.../sync-runs`, `.../row-warnings`, `POST .../sync`, `POST .../source-files/upload` | section 1.8, 3 |
 | Issues, lessons learned | `/issues` (+ `/{issueId}`), `/lessons` (+ `/{lessonId}`) | company-wide, no project in path, body or answer (D46, ADR-0017 B); managed in the app (Q10) |
+| Lessons review | `/lessons/{lessonId}/submit`, `/review`, `/change` | management review (ADR-0022): what the list and the single read answer depends on the caller; 404 for a lesson they may not see, 409 `LESSON_REVIEW_STATE` when its state does not allow the action |
+| Ideas board | `/ideas` (+ `/{ideaId}`, `/status`, `/vote`, `/comments`) | company-wide (ADR-0021); `PUT` / `DELETE` `/vote` are idempotent |
+| Subcontractor merges | `/subcontractor-merges` (+ `POST /{mergeId}/undo`) | company-wide, admins (ADR-0015 A2); undo is a POST because it needs a reason |
 | Mock only | `POST /dev/reset-demo-data` | |
 
 Names are plural nouns, kebab-case. Business actions that are not CRUD are sub-resources (`revisions`, `sync`).

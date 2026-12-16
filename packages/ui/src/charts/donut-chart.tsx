@@ -46,6 +46,20 @@ const LAYOUT = {
   hidden: 'flex-col',
 } as const;
 
+/**
+ * Beside the list the ring gives way (down to 128 px) and the list keeps its width: in a narrow card the counts of the
+ * list were cut off at the card edge. Alone on its line the ring keeps its size.
+ */
+const RING = {
+  auto: 'shrink-0 @[26rem]:min-w-32 @[26rem]:shrink',
+  side: 'min-w-32 shrink',
+  below: 'shrink-0',
+  hidden: 'shrink-0',
+} as const;
+
+/** A list of more than six entries (all eight codes of the Lists sheet) is set tighter, so it stays as tall as the ring. */
+const LONG_LIST = 6;
+
 const defaultShare: ValueFormatter = (f) => `${(f * 100).toFixed(1)}%`;
 const nameOf = (s: DonutSlice) => (s.code ? `${s.code} ${s.description ?? s.label}` : s.label);
 
@@ -56,6 +70,8 @@ function ListItem(props: {
 }) {
   const { slice: s, format, shareFormat } = props;
   const edge = chartEdge(s.color) ?? 'var(--line)';
+  // A code with nothing in it stays in the list (the template lists every code), its figures in the muted zero ink.
+  const zero = s.value === 0;
   return (
     <>
       {s.code ? (
@@ -70,11 +86,11 @@ function ListItem(props: {
           {s.label}
         </span>
       )}
-      <span className="whitespace-nowrap font-semibold tabular-nums">
+      <span className={cx('whitespace-nowrap tabular-nums', zero ? 'text-fg-zero' : 'font-semibold')}>
         {s.share === undefined ? format(s.value) : shareFormat(s.share)}
       </span>
       {s.share !== undefined && (
-        <span className="whitespace-nowrap text-caption tabular-nums text-fg-muted">
+        <span className={cx('whitespace-nowrap text-caption tabular-nums', zero ? 'text-fg-zero' : 'text-fg-muted')}>
           {format(s.value)}
         </span>
       )}
@@ -92,12 +108,13 @@ function SliceList(
   const { data, active, onActive, ...fmt } = props;
   return (
     <ul
-      className="m-0 flex list-none flex-col gap-1.5 p-0 text-sm"
+      className={cx('m-0 flex shrink-0 list-none flex-col p-0 text-sm', data.length > LONG_LIST ? 'gap-1' : 'gap-1.5')}
       onPointerLeave={() => onActive(null)}
     >
       {data.map((s, i) => (
         <li
           key={s.label}
+          data-zero={s.value === 0 || undefined}
           onPointerEnter={() => onActive(i)}
           className={cx(
             'grid grid-cols-[auto_auto_1fr] items-center gap-x-2',
@@ -115,7 +132,7 @@ function Centre({ shown }: { shown: { value: string; caption: string } }) {
   return (
     <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
       <span className="text-2xl font-semibold tabular-nums">{shown.value}</span>
-      <span className="max-w-[40%] truncate text-xs text-fg-muted">{shown.caption}</span>
+      <span className="max-w-[60%] truncate text-xs tracking-tight text-fg-muted">{shown.caption}</span>
     </div>
   );
 }
@@ -163,7 +180,7 @@ export function DonutChart(props: DonutChartProps) {
     <ChartContainer {...frame} plot="auto" skeleton="donut" table={table} empty={data.every((d) => d.value === 0)}>
       <div className="@container">
         <div className={cx('flex items-center gap-4', LAYOUT[legend])}>
-          <div className="relative aspect-square w-full max-w-56 shrink-0">
+          <div className={cx('relative aspect-square w-full max-w-56', RING[legend])}>
             <Ring data={data} active={active} onActive={setActive} maskId={maskId} />
             {shown && <Centre shown={shown} />}
           </div>

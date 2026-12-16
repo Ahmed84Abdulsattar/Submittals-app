@@ -7,7 +7,7 @@ import type {
   StatusCodeDefinition,
 } from '@innovo/contracts';
 import type { ProjectHeader as ImportedHeader } from '@innovo/importer';
-import type { ProjectSettings } from '@innovo/domain';
+import type { ProjectSettings, SubcontractorAlias } from '@innovo/domain';
 import type { ProjectCounts, ProjectStatus } from '../domain';
 
 /** The project's own facts (header cells, review days, rejection target, status). */
@@ -58,6 +58,8 @@ export interface ReferenceReader {
   listsOf(projectId: string): Promise<ReferenceLists>;
   /** The lists of many projects in a fixed number of statements (P1: the portfolio reads 40+ projects at once). */
   listsOfMany(projectIds: readonly string[]): Promise<Map<string, ReferenceLists>>;
+  /** Subcontractor names merged by an admin, the same for every project (ADR-0015 A2); written by `subcontractors`. */
+  subcontractorAliases(): Promise<readonly SubcontractorAlias[]>;
 }
 
 /** Figures for the project list: counts of latest rows (KPI read model) and the sync state. */

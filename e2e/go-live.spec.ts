@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises';
 import type { Download, Page } from '@playwright/test';
 // Relative on purpose (as workbooks.ts): the root package does not depend on the workspace packages.
 import { readWorkbook } from '../packages/importer/src/sheet-reader';
-import { expect, expectTableLoaded, loginAs, logout, test } from './helpers';
+import { expect, expectTableLoaded, loginAs, logout, test, selectProject } from './helpers';
 
 test.setTimeout(90_000);
 test.use({ reducedMotion: 'reduce', viewport: { width: 1440, height: 900 } });
@@ -54,7 +54,7 @@ test.describe('Register export to Excel (D58)', () => {
   });
 
   test('All projects: the file holds every project of the current log, with a Project column', async ({ page }) => {
-    await expect(projectSelect(page)).toHaveValue('');
+    await expect(projectSelect(page)).toHaveAttribute('data-value', '');
     await expect(exportButton(page)).not.toHaveAttribute('aria-disabled', 'true');
     const total = await registerTotal(page);
     const file = await download(page);
@@ -79,7 +79,7 @@ test.describe('Register export to Excel (D58)', () => {
   });
 
   test('one project: the file holds that project only, without a Project column', async ({ page }) => {
-    await projectSelect(page).selectOption({ label: 'Tower Residences' });
+    await selectProject(page, 'Tower Residences');
     await expectTableLoaded(page);
     const file = await download(page);
     expect(file.suggestedFilename()).toMatch(/^submittals-i128-sd-\d{4}-\d{2}-\d{2}\.xlsx$/);

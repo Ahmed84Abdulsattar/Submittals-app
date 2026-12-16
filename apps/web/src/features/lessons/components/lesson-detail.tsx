@@ -1,18 +1,18 @@
 import type { ReactNode } from 'react';
-import { Button } from '@innovo/ui';
 import type { Lesson } from '@innovo/contracts';
 import { formatDateTime } from '@/shared/kpi';
+import type { LessonControls } from '../lib/controls';
 import { highlight } from '../lib/highlight';
 import { lessonsMessages as m } from '../messages';
+import { LessonActions } from './lesson-actions';
+import { ProposedChange } from './proposed-change';
+import { ReviewNote } from './review-note';
 
 interface LessonDetailProps {
   lesson: Lesson;
   /** The search term, marked in the text. */
   query: string;
-  /** Admins only (`lessons:write`): Edit and Delete under the lesson. */
-  canWrite: boolean;
-  onEdit: (lesson: Lesson) => void;
-  onDelete: (lesson: Lesson) => void;
+  controls: LessonControls;
 }
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
@@ -26,30 +26,33 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
+/** Who approved the text shown and when; before that, when it was submitted or last changed. */
+function lastStep(lesson: Lesson): string {
+  const { status, reviewedBy, reviewedAt, submittedAt } = lesson;
+  if (status === 'APPROVED' && reviewedBy !== null && reviewedAt !== null)
+    return m.detail.approved(reviewedBy.name, formatDateTime(reviewedAt));
+  if (status === 'IN_REVIEW' && submittedAt !== null) return m.detail.submitted(formatDateTime(submittedAt));
+  return m.detail.updated(formatDateTime(lesson.updatedAt));
+}
+
+function returnedBy({ reviewedBy, reviewedAt }: Lesson): string | undefined {
+  if (reviewedBy === null || reviewedAt === null) return undefined;
+  return m.review.noteBy(reviewedBy.name, formatDateTime(reviewedAt));
+}
+
 /**
- * The full lesson, read in place inside its row (v4 14.3 Lessons: no drawer, no modal): what happened, the whole
- * recommendation, when it was last updated and, for admins, Edit and Delete.
+ * The full lesson, read in place inside its row (v4 14.3 Lessons: no drawer, no modal): the reviewer's note on a returned
+ * one, what happened, the whole recommendation, the proposed change, the last review step and the viewer's actions.
  */
-export function LessonDetail({ lesson, query, canWrite, onEdit, onDelete }: LessonDetailProps) {
+export function LessonDetail({ lesson, query, controls }: LessonDetailProps) {
   return (
     <div className="space-y-4 pt-3">
+      {lesson.reviewNote !== null && <ReviewNote note={lesson.reviewNote} by={returnedBy(lesson)} />}
       <Section title={m.detail.description}>{highlight(lesson.description, query)}</Section>
       <Section title={m.detail.recommendation}>{highlight(lesson.recommendation, query)}</Section>
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <p className="text-caption text-fg-muted">
-          {m.detail.updated(formatDateTime(lesson.updatedAt))}
-        </p>
-        {canWrite && (
-          <div className="ms-auto flex gap-2">
-            <Button size="sm" variant="secondary" icon="pencil" onClick={() => onEdit(lesson)}>
-              {m.edit}
-            </Button>
-            <Button size="sm" variant="danger" onClick={() => onDelete(lesson)}>
-              {m.delete}
-            </Button>
-          </div>
-        )}
-      </div>
+      {lesson.pendingChange !== null && <ProposedChange lesson={lesson} change={lesson.pendingChange} />}
+      <p className="text-caption text-fg-muted">{lastStep(lesson)}</p>
+      <LessonActions lesson={lesson} controls={controls} />
     </div>
   );
 }

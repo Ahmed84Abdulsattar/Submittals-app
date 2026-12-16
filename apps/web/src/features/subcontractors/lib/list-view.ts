@@ -22,9 +22,8 @@ export function hasFilters(view: ListView): boolean {
 /** A subcontractor's figures as the API sent them; across projects (the directory) also how many projects they work on. */
 export type LeagueRow = SubcontractorKpis & { projectCount?: number };
 
-/** A league row: the API's figures as received, plus its place in the current order (1 = top). */
-export interface RankedRow {
-  rank: number;
+/** A row of the table. */
+export interface LeagueEntry {
   row: LeagueRow;
 }
 
@@ -60,13 +59,10 @@ export function sortRows<T extends LeagueRow>(rows: readonly T[], sort: SortStat
   });
 }
 
-/**
- * The league: every row ranked in the current order, then narrowed by the search, so a searched row keeps its real
- * place in the league (the rank column rolls to the new place when the order or the page filters change).
- */
-export function leagueOf(rows: readonly LeagueRow[], view: ListView): RankedRow[] {
-  const ranked = sortRows(rows, view.sort).map((row, index) => ({ rank: index + 1, row }));
-  return filterRows(ranked, view.search);
+/** Every row in the current order, narrowed by the search. */
+export function leagueOf(rows: readonly LeagueRow[], view: ListView): LeagueEntry[] {
+  const ordered = sortRows(rows, view.sort).map((row) => ({ row }));
+  return filterRows(ordered, view.search);
 }
 
 /** The rows of the current page; the page number is clamped to the last page. */

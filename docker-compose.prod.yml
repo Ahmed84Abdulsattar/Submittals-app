@@ -6,7 +6,7 @@
 #   $C run --rm api admin-create --email <name>@innovogroup.com   # once: first admin (asks for the innovo_migrator URL)
 #
 # Two files, created by the operator on the server (chmod 600, never committed):
-#   .env.prod   compose values: IMAGE_PREFIX (ghcr.io/<org>/innovo-submittals), APP_TAG (e.g. v1.0.0; rollback = previous
+#   .env.prod   compose values: IMAGE_PREFIX (ghcr.io/<org>/innovo-submittals), APP_TAG (e.g. v1.1.0; rollback = previous
 #               tag + `up -d`), SITE_ADDRESS (public host name), CADDY_TLS (docker/caddy/Caddyfile), and the database
 #               passwords POSTGRES_PASSWORD (superuser, init + backups only), DB_MIGRATOR_PASSWORD, DB_API_PASSWORD,
 #               DB_WORKER_PASSWORD. Hex only (`openssl rand -hex 32`): they are placed in connection URLs.

@@ -1,30 +1,13 @@
-import { LOCATION_NOT_SET, NO_SUBCONTRACTOR } from '../codes';
+import { LOCATION_NOT_SET } from '../codes';
 import type { IsoDate } from '../dates';
 import { hasLocations } from '../project';
 import { listKey } from '../rules/classification';
+import { subcontractorKey } from '../rules/subcontractor-key';
 import type { DateRange, EvaluatedRow, KpiFilter } from './types';
 
 /** Key of a free-text value for grouping and filters: trimmed, case-insensitive; blank -> the given placeholder. */
 export function textKey(value: string | null, blank: string): string {
   return value === null || value.trim() === '' ? blank.toLowerCase() : listKey(value);
-}
-
-const NO_SUBCONTRACTOR_KEY = NO_SUBCONTRACTOR.toLowerCase();
-
-/**
- * Identity of a subcontractor across rows and projects (D42, ADR-0015): Unicode NFKC, lower-case, every character that is
- * not a letter or digit removed (spaces, dots, dashes, "&", brackets…). Blank, or "(none)" itself -> "(none)".
- * "Al-Futtaim Carillion L.L.C." and "AL FUTTAIM CARILLION LLC" give the same key. Idempotent: a key maps to itself.
- */
-export function subcontractorKey(value: string | null): string {
-  if (value === null || value.trim().toLowerCase() === NO_SUBCONTRACTOR_KEY) {
-    return NO_SUBCONTRACTOR_KEY;
-  }
-  const key = value
-    .normalize('NFKC')
-    .toLowerCase()
-    .replace(/[^\p{L}\p{N}]+/gu, '');
-  return key === '' ? NO_SUBCONTRACTOR_KEY : key;
 }
 
 export function locationKey(value: string | null): string {
@@ -66,6 +49,12 @@ function matchesLocations(e: EvaluatedRow, filter: KpiFilter): boolean {
   );
 }
 
+/** Names or keys; a name that was merged into another one finds the whole subcontractor (ADR-0015 A2). */
+function matchesSubcontractor(e: EvaluatedRow, wanted: readonly string[] | undefined): boolean {
+  if (wanted === undefined || wanted.length === 0) return true;
+  return wanted.some((name) => e.subcontractor.keys.includes(subcontractorKey(name)));
+}
+
 /** Dashboard filters (docs/05 §6) on an evaluated row. `withDates: false` ignores the date range (monthly progress). */
 export function matchesFilter(e: EvaluatedRow, filter: KpiFilter, withDates = true): boolean {
   const c = e.classification;
@@ -76,7 +65,7 @@ export function matchesFilter(e: EvaluatedRow, filter: KpiFilter, withDates = tr
     inList(filter.disciplines, listKey(c.discipline)) &&
     inList(filter.groups, listKey(c.group)) &&
     inList(filter.categories, listKey(c.category)) &&
-    inList(filter.subcontractors, subcontractorKey(e.row.subcontractor), subcontractorKey) &&
+    matchesSubcontractor(e, filter.subcontractors) &&
     matchesLocations(e, filter) &&
     (!withDates || matchesDateRange(e.row, filter.dateRange))
   );

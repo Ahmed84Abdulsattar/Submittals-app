@@ -1,13 +1,33 @@
 /**
  * A minimal PDF writer for the mock's month-end export (docs/05 section 10.8: "Excel and PDF in Innovo branding").
- * Text only (Helvetica), A4, one column; the real branded PDF is built by the backend later. No dependencies, no CDN.
+ * Text only (Helvetica), A4, one column: the demo's stand-in for the API's branded report (ADR-0025).
  */
 
 const PAGE = { width: 595, height: 842, margin: 50, lineHeight: 14, fontSize: 10 } as const;
 const LINES_PER_PAGE = Math.floor((PAGE.height - 2 * PAGE.margin) / PAGE.lineHeight);
 
-const escape = (text: string): string =>
-  text.replace(/[\\()]/g, (c) => `\\${c}`).replace(/[^\x20-\x7e]/g, '?');
+/** Codes 0x80 to 0x9F of the font's WinAnsi encoding (a space = unused); 0xA0 to 0xFF are the Latin-1 characters. */
+const WIN_ANSI = '€ ‚ƒ„…†‡ˆ‰Š‹Œ Ž  ‘’“”•–—˜™š›œ žŸ';
+
+/** Characters the standard font does not have, written another way. */
+const PLAIN: Readonly<Record<string, string>> = { '\t': '    ', '≤': '<=', '≥': '>=', '−': '-', '→': '->', '\u200b': '', '\ufeff': '' };
+
+/** One character in a PDF string: as it is, as an octal code, or "?" when the font cannot show it (e.g. Arabic). */
+function encode(char: string): string {
+  const plain = PLAIN[char];
+  if (plain !== undefined) return plain;
+  if (/[\\()]/.test(char)) return `\\${char}`;
+  const code = char.codePointAt(0) ?? 0;
+  if (code >= 0x20 && code <= 0x7e) return char;
+  const extra = WIN_ANSI.indexOf(char);
+  if (extra >= 0) return `\\${(0x80 + extra).toString(8)}`;
+  if (code >= 0xa0 && code <= 0xff) return `\\${code.toString(8)}`;
+  // A letter with another accent keeps its base letter.
+  const base = char.normalize('NFD').charAt(0);
+  return /[A-Za-z]/.test(base) ? base : '?';
+}
+
+const escape = (text: string): string => [...text.normalize('NFC')].map(encode).join('');
 
 function pageStream(lines: readonly string[]): string {
   const ops = lines.map((line, i) => {
@@ -26,7 +46,7 @@ export function writePdf(lines: readonly string[]): Uint8Array {
   const objects: string[] = [
     '<< /Type /Catalog /Pages 2 0 R >>',
     `<< /Type /Pages /Kids [${pages.map((_, i) => `${4 + 2 * i} 0 R`).join(' ')}] /Count ${pages.length} >>`,
-    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>',
   ];
   pages.forEach((page, i) => {
     const stream = pageStream(page);

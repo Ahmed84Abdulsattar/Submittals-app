@@ -1,18 +1,20 @@
-import { Button, EmptyState, MonthStateTag, cx } from '@innovo/ui';
+import Link from 'next/link';
+import { Button, EmptyState, MonthStateTag, cx, linkClass } from '@innovo/ui';
 import type { MonthStatus } from '@innovo/contracts';
 import { formatMonth } from '@/shared/kpi';
 import { tagState } from '../lib/month-state';
 import { progressMessages } from '../messages';
+import { monthEndHref } from '../month-end/month-end-link';
 
 const text = progressMessages.months;
 
 export interface MonthsListProps {
+  projectId: string;
   months: readonly MonthStatus[];
   selected: string | null;
   onSelect: (month: string) => void;
   canClose: boolean;
   canReclose: boolean;
-  onClose: (month: string) => void;
   onReclose: (month: string) => void;
 }
 
@@ -24,9 +26,9 @@ function Actions({ month, ...props }: { month: MonthStatus } & MonthsListProps) 
   return (
     <div className="mt-1 flex">
       {close && (
-        <Button size="sm" variant="secondary" icon="lock" aria-label={text.closeFor(label)} onClick={() => props.onClose(month.month)}>
+        <Link href={monthEndHref(props.projectId, month.month)} prefetch={false} aria-label={text.closeFor(label)} className={linkClass}>
           {text.close}
-        </Button>
+        </Link>
       )}
       {reclose && (
         <Button size="sm" variant="secondary" icon="history" aria-label={text.recloseFor(label)} onClick={() => props.onReclose(month.month)}>

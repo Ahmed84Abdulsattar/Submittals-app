@@ -3,6 +3,7 @@ import type { FileAction, FileStatus, ImportOutcome, ImportTrigger } from '@inno
 /** Wording of the Files area (docs/product/import-area.md). Plain words: no "sync run", "source file", "superseded". */
 export const filesMessages = {
   title: 'Files',
+  backToImport: 'Import',
   subtitle: (total: number, zone: string) => `${total.toLocaleString('en-GB')} file${total === 1 ? '' : 's'} · ${zone}`,
   caption: 'Uploaded files',
   error: { title: 'The files could not be loaded' },

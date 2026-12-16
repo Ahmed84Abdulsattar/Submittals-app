@@ -13,6 +13,7 @@ const revisionText: Record<string, string> = {
 
 const toggleLabels: Record<(typeof TOGGLE_KEYS)[number], string> = {
   overdue: labels.overdue,
+  lateVsPlan: labels.lateVsPlan,
   includeRetired: labels.includeRetired,
   includeRemoved: labels.includeRemoved,
 };
@@ -37,6 +38,7 @@ export function registerChips(
     const value = query[key]?.join(', ');
     if (value) chips.push({ id: key, label: labels[key], value });
   }
+  if (query.lookAhead) chips.push({ id: 'lookAhead', label: labels.show, value: labels.lookAhead[query.lookAhead] });
   for (const key of TOGGLE_KEYS) {
     if (query[key] === true) chips.push({ id: key, label: labels.show, value: toggleLabels[key] });
   }

@@ -174,3 +174,8 @@ export const CORRECTABLE_FIELDS: Readonly<Record<LogType, readonly CorrectableFi
 export function isCorrectableField(logType: LogType, field: string): field is CorrectableField {
   return (CORRECTABLE_FIELDS[logType] as readonly string[]).includes(field);
 }
+
+/** What a list calls the row: its title (SD, AB) or material description (MS), else the drawing title or material item. */
+export const titleOfRow = (
+  row: Partial<Pick<SubmittalRowData, 'title' | 'materialDescription' | 'drawingTitle' | 'materialItem'>>,
+): string | null => row.title ?? row.materialDescription ?? row.drawingTitle ?? row.materialItem ?? null;

@@ -62,7 +62,7 @@ the problem in **Notes** (screenshot + file name). One failed "must" line blocks
 |---|---|---|---|---|
 | G1 | Open the app on a phone (360 px wide) and in Edge / Chrome on a PC. | Every page is readable without sideways scrolling; sign-in works. | ☐ | |
 | G2 | Type a wrong address, e.g. `/no-such-page`. | The branded "page not found" page with a link back to the dashboard. | ☐ | |
-| G3 | Issues: create an Area of Concern and an Impact Log entry; Lessons learned: add one. | Saved and listed; a Viewer can read but not edit. | ☐ | |
+| G3 | Issues: create an Area of Concern and an Impact Log entry; Lessons learned: as an Engineer add one and submit it, as the admin approve it. | Saved and listed; the lesson is visible to others only after the approval; a Viewer can read but not edit. | ☐ | |
 
 ## Sign-off
 All "must" sections (C, D, F) pass and no open blocking problem: ☐ **Accepted for go-live** ☐ **Not accepted** (see Notes)

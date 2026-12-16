@@ -1,13 +1,19 @@
 import {
+  LOG_TYPES,
   SubcontractorDirectorySchema,
+  SubcontractorLogsSchema,
   SubcontractorProfileSchema,
   type SubcontractorDirectory,
+  type SubcontractorLogs,
+  type SubcontractorLogsQuery,
   type SubcontractorProfile,
   type SubcontractorQuery,
 } from '@innovo/contracts';
 import {
+  combineSubcontractorLogs,
   computeSubcontractorProfile,
   subcontractorDirectory,
+  subcontractorLogPart,
   type IdentifiedProjectRows,
   type IsoDate,
   type KpiOptions,
@@ -62,4 +68,17 @@ export function buildSubcontractorProfile(
       name: byId.get(p.projectId)?.name ?? '',
     })),
   });
+}
+
+/** GET /portfolio/subcontractors/{key}/logs; null when no log in scope names them (or the key is "(none)"). */
+export function buildSubcontractorLogs(
+  request: Omit<SubcontractorRequest, 'query'> & { readonly query: Omit<SubcontractorLogsQuery, 'projectIds'> },
+  key: string,
+): SubcontractorLogs | null {
+  const parts = LOG_TYPES.map((logType) => {
+    const scoped = { ...request, query: { ...request.query, logType } };
+    return subcontractorLogPart(sourcesOf(scoped), key, logType, optionsOf(scoped));
+  });
+  const logs = combineSubcontractorLogs(key, parts);
+  return logs === null ? null : SubcontractorLogsSchema.parse(logs);
 }

@@ -106,3 +106,21 @@ company-wide route, project column kept nullable and hidden** — chosen.
   filter / breakdown values are canonical codes. Mock API and web use the domain seed, so they follow automatically.
 - Fixture expectations with old codes or `?` as a discipline (`docs/data/fixtures/*-expected.json`) change to canonical codes.
 - New variants or a renamed code are a data change (admin / seed), never a release.
+
+## Amendment A1 (2026-12-15, product owner decision of 14 Dec 2026): an issue may name its projects
+- Issues stay **company-wide**: everyone with `issues:read` sees every issue. An issue may name **one or more projects**
+  (`issues.project_ids`, `projectIds` in the contract); none is fine. The hidden `issues.project_id` column is not used for this.
+  A writer may only add projects they can open (`ISSUE_PROJECTS_UNKNOWN`, 400); projects already named stay.
+- The link is used for the project's month-end report (ADR-0010 A4), which lists the issues raised or closed in the month.
+- Issues also record the category of impact, how they were solved, the actions taken and when they were closed.
+- `reporting` may import `issues` (`index.ts`: `ProjectIssues.namingProject`). Lessons learned keep having no project link.
+
+## Amendment A2 (2026-12-15): an issue may name the submittals it affects
+- At most 20 submittals per issue, as **project + log type + Submittal Ref. No.** (table `issue_submittals`), never a row or
+  a revision: rows come and go with the Excel files, the link stays. The answer carries the title and the latest revision to
+  open; a Ref. no longer in its log stays listed as such until someone takes it away.
+- Issues stay company-wide, but a reader sees only the linked submittals of projects they can open (row-level security). A
+  writer may add only submittals they can open (`ISSUE_SUBMITTALS_UNKNOWN`, 400); links they cannot see are left as they are.
+- `GET /issues?submittalId=` answers the issues of a submittal from any of its revisions: the "Issues" tab of the register's
+  side panel. Adding a submittal in the form also ticks its project (A1); the writer may untick it.
+- Deleting a project deletes its links (FK cascade); the issue stays. `issues` may import `submittals` (`SubmittalLookup`).

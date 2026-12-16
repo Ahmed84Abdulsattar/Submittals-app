@@ -11,6 +11,8 @@ import {
   reviewPeriodOf,
   submissionDelay,
 } from '../rules/timing';
+import { nextStepOf } from '../rules/look-ahead';
+import { subcontractorIdentities } from '../rules/subcontractor-alias';
 import type { SubmittalRowData } from '../submittal';
 import type { RowWarning, RowWarningCode } from '../warnings';
 import type { EvaluatedRow } from './types';
@@ -58,6 +60,7 @@ export function evaluateRow(
   revisionState: RevisionState,
   settings: ProjectSettings,
   today: IsoDate,
+  identify = subcontractorIdentities(settings.subcontractorAliases),
 ): EvaluatedRow {
   const status = statusOf(row);
   const kpiCategory = status === null ? null : categoryOf(status, settings);
@@ -65,20 +68,23 @@ export function evaluateRow(
   const { classification } = classified;
   const overdueDays = effectiveOverdueDays(row, settings, today);
   const delay = submissionDelay(row, today);
+  const dueDate = dueDateOf(row, settings);
   return {
     row,
     revisionState,
     status,
     kpiCategory,
     classification,
+    subcontractor: identify(row.subcontractor),
     reviewPeriod: reviewPeriodOf(row, settings),
-    dueDate: dueDateOf(row, settings),
+    dueDate,
     daysUnderReview: daysUnderReview(row, today),
     submissionDelay: delay,
     overdueDays,
     withConsultant: row.dateSubmitted !== null && row.dateReturned === null,
     overdue: overdueDays > 0,
     lateVsPlan: kpiCategory === 'NOT_SUBMITTED' && delay !== null && delay > 0,
+    nextStep: nextStepOf(status, { plannedSubmissionDate: row.plannedSubmissionDate, dueDate, overdue: overdueDays > 0 }, today),
     clearCopyReminder: clearCopyReminder(row, status, revisionState === 'L'),
     warnings: classified.warnings.map((code) => warning(code, row, classified)),
   };
@@ -94,5 +100,6 @@ export function evaluateRows(
   today: IsoDate,
 ): EvaluatedRow[] {
   const states = revisionStatesOf(rows);
-  return rows.map((row, i) => evaluateRow(row, states[i] ?? 'L', settings, today));
+  const identify = subcontractorIdentities(settings.subcontractorAliases);
+  return rows.map((row, i) => evaluateRow(row, states[i] ?? 'L', settings, today, identify));
 }

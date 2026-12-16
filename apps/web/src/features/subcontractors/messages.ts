@@ -13,6 +13,7 @@ export const subcontractorsMessages = {
     filteredEmptyTitle: 'No subcontractors match',
     filteredEmptyDescription: 'Try a different search or clear the filters.',
     clear: 'Clear filters',
+    inProjects: (n: number) => (n === 1 ? '1 project' : `${n} projects`),
     distribution: {
       approved: 'Approved',
       reviseOrRejected: 'Revise / rejected',
@@ -20,7 +21,6 @@ export const subcontractorsMessages = {
       of: (total: string) => `of ${total}`,
     },
     columns: {
-      rank: 'Rank',
       name: 'Subcontractor',
       projectCount: 'Projects',
       total: 'Total',

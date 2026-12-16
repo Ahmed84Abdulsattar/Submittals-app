@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import Link from 'next/link';
-import { ProjectHero, ProjectMosaic } from '@innovo/ui';
+import { ProjectCarousel, ProjectHero } from '@innovo/ui';
 import type { KpiSummary, LogType, ProjectSummary } from '@innovo/contracts';
 import { logTypeLabel } from '@/shared/filters';
 import { formatMonth } from '@/shared/kpi';
@@ -10,9 +10,6 @@ import { projectHref } from '../lib/project-link';
 import { dashboardMessages } from '../messages';
 
 const text = dashboardMessages;
-
-/** Where the mosaic's "+n" tile goes when there are more active projects than tiles: the Projects list. */
-const PROJECTS_HREF = '/projects';
 
 interface PortfolioBannerProps {
   /** The portfolio's projects; only the ACTIVE ones are tiles (pending ones are admins' business, archived ones are done). */
@@ -93,8 +90,9 @@ function ChosenBanner({ project, monthLabel, caption }: ChosenBannerProps) {
 }
 
 /**
- * The portfolio header (D43): for All projects, a mosaic of the active projects' photos, each tile opening its project on
- * the log in view (a project without a photo is a brand-ring tile with its code), headed "ALL PROJECTS · <month>", the
+ * The portfolio header (D43, Dec 2026): for All projects, ONE active project's photo at a time, moving on to the next
+ * every few seconds (pause, previous and next buttons), with that project as a link to its dashboard on the log in view;
+ * headed "ALL PROJECTS · <month>", the
  * title "Portfolio" as the page's h1 and "n active projects · <log> · n latest submittals · Times in UTC" (what the
  * figures are of, folded in by D54). With one project chosen, only its photo (D44).
  */
@@ -106,7 +104,7 @@ export function PortfolioBanner({ projects, logType, selected, kpis }: Portfolio
   const caption = <Caption logName={logName} chosen={chosen?.name} total={kpis?.tiles.total} />;
   if (selected) return <ChosenBanner project={chosen} monthLabel={monthLabel} caption={caption} />;
   const active = projects.filter((p) => p.status === 'ACTIVE');
-  const tiles = active.map((p) => ({
+  const slides = active.map((p) => ({
     id: p.id,
     code: p.code,
     name: p.name,
@@ -115,19 +113,19 @@ export function PortfolioBanner({ projects, logType, selected, kpis }: Portfolio
   }));
   const scope = active.length > 0 ? text.banner.activeProjects(active.length) : text.banner.noActiveProjects;
   return (
-    <ProjectMosaic
+    <ProjectCarousel
       className="mb-4"
-      tiles={tiles}
+      slides={slides}
       eyebrow={text.banner.allProjects}
       monthLabel={monthLabel}
       title={text.portfolioTitle}
+      openLabel={text.banner.openProject}
       subtitle={
         <>
           <Part>{scope} ·</Part> {caption}
         </>
       }
       linkComponent={Link}
-      moreHref={PROJECTS_HREF}
     />
   );
 }

@@ -8,7 +8,7 @@ test.use({ reducedMotion: 'reduce', viewport: { width: 1440, height: 900 } });
 async function openDrawerOnRegister(page: Page) {
   await page.goto('/submittals');
   await expectTableLoaded(page);
-  await expect(page.getByRole('main').getByRole('combobox', { name: 'Project', exact: true })).toHaveValue('');
+  await expect(page.getByRole('main').getByRole('combobox', { name: 'Project', exact: true })).toHaveAttribute('data-value', '');
   await expect(page.getByRole('columnheader', { name: 'Project', exact: true })).toBeVisible();
   return openRow(page, /.+/);
 }

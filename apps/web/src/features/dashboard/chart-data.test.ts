@@ -1,15 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import type { BreakdownBar, StatusByGroupRow } from '@innovo/contracts';
+import { breakdownRows, breakdownSeries } from '@/shared/kpi';
 import { kpis } from '@/shared/project/test-utils';
 import {
-  breakdownRows,
-  breakdownSeries,
   donutSlices,
   rejectionLimit,
   rejectionRows,
   statusByGroupRows,
   statusByGroupSeries,
 } from './chart-data';
+import { categoryTable, groupTable } from './status-table';
 
 const zero = { count: 0, rate: null };
 
@@ -69,6 +69,8 @@ describe('chart data', () => {
         group: 'Doors',
         groupCode: 'DR',
         total: 10,
+        overdue: 1,
+        approvalRate: 0.6,
         statuses: [
           { status: 'UR', description: 'Under Review', count: 4, rate: 0.4 },
           { status: 'B', description: 'Approved as Noted', count: 6, rate: 0.6 },
@@ -79,6 +81,20 @@ describe('chart data', () => {
     expect(statusByGroupSeries(rows).map((s) => s.key)).toEqual(['B', 'UR']);
     expect(statusByGroupRows(rows)[0]).toMatchObject({ label: 'Doors', total: 10, B: 0.6, UR: 0.4, BCount: 6 });
     expect(statusByGroupSeries(rows).map((s) => s.color)).toEqual(['B', 'UR']);
+    const empty: StatusByGroupRow = { group: 'Roofs', groupCode: 'RF', total: 0, overdue: 0, approvalRate: null, statuses: [] };
+    expect(statusByGroupRows([...rows, empty]).map((r) => r.label)).toEqual(['Doors']);
+    expect(groupTable({ ...kpis, statusByGroup: [...rows, empty] })).toEqual({
+      columns: ['Group', 'A', 'B', 'C', 'D', 'E', 'TR', 'UR', 'NS', 'Total', 'Overdue', '% Approved'],
+      rows: [
+        ['Doors', '0', '6', '0', '0', '0', '0', '4', '0', '10', '1', '60%'],
+        ['Roofs', '0', '0', '0', '0', '0', '0', '0', '0', '0', '0', ''],
+        expect.arrayContaining(['TOTAL', '1,614', '1,695']),
+      ],
+    });
+  });
+
+  it('keeps the table of shares for a month closed before the category table existed', () => {
+    expect(categoryTable(kpis)).toBeUndefined();
   });
 
   it('shows one rejection bar per project in a portfolio, without an "All submittals" bar', () => {

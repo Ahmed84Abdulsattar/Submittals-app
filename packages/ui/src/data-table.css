@@ -51,6 +51,45 @@
   border-bottom-color: var(--head-line-scrolled);
 }
 
+/*
+ * A scroll area cut off sideways shows a soft edge on the cut side (ScrollRegion / PageScroll set data-more-x on the
+ * scroller; the two edge strips follow it as siblings): on a phone a wide table ended at a clean column edge and
+ * nothing said that Status, dates and Overdue were one swipe away. Strips over the scroller, not a mask on it: a mask
+ * makes one compositing layer of the whole table, and a 50-row register did not paint inside it.
+ */
+.ui-edge-cue {
+  position: absolute;
+  inset-block: 0;
+  inline-size: 2.5rem;
+  z-index: 11;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity var(--dur-release) var(--ease-out-quart);
+}
+.ui-edge-cue--end {
+  inset-inline-end: 0;
+  border-start-end-radius: inherit;
+  border-end-end-radius: inherit;
+  background: linear-gradient(to right, transparent, color-mix(in srgb, var(--bg-card) 92%, transparent));
+}
+.ui-edge-cue--start {
+  inset-inline-start: 0;
+  border-start-start-radius: inherit;
+  border-end-start-radius: inherit;
+  background: linear-gradient(to left, transparent, color-mix(in srgb, var(--bg-card) 92%, transparent));
+}
+[data-more-x='end'] ~ .ui-edge-cue--end,
+[data-more-x='both'] ~ .ui-edge-cue--end,
+[data-more-x='start'] ~ .ui-edge-cue--start,
+[data-more-x='both'] ~ .ui-edge-cue--start {
+  opacity: 1;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ui-edge-cue {
+    transition: none;
+  }
+}
+
 /* Re-rank: the sorted column's values carry a 6 % tint that fades over 600 ms (a / b restart the animation). */
 .ui-sort-flash-a {
   animation: ui-sort-flash-a 600ms var(--ease-out-quart);
@@ -151,5 +190,28 @@
   }
   .ui-selection-bar[data-leaving] {
     animation-name: ui-fade-out;
+  }
+}
+
+/* Compact density: 10 px between columns, the outer edges keep the card's 16 px (DataTable `density="compact"`). */
+@media (min-width: 640px) {
+  table.ui-compact > :is(thead, tbody) > tr > :is(td, th):not(.ui-stack-chevron) {
+    padding-inline: 10px;
+  }
+  table.ui-compact > :is(thead, tbody) > tr > :is(td, th):first-child {
+    padding-inline-start: 16px;
+  }
+  table.ui-compact > :is(thead, tbody) > tr > :is(td, th):last-child:not(.ui-stack-chevron) {
+    padding-inline-end: 16px;
+  }
+  /* A header without a sort button may take two lines when the card is narrow. */
+  table.ui-compact > thead > tr > th:not(:has(button)) {
+    white-space: normal;
+  }
+  /* A sort button takes no more than its words and arrows, so the header does not set the width of a figure column. */
+  table.ui-compact > thead > tr > th > button {
+    padding-inline: 8px;
+    gap: 2px;
+    letter-spacing: 0.02em;
   }
 }

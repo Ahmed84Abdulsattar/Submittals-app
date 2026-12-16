@@ -100,3 +100,46 @@ Contract additions consistent with B: `?logType=` (one value, default SD) also o
 month exports; `PortfolioSnapshot.logType`; `POST .../snapshots/{month}/close` takes an optional body `{ logType? }` (absent =
 every log type); `ProjectAdminRow.submittals` is per log (`{ SD, MS, AB }`); a single-value query param sent twice is a 400;
 an old-format upload committed as AB is a 400 (`errors[0].code = LEGACY_AS_BUILT`, `LegacyLogType = SD | MS`).
+
+## Amendment A1 (15 Dec 2026, product owner: "the subcontractor data clear, everything related to them and their performance")
+- `SubcontractorProfile` gains `performance` (first-time approval, rejection vs target, review rounds, place with its sample,
+  and the same figures for the whole log). Rules: docs/05 §15.
+- New `GET /portfolio/subcontractors/{key}/logs?projectIds=&from=&to=` → `{ key, name, aliases, logs: [SD, MS, AB] }`. It is the
+  one subcontractor query without a `logType`: it returns **one entry per log, each computed on its own**, and no total. B's rule
+  stands: no figure spans two logs. The API reads one log at a time, so the request never holds the three in memory.
+- The minimum sample of a place (10) is a product rule, not a project value, so it is a constant of `packages/domain`; the
+  API returns it (`ranking.minimum`) and the UI prints what it receives.
+- The place and the whole-log figures cover the projects the caller may see, like every portfolio figure.
+
+## Amendment A2 (15 Dec 2026): names merged by hand
+The key rule (C, and its December legal-form rule) joins spellings that differ in case, punctuation, courtesy prefix or legal
+form. It cannot know that "Gulf Stl" is "Gulf Steel", and guessing would join two real firms. So an admin says it.
+
+1. **What is stored.** One company-wide table `subcontractor_aliases`: `from_key` → `to_key` with both names as chosen, the
+   required reason, who and when. Keys are `subcontractorKey` of the names. The Excel value of a row never changes: the
+   register, the drawer and the exports keep showing what the log says.
+2. **Where it applies.** The list is part of the rule settings (`ProjectSettings.subcontractorAliases`, the same for every
+   project), so `evaluateRows` gives each row one `subcontractor` identity (`key`, the chosen name, every key that names the
+   firm) and nothing else resolves names: directory, profile, logs side by side, KPI breakdowns, the subcontractor filter and
+   its values, the register and the exports of live data all read that identity. A filter or link with the old name finds
+   the merged subcontractor.
+3. **One step deep.** A merged name is never a target and a target is never merged. The domain rule
+   (`planSubcontractorMerge`) refuses the rest with the name to use instead, and a trigger with an advisory lock holds it in the
+   database when two admins merge at the same moment. No chain or cycle can exist, and undoing one merge never changes another.
+4. **Undo** deletes the row and asks for a reason too. `audit_log` keeps `subcontractor.merged` and `subcontractor.merge_undone`
+   with the keys, names, reason and person.
+5. **Permission.** A new `subcontractors:merge`, admins only. Not `users:manage`: that one is about accounts, and a merge changes
+   figures of every project at once; a name of its own can be given to another role later without giving accounts with it. Not
+   `submittal:correct`: a merge corrects no log value, and corrections belong to one project.
+6. **Closed months are not rewritten.** Snapshots frozen before a merge keep both names, also in the closed-month portfolio. A
+   month closed (or re-closed, as a new version) after it is frozen with the merged name.
+
+Endpoints: `GET` / `POST /subcontractor-merges`, `POST /subcontractor-merges/{mergeId}/undo`. Same key → 400
+`SUBCONTRACTOR_MERGE_INVALID`; a merge in the way → 409 `SUBCONTRACTOR_MERGE_CONFLICT`.
+
+Options considered: rewriting the rows or a correction per row (changes or overrides Excel values, has to be repeated after every
+sync: rejected); a list per project (the same firm would be one on a project page and two in the portfolio: rejected); allowing
+chains and resolving them (undo becomes unpredictable: rejected).
+
+Consequence for ADR-0020: when the cached log views are built, a change of `subcontractor_aliases` must bump the version of every
+log, like the reference tables.

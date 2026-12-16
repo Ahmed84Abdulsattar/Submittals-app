@@ -39,7 +39,7 @@ export function describeKpis(clients: Clients, target: ContractTarget, shared: S
       const kpis = await viewer.getKpis(shared.projectId, MS);
       expect(kpis.statusCounts).toMatchObject(target.expected.latestStatusCounts);
       expect(kpis.revisionStates).toEqual(target.expected.revisionStates);
-      expect(kpis.statusDistribution.map((s) => s.status)).toEqual(['A', 'B', 'C', 'UR', 'NS']);
+      expect(kpis.statusDistribution.map((s) => s.status)).toEqual(['A', 'B', 'C', 'D', 'E', 'TR', 'UR', 'NS']);
     });
 
     it('compares the rejection rate with the project target', async () => {

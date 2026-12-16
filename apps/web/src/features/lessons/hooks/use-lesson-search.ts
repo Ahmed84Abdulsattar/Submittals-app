@@ -17,6 +17,7 @@ export function useLessonSearch() {
     q: emptyToUndefined(filters.q),
     dateFrom: ordered ? emptyToUndefined(filters.dateFrom) : undefined,
     dateTo: ordered ? emptyToUndefined(filters.dateTo) : undefined,
+    ...(filters.waiting ? { review: 'waiting' as const } : {}),
     sort: { field: 'date', direction: 'desc' },
     ...paging,
   });

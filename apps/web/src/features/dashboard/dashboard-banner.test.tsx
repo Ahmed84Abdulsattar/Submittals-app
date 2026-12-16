@@ -1,4 +1,4 @@
-import { cleanup, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { KpiSummary, ProjectImage, ProjectList } from '@innovo/contracts';
 import { navigationMock, resetUrl } from '@/shared/filters/test-navigation';
@@ -89,7 +89,7 @@ describe('Project dashboard banner (D43)', () => {
   });
 });
 
-describe('Portfolio mosaic (D43)', () => {
+describe('Portfolio banner: one project at a time (D43, Dec 2026)', () => {
   it('heads the page with ALL PROJECTS, the month, the title and the active projects of the log', async () => {
     renderPortfolio();
     await loaded();
@@ -104,25 +104,30 @@ describe('Portfolio mosaic (D43)', () => {
     );
   });
 
-  it('shows one tile per ACTIVE project, each opening the project on the log in view', async () => {
+  it('shows ONE active project at a time, as a link to it on the log in view, and steps to the next', async () => {
     resetUrl('logType=AB');
     renderPortfolio();
     await loaded();
-    const tile = await screen.findByRole('link', { name: /Marina Heights/ });
-    expect(tile.getAttribute('href')).toBe('/projects/i125?logType=AB');
-    expect(screen.getAllByRole('link', { name: /Project i128/ }).some((a) => a.getAttribute('href') === '/projects/i128?logType=AB')).toBe(true);
-    expect(screen.queryByRole('link', { name: /Project i200/ })).toBeNull();
-    const tiles = screen.getByRole('navigation', { name: 'Projects' });
-    expect(within(tiles).getAllByRole('link').map((a) => a.getAttribute('aria-label'))).toEqual([
-      'i128, Project i128',
-      'i125, Marina Heights',
-    ]);
-    expect(tiles.querySelectorAll('img')).toHaveLength(1);
+    const banner = bannerOf(screen.getByRole('heading', { level: 1, name: 'Portfolio' }));
+    const shown = () => within(banner).getByRole('link', { name: /Open project/ });
+    await waitFor(() => expect(shown().getAttribute('href')).toBe('/projects/i128?logType=AB'));
+    expect(shown().textContent).toBe('i128Project i128Open project');
+    expect(banner.querySelectorAll('img')).toHaveLength(1);
+    expect(within(banner).getByText('1 / 2')).toBeTruthy();
+    fireEvent.click(within(banner).getByRole('button', { name: 'Next project' }));
+    expect(shown().getAttribute('href')).toBe('/projects/i125?logType=AB');
+    expect(within(banner).getByText('2 / 2')).toBeTruthy();
+    fireEvent.click(within(banner).getByRole('button', { name: 'Next project' }));
+    expect(shown().getAttribute('href')).toBe('/projects/i128?logType=AB');
+    fireEvent.click(within(banner).getByRole('button', { name: 'Previous project' }));
+    expect(shown().getAttribute('href')).toBe('/projects/i125?logType=AB');
+    // Pending and archived projects are never shown.
+    expect(screen.queryByRole('link', { name: /i200/ })).toBeNull();
   });
 });
 
 describe('Portfolio with one project chosen (D44)', () => {
-  it('shows only that project’s photo across the whole banner, never the mosaic', async () => {
+  it('shows only that project’s photo across the whole banner, still (no stepping)', async () => {
     resetUrl('projectIds=p1');
     renderPortfolio();
     await loaded();
@@ -134,8 +139,8 @@ describe('Portfolio with one project chosen (D44)', () => {
     expect(photos).toHaveLength(1);
     expect(photos[0]?.getAttribute('src')).toBe(image.url);
     expect(photos[0]?.classList.contains('ui-photo-img')).toBe(true);
-    expect(screen.queryByRole('navigation', { name: 'Projects' })).toBeNull();
-    expect(screen.queryByRole('link', { name: /^i125, Marina Heights/ })).toBeNull();
+    expect(within(banner).queryByRole('button', { name: 'Next project' })).toBeNull();
+    expect(screen.queryByRole('link', { name: /Marina Heights/ })).toBeNull();
   });
 
   it('a chosen project without a photo is the brand surface with its code, not another project’s tile', async () => {

@@ -19,7 +19,7 @@ type Common =
   | 'rates'
   | 'monthlyProgress';
 type Expected = Pick<typeof msExpected, Common> &
-  Partial<Pick<typeof sdExpected, 'latestDisciplineCounts' | 'clearCopyFlags'>>;
+  Partial<Pick<typeof sdExpected, 'latestDisciplineCounts' | 'clearCopyFlags'> & Pick<typeof msExpected, 'statusByGroup'>>;
 
 const cases: readonly [string, () => SubmittalRowData[], ProjectSettings, Expected][] = [
   ['MS template sample', msSampleRows, unifiedSettings(14, 14), msExpected],
@@ -98,6 +98,29 @@ describe.each(cases)(
           Math.abs(m.cumulativeApprovalRate - (want?.cumulativeApprovalRate ?? NaN)),
         ).toBeLessThan(0.0005);
       });
+    });
+
+    if (expected.statusByGroup !== undefined) {
+      it('reproduces the table "Status by group" of the Dashboard, line by line', () => {
+        const lines = kpis.statusByGroup.map(({ group, total, overdue, approvalRate, statuses }) => ({
+          group,
+          ...Object.fromEntries(statuses.map((s) => [s.status, s.count])),
+          total,
+          overdue,
+          approvedShare: approvalRate === null ? null : Number(approvalRate.toFixed(4)),
+        }));
+        expect(lines).toEqual(expected.statusByGroup);
+      });
+    }
+
+    it('adds the categories of a group up to its line, as the SUMIF of the Dashboard', () => {
+      const groupOf = new Map(settings.categories.map((c) => [c.name, c.group]));
+      for (const line of kpis.statusByGroup) {
+        const parts = kpis.statusByCategory.filter((c) => (groupOf.get(c.category) ?? c.category) === line.group);
+        expect(parts.reduce((n, c) => n + c.total, 0), line.group).toBe(line.total);
+        expect(parts.reduce((n, c) => n + (c.overdue ?? 0), 0), line.group).toBe(line.overdue);
+      }
+      expect(kpis.statusByCategory.length).toBeGreaterThanOrEqual(settings.categories.length);
     });
 
     if (expected.latestDisciplineCounts !== undefined) {

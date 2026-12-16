@@ -3,10 +3,13 @@ import { writeWorkbook } from '@innovo/importer';
 import { MonthNotClosedError, type IsoMonth } from '@innovo/domain';
 import { Inject, Injectable } from '@nestjs/common';
 import { withCurrentDiscipline } from '../domain/snapshot-disciplines';
-import { writePdf } from './export/pdf';
+import { changeSheet, reportSheets } from './export/report-sheets';
 import { type SheetData } from './export/register-sheets';
-import { snapshotSheets, summaryLines } from './export/snapshot-sheets';
+import { snapshotSheets } from './export/snapshot-sheets';
 import { requireProject } from './load-project';
+import { changeSincePreviousMonth } from './month-change';
+import { MonthReportPdf } from './month-report-pdf';
+import { BUSINESS_DAY, MONTH_REPORT_STORE, type BusinessDay, type MonthReportStore } from './month-report.ports';
 import {
   PROJECT_DIRECTORY,
   SNAPSHOT_STORE,
@@ -41,7 +44,8 @@ const prefixed = (logType: LogType, sheets: readonly SheetData[]): SheetData[] =
 
 /**
  * GET /projects/{id}/snapshots/{month}/export.xlsx | export.pdf: the frozen figures and rows of a closed month, never
- * recomputed. Excel cells that would run as formulas are neutralised by the workbook writer.
+ * recomputed, with the change since the closed month before it and the newest written report of
+ * the month (A4). Excel cells that would run as formulas are neutralised by the workbook writer.
  */
 @Injectable()
 export class ExportSnapshot {
@@ -49,6 +53,9 @@ export class ExportSnapshot {
     @Inject(PROJECT_DIRECTORY) private readonly projects: ProjectDirectory,
     @Inject(SNAPSHOT_STORE) private readonly store: SnapshotStore,
     @Inject(USER_DIRECTORY) private readonly users: UserDirectory,
+    @Inject(MONTH_REPORT_STORE) private readonly reports: MonthReportStore,
+    @Inject(MonthReportPdf) private readonly pdf: MonthReportPdf,
+    @Inject(BUSINESS_DAY) private readonly day: BusinessDay,
   ) {}
 
   async execute(input: ExportSnapshotInput): Promise<ExportFile> {
@@ -61,26 +68,19 @@ export class ExportSnapshot {
     });
     if (found === null) throw new MonthNotClosedError(input.month, input.logType);
     const { disciplines } = project.settings;
-    const snapshots = await presentSnapshots(this.users, [found], disciplines);
+    const [snapshot] = await presentSnapshots(this.users, [found], disciplines);
+    if (snapshot === undefined) throw new MonthNotClosedError(input.month, input.logType);
+    const change = await changeSincePreviousMonth(this.store, { projectId: project.id, logType: input.logType, month: input.month, tiles: snapshot.kpis.tiles });
+    const written = (await this.reports.versions(project.id, input.month))[0] ?? null;
+    const closedOn = this.day.of(snapshot.closedAt);
     const base = `${project.code}-${input.month}`;
-    if (input.format === 'pdf') {
-      const lines = [
-        `${project.code} - ${project.name}`,
-        'Innovo - Submittals',
-        '',
-        ...snapshots.flatMap((s) => [...summaryLines(s), '']),
-      ];
-      return { bytes: writePdf(lines), contentType: 'application/pdf', fileName: `${base}.pdf` };
-    }
-    const sheets: SheetData[] = [];
-    for (const snapshot of snapshots) {
-      const rows = await this.store.rows(
-        { projectId: project.id, logType: snapshot.logType, month: input.month, version: snapshot.version },
-        { skip: 0, take: ALL_ROWS },
-      );
-      const shown = (rows?.items ?? []).map((row) => withCurrentDiscipline(row, disciplines));
-      sheets.push(...prefixed(snapshot.logType, snapshotSheets(snapshot, shown, snapshot.kpis)));
-    }
+    if (input.format === 'pdf')
+      return { bytes: this.pdf.render({ project, snapshot, closedOn, change, written }), contentType: 'application/pdf', fileName: `${base}.pdf` };
+    const rows = await this.store.rows({ projectId: project.id, logType: snapshot.logType, month: input.month, version: snapshot.version }, { skip: 0, take: ALL_ROWS });
+    const shown = (rows?.items ?? []).map((row) => withCurrentDiscipline(row, disciplines));
+    const [summary, ...details] = snapshotSheets(snapshot, shown, closedOn);
+    const ofLog = [...(summary === undefined ? [] : [summary]), ...(change === null ? [] : [changeSheet(input.month, change)]), ...details];
+    const sheets = [...prefixed(snapshot.logType, ofLog), ...(written === null ? [] : reportSheets(written))];
     return { bytes: writeWorkbook(sheets), contentType: XLSX_TYPE, fileName: `${base}.xlsx` };
   }
 }

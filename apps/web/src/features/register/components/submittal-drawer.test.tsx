@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { currentSearch } from '../test/navigation-mock';
-import type { Project } from '@innovo/contracts';
+import type { Project, SubmittalHistory } from '@innovo/contracts';
 import { projectMethods } from '@/shared/project/test-utils';
 import { msRow, project, renderRegister, row, pageOf } from '../test/harness';
 
@@ -102,6 +102,39 @@ describe('revisions', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: /Revision 0/ }));
 
     await waitFor(() => expect(currentSearch().get('open')).toBe('s0'));
+  });
+});
+
+describe('history', () => {
+  const openHistory = async (history: SubmittalHistory) => {
+    renderRegister({ getSubmittalHistory: () => Promise.resolve(history) });
+    const dialog = await openFirstRow();
+    fireEvent.click(within(dialog).getByRole('tab', { name: 'Timeline' }));
+    return dialog;
+  };
+
+  it('shows who had the submittal, who has it now, and what a later file changed', async () => {
+    const dialog = await openHistory({
+      stages: [
+        { rev: 0, holder: 'CONSULTANT', from: '2026-10-01', to: '2026-10-15', days: 14 },
+        { rev: 0, holder: 'CONTRACTOR', from: '2026-10-15', to: null, days: 1 },
+      ],
+      changes: [
+        { id: 'c1', rev: 0, field: 'dateReturned', oldValue: null, newValue: '2026-10-15', changedAt: '2026-10-16T06:30:00.000Z', fileName: 'i128 SD.xlsx' },
+      ],
+    });
+    const stages = await within(dialog).findByRole('list', { name: 'Who had it, and for how long' });
+    const [first, now] = within(stages).getAllByRole('listitem');
+    for (const part of ['Consultant', '1 Oct 2026 to 15 Oct 2026', '14 days']) expect(first?.textContent).toContain(part);
+    for (const part of ['Innovo', 'Has it now', '1 day']) expect(now?.textContent).toContain(part);
+    const change = within(within(dialog).getByRole('list', { name: 'Changes in the Excel file' })).getByRole('listitem');
+    for (const part of ['Date returned', 'From: -', 'To: 15 Oct 2026', 'i128 SD.xlsx']) expect(change.textContent).toContain(part);
+  });
+
+  it('says so when there are no dates and no recorded changes', async () => {
+    const dialog = await openHistory({ stages: [], changes: [] });
+    expect(await within(dialog).findByText('No dates in the log yet.')).toBeTruthy();
+    expect(within(dialog).getByText(/^No changes recorded yet\./)).toBeTruthy();
   });
 });
 

@@ -1,12 +1,13 @@
 import { REVISION_STATES, STATUSES, type RevisionState, type Status } from '../codes';
-import { subcontractorKey } from '../evaluate/filter';
+import { subcontractorKey } from '../rules/subcontractor-key';
 import { ratio } from '../ratio';
+import { listKey } from '../rules/classification';
 import { emptyTally, rejectionOf, tilesOf, toBar, type Tally } from './tally';
 import type {
   BreakdownBar,
   KpiSummary,
   MonthlyProgress,
-  StatusByGroupRow,
+  StatusTableRow,
   StatusShare,
   SubcontractorKpis,
 } from './types';
@@ -87,21 +88,17 @@ function mergeShares(lists: readonly (readonly StatusShare[])[], total: number):
   return [...merged.values()].map((s) => ({ ...s, rate: ratio(s.count, total) }));
 }
 
-function mergeStatusByGroup(lists: readonly (readonly StatusByGroupRow[])[]): StatusByGroupRow[] {
-  const groups = new Map<string, StatusByGroupRow[]>();
-  for (const g of lists.flat()) groups.set(g.group, [...(groups.get(g.group) ?? []), g]);
-  return [...groups.values()].map((rows) => {
-    const total = rows.reduce((n, g) => n + g.total, 0);
-    const first = rows[0];
-    return {
-      group: first?.group ?? '',
-      groupCode: first?.groupCode ?? null,
-      total,
-      statuses: mergeShares(
-        rows.map((g) => g.statuses),
-        total,
-      ),
-    };
+/** Adds the same line of several projects up: counts are summed, rates come from the sums. */
+function mergeTables<T extends StatusTableRow>(lists: readonly (readonly T[])[], keyOf: (line: T) => string): T[] {
+  const lines = new Map<string, T[]>();
+  for (const line of lists.flat()) lines.set(keyOf(line), [...(lines.get(keyOf(line)) ?? []), line]);
+  return [...lines.values()].flatMap((same) => {
+    const [first] = same;
+    if (first === undefined) return [];
+    const total = same.reduce((n, l) => n + l.total, 0);
+    const approved = same.reduce((n, l) => n + l.statuses.reduce((m, s) => m + (s.status === 'A' || s.status === 'B' ? s.count : 0), 0), 0);
+    const overdue = same.some((l) => l.overdue === null) ? null : same.reduce((n, l) => n + (l.overdue ?? 0), 0);
+    return [{ ...first, total, statuses: mergeShares(same.map((l) => l.statuses), total), overdue, approvalRate: ratio(approved, total) }];
   });
 }
 
@@ -143,7 +140,8 @@ export function mergeKpiSummaries(
     byCategory: bars((k) => k.byCategory),
     bySubcontractor: bars((k) => k.bySubcontractor).sort((a, b) => b.total - a.total),
     byLocation2: bars((k) => k.byLocation2),
-    statusByGroup: mergeStatusByGroup(list.map((k) => k.statusByGroup)),
+    statusByGroup: mergeTables(list.map((k) => k.statusByGroup), (l) => listKey(l.group)),
+    statusByCategory: mergeTables(list.map((k) => k.statusByCategory), (l) => listKey(l.category)),
     clearCopyReminders: t.clearCopyReminders,
   };
 }
@@ -178,8 +176,9 @@ export function mergeSubcontractors(
 ): SubcontractorKpis[] {
   const merged = new Map<string, SubcontractorKpis>();
   for (const stored of lists.flat()) {
-    // Re-keyed so snapshots frozen before ADR-0015 (trimmed lower-case keys) merge with today's normalised keys.
-    const s = { ...stored, key: subcontractorKey(stored.key) };
+    // Re-keyed from the spelling, so snapshots frozen under an older key rule (ADR-0015, Dec 2026 legal forms) merge with
+    // today's keys; the frozen counts themselves never change.
+    const s = { ...stored, key: subcontractorKey(stored.name.trim() === '' ? stored.key : stored.name) };
     const prev = merged.get(s.key);
     if (prev === undefined) {
       merged.set(s.key, s);

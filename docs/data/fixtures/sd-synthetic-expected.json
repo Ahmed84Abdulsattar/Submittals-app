@@ -245,13 +245,7 @@
     "reviseOrRejected": 0.0968,
     "overdue": 0.7143,
     "lateVsPlan": 0.5,
-    "statusShares": {
-      "A": 0.129,
-      "B": 0.2903,
-      "C": 0.0645,
-      "UR": 0.2258,
-      "NS": 0.1935
-    }
+    "statusShares": { "A": 0.129, "B": 0.2903, "C": 0.0645, "D": 0.0323, "E": 0.0645, "TR": 0.0, "UR": 0.2258, "NS": 0.1935 }
   },
   "ratesRule": "Percentages first (docs/05 §10.9, decision D11): unrounded fractions computed by packages/domain. approved / underReview / reviseOrRejected / statusShares use total latest rows; overdue uses withConsultant (latest rows with Date Submitted and no Date Returned); lateVsPlan uses notSubmitted (NS). The UI shows them with 1 decimal.",
   "_reviewNote": "D33 (19 Nov 2026): rows with a Ref but a missing mandatory value are held for review (not counted), not skipped. Only rows without a Submittal Ref. No. are skipped."

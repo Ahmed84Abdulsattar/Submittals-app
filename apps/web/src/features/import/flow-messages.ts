@@ -98,6 +98,7 @@ export const flowMessages = {
     failed: 'The import did not finish.',
     register: 'Open register',
     dashboard: 'Open dashboard',
+    updates: 'What changed',
     another: 'Upload another file',
     members: {
       open: 'Choose who can see this project',

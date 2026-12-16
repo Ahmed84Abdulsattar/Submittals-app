@@ -55,6 +55,9 @@ erDiagram
   PROJECT |o--o{ ISSUE : "legacy link"
   PROJECT |o--o{ LESSON : "legacy link"
   USER ||--o{ LESSON : author
+  USER ||--o{ IDEA : author
+  IDEA ||--o{ IDEA_COMMENT : comments
+  IDEA ||--o{ IDEA_VOTE : "one per user"
 ```
 `AUDIT_LOG` (append-only, `project_id` / `actor_id` without foreign keys so entries survive a purge) and
 `INTEGRATION_STATE` (Graph delta links, the encrypted delegated refresh token) stand alone. `app_private.principals`
@@ -354,6 +357,10 @@ erDiagram
     uuid author_id FK
     string title
     date date
+    LessonStatus status "DRAFT IN_REVIEW CHANGES_REQUESTED APPROVED"
+    uuid reviewed_by FK
+    LessonChangeStatus change_status "pending change, or null"
+    uuid change_by FK
   }
   AUDIT_LOG {
     uuid id PK
@@ -374,6 +381,8 @@ erDiagram
 - Snapshots are **append-only**: triggers refuse UPDATE, and DELETE is possible only through the admin-checked purge
   functions. A re-close inserts version n + 1 (ADR-0010).
 - Issues and lessons are company-wide (ADR-0017); `project_id` is kept only as a hidden link of older entries.
+- A lesson carries its review (ADR-0022): `status`, `review_note`, `reviewed_by`, and the pending change of an approved
+  lesson in the `change_*` columns (set together or all empty).
 - `audit_log` is append-only for everyone (trigger, and no UPDATE / DELETE grant for the runtime).
 
 ## 5. Views and read models
@@ -449,7 +458,9 @@ sequenceDiagram
 | `projects` | privileged or active member | privileged |
 | `project_members` | own rows, privileged | privileged |
 | reference lists, `mapping_profiles` | template lists: signed-in users; a project's own set: its members | privileged |
-| `issues`, `lessons` | every signed-in user | every signed-in user (permissions checked by the API) |
+| `issues`, `lessons`, `ideas`, `idea_comments` | every signed-in user | every signed-in user (permissions checked by the API) |
+| `idea_votes` | every signed-in user | INSERT and DELETE of your own vote; no UPDATE |
+| `subcontractor_aliases` | every signed-in user (their figures depend on it) | privileged: INSERT and DELETE, no UPDATE; a trigger keeps merges one step deep |
 | `users` | signed-in users and `AUTH` (find by e-mail) | own row; role, status and e-mail only by ADMIN / SYSTEM (trigger); `AUTH` only the lockout columns |
 | `sessions` | own rows, privileged (the guard uses `app_session_by_token_hash()`) | own rows |
 | `login_attempts` | `AUTH`, privileged | `AUTH`, privileged |

@@ -1,4 +1,4 @@
-import { CreateLessonSchema, type CreateLesson, type Lesson } from '@innovo/contracts';
+import { CreateLessonSchema, type CreateLesson } from '@innovo/contracts';
 import { lessonsMessages as m } from '../messages';
 
 export interface LessonDraft {
@@ -18,7 +18,8 @@ export const emptyDraft = (today: string): LessonDraft => ({
   recommendation: '',
 });
 
-export const draftOf = (lesson: Lesson): LessonDraft => ({
+/** The text of a lesson, or of a proposed change, to start editing from. */
+export const draftOf = (lesson: CreateLesson): LessonDraft => ({
   title: lesson.title,
   date: lesson.date,
   description: lesson.description,

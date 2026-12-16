@@ -6,16 +6,16 @@ export const TEMPLATE_SCOPE_KEY = 'TEMPLATE';
 
 /**
  * KPI bucket and "in status distribution chart" flag of the template's status codes (docs/05 section 5: A+B approved,
- * C+D revise / rejected, UR, NS; the chart shows A, B, C, UR, NS). The CSV carries code, description and next action only;
+ * C+D revise / rejected, UR, NS; the chart shows every code). The CSV carries code, description and next action only;
  * this is template-version data, stored per reference set, never read by the rules (they read the project's rows).
  */
 const STATUS_KPI: Readonly<Record<string, { category: StatusGroup; inDistribution: boolean }>> = {
   A: { category: 'APPROVED', inDistribution: true },
   B: { category: 'APPROVED', inDistribution: true },
   C: { category: 'REJECTED', inDistribution: true },
-  D: { category: 'REJECTED', inDistribution: false },
-  E: { category: 'OTHER', inDistribution: false },
-  TR: { category: 'OTHER', inDistribution: false },
+  D: { category: 'REJECTED', inDistribution: true },
+  E: { category: 'OTHER', inDistribution: true },
+  TR: { category: 'OTHER', inDistribution: true },
   UR: { category: 'UNDER_REVIEW', inDistribution: true },
   NS: { category: 'NOT_SUBMITTED', inDistribution: true },
 };

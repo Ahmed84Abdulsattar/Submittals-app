@@ -9,5 +9,6 @@ export function registerHref(projectId: string, filters: ReportFilters, target: 
   const params = buildReportParams(new URLSearchParams({ project: projectId }), projectFilters(filters));
   if (target.status && target.status.length > 0) params.set('status', target.status.join(','));
   if (target.overdue) params.set('overdue', 'true');
+  if (target.lateVsPlan) params.set('lateVsPlan', 'true');
   return `/submittals?${params.toString()}`;
 }

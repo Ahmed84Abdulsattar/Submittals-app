@@ -9,9 +9,11 @@ import { CommentsPanel } from './comments-panel';
 import { CorrectFieldDialog } from './correct-field-dialog';
 import { CorrectionHistory } from './correction-history';
 import { DrawingsList } from './drawings-list';
+import { IssuesPanel } from './issues-panel';
 import { ReviewTrack } from './review-track';
 import { RevisionHistory } from './revision-history';
 import { SubmittalFacts } from './submittal-facts';
+import { SubmittalTimeline } from './submittal-timeline';
 
 const text = registerMessages.drawer;
 const facts = registerMessages.facts;
@@ -75,6 +77,7 @@ function tabsOf(props: SubmittalDetailsProps): TabItem[] {
       label: text.tabs.revisions,
       panel: <RevisionHistory project={project} submittalId={submittal.id} onSelect={onOpen} />,
     },
+    { id: 'history', label: text.tabs.history, panel: <SubmittalTimeline submittal={submittal} /> },
     { id: 'corrections', label: text.tabs.corrections, panel: <CorrectionHistory submittal={submittal} access={access} /> },
   ];
   if (access.has('comments:read')) {
@@ -91,10 +94,11 @@ function tabsOf(props: SubmittalDetailsProps): TabItem[] {
       panel: <AttachmentsPanel projectId={project.id} submittalId={submittal.id} access={access} />,
     });
   }
+  if (access.has('issues:read')) tabs.push({ id: 'issues', label: text.tabs.issues, panel: <IssuesPanel submittalId={submittal.id} /> });
   return tabs;
 }
 
-/** One submittal's sections: Details (review track, grouped fields), Revisions, Corrections, Comments, Attachments. */
+/** One submittal's sections: Details (review track, grouped fields), Revisions, History, Corrections, Comments, Attachments, Issues. */
 export function SubmittalDetails(props: SubmittalDetailsProps) {
   return <Tabs label={text.tabsLabel} items={tabsOf(props)} />;
 }

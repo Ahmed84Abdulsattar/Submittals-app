@@ -16,6 +16,8 @@ import {
   ROW_REPOSITORY,
   UNIT_OF_WORK,
 } from './application/ports';
+import { GetDataChecks, GetProjectUpdates } from './application/project-updates';
+import { SubmittalLookup } from './application/submittal-lookup';
 import { SubmittalsProjectPurge } from './application/project-purge';
 import { ReadModelRefresher } from './application/read-model-refresher';
 import { FindLogsToReclassify, RECLASSIFY_STORE, ReclassifyLog } from './application/reclassify';
@@ -24,12 +26,14 @@ import { CorrectionReconciler } from './application/reconcile-corrections';
 import { GetRevisionHistory, GetSubmittal, ListSubmittals } from './application/register-queries';
 import { RowViewLoader } from './application/row-view-loader';
 import { GetFilterOptions, ListPortfolioSubmittals, SubmittalReports, SubmittalReportsService } from './application/portfolio-queries';
+import { GetSubmittalHistory, SUBMITTAL_CHANGE_STORE } from './application/submittal-history';
 import { SubmittalLog, SubmittalLogService } from './application/submittal-log';
 import { ApplySync, LoadLogRows, PurgeFileRows, CountFileRows, RetireLegacyRows } from './application/sync-log';
 import { CorrectionsController } from './http/corrections.controller';
 import { PortfolioController } from './http/portfolio.controller';
 import { ExportsController } from './http/exports.controller';
 import { SubmittalsErrorInterceptor } from './http/submittals-error.interceptor';
+import { UpdatesController } from './http/updates.controller';
 import { SubmittalsController } from './http/submittals.controller';
 import { PgLogLock } from './infrastructure/pg-log-lock';
 import { PrismaLogRowWriter } from './infrastructure/prisma-log-row.writer';
@@ -42,6 +46,8 @@ import {
   PrismaCommentRepository,
   PrismaUnitOfWork,
 } from './infrastructure/prisma-support.repositories';
+import { PrismaSubmittalChangeStore } from './infrastructure/prisma-submittal-change.store';
+import { PrismaSubmittalLookup } from './infrastructure/prisma-submittal-lookup';
 import { ProjectSettingsAdapter } from './infrastructure/project-settings.adapter';
 
 /**
@@ -51,7 +57,7 @@ import { ProjectSettingsAdapter } from './infrastructure/project-settings.adapte
  */
 @Module({
   imports: [ProjectsModule, FilesModule],
-  controllers: [SubmittalsController, CorrectionsController, ExportsController, PortfolioController],
+  controllers: [UpdatesController, SubmittalsController, CorrectionsController, ExportsController, PortfolioController],
   providers: [
     SubmittalsErrorInterceptor,
     RowViewLoader,
@@ -64,6 +70,9 @@ import { ProjectSettingsAdapter } from './infrastructure/project-settings.adapte
     ListSubmittals,
     GetSubmittal,
     GetRevisionHistory,
+    GetSubmittalHistory,
+    GetProjectUpdates,
+    GetDataChecks,
     ExportRegister,
     ExportPortfolioRegister,
     ListComments,
@@ -86,13 +95,15 @@ import { ProjectSettingsAdapter } from './infrastructure/project-settings.adapte
     { provide: ROW_REPOSITORY, useClass: PrismaRowRepository },
     { provide: LOG_ROW_WRITER, useClass: PrismaLogRowWriter },
     { provide: LOG_LOCK, useClass: PgLogLock },
+    { provide: SUBMITTAL_CHANGE_STORE, useClass: PrismaSubmittalChangeStore },
     { provide: CORRECTION_REPOSITORY, useClass: PrismaCorrectionRepository },
     { provide: COMMENT_REPOSITORY, useClass: PrismaCommentRepository },
     { provide: AUDIT_TRAIL, useClass: PrismaAuditTrail },
     { provide: UNIT_OF_WORK, useClass: PrismaUnitOfWork },
     { provide: PROJECT_SETTINGS_READER, useClass: ProjectSettingsAdapter },
+    { provide: SubmittalLookup, useClass: PrismaSubmittalLookup },
     { provide: SubmittalsProjectPurge, useClass: PrismaSubmittalsProjectPurge },
   ],
-  exports: [SubmittalLog, SubmittalReports, SubmittalsProjectPurge],
+  exports: [SubmittalLog, SubmittalReports, SubmittalLookup, SubmittalsProjectPurge],
 })
 export class SubmittalsModule {}

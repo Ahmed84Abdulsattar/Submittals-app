@@ -122,6 +122,27 @@ describe('Portfolio dashboard', () => {
     expect(screen.queryByText('Share of submittals by review status.')).toBeNull();
   });
 
+  it('names the three parts of the page in the order people ask, each with its cards', async () => {
+    renderPortfolio();
+    await screen.findByRole('heading', { name: 'Rejection vs target' });
+    const parts = within(screen.getByTestId('dashboard-charts')).getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
+    expect(parts).toEqual(['Where we stand', 'By discipline and category', 'Over time']);
+    const stand = screen.getByRole('region', { name: 'Where we stand' });
+    expect(within(stand).getByRole('table', { name: 'Projects' })).toBeTruthy();
+    expect(within(stand).getByRole('heading', { name: 'Status split' })).toBeTruthy();
+    expect(within(screen.getByRole('region', { name: 'Over time' })).getByRole('heading', { name: 'Monthly progress' })).toBeTruthy();
+  });
+
+  it('gives the Projects table the whole width, so its last figures are not cut off beside the donut', async () => {
+    renderPortfolio();
+    await screen.findByRole('heading', { name: 'Rejection vs target' });
+    const stand = screen.getByRole('region', { name: 'Where we stand' });
+    const cell = within(stand).getByRole('table', { name: 'Projects' }).closest('[class*="col-span"]');
+    expect(cell?.className).toContain('xl:col-span-12');
+    const review = screen.queryByRole('heading', { name: 'Consultant review time' })?.closest('[class*="col-span"]');
+    if (review) expect(review.className).toContain('xl:col-span-6');
+  });
+
   it('draws the portfolio status split with letters, not project colours', async () => {
     renderPortfolio();
     await loaded();

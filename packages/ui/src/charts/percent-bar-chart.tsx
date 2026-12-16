@@ -2,7 +2,7 @@ import { useMemo, useState, type RefObject } from 'react';
 import { cx } from '../lib/cx';
 import { formatRate } from '../lib/format';
 import { useElementWidth } from '../lib/use-element-width';
-import { ChartContainer, type ChartContainerProps } from './chart-container';
+import { ChartContainer, type ChartContainerProps, type ChartTable } from './chart-container';
 import { ChartLegend } from './chart-legend';
 import { legendOf, type ChartRow } from './chart-parts';
 import type { ChartSeries, ChartTarget, ValueFormatter } from './chart-theme';
@@ -46,6 +46,8 @@ export interface PercentBarChartProps extends Pick<
    * 36 % of the card, 7.5rem to 17rem), above them in narrower cards; "above" always puts the name above its bar (4-column cards).
    */
   labels?: PercentLabels;
+  /** The table behind "Show as table", when it says more than the shares of the bars (default: those shares). */
+  table?: ChartTable;
 }
 
 const TICKS = ['0%', '25%', '50%', '75%', '100%'] as const;
@@ -116,7 +118,7 @@ export function PercentBarChart(props: PercentBarChartProps) {
     () => sortRows(data, sort, categoryKey, totalKey, props.unassignedLabel),
     [data, sort, categoryKey, totalKey, props.unassignedLabel],
   );
-  const table = tableOfShares({
+  const shares = tableOfShares({
     ...{ rows, series, categoryKey, totalKey, format: valueFormatter },
     categoryLabel: props.categoryLabel ?? 'Category',
     totalLabel: props.totalLabel ?? 'Total',
@@ -127,7 +129,7 @@ export function PercentBarChart(props: PercentBarChartProps) {
       {...{ title: props.title, description: props.description, loading: props.loading }}
       {...{ refetching: props.refetching, actions: props.actions, className: props.className }}
       plot="auto"
-      table={table}
+      table={props.table ?? shares}
       empty={data.length === 0}
       legend={<ChartLegend items={legendOf(series, target)} />}
       footer={

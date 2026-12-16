@@ -20,6 +20,7 @@ export const ID = {
   run: '00000000-0000-4000-8000-000000000022',
   row: '00000000-0000-4000-8000-000000000023',
   snapshot: '00000000-0000-4000-8000-000000000024',
+  idea: '00000000-0000-4000-8000-000000000025',
 } as const;
 
 const WORLD_SQL = `
@@ -69,15 +70,28 @@ INSERT INTO comments (project_id, submittal_id, author_id, body) VALUES ('${ID.p
 INSERT INTO attachments (project_id, submittal_id, file_name, content_type, size_bytes, storage_key, uploaded_by)
   VALUES ('${ID.project}', '${ID.row}', 'a.pdf', 'application/pdf', 1000, 'k/a.pdf', '${ID.user}');
 INSERT INTO issues (project_id, type, title) VALUES ('${ID.project}', 'CONCERN', 'Crane access');
+INSERT INTO issue_submittals (issue_id, project_id, log_type, submittal_ref) SELECT id, '${ID.project}', 'MS', 'MS-1' FROM issues;
 INSERT INTO month_snapshots (id, project_id, log_type, month, version, trigger, closed_by, report_date, rejection_target,
   review_days_rev0, review_days_resubmission, kpis, monthly_progress)
   VALUES ('${ID.snapshot}', '${ID.project}', 'MS', '2026-09', 1, 'CLOSE', '${ID.user}', '2026-09-30', 0.1, 14, 14, '{}', '[]');
 INSERT INTO month_snapshot_rows (snapshot_id, submittal_id, seq, submittal_ref, rev, status, data)
   VALUES ('${ID.snapshot}', '${ID.row}', 1, 'MS-1', 0, 'A', '{}');
+INSERT INTO submittal_changes (project_id, submittal_id, field, old_value, new_value, file_name, sync_run_id, changed_at)
+  VALUES ('${ID.project}', '${ID.row}', 'consultantCode', NULL, '"A"', 'ms.xlsx', '${ID.run}', now());
+INSERT INTO month_reports (project_id, month, auto_freeze_on) VALUES ('${ID.project}', '2026-10', '2026-11-05');
+INSERT INTO month_report_versions (project_id, month, version, trigger, technical_issues, actions_taken, impact_notes, issues, checklist, frozen_by)
+  VALUES ('${ID.project}', '2026-09', 1, 'CLOSE', '', '', '', '[]', '[]', '${ID.user}');
 INSERT INTO integration_state (key, value) VALUES ('sharepoint.delta', 'token');
 INSERT INTO audit_log (project_id, actor_id, action, entity_type) VALUES ('${ID.project}', '${ID.user}', 'world.created', 'project');
-INSERT INTO lessons (project_id, author_id, title, date, description, recommendation)
-  VALUES ('${ID.project}', '${ID.author}', 'Crane lead time', '2026-10-01', 'Late', 'Plan earlier');
+INSERT INTO lessons (project_id, author_id, title, date, description, recommendation, status, reviewed_by, reviewed_at,
+  change_title, change_date, change_description, change_recommendation, change_status, change_by, change_at)
+  VALUES ('${ID.project}', '${ID.author}', 'Crane lead time', '2026-10-01', 'Late', 'Plan earlier', 'APPROVED', '${ID.user}', now(),
+  'Crane lead time', '2026-10-01', 'Late', 'Plan much earlier', 'IN_REVIEW', '${ID.user}', now());
+INSERT INTO ideas (id, title, description, author_id) VALUES ('${ID.idea}', 'Shared crane plan', 'One plan', '${ID.author}');
+INSERT INTO idea_comments (idea_id, author_id, text) VALUES ('${ID.idea}', '${ID.user}', 'Good');
+INSERT INTO idea_votes (idea_id, user_id) VALUES ('${ID.idea}', '${ID.user}');
+INSERT INTO subcontractor_aliases (from_key, from_name, to_key, to_name, reason, created_by)
+  VALUES ('gulfstl', 'Gulf Stl', 'gulfsteel', 'Gulf Steel', 'Same firm', '${ID.user}');
 `;
 
 /** Inserts the world in one transaction (owner / superuser connection: RLS does not apply). */

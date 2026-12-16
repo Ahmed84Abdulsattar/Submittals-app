@@ -116,7 +116,7 @@ describe('Issues screen', () => {
   });
 
   it('closes an open issue with "Close issue", then offers "Reopen issue" (D57)', async () => {
-    const updateIssue = vi.fn((_id: string, input: IssueUpdate) => Promise.resolve({ ...concern, ...input }));
+    const updateIssue = vi.fn((_id: string, input: IssueUpdate) => Promise.resolve({ ...concern, ...input, submittals: [] }));
     renderWithApi(<IssuesPage />, fakeClient({ listIssues: (query) => byType(query), updateIssue }));
     fireEvent.click(await screen.findByText('Crane clash'));
     const drawer = await screen.findByRole('dialog');

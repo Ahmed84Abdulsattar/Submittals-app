@@ -95,6 +95,13 @@ export const registerMessages = {
     dateHint: 'Rows not submitted yet are matched on their planned date.',
     show: 'Show',
     overdue: 'Overdue only',
+    lateVsPlan: 'Late vs plan only',
+    lookAhead: {
+      SUBMIT_14: 'Planned for the next 2 weeks',
+      SUBMIT_28: 'Planned for the next 4 weeks',
+      RETURN_14: 'Due back in the next 2 weeks',
+      RETURN_28: 'Due back in the next 4 weeks',
+    },
     includeRetired: 'Include legacy history',
     includeRemoved: 'Include rows removed from the file',
   },

@@ -77,7 +77,7 @@ describe('production configuration as seen from outside (A05)', () => {
   it('sends the hardening headers and no banner on every operation, signed out, and on unknown routes', async () => {
     const values = pathValues({
       p1: '00000000-0000-4000-8000-000000000001', p1Code: 'i1', p2: 'x', p2Code: 'x', pending: 'x', p1Submittal: 'x', p2Submittal: 'x',
-      p1File: 'x', p2File: 'x', p1Run: 'x', p2Run: 'x', p1Attachment: 'x', p2Attachment: 'x', lesson: 'x', issue: 'x', targetUser: 'x',
+      p1File: 'x', p2File: 'x', p1Run: 'x', p2Run: 'x', p1Attachment: 'x', p2Attachment: 'x', lesson: 'x', issue: 'x', idea: 'x', ideaComment: 'x', targetUser: 'x',
       userIds: { admin: 'x', tm: 'x', engineer: 'x', viewer: 'x', outsider: 'x' },
     });
     for (const op of operations()) {

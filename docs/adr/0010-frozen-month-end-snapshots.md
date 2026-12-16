@@ -86,3 +86,38 @@ name) are kept; `audit_log` itself stays append-only. Approved by the engineerin
 - Snapshots stay per project, month and log type; **AB (As Built)** is a third log type with its own snapshots and versions.
 - The portfolio figure of a closed month is the sum of the project snapshots **of one log type**; there is no combined
   SD + MS + AB figure (`combineSnapshots` callers pass one log type; the `byLogType` comparison is no longer shown).
+
+**A4 (2026-12-15) — automatic draft, one confirmation, written report** (product owner decision of 14 Dec 2026;
+replaces "closing is always manual" and "no scheduler" of A1).
+- **Draft.** The job `reporting.month-end` (every six hours) makes a draft for the month that just ended, for every active
+  project with an open log, **from the 1st to the 5th only**. A month still open after that (the first use of the app, a
+  project that started in mid-month, a long outage) waits for an admin. Its figures stay **live**: what an admin sees is what confirming would freeze at that moment.
+- **Confirm.** An admin (`snapshot:close`) checks the figures and a checklist, writes the optional notes and confirms with
+  one click, which closes every open log of the project for that month. Closing one log alone stays possible in the API. The
+  checklist (file saved after the month ended, no correction conflicts, no rows to review, notes written) only **warns**.
+- **Automatic freeze.** A draft nobody confirms is frozen five days after it was made (1st → 6th; a worker that was down
+  still gives the full five days from the day it drafts). These versions have `trigger = AUTO` and no `closedBy`. Only a month the job drafted is
+  ever frozen this way: months that were already open when this shipped keep waiting for an admin.
+- **Written report** (`month_reports` for the draft text, append-only `month_report_versions`): three texts (technical issues
+  and how they were solved, actions taken, impact), the issues raised or closed in the month that name the project (ADR-0017
+  A1), and the checklist. It is frozen in the same transaction as the last open log. It is one report per project and month,
+  beside the snapshots, so the figures' tables and rules do not change. When a log gets data for a closed month later, the
+  report is a draft again for admins until that log is closed too; everyone else keeps seeing the newest version.
+- **Later changes.** Re-close works as before and also makes a new report version. Changing only the text of a closed month
+  needs a reason and makes a new report version; the figures are not touched. The database refuses updates and deletes of
+  versions (except the project purge).
+- **Who sees what.** A draft is visible to admins only (404 for everyone else); a frozen report to everyone who can read the
+  project's snapshots. PDF and Excel exports of a closed month include the newest frozen report.
+- **Endpoints:** `GET | PUT /api/projects/{projectId}/month-reports/{month}`; `GET /months/awaiting-close` gains
+  `autoFreezeOn`. The web app has one place for closing, **Month-end** (`/month-end`, admins); Progress links to it and keeps
+  re-close.
+
+**A5 (2026-12-15) — old months closed together as a baseline** (product owner decision of 15 Dec 2026).
+- A project that starts with the app has months that ended long before. An admin (`snapshot:close`) closes every waiting month
+  of one project **up to a chosen month** in one step, with one reason: `POST /api/projects/{projectId}/months/baseline`.
+- The figures are those of the log **as it is on that day**, cut at the end of each month, not what was known then. So each
+  version has `trigger = BASELINE` and the app, the PDF and the Excel file say "Reconstructed at go-live".
+- Only the logs that wait are closed; months closed already do not change. The months are closed oldest first, each in its own
+  transaction: after an error the months done so far stay closed and the same request goes on from there.
+- The written report of such a month has no notes unless a draft had some; notes can be added later with a reason (A4).
+- A later re-close of such a month is a normal `RECLOSE` version; the baseline version stays in the history.

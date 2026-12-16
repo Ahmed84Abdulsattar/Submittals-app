@@ -1,10 +1,10 @@
 import type { Locator, Page } from '@playwright/test';
-import { expect, loginAs, test } from './helpers';
+import { expect, loginAs, test, selectProject } from './helpers';
 
 /**
  * D43 project photo and banner, on the mock API (demo mode). Seed: Tower Residences (i128), Marina Heights (i125) and
- * Harbour Gate (i150, pending) get generated photos; Palm Court (i121) has none. Only ACTIVE projects are mosaic tiles.
- * Motion is reduced: the mosaic is static and the final state is asserted, never the cross-fade.
+ * Harbour Gate (i150, pending) get generated photos; Palm Court (i121) has none. Only ACTIVE projects are shown in the
+ * portfolio banner, one at a time. Motion is reduced: the banner never moves on by itself; the test steps with Next.
  */
 test.setTimeout(90_000);
 test.use({ reducedMotion: 'reduce', viewport: { width: 1440, height: 1000 } });
@@ -21,9 +21,10 @@ const PNG_1X1 = Buffer.from(
   'base64',
 );
 
-const mosaic = (page: Page): Locator => page.getByRole('navigation', { name: 'Projects' });
-const tile = (page: Page, p: { code: string; name: string }): Locator =>
-  mosaic(page).getByRole('link', { name: `${p.code}, ${p.name}`, exact: true });
+/** The portfolio banner: one active project at a time, named by its "Open project" link. */
+const portfolioBanner = (page: Page): Locator =>
+  page.locator('header.ui-photo-banner', { has: page.getByRole('heading', { level: 1, name: 'Portfolio' }) });
+const shownProject = (page: Page): Locator => portfolioBanner(page).getByRole('link', { name: /Open project/ });
 
 /**
  * D50: Project settings show the photo read-only (a "Project photo" card with the banner crop) and one "Change photo" /
@@ -57,55 +58,56 @@ async function expectPreview(card: Locator): Promise<void> {
   await expect(card.locator('input[type="file"]')).toHaveCount(0);
 }
 
-test('the portfolio shows a tile per active project, a fallback tile without photo, and a tile opens the project', async ({ page }) => {
+test('the portfolio banner shows one active project at a time, steps through all of them, and opens one', async ({ page }) => {
   await loginAs(page, 'admin');
   await page.goto('/', { waitUntil: 'networkidle' });
-  await expect(page.getByRole('heading', { level: 1, name: 'Portfolio' })).toBeVisible({ timeout: 30_000 });
-  await expect(mosaic(page).getByRole('link')).toHaveCount(ACTIVE.length, { timeout: 30_000 });
-  for (const p of ACTIVE) {
-    await expect(tile(page, p)).toBeVisible();
-    // A photo tile draws the photo; a project without one is a brand-ring tile with its code (no img).
-    if (p.photo) await expect(tile(page, p).locator('img')).toHaveCount(1, { timeout: 30_000 });
-    else {
-      await expect(tile(page, p).locator('img')).toHaveCount(0);
-      await expect(tile(page, p).locator('.ui-mosaic-rings')).toBeAttached();
-    }
-    await expect(tile(page, p)).toContainText(p.code);
+  const banner = portfolioBanner(page);
+  await expect(banner).toBeVisible({ timeout: 30_000 });
+  await expect(banner.getByText(`1 / ${ACTIVE.length}`)).toBeVisible();
+  const seen: string[] = [];
+  for (let i = 0; i < ACTIVE.length; i++) {
+    await expect(shownProject(page)).toHaveCount(1);
+    const text = (await shownProject(page).textContent()) ?? '';
+    const p = ACTIVE.find((a) => text.startsWith(a.code));
+    expect(p, text).toBeDefined();
+    seen.push(p?.code ?? '');
+    // A project with a photo fills the banner with it; one without shows the brand surface (no img).
+    await expect(banner.locator('img.ui-photo-img')).toHaveCount(p?.photo ? 1 : 0, { timeout: 30_000 });
+    await banner.getByRole('button', { name: 'Next project' }).click();
   }
-  // The pending project (Harbour Gate) is not a tile.
-  await expect(mosaic(page).getByRole('link', { name: /Harbour Gate/ })).toHaveCount(0);
-  // The caption under the banner still says what the figures are of.
+  expect(seen.sort()).toEqual(ACTIVE.map((a) => a.code).sort());
+  // The pending project (Harbour Gate) is never shown.
+  await expect(banner.getByText('Harbour Gate')).toHaveCount(0);
   await expect(page.getByTestId('dashboard-log')).toHaveText('Shop Drawings');
 
-  await tile(page, ACTIVE[1]).click();
+  while (!((await shownProject(page).textContent()) ?? '').startsWith('i125')) await banner.getByRole('button', { name: 'Next project' }).click();
+  await shownProject(page).click();
   await expect(page).toHaveURL(/\/projects\/i125(\?|$)/);
   await expect(page.getByRole('heading', { level: 1, name: 'Marina Heights' })).toBeVisible({ timeout: 30_000 });
 });
 
-test('one project picked in the portfolio Project filter fills the banner alone, no mosaic (D44)', async ({ page }) => {
+test('one project picked in the portfolio Project picker fills the banner alone and stays (D44)', async ({ page }) => {
   await loginAs(page, 'admin');
   await page.goto('/', { waitUntil: 'networkidle' });
-  await expect(mosaic(page).getByRole('link')).toHaveCount(ACTIVE.length, { timeout: 30_000 });
+  await expect(portfolioBanner(page)).toBeVisible({ timeout: 30_000 });
 
-  const project = page.getByRole('main').getByRole('combobox', { name: 'Project', exact: true });
-  await project.selectOption({ label: 'Tower Residences' });
+  await selectProject(page, 'i128');
   await expect(page).toHaveURL(/[?&]projectIds?=/);
-  // Only that project's photo: its name is the page heading, its code in the pill; no mosaic, no other project's tile.
+  // Only that project's photo: its name is the page heading, its code in the pill; no stepping, no other project.
   const h1 = page.getByRole('heading', { level: 1, name: 'Tower Residences' });
   await expect(h1).toBeVisible({ timeout: 30_000 });
   await expect(page.getByRole('heading', { level: 1, name: 'Portfolio' })).toHaveCount(0);
-  await expect(mosaic(page)).toHaveCount(0);
-  for (const other of ACTIVE.slice(1)) await expect(page.getByRole('link', { name: `${other.code}, ${other.name}`, exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Next project' })).toHaveCount(0);
   const banner = page.locator('header.ui-photo-banner', { has: h1 });
   await expect(banner).toHaveAttribute('data-photo', '');
   await expect(banner.locator('.ui-photo-pill__code')).toHaveText('i128');
   await expect(banner.locator('img')).toHaveCount(1, { timeout: 30_000 });
   await expect(page.getByTestId('kpi-total')).toContainText('Tower Residences');
 
-  // Back to All projects: the mosaic returns.
-  await project.selectOption({ index: 0 });
-  await expect(page.getByRole('heading', { level: 1, name: 'Portfolio' })).toBeVisible({ timeout: 30_000 });
-  await expect(mosaic(page).getByRole('link')).toHaveCount(ACTIVE.length, { timeout: 30_000 });
+  // Back to All projects: the moving banner returns.
+  await selectProject(page, 'All projects');
+  await expect(portfolioBanner(page)).toBeVisible({ timeout: 30_000 });
+  await expect(shownProject(page)).toHaveCount(1);
 });
 
 test('the project dashboard opens with the photo banner and keeps the facts strip', async ({ page }) => {

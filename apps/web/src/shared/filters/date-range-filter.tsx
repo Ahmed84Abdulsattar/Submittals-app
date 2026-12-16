@@ -8,6 +8,8 @@ import type { ReportFilters } from './report-filters';
 export interface DateRangeProps {
   filters: Partial<Pick<ReportFilters, 'from' | 'to'>>;
   onChange: (patch: Partial<Pick<ReportFilters, 'from' | 'to'>>) => void;
+  /** What the dates are, when not the submission dates of the rows (Lessons: the date of the lesson). */
+  label?: string;
 }
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -41,12 +43,12 @@ function DateLegendInfo() {
 }
 
 /** The two native date inputs ("Submitted from" / "Submitted to"). */
-function DateInputs({ filters, onChange }: DateRangeProps) {
+function DateInputs({ filters, onChange, label }: DateRangeProps) {
   return (
     <div className="flex flex-wrap items-center gap-2">
       <DatePicker
         wrapperClassName="w-40 shrink-0"
-        label={text.from}
+        label={label === undefined ? text.from : text.plainFrom}
         hideLabel
         value={filters.from ?? ''}
         max={filters.to}
@@ -57,7 +59,7 @@ function DateInputs({ filters, onChange }: DateRangeProps) {
       </span>
       <DatePicker
         wrapperClassName="w-40 shrink-0"
-        label={text.to}
+        label={label === undefined ? text.to : text.plainTo}
         hideLabel
         value={filters.to ?? ''}
         min={filters.from}
@@ -72,8 +74,8 @@ export function DateRange(props: DateRangeProps) {
   return (
     <fieldset className="m-0 min-w-0 border-0 p-0">
       <legend className={cx(LABEL_LINE, 'mb-1.5 p-0')}>
-        {text.dateRange}
-        <DateLegendInfo />
+        {props.label ?? text.dateRange}
+        {props.label === undefined && <DateLegendInfo />}
       </legend>
       <DateInputs {...props} />
     </fieldset>
@@ -115,7 +117,7 @@ function RangePanel({ id, open, onDone, ...props }: PopoverPanelProps) {
     <div
       id={id}
       role="group"
-      aria-label={text.dateRange}
+      aria-label={props.label ?? text.dateRange}
       hidden={!open}
       style={{ transformOrigin: 'top left', animation: 'ui-popover var(--motion-popover) var(--ease-panel)' }}
       className="ui-motion glass-overlay absolute start-0 top-full z-30 mt-1 flex w-max max-w-[calc(100vw-2rem)] flex-col gap-3 rounded-xl p-3 text-fg"
@@ -153,14 +155,14 @@ export function DateRangeButton(props: DateRangeProps) {
   return (
     <div ref={root} className="relative flex min-w-0 shrink-0 flex-col gap-1.5">
       <span className={LABEL_LINE}>
-        {text.dateRange}
-        <DateLegendInfo />
+        {props.label ?? text.dateRange}
+        {props.label === undefined && <DateLegendInfo />}
       </span>
       <button
         type="button"
         aria-expanded={open}
         aria-controls={panelId}
-        aria-label={text.dateButton(summary)}
+        aria-label={`${props.label ?? text.dateRange}: ${summary}`}
         onClick={() => setOpen((v) => !v)}
         className={triggerClass}
       >

@@ -1,11 +1,13 @@
 import {
+  MAX_HISTORY_CHANGES,
   portfolioQueryFromParams,
   submittalQueryFromParams,
   type Submittal,
+  type SubmittalHistory,
   type SubmittalListQuery,
   type SubmittalPage,
 } from '@innovo/contracts';
-import { refKeyOf } from '@innovo/domain';
+import { holderStages, refKeyOf } from '@innovo/domain';
 import { http, HttpResponse } from 'msw/http';
 import { canSee, requirePermission } from '../auth';
 import { param, type HandlerContext } from '../context';
@@ -82,26 +84,40 @@ const getProjectsByProjectIdSubmittalsBySubmittalId = (ctx: HandlerContext) =>
     }),
   );
 
+/** Every revision of the same Ref., oldest first; rows removed from the file are not part of it. */
+function revisionsOf(ctx: HandlerContext, data: ProjectData, view: RowView): RowView[] {
+  const { logType, submittalRef } = view.effective.row;
+  return viewRows(data, ctx.today())
+    .filter((v) => v.stored.removedAt === null)
+    .filter((v) => v.effective.row.logType === logType && refKeyOf(v.effective.row.submittalRef) === refKeyOf(submittalRef))
+    .sort((a, b) => a.effective.row.rev - b.effective.row.rev || a.stored.createdAt.localeCompare(b.stored.createdAt));
+}
+
 const getProjectsByProjectIdSubmittalsBySubmittalIdRevisions = (ctx: HandlerContext) =>
   http.get('*/api/projects/:projectId/submittals/:submittalId/revisions', ({ request, params }) =>
     ctx.respond(async () => {
       const { project } = await ctx.scope(request, param(params, 'projectId'), 'submittals:read');
       const data = await loadProjectData(ctx.db, project);
       const view = await findView(ctx, data, param(params, 'submittalId'));
-      const { logType, submittalRef } = view.effective.row;
-      const same = viewRows(data, ctx.today())
-        .filter((v) => v.stored.removedAt === null)
-        .filter(
-          (v) =>
-            v.effective.row.logType === logType &&
-            refKeyOf(v.effective.row.submittalRef) === refKeyOf(submittalRef),
-        )
-        .sort(
-          (a, b) =>
-            a.effective.row.rev - b.effective.row.rev ||
-            a.stored.createdAt.localeCompare(b.stored.createdAt),
-        );
-      return HttpResponse.json({ items: presentAll(data, same) });
+      return HttpResponse.json({ items: presentAll(data, revisionsOf(ctx, data, view)) });
+    }),
+  );
+
+const getProjectsByProjectIdSubmittalsBySubmittalIdHistory = (ctx: HandlerContext) =>
+  http.get('*/api/projects/:projectId/submittals/:submittalId/history', ({ request, params }) =>
+    ctx.respond(async () => {
+      const { project } = await ctx.scope(request, param(params, 'projectId'), 'submittals:read');
+      const data = await loadProjectData(ctx.db, project);
+      const same = revisionsOf(ctx, data, await findView(ctx, data, param(params, 'submittalId')));
+      const revOf = new Map(same.map((v) => [v.stored.id, v.effective.row.rev]));
+      const changes = (await ctx.db.all(project.id, 'changes'))
+        .filter((c) => revOf.has(c.submittalId))
+        .reverse()
+        .sort((a, b) => b.changedAt.localeCompare(a.changedAt) || a.submittalId.localeCompare(b.submittalId) || a.field.localeCompare(b.field))
+        .slice(0, MAX_HISTORY_CHANGES)
+        .map(({ submittalId, ...change }) => ({ ...change, rev: revOf.get(submittalId) ?? 0 }));
+      const history: SubmittalHistory = { stages: holderStages(same.map((v) => v.effective.row), ctx.today()), changes };
+      return HttpResponse.json(history);
     }),
   );
 
@@ -118,6 +134,7 @@ export function submittalHandlers(ctx: HandlerContext) {
     getPortfolioSubmittals(ctx),
     getProjectsByProjectIdSubmittalsBySubmittalId(ctx),
     getProjectsByProjectIdSubmittalsBySubmittalIdRevisions(ctx),
+    getProjectsByProjectIdSubmittalsBySubmittalIdHistory(ctx),
     ...rowsAreNotWritable,
   ];
 }

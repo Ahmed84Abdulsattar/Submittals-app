@@ -65,11 +65,18 @@ export function useMosaicCycle(count: number) {
   };
   return {
     lit: pointed ?? (canPlay || count === 1 ? auto % Math.max(count, 1) : null),
+    /** The tile in front whatever the motion setting (the carousel shows it; reduced motion only stops the timer). */
+    current: pointed ?? auto % Math.max(count, 1),
     running,
     canPlay,
     userPaused,
     togglePaused: () => setUserPaused((p) => !p),
     point,
+    /** One step back (-1) or on (+1) from the lit tile, e.g. the carousel's previous / next buttons. */
+    go: (delta: number) => {
+      setPointed(null);
+      setAuto((i) => (((pointed ?? i) + delta) % Math.max(count, 1) + Math.max(count, 1)) % Math.max(count, 1));
+    },
     hold: {
       onPointerEnter: () => setHeld(true),
       onPointerLeave: release,

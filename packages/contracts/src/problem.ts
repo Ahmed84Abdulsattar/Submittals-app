@@ -172,6 +172,10 @@ export const DOMAIN_ERROR_PROBLEM: Readonly<Record<string, ProblemCode>> = {
   MONTH_NOT_ENDED: 'CONFLICT',
   // GET /portfolio/subcontractors/{key}: unknown key or "(none)" (ADR-0015 C).
   SUBCONTRACTOR_NOT_FOUND: 'NOT_FOUND',
+  // ADR-0015 A2: two names that already count as one; a merge another merge is in the way of; an undone merge.
+  SUBCONTRACTOR_MERGE_INVALID: 'VALIDATION_FAILED',
+  SUBCONTRACTOR_MERGE_CONFLICT: 'CONFLICT',
+  SUBCONTRACTOR_MERGE_NOT_FOUND: 'NOT_FOUND',
   PROJECT_NOT_ACTIVE: 'CONFLICT',
   // Importing into an archived (read-only) project.
   PROJECT_ARCHIVED: 'CONFLICT',
@@ -179,7 +183,18 @@ export const DOMAIN_ERROR_PROBLEM: Readonly<Record<string, ProblemCode>> = {
   MONTH_ALREADY_CLOSED: 'CONFLICT',
   MONTH_NOT_CLOSED: 'NOT_FOUND',
   ISSUE_NOT_FOUND: 'NOT_FOUND',
+  ISSUE_PROJECTS_UNKNOWN: 'VALIDATION_FAILED',
+  ISSUE_SUBMITTALS_UNKNOWN: 'VALIDATION_FAILED',
   LESSON_NOT_FOUND: 'NOT_FOUND',
+  // ADR-0022: e.g. editing an approved (locked) lesson, or approving one that is not waiting for review.
+  LESSON_REVIEW_STATE: 'CONFLICT',
+  // ADR-0022: editing or submitting someone else's lesson, withdrawing someone else's proposed change.
+  LESSON_NOT_YOURS: 'FORBIDDEN',
+  // ADR-0021: editing or deleting an idea that has left New (author), or that belongs to someone else.
+  IDEA_NOT_FOUND: 'NOT_FOUND',
+  IDEA_COMMENT_NOT_FOUND: 'NOT_FOUND',
+  IDEA_LOCKED: 'CONFLICT',
+  IDEA_NOT_YOURS: 'FORBIDDEN',
   // D57: e.g. Open -> Reopened (allowed: Open -> Closed, Closed -> Reopened, Reopened -> Closed).
   ISSUE_STATUS_TRANSITION_NOT_ALLOWED: 'ISSUE_STATUS_TRANSITION_NOT_ALLOWED',
   // SharePoint connection (ADR-0008): state conflicts the admin resolves; faults of the remote side or the server's setup are 500.

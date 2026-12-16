@@ -1,4 +1,5 @@
 import { cx } from '../../lib/cx';
+import { useStackRole } from './stack';
 import type { Column, SortDirection, SortState } from './types';
 
 export const alignClass = { start: 'text-start', end: 'text-end', center: 'text-center' } as const;
@@ -59,13 +60,15 @@ function nextSort(columnId: string, current: SortState | null | undefined): Sort
 export function HeaderCell<Row>({ column, sort, onSort, stickyTop }: HeaderCellProps<Row>) {
   const active = sort?.columnId === column.id ? sort : null;
   const align = alignClass[column.align ?? 'start'];
+  const role = useStackRole('columnheader');
   return (
     <th
+      role={role}
       scope="col"
       style={{ ...(stickyTop ? { top: stickyTop } : null), ...(column.width ? { width: column.width } : null) }}
       aria-sort={column.sortable ? (active ? ariaSort[active.direction] : 'none') : undefined}
       className={cx(
-        'sticky top-0 z-10 whitespace-nowrap ui-thead border-b border-head px-4 py-3 text-xs font-semibold uppercase tracking-[0.05em] text-fg-muted',
+        'sticky top-0 z-10 whitespace-nowrap ui-thead border-b border-head px-4 py-1.5 text-xs font-semibold uppercase tracking-[0.05em] text-fg-muted',
         align,
         column.hideBelow && hideBelowClass[column.hideBelow],
         column.className,

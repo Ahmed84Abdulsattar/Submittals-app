@@ -58,15 +58,19 @@
   /* The content follows the banner's own width (so the settings preview at 1120 px looks like the dashboard). */
   container: photo-banner / inline-size;
 }
+/* A photo needs room to be seen; 260 px keeps the five tiles under it on a 1366 x 768 laptop (it was 340). */
 @media (min-width: 640px) {
   .ui-photo-banner {
-    min-block-size: 300px;
+    min-block-size: 260px;
   }
 }
-@media (min-width: 1024px) {
-  .ui-photo-banner {
-    min-block-size: 340px;
-  }
+/* No photo: nothing to look at, so the banner is only as tall as its text (about half), with tighter padding. */
+.ui-photo-banner:not([data-photo]):not(.ui-mosaic) {
+  min-block-size: 0;
+}
+.ui-photo-banner:not([data-photo]):not(.ui-mosaic) .ui-photo-content {
+  gap: 8px;
+  padding-block: 20px;
 }
 
 /* No photo (or still loading): deep ocean with a soft ocean glow and the brand rings at the end edge. */

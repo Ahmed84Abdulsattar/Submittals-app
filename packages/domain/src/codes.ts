@@ -34,7 +34,7 @@ export const CONSULTANT_CODES: readonly ConsultantCode[] = ['A', 'B', 'C', 'D', 
 
 /**
  * Status of a row: the consultant code, else UR (submitted, no code) or NS (planned, not submitted).
- * A row with neither date nor code has no status (null) and is not counted.
+ * A row with neither date nor code has no status (null): it is in the Total only.
  */
 export type Status = ConsultantCode | 'UR' | 'NS';
 export const STATUSES: readonly Status[] = ['A', 'B', 'C', 'D', 'E', 'TR', 'UR', 'NS'];

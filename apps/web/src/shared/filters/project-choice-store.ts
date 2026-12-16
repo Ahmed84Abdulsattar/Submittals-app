@@ -4,6 +4,8 @@
  */
 const STORED_KEY = 'innovo.project';
 export const PROJECT_PARAM = 'project';
+/** Where the side panel keeps the project and log in view for this tab (shared/layout/nav-scope.ts, ADR-0026). */
+export const SCOPE_KEY = 'innovo.scope';
 
 /** The chosen project id from the URL, else the one remembered for this tab, else null. */
 export function readProjectChoice(): string | null {
@@ -19,6 +21,7 @@ export function writeProjectChoice(projectId: string): void {
 /** Forgets the choice (call on logout, so the next user starts on their first project). */
 export function clearProjectChoice(): void {
   window.sessionStorage.removeItem(STORED_KEY);
+  window.sessionStorage.removeItem(SCOPE_KEY);
 }
 
 /** The chosen id if it is one of the known ids, otherwise the first known id (an unknown or forgotten project never errors). */

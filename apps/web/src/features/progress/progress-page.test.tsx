@@ -64,6 +64,21 @@ describe('Progress: a closed month', () => {
     expect(within(table).queryAllByText(/%/)).toHaveLength(1);
   });
 
+  it('compares the closed month with the closed month before it', async () => {
+    await openAugust();
+    const table = await screen.findByRole('table', { name: 'Change since August 2026' });
+    const rows = within(table).getAllByRole('row').slice(1).map((r) => r.textContent);
+    expect(rows).toEqual(['Total1014+4', 'Overdue33No change', 'Approval rate25.0%40.0%+15.0 pts']);
+  });
+
+  it('marks a month that was reconstructed at go-live', async () => {
+    const getSnapshot = async (...args: Parameters<ReturnType<typeof api>['getSnapshot']>) => ({ ...(await api().getSnapshot(...args)), trigger: 'BASELINE' as const });
+    resetUrl('month=2026-08');
+    renderScreen(<ProgressPage />, { ...api(), getSnapshot });
+    expect(await screen.findByText('Reconstructed at go-live')).toBeTruthy();
+    expect(screen.getByText(/from the log as it was that day/)).toBeTruthy();
+  });
+
   it('shows the version history with trigger, who, when and the re-close reason', async () => {
     await openAugust();
     const history = await screen.findByRole('table', { name: 'Versions of this month-end report' });
@@ -109,21 +124,20 @@ describe('Progress: close and re-close (admin only)', () => {
   it('hides Close month and Re-close from people without the permission', async () => {
     renderScreen(<ProgressPage />, api(), VIEWER);
     await monthsList();
-    expect(screen.queryByRole('button', { name: /Close September/ })).toBeNull();
+    expect(screen.queryByRole('link', { name: /Review and close/ })).toBeNull();
     expect(screen.queryByRole('button', { name: /Re-close/ })).toBeNull();
     expect(screen.queryByText(/have not been closed|has not been closed yet/)).toBeNull();
   });
 
-  it('reminds an admin of ended months not closed, and closes one after confirming', async () => {
-    const closeMonth = vi.fn(() => Promise.resolve({ items: [] }));
-    renderScreen(<ProgressPage />, { ...api(), closeMonth });
+  it('sends an admin to the Month-end page to close an ended month, from the reminder, the list and the month itself', async () => {
+    const href = '/month-end?project=p1&month=2026-09';
+    renderScreen(<ProgressPage />, api());
     expect(await screen.findByText(/1 ended month has not been closed yet/)).toBeTruthy();
-    await monthsList();
-    fireEvent.click(screen.getByRole('button', { name: 'Close month: September 2026' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Close September 2026 (Shop Drawings)?' });
-    expect(dialog.textContent).toMatch(/freezes the Shop Drawings month-end report/);
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Close month' }));
-    await waitFor(() => expect(closeMonth).toHaveBeenCalledWith('p1', '2026-09', { logType: 'SD' }));
+    expect(screen.getByRole('link', { name: 'Review and close' }).getAttribute('href')).toBe(href);
+    const list = await monthsList();
+    expect(within(list).getByRole('link', { name: 'Review and close: September 2026' }).getAttribute('href')).toBe(href);
+    fireEvent.click(screen.getByRole('button', { name: 'September 2026' }));
+    expect(await screen.findByText(/close it on the Month-end page/)).toBeTruthy();
   });
 
   it('needs a reason of at least 10 characters to re-close', async () => {
@@ -143,12 +157,13 @@ describe('Progress: close and re-close (admin only)', () => {
     );
   });
 
-  it('shows the API error inside the dialog when closing fails', async () => {
-    renderScreen(<ProgressPage />, { ...api(), closeMonth: () => Promise.reject(new Error('Month has not ended')) });
+  it('shows the API error inside the dialog when re-closing fails', async () => {
+    renderScreen(<ProgressPage />, { ...api(), recloseMonth: () => Promise.reject(new Error('The log has no data')) });
     await monthsList();
-    fireEvent.click(screen.getByRole('button', { name: 'Close month: September 2026' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Re-close August 2026' }));
     const dialog = await screen.findByRole('dialog');
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Close month' }));
+    fireEvent.change(within(dialog).getByLabelText(/Reason/), { target: { value: 'Consultant returned late files' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Re-close month' }));
     expect(await within(dialog).findByRole('alert')).toBeTruthy();
   });
 });
@@ -202,20 +217,20 @@ describe('Progress: the month axis is the selector (v4)', () => {
     expect(screen.queryByTestId('kpi-total')).toBeNull();
   });
 
-  it('seals the month on the axis after an admin closes it', async () => {
+  it('seals the month on the axis after an admin re-closes it', async () => {
     let list = months;
-    const closed: MonthStatus[] = months.map((m) => (m.month === '2026-09' ? { ...m, state: 'CLOSED', latestVersion: 1 } : m));
-    const closeMonth = vi.fn(() => {
-      list = closed;
+    const recloseMonth = vi.fn(() => {
+      list = months.map((m): MonthStatus => (m.month === '2026-08' ? { ...m, latestVersion: 3 } : m));
       return Promise.resolve({ items: [] });
     });
-    renderScreen(<ProgressPage />, { ...axisApi(), listMonths: () => Promise.resolve({ items: list }), closeMonth });
+    renderScreen(<ProgressPage />, { ...axisApi(), listMonths: () => Promise.resolve({ items: list }), recloseMonth });
     await monthsList();
-    fireEvent.click(screen.getByRole('button', { name: 'Close month: September 2026' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Close September 2026 (Shop Drawings)?' });
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Close month' }));
-    const sealed = await within(await axis()).findByRole('radio', { name: 'September 2026: closed, version 1' });
-    expect(sealed.querySelector('[data-seal="1"][data-stamp]')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Re-close August 2026' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Re-close August 2026 (Shop Drawings)?' });
+    fireEvent.change(within(dialog).getByLabelText(/Reason/), { target: { value: 'Consultant returned late files' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Re-close month' }));
+    const sealed = await within(await axis()).findByRole('radio', { name: 'August 2026: closed, version 3' });
+    expect(sealed.querySelector('[data-seal="3"][data-stamp]')).toBeTruthy();
     expect(sealed.getAttribute('aria-checked')).toBe('true');
   });
 });

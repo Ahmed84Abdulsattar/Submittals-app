@@ -108,16 +108,6 @@ export function useLiveKpis(projectId: string | null, logType: LogType, enabled:
   };
 }
 
-/** Admin: closes an ended month for one log (D40). Everything cached for the project is refreshed afterwards. */
-export function useCloseMonth(projectId: string, logType: LogType): UseMutationResult<unknown, Error, string> {
-  const client = useApiClient();
-  const refresh = useInvalidateProject(projectId);
-  return useMutation({
-    mutationFn: (month: string) => client.closeMonth(projectId, month, { logType }),
-    onSuccess: refresh,
-  });
-}
-
 export interface RecloseInput {
   month: string;
   logType: LogType;

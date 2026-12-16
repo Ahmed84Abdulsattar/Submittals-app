@@ -4,17 +4,16 @@ import { expect, expectTableLoaded, loginAs, openRow, test } from './helpers';
 test.setTimeout(90_000);
 test.use({ reducedMotion: 'reduce', viewport: { width: 1440, height: 900 } });
 
-/** Names of the seeded demo projects: none may appear on the company-wide Issues page (D46). */
+/** Names of the seeded demo projects: none may appear on the company-wide Issues page itself (D46). */
 const SEED_PROJECT_NAMES = /Tower Residences|Marina Heights|Palm Court|Harbour Gate/;
 
-/** D46: no project picker, column, field or project name anywhere in the page (or an open drawer). */
+/** D46: no project picker, column or project name on the page; only the form of an issue names projects (ADR-0017 A1). */
 async function expectNoProjectControl(page: Page): Promise<void> {
-  for (const scope of [page.getByRole('main'), page.getByRole('dialog')]) {
-    await expect(scope.getByRole('combobox', { name: /project/i })).toHaveCount(0);
-    await expect(scope.getByLabel('Project', { exact: true })).toHaveCount(0);
-    await expect(scope.getByRole('columnheader', { name: /project/i })).toHaveCount(0);
-    await expect(scope.getByText(SEED_PROJECT_NAMES)).toHaveCount(0);
-  }
+  const main = page.getByRole('main');
+  await expect(main.getByRole('combobox', { name: /project/i })).toHaveCount(0);
+  await expect(main.getByLabel('Project', { exact: true })).toHaveCount(0);
+  await expect(main.getByRole('columnheader', { name: /project/i })).toHaveCount(0);
+  await expect(main.getByText(SEED_PROJECT_NAMES)).toHaveCount(0);
 }
 
 test('an engineer creates an issue and edits another', async ({ page }) => {
@@ -50,7 +49,7 @@ test('an engineer creates an issue and edits another', async ({ page }) => {
   await expect(page.getByText('Issue saved').first()).toBeVisible();
 });
 
-test('issues are company-wide: no Project control on the page, the sheets or the form (D46)', async ({ page }) => {
+test('issues are company-wide: no Project control on the page or the sheets; the form may name projects (D46, ADR-0017 A1)', async ({ page }) => {
   await loginAs(page, 'engineer');
   await page.goto('/issues', { waitUntil: 'networkidle' });
   await expect(page.getByRole('heading', { level: 1, name: 'Issues' })).toBeVisible();
@@ -61,11 +60,19 @@ test('issues are company-wide: no Project control on the page, the sheets or the
   await expectTableLoaded(page);
   await expectNoProjectControl(page);
 
-  // The create form asks for no project either.
+  // The form offers the projects the user can open, none chosen: naming one is optional.
   await page.getByRole('button', { name: 'New issue' }).click();
-  await expect(page.getByRole('dialog')).toBeVisible();
-  await expect(page.getByRole('dialog').getByLabel('Title')).toBeVisible();
-  await expectNoProjectControl(page);
+  const form = page.getByRole('dialog');
+  await form.getByLabel('Title').fill('Delay on one project by e2e');
+  const project = form.getByRole('checkbox', { name: SEED_PROJECT_NAMES }).first();
+  await expect(project).not.toBeChecked();
+  await project.check();
+  await form.getByRole('button', { name: /^(save|create)/i }).click();
+  await expect(page.getByText('Issue created')).toBeVisible();
+
+  await page.getByRole('searchbox').fill('Delay on one project by e2e');
+  const saved = await openRow(page, /Delay on one project by e2e/);
+  await expect(saved.getByRole('checkbox', { name: SEED_PROJECT_NAMES }).first()).toBeChecked();
 });
 
 test('the impact log tab lists issues too', async ({ page }) => {

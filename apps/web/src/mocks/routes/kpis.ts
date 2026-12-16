@@ -1,14 +1,21 @@
 import {
   filtersFromParams,
+  logTypeQueryFromParams,
   portfolioFiltersFromParams,
+  subcontractorLogsQueryFromParams,
   subcontractorQueryFromParams,
 } from '@innovo/contracts';
 import { http, HttpResponse } from 'msw/http';
 import { canSee, requirePermission } from '../auth';
 import { param, type HandlerContext } from '../context';
 import { buildKpiSummary } from '../model/kpis';
+import { buildPackageBreakdown } from '../model/packages';
 import { loadProjectData, type ProjectData } from '../model/project-data';
-import { buildSubcontractorDirectory, buildSubcontractorProfile } from '../model/subcontractors';
+import {
+  buildSubcontractorDirectory,
+  buildSubcontractorLogs,
+  buildSubcontractorProfile,
+} from '../model/subcontractors';
 import { MockProblem, fieldProblems, notFound } from '../problem';
 import type { StoredUser } from '../stored';
 
@@ -28,6 +35,18 @@ const getProjectsByProjectIdKpis = (ctx: HandlerContext) =>
           portfolio: false,
         }),
       );
+    }),
+  );
+
+const getProjectsByProjectIdPackages = (ctx: HandlerContext) =>
+  http.get('*/api/projects/:projectId/packages', ({ request, params }) =>
+    ctx.respond(async () => {
+      const { project } = await ctx.scope(request, param(params, 'projectId'), 'kpis:read');
+      const query = logTypeQueryFromParams(new URL(request.url).searchParams);
+      if (!query.success)
+        throw new MockProblem('VALIDATION_FAILED', undefined, fieldProblems(query.error));
+      const data = await loadProjectData(ctx.db, project);
+      return HttpResponse.json(buildPackageBreakdown(data, query.data.logType, ctx.today()));
     }),
   );
 
@@ -91,11 +110,30 @@ const getPortfolioSubcontractorsByKey = (ctx: HandlerContext) =>
     }),
   );
 
+const getPortfolioSubcontractorsByKeyLogs = (ctx: HandlerContext) =>
+  http.get('*/api/portfolio/subcontractors/:subcontractorKey/logs', ({ request, params }) =>
+    ctx.respond(async () => {
+      const user = await ctx.caller(request);
+      requirePermission(user, 'kpis:read');
+      const parsed = subcontractorLogsQueryFromParams(new URL(request.url).searchParams);
+      if (!parsed.success)
+        throw new MockProblem('VALIDATION_FAILED', undefined, fieldProblems(parsed.error));
+      const { projectIds, ...query } = parsed.data;
+      const projects = await portfolioProjects(ctx, user, projectIds);
+      const key = param(params, 'subcontractorKey');
+      const logs = buildSubcontractorLogs({ projects, query, today: ctx.today() }, key);
+      if (logs === null) throw notFound(`Subcontractor "${key}"`);
+      return HttpResponse.json(logs);
+    }),
+  );
+
 export function kpiHandlers(ctx: HandlerContext) {
   return [
     getProjectsByProjectIdKpis(ctx),
+    getProjectsByProjectIdPackages(ctx),
     getPortfolioKpis(ctx),
     getPortfolioSubcontractors(ctx),
     getPortfolioSubcontractorsByKey(ctx),
+    getPortfolioSubcontractorsByKeyLogs(ctx),
   ];
 }

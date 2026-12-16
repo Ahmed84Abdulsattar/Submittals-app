@@ -28,7 +28,7 @@ export const StatusCodeDefinitionSchema = z.object({
   nextAction: z.string().nullable(),
   /** KPI bucket: A+B approved, UR under review, C+D rejected, NS not submitted, E+TR other. */
   category: StatusGroupSchema,
-  /** Shown in the status distribution chart (unified v1: A, B, C, UR, NS). */
+  /** Shown in the status distribution chart (unified v1: every code). */
   inDistribution: z.boolean(),
 });
 

@@ -5,15 +5,19 @@ import { correctionHandlers } from './routes/corrections';
 import { devHandlers } from './routes/dev';
 import { exportHandlers } from './routes/exports';
 import { filesHandlers } from './routes/files';
+import { ideaHandlers } from './routes/ideas';
+import { subcontractorMergeHandlers } from './routes/subcontractor-merges';
 import { integrationHandlers } from './routes/integrations';
 import { issueHandlers } from './routes/issues';
 import { kpiHandlers } from './routes/kpis';
 import { lessonHandlers } from './routes/lessons';
+import { monthReportHandlers } from './routes/month-reports';
 import { projectImageHandlers } from './routes/project-image';
 import { projectHandlers } from './routes/projects';
 import { sessionHandlers } from './routes/session';
 import { snapshotHandlers } from './routes/snapshots';
 import { submittalHandlers } from './routes/submittals';
+import { updatesHandlers } from './routes/updates';
 import { importsHandlers } from './routes/imports';
 import { syncHandlers } from './routes/sync';
 import { userHandlers } from './routes/users';
@@ -49,15 +53,19 @@ export function createHandlers({
     ...projectHandlers(ctx),
     ...projectImageHandlers(ctx),
     ...submittalHandlers(ctx),
+    ...updatesHandlers(ctx),
     ...correctionHandlers(ctx),
     ...collaborationHandlers(ctx),
     ...kpiHandlers(ctx),
+    ...subcontractorMergeHandlers(ctx),
     ...snapshotHandlers(ctx),
+    ...monthReportHandlers(ctx),
     ...syncHandlers(ctx),
     ...importsHandlers(ctx),
     ...filesHandlers(ctx),
     ...issueHandlers(ctx),
     ...lessonHandlers(ctx),
+    ...ideaHandlers(ctx),
     ...exportHandlers(ctx),
   ];
 }

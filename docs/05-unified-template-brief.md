@@ -46,7 +46,7 @@ Let `today` = report date (the app's current date, injectable for tests); `p0` =
    (Legacy Shop Drawing drawing rows are first combined into one record per Ref. No. + Rev. — §11.1, ADR-0011 A2.)
    (Rev compared numerically; "0"/0/blank = 0.)
 2. **Status**: consultant code if entered (after normalising: trim, upper-case, `CODE 2`/`Code 2`/`2` → B, 1→A, 3→C, 4→E);
-   else `UR` if Date Submitted is filled; else `NS` if Planned Submission Date is filled; else blank (row ignored).
+   else `UR` if Date Submitted is filled; else `NS` if Planned Submission Date is filled; else blank (the row is in the Total and in no status, as in the Excel).
    An unrecognised consultant code is dropped with a row warning, so the status falls back to `UR` / `NS` from the dates
    (team decision 20 Oct 2026, docs/data/import-mapping.md).
 3. **Review period** for a row = `p0` if Rev = 0/blank, otherwise `pR`.
@@ -60,14 +60,14 @@ Let `today` = report date (the app's current date, injectable for tests); `p0` =
 ## 5. KPIs (only rows with state `L`)
 | KPI | Rule |
 |---|---|
-| Total submittals | count of `L` rows |
+| Total submittals | count of `L` rows with a Ref., a row without code and dates included (it is in no status), as the template counts it |
 | Approved | status A + B |
 | Under review | status UR |
 | Revise / Rejected | status C + D |
 | Overdue w/ consultant | Excel "Overdue Days" value > 0 (latest rows only) |
-| Late vs plan | status NS and submission delay > 0 |
+| Late vs plan | status NS and submission delay > 0 (the register filters on it: Show, "Late vs plan only") |
 | Approval rate | Approved ÷ Total (all latest rows **including NS**, as the template) — **confirmed (Q8)** |
-| Status distribution | A, B, C, UR, NS (chart excludes D, E, TR) |
+| Status distribution | A, B, C, D, E, TR, UR, NS: every code of the Lists sheet, so the shares add up to the total (product owner, 15 Dec 2026; the template's own pie leaves D, E and TR out, its table by group has them). TR is always 0, because a terminated row is X, not L |
 | Monthly progress (12 months) | per month: submitted count, approved count, cumulative approval % (counts **all revisions**, as the template's Dashboard — the one exception to "L only") |
 | Rejection rate vs target | Revise/Rejected ÷ the same denominator as Approval rate (all latest rows, Q8), shown against the project's **rejection target** (setting, default 10%) as a reference line — decision D3, §10 |
 | Breakdowns | by discipline, category/group, **subcontractor** (KPIs per subcontractor, D2), **Location 2 – Building / Block** (SD only, D4), status |
@@ -81,6 +81,17 @@ exactly what the template's Dashboard shows (Overdue comes from the cached "Over
 **Total 40 · Approved 25 · Under review 3 · Revise/Rejected 3 · Overdue 2 · Late vs plan 2 · Approval rate 62.5%**
 (latest statuses: A 3, B 22, C 3, E 3, UR 3, NS 6; revision states: L 40, S 11).
 The Shop Drawing template has no sample rows — the data engineer generates a synthetic SD fixture and documents its expected numbers.
+
+### Tables of the template's Dashboard (16 Dec 2026)
+"Status by group" and "Status by category" are counted exactly as the template's tables: one line per group / category of the
+Lists sheet, empty lines too, with A, B, C, D, E, TR, UR, NS, Total, Overdue and % Approved = (A + B) ÷ Total (blank for an empty
+line), and TOTAL at the end. A value that is not in Lists gets a line of its own after them, so the lines always add up to TOTAL
+(the template leaves such a row out of its table). On the dashboard they are the "Show as table" view of the two cards.
+
+**Rule (product owner, 15 Dec 2026): every statistic and formula the template has is exactly the template's.** Differences that
+stay, each by an earlier decision: the nine discipline names (D48, §13); Overdue Days read as saved, not recalculated (§4 rule 6);
+rows held for review are left out until an admin accepts them (D33); a cumulative approval % with nothing submitted yet shows
+"–" where the template shows 0% (§10.9).
 
 ## 6. Dashboard scope
 - **Portfolio view** (all projects) + **project view** + filters: project, log type (SD/MS), discipline, group/category, subcontractor, location (SD only), date range (Date Submitted; NS rows on Planned Submission Date — D5).
@@ -261,3 +272,66 @@ and manual upload in a collapsed "fallback" section. Issues (Area of Concern, Im
 - **Issues and lessons are company-wide (D46).** Area of Concern, Impact Log and Lessons learned have no project field,
   filter or heading; existing entries keep their stored project (hidden); deleting a project keeps them. Replaces the
   project link of §11.3.
+
+## 14. Amendment of 15 Dec 2026 — month-end drafts, written report, issues that name projects (ADR-0010 A4, ADR-0017 A1)
+- **Month-end.** On the 1st the month that just ended is drafted for every active project. An admin checks the figures, writes
+  optional notes (technical issues and how they were solved, actions taken, impact) and confirms with one click for all logs.
+  A draft nobody confirms is frozen automatically on the 6th. Replaces "closed manually by an admin only" of §10.8; what a
+  closed month contains and the re-close rule (admin, reason, every version kept) do not change.
+- **Issues** stay company-wide but may name one or more projects; a project's month-end report lists its issues raised or
+  closed in that month. Replaces "no project field" of §13 for issues; lessons keep none.
+
+## 15. Amendment of 15 Dec 2026 — how a subcontractor performs (ADR-0015 A1)
+Computed in `packages/domain` (`computeSubcontractorPerformance`), one log at a time, on the filters of the page:
+- **Their logs side by side.** The page shows Shop Drawings, Materials and As Built next to each other, each with its own
+  figures. No total over the logs exists, in the app or in the API (D40).
+- **Approved first time** = submittals whose Rev 0 came back A or B ÷ submittals whose Rev 0 came back A, B, C or D. E (for
+  information) is no verdict; an unanswered Rev 0 and a terminated one (TR) are left out.
+- **Review rounds** = highest submitted Rev. + 1 of a submittal, averaged over the submittals sent at least once. A planned
+  resubmission is not a round yet.
+- Both look at the submittals whose **latest** revision is in the selection (the same ones every other figure counts) and then
+  at all their revisions, whatever the dates of these. A Rev 0 sent by another subcontractor is not theirs.
+- **Rejection against target**: §5's rate against the target of the projects they work on; no verdict when these differ.
+- **Place** = by approval rate (§5), highest first, among the subcontractors of the same log and selection with **at least 10
+  latest submittals**; equal rates share a place, "(none)" is never ranked. With fewer the page says "Not ranked" and why. The
+  number of submittals the place rests on is always shown.
+- **Whole log**: the same four figures over every row of the log in the selection, to read theirs against.
+- **Names merged by an admin** (ADR-0015 A2) count as one subcontractor in every live figure, filter and export, under the name
+  the admin chose. The log keeps its own text, and months closed before the merge keep their figures.
+
+## 16. Amendment of 15 Dec 2026 — look-ahead
+Computed in `packages/domain` (`nextStepOf`, `isAhead`), a filter of the register (`lookAhead`), one log at a time:
+- **To submit** = status NS with a planned date from today to 14 (or 28) days from today. **Due back** = status UR with a due
+  date (date submitted + the project's review days) in the same window. Both look at latest revisions.
+- A date that has passed is late, not ahead: those rows are counted by Late vs plan and Overdue and are linked, not listed.
+  One exception: a due date that passed after the Excel was saved stays in **Due back**, because Overdue Days is read as it is
+  in the file and does not count that row yet. It leaves the list when a newer file says it is overdue.
+
+## 17. Amendment of 15 Dec 2026 — change against the previous month
+The month-end report compares each log with **the newest closed month before it** (not always the month right before: a month
+that was never closed is skipped). Counts are subtracted; the approval rate changes in percentage points. Both months are read
+in their newest version, so re-closing the earlier month changes the comparison, never the frozen figures themselves.
+Computed in `packages/domain` (`monthChange`). Also in the month's PDF and, as the sheet "Change", in its Excel export (ADR-0025).
+
+## 18. Amendment of 15 Dec 2026 — what a file changed, and what to fix in it
+Computed in `packages/domain` (`updatesSince`, `checkRows`, `lookAlikeSubcontractors`), one log of one project at a time:
+- **What changed** compares the values of the Excel files (ADR-0024), not corrections made in the app. "Latest file" is the newest
+  file that changed the log; a file read again without a change is not one. Over several files a field counts once, from its
+  first to its last value, and not at all when it came back to where it was. A row is listed once, under what says most: the
+  consultant's answer, then a submission, then a moved planned date, then anything else. **Became overdue** is added to that:
+  latest revisions that are overdue and whose due date passed in the period (Overdue Days stands still between
+  two files, so it cannot tell).
+- **To fix in the Excel** reads the Excel values too, so a correction in the app does not take a row off the list: the file is
+  still wrong. It holds the warnings of the last sync and four checks of its own: a code without a Date Returned or Date
+  Submitted (TR needs neither), a Date Returned without a code, and a row without any date. Latest revisions only, except a
+  repeated Ref. and Rev. and an unreadable Rev., which decide which revision is the latest.
+- **Names that may be the same**: two subcontractor names one or two letters apart (the numbers in them equal), or equal without
+  words like Trading or Contracting. Only a proposal; an admin joins them with the merge of ADR-0015 A2.
+
+## 19. Amendment of 15 Dec 2026 — how long the consultant takes
+Computed in `packages/domain` (`computeReviewTimes`), one log at a time, on the filters of the dashboard:
+- **Review time** = Date Returned − Date Submitted in calendar days, over every answered revision, not only the latest: each was a
+  review. TR was never reviewed. Answered without a usable pair of dates: left out and counted on the card.
+- **In time** = answered within the review days of its own project: I4 for Rev 0, I5 for a resubmission. Shown for the first
+  submission, the resubmissions and each discipline. Over several projects the allowed days are named only when they agree.
+- Live figures only. A closed month keeps the figures it was frozen with, and has none of these.

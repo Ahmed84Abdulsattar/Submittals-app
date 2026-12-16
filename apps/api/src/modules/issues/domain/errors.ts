@@ -9,3 +9,23 @@ export class IssueNotFoundError extends DomainError {
     this.name = 'IssueNotFoundError';
   }
 }
+
+/** A submittal that is in no log, or in a project the writer may not see (the answer does not tell which). */
+export class UnknownIssueSubmittalsError extends DomainError {
+  readonly code = 'ISSUE_SUBMITTALS_UNKNOWN';
+
+  constructor() {
+    super('Choose only submittals of projects that you can open.');
+    this.name = 'UnknownIssueSubmittalsError';
+  }
+}
+
+/** The issue names a project that does not exist or that the writer may not see (the answer does not tell which). */
+export class UnknownIssueProjectsError extends DomainError {
+  readonly code = 'ISSUE_PROJECTS_UNKNOWN';
+
+  constructor() {
+    super('Choose only projects that you can open.');
+    this.name = 'UnknownIssueProjectsError';
+  }
+}

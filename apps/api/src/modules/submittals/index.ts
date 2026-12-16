@@ -25,3 +25,5 @@ export {
 } from './application/events';
 /** Submittals' part of the admin project delete (`project-admin`): rows, corrections, comments, attachment records. */
 export { SubmittalsProjectPurge, type SubmittalsProjectCounts } from './application/project-purge';
+/** A submittal by its Ref., for modules that point to one (`issues`, ADR-0017 A2). */
+export { SubmittalLookup, type FoundSubmittal } from './application/submittal-lookup';

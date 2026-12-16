@@ -1,5 +1,5 @@
 import { LOCATION_NOT_SET, NO_SUBCONTRACTOR, UNKNOWN_CLASSIFICATION } from '../codes';
-import { locationKey, subcontractorKey } from '../evaluate/filter';
+import { locationKey } from '../evaluate/filter';
 import type { EvaluatedRow } from '../evaluate/types';
 import { hasLocations, type ProjectSettings } from '../project';
 import { listKey } from '../rules/classification';
@@ -95,30 +95,47 @@ export function byCategory(
   });
 }
 
-/** Subcontractor bars (D2): trimmed, case-insensitive, blank = "(none)"; label = first spelling seen; largest first. */
+/** Subcontractor bars (D2): one per subcontractor, blank = "(none)"; label = the merged name or the first spelling; largest first. */
 export function bySubcontractor(rows: readonly EvaluatedRow[]): BreakdownBar[] {
   return breakdown(rows, {
-    keyOf: (e) => subcontractorKey(e.row.subcontractor),
-    labelOf: (e) => e.row.subcontractor?.trim() || NO_SUBCONTRACTOR,
+    keyOf: (e) => e.subcontractor.key,
+    labelOf: (e) => e.subcontractor.mergedName ?? (e.row.subcontractor?.trim() || NO_SUBCONTRACTOR),
     configured: [],
     keepEmpty: false,
     sortOthers: byTotalThenLabel,
   });
 }
 
-/** Location 2 – Building / Block bars (D4), SD-template rows only (SD, AB); Lists order first, values typed outside the Lists after. */
-export function byLocation2(
+/** Bars of one location column, SD-template rows only (SD, AB); Lists order first, values typed outside the Lists after. */
+function byLocation(
   rows: readonly EvaluatedRow[],
-  settings: ProjectSettings,
+  listed: readonly string[],
+  read: (e: EvaluatedRow) => string | null,
 ): BreakdownBar[] {
   return breakdown(
     rows.filter((e) => hasLocations(e.row.logType)),
     {
-      keyOf: (e) => locationKey(e.row.location2),
-      labelOf: (e) => e.row.location2?.trim() || LOCATION_NOT_SET,
-      configured: settings.locations.location2.map((l) => ({ key: listKey(l), label: l })),
+      keyOf: (e) => locationKey(read(e)),
+      labelOf: (e) => read(e)?.trim() || LOCATION_NOT_SET,
+      configured: listed.map((l) => ({ key: listKey(l), label: l })),
       keepEmpty: false,
       sortOthers: byLabel,
     },
   );
+}
+
+/** Location 1 – Phase / Package / Cluster bars (packages, ADR-0023). */
+export function byLocation1(
+  rows: readonly EvaluatedRow[],
+  settings: ProjectSettings,
+): BreakdownBar[] {
+  return byLocation(rows, settings.locations.location1, (e) => e.row.location1);
+}
+
+/** Location 2 – Building / Block bars (D4). */
+export function byLocation2(
+  rows: readonly EvaluatedRow[],
+  settings: ProjectSettings,
+): BreakdownBar[] {
+  return byLocation(rows, settings.locations.location2, (e) => e.row.location2);
 }

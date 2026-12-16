@@ -7,6 +7,7 @@ import { ReportFilterBar } from './report-filter-bar';
 import { logTypeFor } from './report-filters';
 import { renderScreen } from './test-utils';
 import { useProjectLogTypes } from './use-project-log-types';
+import { pickProject } from '@/shared/filters/test-pick-project';
 
 afterEach(cleanup);
 
@@ -64,24 +65,24 @@ describe('the Log switch follows the chosen project', () => {
     expect(checked()).toBe('Shop Drawings');
 
     // Palm Court has Materials only: the switch moves there automatically...
-    fireEvent.change(screen.getByLabelText('Project'), { target: { value: 'palm' } });
+    await pickProject('palm');
     await waitFor(() => expect(checked()).toBe('Materials'));
 
     // ...and that automatic choice does not stick: back on Tower it is Shop Drawings again (D45).
-    fireEvent.change(screen.getByLabelText('Project'), { target: { value: 'tower' } });
+    await pickProject('tower');
     await waitFor(() => expect(offered()).toHaveLength(3));
     await waitFor(() => expect(checked()).toBe('Shop Drawings'));
 
     // A log the user picks is kept.
     fireEvent.click(screen.getByRole('radio', { name: 'Materials' }));
-    fireEvent.change(screen.getByLabelText('Project'), { target: { value: 'palm' } });
+    await pickProject('palm');
     await waitFor(() => expect(checked()).toBe('Materials'));
-    fireEvent.change(screen.getByLabelText('Project'), { target: { value: 'tower' } });
+    await pickProject('tower');
     await waitFor(() => expect(offered()).toHaveLength(3));
     expect(checked()).toBe('Materials');
 
     fireEvent.click(screen.getByRole('radio', { name: 'As Built' }));
-    fireEvent.change(screen.getByLabelText('Project'), { target: { value: '' } });
+    await pickProject('');
     await waitFor(() => expect(offered()).toHaveLength(3));
     expect(checked()).toBe('As Built');
   });

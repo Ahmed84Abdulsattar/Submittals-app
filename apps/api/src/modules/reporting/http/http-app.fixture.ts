@@ -16,18 +16,23 @@ import {
   type SessionStore,
   type SessionUser,
 } from '../../../common';
+import { CloseBaseline } from '../application/close-baseline';
 import { ClosePortfolioMonth, CloseMonth, RecloseMonth } from '../application/close-month';
 import { ExportSnapshot } from '../application/export-snapshot';
 import { GetPortfolioKpis, GetProjectKpis } from '../application/get-kpis';
+import { GetProjectPackages } from '../application/get-packages';
 import { GetPortfolioSnapshot } from '../application/get-portfolio-snapshot';
 import { ListMonths } from '../application/list-months';
+import { GetMonthReport, SaveMonthReport } from '../application/month-report';
 import { ListMonthsAwaitingClose } from '../application/months-awaiting-close';
 import { GetSnapshot, ListSnapshotRows, ListSnapshotVersions } from '../application/read-snapshots';
 import type { World } from '../application/reporting.fixture';
-import { GetSubcontractorDirectory, GetSubcontractorProfile } from '../application/subcontractors';
+import { GetSubcontractorDirectory, GetSubcontractorLogs, GetSubcontractorProfile } from '../application/subcontractors';
 import { ExportsController } from './exports.controller';
 import { KpisController } from './kpis.controller';
+import { MonthReportsController } from './month-reports.controller';
 import { MonthsController } from './months.controller';
+import { PackagesController } from './packages.controller';
 import { PortfolioSnapshotsController } from './portfolio-snapshots.controller';
 import { SnapshotsController } from './snapshots.controller';
 import { SubcontractorsController } from './subcontractors.controller';
@@ -86,18 +91,23 @@ function providersOf(world: World) {
   return [
     { provide: GetProjectKpis, useValue: world.kpis },
     { provide: GetPortfolioKpis, useValue: world.portfolioKpis },
+    { provide: GetProjectPackages, useValue: world.packages },
     { provide: ListMonths, useValue: world.months },
     { provide: ListMonthsAwaitingClose, useValue: world.awaitingClose },
+    { provide: GetMonthReport, useValue: world.report },
+    { provide: SaveMonthReport, useValue: world.saveReport },
     { provide: GetSnapshot, useValue: world.snapshot },
     { provide: ListSnapshotVersions, useValue: world.versions },
     { provide: ListSnapshotRows, useValue: world.rowsPage },
     { provide: CloseMonth, useValue: world.close },
+    { provide: CloseBaseline, useValue: world.baseline },
     { provide: RecloseMonth, useValue: world.reclose },
     { provide: ClosePortfolioMonth, useValue: world.closeAll },
     { provide: GetPortfolioSnapshot, useValue: world.portfolioSnapshot },
     { provide: ExportSnapshot, useValue: world.exporter },
     { provide: GetSubcontractorDirectory, useValue: world.subcontractors },
     { provide: GetSubcontractorProfile, useValue: world.subcontractor },
+    { provide: GetSubcontractorLogs, useValue: world.subcontractorLogs },
   ];
 }
 
@@ -118,9 +128,11 @@ export async function startReportingApp(world: World): Promise<INestApplication>
       KpisController,
       SnapshotsController,
       MonthsController,
+      MonthReportsController,
       PortfolioSnapshotsController,
       ExportsController,
       SubcontractorsController,
+      PackagesController,
     ],
     providers: providersOf(world),
   })

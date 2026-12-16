@@ -1,13 +1,16 @@
 'use client';
 
-import { Button, EmptyState } from '@innovo/ui';
-import type { LogType, MonthStatus } from '@innovo/contracts';
-import { logTypeLabel } from '@/shared/filters';
+import Link from 'next/link';
+import { Button, EmptyState, Tag, linkClass } from '@innovo/ui';
+import type { LogType, MonthEndSnapshot, MonthStatus } from '@innovo/contracts';
 import { Refreshing } from '@/shared/navigation';
-import { KpiLedger, LedgerSkeleton, formatMonth, ledgerOf } from '@/shared/kpi';
+import { KpiLedger, LedgerSkeleton, formatDate, formatMonth, ledgerOf } from '@/shared/kpi';
 import { ReportBoundary } from '@/shared/project';
 import { useLiveKpis, useSnapshot, useSnapshotVersions } from '../hooks/use-progress';
 import { progressMessages } from '../messages';
+import { monthEndHref } from '../month-end/month-end-link';
+import { ChangeSince } from '../month-end/change-since';
+import { WrittenReport } from '../month-end/written-report';
 import { Comparison } from './comparison';
 import { ExportButtons } from './export-buttons';
 import { ProgressTable } from './progress-table';
@@ -28,12 +31,11 @@ export interface MonthDetailProps {
   onVersion: (version: number | null) => void;
   onCompare: (month: string | null) => void;
   canClose: boolean;
-  onClose: (month: string) => void;
 }
 
 export interface MonthHeadProps extends Pick<
   MonthDetailProps,
-  'projectId' | 'month' | 'logType' | 'version' | 'canClose' | 'onClose'
+  'projectId' | 'month' | 'logType' | 'version' | 'canClose'
 > {
   /** The month was just closed: the frozen ledger's rules draw once (the month seal). */
   sealing?: boolean;
@@ -45,22 +47,18 @@ function LiveHead({ projectId, logType }: MonthHeadProps) {
   return <KpiLedger ledger={ledgerOf(live.data)} variant="light" />;
 }
 
-function NotClosed({
-  month,
-  logType,
-  canClose,
-  onClose,
-}: Pick<MonthHeadProps, 'month' | 'logType' | 'canClose' | 'onClose'>) {
+/** The way to the Month-end page, where a month is checked, written up and closed. */
+function NotClosed({ projectId, month, canClose }: MonthHeadProps) {
   return (
     <EmptyState
       title={text.notClosedTitle}
-      description={`${text.notClosedDescription}${canClose ? ` ${text.notClosedAdmin(logTypeLabel(logType))}` : ''}`}
+      description={`${text.notClosedDescription}${canClose ? ` ${text.notClosedAdmin}` : ''}`}
       graphic={false}
       action={
         canClose ? (
-          <Button icon="lock" onClick={() => onClose(month.month)}>
+          <Link href={monthEndHref(projectId, month.month)} prefetch={false} className={linkClass}>
             {progressMessages.months.close}
-          </Button>
+          </Link>
         ) : undefined
       }
     />
@@ -131,6 +129,19 @@ function OlderVersionNotice({ version, latest, onShowLatest }: OlderVersionProps
   );
 }
 
+/** A month closed at go-live says so: its figures were made later, from the log of that day (ADR-0010 A5). */
+function ReconstructedNotice({ snapshot }: { snapshot: MonthEndSnapshot }) {
+  if (snapshot.trigger !== 'BASELINE') return null;
+  return (
+    <div className="space-y-1">
+      <Tag tone="neutral" icon="clock">
+        {progressMessages.versions.baseline}
+      </Tag>
+      <p className="max-w-prose text-sm text-fg-muted">{progressMessages.versions.baselineHint(formatDate(snapshot.closedAt.slice(0, 10)))}</p>
+    </div>
+  );
+}
+
 function ClosedDetail(props: MonthDetailProps) {
   const { projectId, projectCode, month, logType, version } = props;
   const snapshot = useSnapshot(projectId, month.month, logType, version ?? undefined);
@@ -142,9 +153,12 @@ function ClosedDetail(props: MonthDetailProps) {
       {shown && (
         <Refreshing busy={snapshot.refreshing === true} className="space-y-4">
           <OlderVersionNotice version={version} latest={latest} onShowLatest={() => props.onVersion(null)} />
+          <ReconstructedNotice snapshot={shown} />
           <ExportButtons projectId={projectId} projectCode={projectCode} month={month.month} logType={logType} />
           <SnapshotFacts snapshot={shown} />
           <ClosedFigures snapshot={shown} />
+          <ChangeSince projectId={projectId} month={month.month} logType={logType} />
+          <WrittenReport projectId={projectId} month={month.month} />
           <ProgressTable progress={shown.monthlyProgress} />
           <ClosedSubcontractors rows={shown.subcontractors} />
           {versions.data && (

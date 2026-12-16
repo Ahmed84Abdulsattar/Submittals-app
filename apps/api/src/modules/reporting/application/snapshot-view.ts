@@ -6,10 +6,13 @@ import type { StoredSnapshot, StoredVersion, UserDirectory } from './ports';
 /** Shown when the closer's account no longer exists: the audit trail keeps the id. */
 const UNKNOWN_USER = 'Unknown user';
 
-const nameOf = (names: ReadonlyMap<string, string>, id: string) => ({
-  id,
-  name: names.get(id) ?? UNKNOWN_USER,
-});
+/** Null for the system (an automatic freeze has no person behind it). */
+export const personOf = (names: ReadonlyMap<string, string>, id: string | null) =>
+  id === null ? null : { id, name: names.get(id) ?? UNKNOWN_USER };
+
+const closersOf = (stored: readonly { readonly closedById: string | null }[]): string[] => [
+  ...new Set(stored.map((s) => s.closedById).filter((id): id is string => id !== null)),
+];
 
 /**
  * Stored figures + the closer's display name (looked up in `identity`). With the project's disciplines, the frozen
@@ -20,11 +23,11 @@ export async function presentSnapshots(
   stored: readonly StoredSnapshot[],
   disciplines: readonly DisciplineDefinition[] = [],
 ): Promise<MonthEndSnapshot[]> {
-  const names = await users.names([...new Set(stored.map((s) => s.closedById))]);
+  const names = await users.names(closersOf(stored));
   return stored.map(({ closedById, kpis, ...rest }) => ({
     ...rest,
     kpis: withCurrentDisciplineLabels(kpis, disciplines),
-    closedBy: nameOf(names, closedById),
+    closedBy: personOf(names, closedById),
   }));
 }
 
@@ -32,6 +35,6 @@ export async function presentVersions(
   users: UserDirectory,
   stored: readonly StoredVersion[],
 ): Promise<SnapshotVersion[]> {
-  const names = await users.names([...new Set(stored.map((v) => v.closedById))]);
-  return stored.map(({ closedById, ...rest }) => ({ ...rest, closedBy: nameOf(names, closedById) }));
+  const names = await users.names(closersOf(stored));
+  return stored.map(({ closedById, ...rest }) => ({ ...rest, closedBy: personOf(names, closedById) }));
 }

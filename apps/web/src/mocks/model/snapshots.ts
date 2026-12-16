@@ -95,24 +95,33 @@ function contractSnapshot(
 
 export interface CloseRequest {
   readonly ctx: HandlerContext;
-  readonly user: StoredUser;
+  /** Null: frozen by the system (AUTO). */
+  readonly user: StoredUser | null;
   readonly data: ProjectData;
   readonly existing: readonly StoredSnapshot[];
   readonly month: IsoMonth;
   readonly trigger: SnapshotTrigger;
   readonly reason: string | null;
   /** Re-close only these log types; default all that have data. */
-  readonly logTypes?: readonly LogType[];
+  readonly logTypes?: readonly LogType[] | undefined;
+}
+
+/** What the domain's month-end figures are computed from. */
+export function snapshotInput(data: ProjectData) {
+  return {
+    rows: data.rows
+      .filter((r) => r.removedAt === null && !r.data.retired)
+      .map((r) => ({ ...r.data, rowKey: r.rowKey })),
+    corrections: data.corrections.map(toDomainCorrection),
+    settings: settingsOf(data.project),
+  };
 }
 
 function freezeOne(req: CloseRequest, logType: LogType, version: number): StoredSnapshot {
   const { ctx, data, month } = req;
   const settings = settingsOf(data.project);
-  const live = data.rows.filter((r) => r.removedAt === null && !r.data.retired);
   const domain = buildMonthEndSnapshot({
-    rows: live.map((r) => ({ ...r.data, rowKey: r.rowKey })),
-    corrections: data.corrections.map(toDomainCorrection),
-    settings,
+    ...snapshotInput(data),
     logType,
     month,
     today: ctx.today(),
@@ -126,7 +135,7 @@ function freezeOne(req: CloseRequest, logType: LogType, version: number): Stored
     trigger: req.trigger,
     reason: req.reason,
     closedAt: ctx.nowIso(),
-    closedBy: userRef(req.user),
+    closedBy: req.user === null ? null : userRef(req.user),
   };
   const files = filesById(data.files);
   const reportDate: IsoDate = endOfMonth(month);
@@ -141,7 +150,7 @@ function freezeOne(req: CloseRequest, logType: LogType, version: number): Stored
 }
 
 /** The latest stored version per log type of one month. */
-function closedVersions(all: readonly StoredSnapshot[], month: IsoMonth): ClosedVersions {
+export function closedVersionsOf(all: readonly StoredSnapshot[], month: IsoMonth): ClosedVersions {
   const versions: Partial<Record<LogType, number>> = {};
   for (const logType of LOG_TYPES) {
     const latest = findSnapshot(all, logType, month);
@@ -162,7 +171,7 @@ export function closeMonth(req: CloseRequest): StoredSnapshot[] {
     trigger: req.trigger,
     reason: req.reason,
     available: logTypesOf(req.data),
-    closed: closedVersions(req.existing, req.month),
+    closed: closedVersionsOf(req.existing, req.month),
     ...(req.logTypes === undefined ? {} : { logTypes: req.logTypes }),
   });
   return planned.map(({ logType, version }) => freezeOne(req, logType, version));
@@ -181,6 +190,6 @@ export function monthStatuses(
   const seen = [...dates.map(monthOf), ...snapshots.map((s) => s.snapshot.month)];
   const wanted = logType === undefined ? logTypesOf(data) : [logType];
   return listedMonths(seen, today).map((month) =>
-    monthStatusOf(month, today, wanted, closedVersions(snapshots, month)),
+    monthStatusOf(month, today, wanted, closedVersionsOf(snapshots, month)),
   );
 }

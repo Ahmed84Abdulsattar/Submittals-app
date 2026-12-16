@@ -1,8 +1,10 @@
 'use client';
 
 import type {
+  IssuePage,
   RevisionHistory,
   Submittal,
+  SubmittalHistory,
   SubmittalListQuery,
   SubmittalPage,
 } from '@innovo/contracts';
@@ -43,4 +45,20 @@ export function useRevisions(projectId: string, submittalId: string): UseQueryRe
     queryKey: queryKeys.revisions(projectId, submittalId),
     queryFn: () => api.listRevisions(projectId, submittalId),
   });
+}
+
+/** Who had the submittal and for how long, and what later files changed in it, over every revision of its Ref. */
+export function useSubmittalHistory(projectId: string, submittalId: string): UseQueryResult<SubmittalHistory> {
+  const api = useApiClient();
+  return useQuery({
+    queryKey: queryKeys.submittalHistory(projectId, submittalId),
+    queryFn: () => api.getSubmittalHistory(projectId, submittalId),
+  });
+}
+
+/** The issues that affect this submittal (company-wide list, found by its reference). */
+export function useSubmittalIssues(submittalId: string): UseQueryResult<IssuePage> {
+  const api = useApiClient();
+  const query = { submittalId, pageSize: 100 };
+  return useQuery({ queryKey: queryKeys.issues(query), queryFn: () => api.listIssues(query) });
 }

@@ -41,7 +41,6 @@ export {
 } from './dates';
 export type { IsoDate, IsoMonth } from './dates';
 
-// Vocabulary and settings
 export {
   CONSULTANT_CODES,
   KPI_CATEGORIES,
@@ -75,6 +74,7 @@ export type {
   CategoryDefinition,
   DisciplineDefinition,
   LocationLists,
+  SubcontractorAlias,
   MaterialItemDefinition,
   Project,
   ProjectSettings,
@@ -116,6 +116,7 @@ export type {
   Rate,
   RateBases,
   RejectionVsTarget,
+  StatusByCategoryRow,
   StatusByGroupRow,
   StatusShare,
   SubcontractorKpis,
@@ -173,7 +174,17 @@ export {
 
 // Evaluation, filters, KPIs, progress, snapshots
 export { effectiveOverdueDays, evaluateRow, evaluateRows } from './evaluate/evaluate-rows';
-export { locationKey, matchesDateRange, matchesFilter, subcontractorKey } from './evaluate/filter';
+export { locationKey, matchesDateRange, matchesFilter } from './evaluate/filter';
+export { subcontractorKey } from './rules/subcontractor-key';
+// Names merged by an admin (ADR-0015 A2)
+export {
+  SubcontractorMergeConflictError,
+  SubcontractorMergeInvalidError,
+  planSubcontractorMerge,
+  resolveSubcontractorKey,
+  subcontractorIdentities,
+} from './rules/subcontractor-alias';
+export type { SubcontractorIdentity } from './rules/subcontractor-alias';
 export { computeKpis, computePortfolioKpis, selectRows, summariseKpis } from './kpi/compute-kpis';
 export type { KpiOptions, ProjectRows } from './kpi/compute-kpis';
 export {
@@ -188,6 +199,18 @@ export type {
   SubcontractorProfile,
   SubcontractorProjectKpis,
 } from './kpi/subcontractors';
+export { MIN_RANKED_SUBMITTALS, computeSubcontractorPerformance } from './kpi/subcontractor-performance';
+export type {
+  FirstTimeApproval,
+  ReviewRounds,
+  SubcontractorPerformance,
+  SubcontractorRanking,
+  WholeLogFigures,
+} from './kpi/subcontractor-performance';
+export { combineSubcontractorLogs, subcontractorLogPart } from './kpi/subcontractor-logs';
+export type { SubcontractorLog, SubcontractorLogPart, SubcontractorLogs } from './kpi/subcontractor-logs';
+export { computePackageKpis } from './kpi/packages';
+export type { PackageBreakdown, PackageCounts, PackageKpis } from './kpi/packages';
 export { PROGRESS_MONTHS, computeMonthlyProgress, summariseProgress } from './kpi/progress';
 export {
   mergeBars,
@@ -196,13 +219,35 @@ export {
   mergeSubcontractors,
   summaryBar,
 } from './kpi/merge';
-export { buildMonthEndSnapshot, canCloseMonth, combineSnapshots } from './snapshot/build-snapshot';
+// Written month-end report (ADR-0010 A4): draft on the 1st, confirm or automatic freeze
+export {
+  EMPTY_REPORT_TEXT,
+  MONTH_REPORT_CONFIRM_DAYS,
+  assertReportTextChange,
+  autoFreezeDateOf,
+  draftMonthOf,
+  hasReportText,
+  isAutoFreezeDue,
+  isAutoFreezeLate,
+  lastConfirmDayOf,
+  issuesOfMonth,
+  monthReadiness,
+} from './snapshot/month-report';
+export type {
+  DatedIssue,
+  MonthCheck,
+  MonthCheckId,
+  MonthReadinessInput,
+  MonthReportText,
+} from './snapshot/month-report';
+export { buildMonthEndSnapshot, canCloseMonth, combineSnapshots, draftTiles } from './snapshot/build-snapshot';
 export type { CombinedSnapshots, MonthEndSnapshotInput } from './snapshot/build-snapshot';
 export {
   listedMonths,
   monthStateOf,
   monthStatusOf,
   nextSnapshotVersion,
+  baselineMonths,
   planMonthClose,
 } from './snapshot/month-close';
 export type {
@@ -234,7 +279,17 @@ export {
   nextIssueStatus,
 } from './issue-status';
 export type { IssueStatus, IssueStatusAction } from './issue-status';
+export { groupIssuesByCategory } from './issue-categories';
+export type { IssueCategoryCount, IssueCategoryGroup } from './issue-categories';
+
+// Lessons learned and the ideas board: the app's own workflows
+export * from './workflows';
+export * from './insights';
 
 // Attachments (security review M3): the bytes must really be the type of the extension (API and mock API)
 export { checkFileContent, isUtf8, zipPartNames } from './file-content';
 export type { ContentRefusal } from './file-content';
+export { fieldChangesOf } from './history/field-changes';
+export type { FieldChange } from './history/field-changes';
+export { holderStages } from './history/holders';
+export type { Holder, HolderStage, RevisionDates } from './history/holders';

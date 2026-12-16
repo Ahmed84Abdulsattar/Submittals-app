@@ -18,6 +18,7 @@ import {
 import { KpiLedger, ledgerOf } from '@/shared/kpi';
 import { Refreshing } from '@/shared/navigation';
 import { ReportBoundary, ScreenHeader, formatCount } from '@/shared/project';
+import { MergedNames } from './components/merge/merged-names';
 import { SubcontractorsTable } from './components/subcontractors-table';
 import { useLeagueView, type LeagueView } from './hooks/use-league-view';
 import { useSubcontractorKpis } from './hooks/use-subcontractor-kpis';
@@ -108,6 +109,7 @@ export function SubcontractorsPage() {
           </Refreshing>
         )}
       </ReportBoundary>
+      <MergedNames />
     </div>
   );
 }

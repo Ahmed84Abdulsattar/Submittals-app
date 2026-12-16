@@ -5,6 +5,7 @@ import { logTypeLabel } from '@/shared/filters';
 import { projectMethods, summaryOf } from '@/shared/project/test-utils';
 import { currentSearch } from '../test/navigation-mock';
 import { approvedRow, msRow, pageOf, project, renderRegister, renderRegisterAll, row } from '../test/harness';
+import { pickProject, chosenProject, projectPicker } from '@/shared/filters/test-pick-project';
 
 vi.mock('next/navigation', async () => (await import('../test/navigation-mock')).navigationMock);
 
@@ -16,7 +17,6 @@ afterEach(() => {
 const second: Project = { ...project, id: 'p2', code: 'i200', name: 'Project two' };
 const otherRow = row({ id: 's9', projectId: 'p2', submittalRef: 'SD-ARC-900', title: 'Lobby ceiling' });
 const twoProjects = () => projectMethods([project, second]);
-const projectSelect = () => screen.getByLabelText<HTMLSelectElement>('Project');
 const logRadio = (name: string) => within(screen.getByRole('radiogroup', { name: 'Log' })).getByRole('radio', { name });
 
 describe('register on All projects (D49)', () => {
@@ -28,8 +28,8 @@ describe('register on All projects (D49)', () => {
 
     expect(await screen.findByText('SD-ARC-900')).toBeTruthy();
     expect(screen.getByText('SD-ARC-001')).toBeTruthy();
-    expect(projectSelect().value).toBe('');
-    expect(within(projectSelect()).getByRole('option', { name: 'All projects' })).toBeTruthy();
+    expect(chosenProject()).toBe('');
+    expect(projectPicker().value).toBe('All projects');
     expect(screen.getByRole('columnheader', { name: 'Project' })).toBeTruthy();
     expect(screen.getByText('i128')).toBeTruthy();
     expect(screen.getByText('i200')).toBeTruthy();
@@ -59,15 +59,14 @@ describe('register on All projects (D49)', () => {
   it('narrows to the chosen project and back to All projects, keeping the log in the URL', async () => {
     const listSubmittals = vi.fn().mockResolvedValue(pageOf([otherRow]));
     renderRegisterAll({ ...twoProjects(), listSubmittals }, 'logType=MS');
-    await screen.findByRole('option', { name: 'Project two' });
 
-    fireEvent.change(projectSelect(), { target: { value: 'p2' } });
+    await pickProject('p2');
 
     await waitFor(() => expect(listSubmittals).toHaveBeenLastCalledWith('p2', { logType: 'MS' }));
     expect(currentSearch().toString()).toBe('logType=MS&project=p2');
     await waitFor(() => expect(screen.queryByRole('columnheader', { name: 'Project' })).toBeNull());
 
-    fireEvent.change(projectSelect(), { target: { value: '' } });
+    await pickProject('');
 
     await waitFor(() => expect(currentSearch().toString()).toBe('logType=MS'));
     expect(await screen.findByRole('columnheader', { name: 'Project' })).toBeTruthy();
@@ -118,7 +117,7 @@ describe('register on All projects (D49)', () => {
     renderRegister({ listSubmittals }, 'project=p1&status=A,B');
     expect(await screen.findByText('SD-STR-002')).toBeTruthy();
     expect(listSubmittals).toHaveBeenLastCalledWith('p1', { logType: 'SD', status: ['A', 'B'] });
-    expect(projectSelect().value).toBe('p1');
+    expect(chosenProject()).toBe('p1');
   });
 });
 

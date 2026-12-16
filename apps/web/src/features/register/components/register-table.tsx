@@ -111,12 +111,14 @@ export function RegisterTable({ scope, state, toolbar, onOpenRow }: RegisterTabl
             columns={columns}
             layout="fixed"
             minTableWidth="52rem"
+            density="compact"
             {...expansion}
             rows={items ?? []}
             getRowId={(row) => row.id}
             loading={isPending}
             empty={<EmptyRegister filtered={hasActiveFilters(query)} onClear={() => state.setFilters(NO_FILTERS)} />}
             scroll="page"
+            stacked
             showSummary={false}
             sort={sort}
             onSortChange={state.setSort}

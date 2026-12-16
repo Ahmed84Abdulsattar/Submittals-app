@@ -166,7 +166,8 @@ export function summaryLines(snapshot: MonthEndSnapshot): string[] {
     `${label}: ${percent(t.rate)}  (${t.count} of ${of})`;
   return [
     `Month-end report ${snapshot.month} (${snapshot.logType}), version ${snapshot.version}`,
-    `Report date ${snapshot.reportDate}. Closed ${snapshot.closedAt.slice(0, 10)} by ${snapshot.closedBy.name}.`,
+    `Report date ${snapshot.reportDate}. Closed ${snapshot.closedAt.slice(0, 10)} ${snapshot.closedBy === null ? 'automatically' : `by ${snapshot.closedBy.name}`}.`,
+    ...(snapshot.trigger === 'BASELINE' ? [`Reconstructed at go-live from the log as it was on ${snapshot.closedAt.slice(0, 10)}.`] : []),
     snapshot.reason === null ? '' : `Reason: ${snapshot.reason}`,
     '',
     `Total submittals: ${tiles.total}`,

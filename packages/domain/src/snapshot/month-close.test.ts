@@ -8,6 +8,7 @@ import {
   RecloseReasonRequiredError,
 } from '../errors';
 import {
+  baselineMonths,
   listedMonths,
   monthStateOf,
   monthStatusOf,
@@ -87,6 +88,19 @@ describe('planMonthClose', () => {
     ]);
   });
 
+  it('a baseline closes open logs only, with a reason', () => {
+    const baseline: MonthCloseRequest = { ...close, trigger: 'BASELINE', reason: 'Before go-live', closed: { SD: 1 } };
+    expect(planMonthClose(baseline)).toEqual([{ logType: 'MS', version: 1 }]);
+    expect(() => planMonthClose({ ...baseline, reason: ' ' })).toThrow(RecloseReasonRequiredError);
+    expect(() => planMonthClose({ ...baseline, logTypes: ['SD'] })).toThrow(MonthAlreadyClosedError);
+  });
+
+  it('the automatic freeze takes the logs still open, never a closed one', () => {
+    const auto: MonthCloseRequest = { ...close, trigger: 'AUTO', closed: { SD: 1 } };
+    expect(planMonthClose(auto)).toEqual([{ logType: 'MS', version: 1 }]);
+    expect(() => planMonthClose({ ...auto, closed: { SD: 1, MS: 1 } })).toThrow(MonthAlreadyClosedError);
+  });
+
   it('re-closes every log type one version above its latest', () => {
     expect(planMonthClose(reclose)).toEqual([
       { logType: 'SD', version: 2 },
@@ -118,5 +132,19 @@ describe('planMonthClose', () => {
       MonthAlreadyClosedError,
     );
     expect(() => planMonthClose({ ...reclose, closed: { SD: 1 } })).toThrow(MonthNotClosedError);
+  });
+});
+
+describe('baselineMonths', () => {
+  const waiting = ['2026-09', '2026-07', '2026-10', '2026-07'];
+
+  it('takes every waiting month up to the chosen one, oldest first', () => {
+    expect(baselineMonths(waiting, '2026-09', today)).toEqual(['2026-07', '2026-09']);
+    expect(baselineMonths(waiting, '2026-08', today)).toEqual(['2026-07']);
+  });
+
+  it('refuses a running month and a range with nothing to close', () => {
+    expect(() => baselineMonths(waiting, today.slice(0, 7), today)).toThrow(MonthNotEndedError);
+    expect(() => baselineMonths(waiting, '2026-06', today)).toThrow(NothingToCloseError);
   });
 });

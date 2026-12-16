@@ -6,14 +6,15 @@ import { defineEvent } from '../../../platform/events';
  * fields (additive); renaming or removing a field needs the architect's approval.
  */
 
-/** An admin closed (or re-closed) a month for one project + log type: a new frozen snapshot version exists. */
+/** An admin closed (or re-closed) a month, or the month-end job froze it, for one project + log type: a new frozen snapshot version exists. */
 export type MonthClosedPayload = {
   readonly projectId: string;
   readonly logType: LogType;
   /** `YYYY-MM`. */
   readonly month: string;
   readonly version: number;
-  readonly closedBy: string;
+  /** Null when the system froze the month. */
+  readonly closedBy: string | null;
   readonly reclose: boolean;
 };
 

@@ -34,7 +34,7 @@ export function filterOptionsOf(views: readonly RowView[]): FilterOptionValues {
   const live = views.filter((v) => v.stored.removedAt === null && v.stored.retiredAt === null);
   const sd = live.filter((v) => hasLocations(v.effective.row.logType)).map((v) => v.effective.row);
   return {
-    subcontractors: unique(live.map((v) => v.effective.row.subcontractor), subcontractorKey).filter(
+    subcontractors: unique(live.map((v) => v.ev.subcontractor.mergedName ?? v.effective.row.subcontractor), subcontractorKey).filter(
       (s) => subcontractorKey(s) !== NONE_KEY,
     ),
     location1: unique(sd.map((r) => r.location1)),

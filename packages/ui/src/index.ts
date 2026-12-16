@@ -52,6 +52,10 @@ export { Textarea } from './components/textarea/textarea';
 export type { TextareaProps } from './components/textarea/textarea';
 export { Select } from './components/select/select';
 export type { SelectOption, SelectProps } from './components/select/select';
+export { Combobox } from './components/combobox/combobox';
+export type { ComboboxProps } from './components/combobox/combobox';
+export { rankOptions } from './components/combobox/rank-options';
+export type { ComboboxOption } from './components/combobox/rank-options';
 export { CheckboxGroup } from './components/checkbox-group/checkbox-group';
 export type {
   CheckboxGroupProps,

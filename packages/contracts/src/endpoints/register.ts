@@ -1,4 +1,6 @@
 import { SubmittalFiltersSchema, SubmittalListQuerySchema } from '../submittal-query';
+import { DataChecksQuerySchema, DataChecksSchema, ProjectUpdatesSchema, UpdatesQuerySchema } from '../updates';
+import { SubmittalHistorySchema } from '../submittal-history';
 import { RevisionHistorySchema, SubmittalPageSchema, SubmittalSchema } from '../submittal';
 import {
   CorrectionListQuerySchema,
@@ -51,6 +53,32 @@ export const REGISTER_ENDPOINTS: readonly Endpoint[] = [
     summary: 'Revision history',
     access: 'submittals:read',
     response: RevisionHistorySchema,
+  },
+  {
+    method: 'get',
+    path: `${P}/submittals/{submittalId}/history`,
+    tag: 'Register',
+    summary: 'Who had it and what changed',
+    access: 'submittals:read',
+    response: SubmittalHistorySchema,
+  },
+  {
+    method: 'get',
+    path: `${P}/updates`,
+    tag: 'Register',
+    summary: 'What the Excel files changed in one log',
+    access: 'submittals:read',
+    query: UpdatesQuerySchema,
+    response: ProjectUpdatesSchema,
+  },
+  {
+    method: 'get',
+    path: `${P}/data-checks`,
+    tag: 'Register',
+    summary: 'Mistakes to put right in the Excel of one log',
+    access: 'submittals:read',
+    query: DataChecksQuerySchema,
+    response: DataChecksSchema,
   },
   {
     method: 'get',

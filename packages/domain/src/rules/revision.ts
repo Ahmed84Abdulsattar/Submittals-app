@@ -1,4 +1,4 @@
-import type { RevisionState, Status } from '../codes';
+import type { LogType, RevisionState, Status } from '../codes';
 import type { SubmittalRowData } from '../submittal';
 
 type StatusFields = Pick<
@@ -8,7 +8,7 @@ type StatusFields = Pick<
 
 /**
  * Status (docs/05 §4 rule 2, the template's Status formula): the consultant code if entered; else UR when Date Submitted
- * is filled; else NS when Planned Submission Date is filled; else null (row imported but not counted).
+ * is filled; else NS when Planned Submission Date is filled; else null (counted in the Total only).
  */
 export function statusOf(row: StatusFields): Status | null {
   if (row.consultantCode !== null) return row.consultantCode;
@@ -21,6 +21,17 @@ export function statusOf(row: StatusFields): Status | null {
 export function refKeyOf(submittalRef: string): string {
   return submittalRef.trim().replace(/\s+/g, ' ').toUpperCase();
 }
+
+/** A submittal whatever its revision: what an issue or a list of refs points to. */
+export interface SubmittalRefOf {
+  readonly projectId: string;
+  readonly logType: LogType;
+  readonly submittalRef: string;
+}
+
+/** Equal for every revision and every spelling (case, spaces) of the same Ref. in one log of one project. */
+export const submittalKeyOf = ({ projectId, logType, submittalRef }: SubmittalRefOf): string =>
+  `${projectId}|${logType}|${refKeyOf(submittalRef)}`;
 
 type RevisionFields = Pick<
   SubmittalRowData,

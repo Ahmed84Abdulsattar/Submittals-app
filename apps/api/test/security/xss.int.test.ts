@@ -3,7 +3,7 @@ import { buildUnifiedWorkbook, msSampleRows } from '@innovo/importer/fixtures';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Hit } from './attack-client';
 import { leaksInternals } from './probes';
-import { startWorld, type World } from './world';
+import { publishLesson, startWorld, type World } from './world';
 import { readZip } from './zip';
 
 /**
@@ -59,9 +59,9 @@ describe('stored XSS and formula injection are kept as data (A03)', () => {
     const { admin, engineer, viewer } = world.as;
     const base = `/projects/${world.ids.p1}/submittals/${world.ids.p1Submittal}`;
     for (const payload of XSS) {
-      const lesson = await admin.post('/lessons', { title: payload, date: '2026-10-01', description: payload, recommendation: payload });
-      assertJsonData(lesson);
-      const read = await viewer.get(`/lessons/${(lesson.json as { id: string }).id}`);
+      const lesson = await publishLesson(admin, { title: payload, date: '2026-10-01', description: payload, recommendation: payload });
+      const read = await viewer.get(`/lessons/${lesson}`);
+      assertJsonData(read);
       expect((read.json as { title: string; description: string }).description).toBe(payload);
       assertJsonData(await engineer.post(`${base}/comments`, { body: payload }));
       const comments = (await viewer.get(`${base}/comments`)).json as { items: { body: string }[] };

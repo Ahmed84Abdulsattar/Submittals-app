@@ -1,9 +1,13 @@
 import type {
   CorrectionListQuery,
+  DataChecksQuery,
   FileAction,
   FileListQuery,
   ReviewRowListQuery,
+  IdeaListQuery,
   IssueListQuery,
+  IssueType,
+  LessonListQuery,
   LogType,
   MappingProfileQuery,
   PortfolioFilters,
@@ -11,10 +15,12 @@ import type {
   RowWarningListQuery,
   SnapshotQuery,
   SnapshotRowQuery,
+  SubcontractorLogsQuery,
   SubcontractorQuery,
   SubmittalFilters,
   SubmittalListQuery,
   SyncRunListQuery,
+  UpdatesQuery,
 } from '@innovo/contracts';
 
 /**
@@ -46,6 +52,10 @@ export const queryKeys = {
     [projectId, 'submittals', 'detail', submittalId] as const,
   revisions: (projectId: string, submittalId: string) =>
     [projectId, 'submittals', 'revisions', submittalId] as const,
+  submittalHistory: (projectId: string, submittalId: string) =>
+    [projectId, 'submittals', 'history', submittalId] as const,
+  updates: (projectId: string, query: UpdatesQuery) => [projectId, 'updates', query] as const,
+  dataChecks: (projectId: string, query: DataChecksQuery) => [projectId, 'data-checks', query] as const,
   rowCorrections: (projectId: string, submittalId: string) =>
     [projectId, 'submittals', 'corrections', submittalId] as const,
   comments: (projectId: string, submittalId: string) =>
@@ -56,6 +66,7 @@ export const queryKeys = {
     [projectId, 'corrections', query] as const,
 
   kpis: (projectId: string, filters: SubmittalFilters) => [projectId, 'kpis', filters] as const,
+  packages: (projectId: string, logType: LogType) => [projectId, 'packages', logType] as const,
   months: (projectId: string, logType: LogType) => [projectId, 'months', logType] as const,
   snapshot: (projectId: string, month: string, query: SnapshotQuery) =>
     [projectId, 'snapshots', month, 'detail', query] as const,
@@ -64,6 +75,7 @@ export const queryKeys = {
   snapshotRows: (projectId: string, month: string, query: SnapshotRowQuery) =>
     [projectId, 'snapshots', month, 'rows', query] as const,
   snapshotsAll: (projectId: string) => [projectId, 'snapshots'] as const,
+  monthReport: (projectId: string, month: string) => [projectId, 'month-report', month] as const,
 
   sourceFiles: (projectId: string) => [projectId, 'sync', 'source-files'] as const,
   syncRuns: (projectId: string, query: SyncRunListQuery = {}) =>
@@ -88,7 +100,13 @@ export const queryKeys = {
 
   /** Company-wide (D46): not under a project prefix, so a project invalidation leaves them alone. */
   issues: (query: IssueListQuery = {}) => ['issues', query] as const,
+  issueCategories: (type: IssueType) => ['issues', 'by-category', type] as const,
   issuesAll: () => ['issues'] as const,
+  lessons: (query: LessonListQuery = {}) => ['lessons', query] as const,
+  lessonsAll: () => ['lessons'] as const,
+  ideas: (query: IdeaListQuery = {}) => ['ideas', 'list', query] as const,
+  ideaLists: () => ['ideas', 'list'] as const,
+  ideaComments: (ideaId: string) => ['ideas', 'comments', ideaId] as const,
 
   /** D62: under the portfolio prefix, so closing a month (a project invalidation) refreshes it too. */
   monthsAwaitingClose: () => ['portfolio', 'months-awaiting-close'] as const,
@@ -102,6 +120,11 @@ export const queryKeys = {
   subcontractors: (query: SubcontractorQuery) => ['portfolio', 'subcontractors', query] as const,
   subcontractor: (key: string, query: SubcontractorQuery) =>
     ['portfolio', 'subcontractors', key, query] as const,
+  /** Every subcontractor name of every log, to choose two to merge (ADR-0015 A2). */
+  subcontractorNames: () => ['portfolio', 'subcontractors', 'names'] as const,
+  subcontractorMerges: () => ['subcontractor-merges'] as const,
+  subcontractorLogs: (key: string, query: SubcontractorLogsQuery) =>
+    ['portfolio', 'subcontractors', key, 'logs', query] as const,
   /** Prefix of everything portfolio-wide: invalidate after any change to a project's data. */
   portfolioAll: () => ['portfolio'] as const,
 } as const;

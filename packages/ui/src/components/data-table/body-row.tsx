@@ -1,8 +1,9 @@
-import type { CSSProperties, KeyboardEvent, MouseEvent } from 'react';
+import { useContext, type CSSProperties, type KeyboardEvent, type MouseEvent } from 'react';
 import { Icon } from '../../icons/icon';
 import { cx } from '../../lib/cx';
 import { Skeleton } from '../feedback/spinner';
 import { alignClass, hideBelowClass } from './header-cell';
+import { StackContext, stackCellProps, stackTitleId, useStackRole } from './stack';
 import type { Column } from './types';
 
 const INTERACTIVE = 'a, button, input, select, textarea, label, [role="button"]';
@@ -75,12 +76,29 @@ export function cellClass<Row>(c: Column<Row>, extra?: string | false) {
   );
 }
 
+/** The trailing chevron of a row that opens something: 40 % at rest, 100 % on row hover and focus. */
+function ChevronCell() {
+  return (
+    <td className="ui-stack-chevron w-10 border-b border-row pe-3 text-end align-middle" aria-hidden="true">
+      <Icon
+        name="chevron-right"
+        size={16}
+        className="ui-nudge-end inline-block opacity-40 group-hover:opacity-100 group-focus-visible:opacity-100"
+      />
+    </td>
+  );
+}
+
 /** Table row. With onActivate it is focusable and answers click, Enter and Space; with an expansion slot, → and ←. */
 export function BodyRow<Row>(props: BodyRowProps<Row>) {
   const { row, rowId, columns, selected, chevron, flash } = props;
   const interactive = rowHandlers(props);
+  const stacked = useContext(StackContext);
+  const titleId = stackTitleId(columns);
+  const cellRole = useStackRole('cell');
   return (
     <tr
+      role={useStackRole('row')}
       aria-current={selected || undefined}
       data-flip-key={rowId}
       {...interactive}
@@ -89,6 +107,8 @@ export function BodyRow<Row>(props: BodyRowProps<Row>) {
       {columns.map((c, i) => (
         <td
           key={c.id}
+          role={cellRole}
+          {...stackCellProps(c, titleId, stacked)}
           className={cellClass(
             c,
             cx(
@@ -102,15 +122,7 @@ export function BodyRow<Row>(props: BodyRowProps<Row>) {
           <CellContent column={c} row={row} />
         </td>
       ))}
-      {chevron && (
-        <td className="w-10 border-b border-row pe-3 text-end align-middle" aria-hidden="true">
-          <Icon
-            name="chevron-right"
-            size={16}
-            className="ui-nudge-end inline-block opacity-40 group-hover:opacity-100 group-focus-visible:opacity-100"
-          />
-        </td>
-      )}
+      {chevron && <ChevronCell />}
     </tr>
   );
 }
@@ -121,7 +133,7 @@ const MAX_SKELETON_ROWS = 10;
 
 export function SkeletonRows({ columns, count, aligns }: { columns: number; count: number; aligns?: readonly string[] }) {
   return Array.from({ length: Math.min(count, MAX_SKELETON_ROWS) }, (_, r) => (
-    <tr key={r}>
+    <tr key={r} className="ui-skeleton-row">
       {Array.from({ length: columns }, (_, c) => (
         <td key={c} className="border-b border-row px-4 py-3.5">
           {/* v4: cell widths follow the column config, numbers short and at the end. */}

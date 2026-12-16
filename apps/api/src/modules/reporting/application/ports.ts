@@ -65,9 +65,9 @@ export interface UserDirectory {
   names(userIds: readonly string[]): Promise<ReadonlyMap<string, string>>;
 }
 
-/** A snapshot as stored: the contract figures with the closer's id (the name is looked up when it is read). */
-export type StoredSnapshot = Omit<MonthEndSnapshot, 'closedBy'> & { readonly closedById: string };
-export type StoredVersion = Omit<SnapshotVersion, 'closedBy'> & { readonly closedById: string };
+/** A snapshot as stored: the contract figures with the closer's id (null: frozen by the system; the name is looked up when it is read). */
+export type StoredSnapshot = Omit<MonthEndSnapshot, 'closedBy'> & { readonly closedById: string | null };
+export type StoredVersion = Omit<SnapshotVersion, 'closedBy'> & { readonly closedById: string | null };
 
 export interface SnapshotKey {
   readonly projectId: string;

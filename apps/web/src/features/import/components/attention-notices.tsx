@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import type { FileSummary, MonthAwaitingClose } from '@innovo/contracts';
-import { ErrorState, formatDateTime, inlineLinkClass } from '@innovo/ui';
+import { ErrorState, formatDateTime, inlineLinkClass, linkClass } from '@innovo/ui';
 import { formatMonth } from '@/shared/kpi';
 import { hubLogNames, hubMessages } from '../hub-messages';
 
@@ -41,11 +41,10 @@ export function FailedSyncs({ count, files }: { count: number; files: readonly F
   );
 }
 
-/** Progress opened on that project, month and (first) log: where the month is closed. */
-function progressHref({ project, month, logTypes }: MonthAwaitingClose): string {
+/** Month-end opened on that project and month: where it is closed. */
+function monthEndHref({ project, month }: MonthAwaitingClose): string {
   const params = new URLSearchParams({ project: project.id, month });
-  if (logTypes[0]) params.set('logType', logTypes[0]);
-  return `/progress?${params.toString()}`;
+  return `/month-end?${params.toString()}`;
 }
 
 interface MonthsToCloseProps {
@@ -54,7 +53,10 @@ interface MonthsToCloseProps {
   onRetry: () => void;
 }
 
-/** D62 (no reminder e-mail): every ended month not closed yet, each a link to Progress where it is closed. */
+/** The newest open months shown here; the rest are behind one link (a new site can have years of them). */
+const MONTHS_SHOWN = 5;
+
+/** D62 (no reminder e-mail): the newest ended months not closed yet, each a link to Month-end where it is closed. */
 export function MonthsToClose({ months, failed, onRetry }: MonthsToCloseProps) {
   if (failed) return <ErrorState title={m.monthsError} onRetry={onRetry} />;
   if (!months || months.length === 0) return null;
@@ -63,17 +65,22 @@ export function MonthsToClose({ months, failed, onRetry }: MonthsToCloseProps) {
       <h3 className="text-sm font-semibold">{m.monthsTitle(months.length)}</h3>
       <p className="text-sm text-fg-muted">{m.monthsHint}</p>
       <ul className="space-y-1">
-        {months.map((item) => {
+        {months.slice(0, MONTHS_SHOWN).map((item) => {
           const logs = item.logTypes.map((t) => hubLogNames[t]).join(', ');
           return (
             <li key={`${item.project.id}-${item.month}`} className="text-sm">
-              <Link href={progressHref(item)} className={inlineLinkClass}>
+              <Link href={monthEndHref(item)} className={inlineLinkClass}>
                 {m.monthLink(item.project.code, formatMonth(item.month), logs)}
               </Link>
             </li>
           );
         })}
       </ul>
+      {months.length > MONTHS_SHOWN && (
+        <Link href="/month-end" className={linkClass}>
+          {m.monthsAll(months.length)}
+        </Link>
+      )}
     </section>
   );
 }

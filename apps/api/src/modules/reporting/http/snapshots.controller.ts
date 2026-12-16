@@ -1,8 +1,11 @@
 import {
+  CloseBaselineSchema,
   CloseMonthSchema,
   RecloseSnapshotSchema,
   snapshotQueryFromParams,
   snapshotRowQueryFromParams,
+  type BaselineResult,
+  type CloseBaseline as CloseBaselineBody,
   type CloseMonth as CloseMonthBody,
   type LogTypeQuery,
   type MonthEndSnapshot,
@@ -15,6 +18,7 @@ import {
 } from '@innovo/contracts';
 import { Body, Controller, Delete, Get, Inject, Param, Patch, Post, Put, Query } from '@nestjs/common';
 import { Auth, ProblemException, RequirePermission, ZodBody, ZodQuery, type RequestAuth } from '../../../common';
+import { CloseBaseline } from '../application/close-baseline';
 import { CloseMonth, RecloseMonth } from '../application/close-month';
 import { ListMonths } from '../application/list-months';
 import { GetSnapshot, ListSnapshotRows, ListSnapshotVersions } from '../application/read-snapshots';
@@ -34,6 +38,7 @@ export class SnapshotsController {
     @Inject(GetSnapshot) private readonly snapshot: GetSnapshot,
     @Inject(ListSnapshotVersions) private readonly versions: ListSnapshotVersions,
     @Inject(ListSnapshotRows) private readonly rows: ListSnapshotRows,
+    @Inject(CloseBaseline) private readonly closeBaseline: CloseBaseline,
     @Inject(CloseMonth) private readonly closeMonth: CloseMonth,
     @Inject(RecloseMonth) private readonly recloseMonth: RecloseMonth,
   ) {}
@@ -42,6 +47,16 @@ export class SnapshotsController {
   @RequirePermission('snapshot:read')
   listMonths(@Param('projectId') projectId: string, @Query(logTypeQuery) query: LogTypeQuery): Promise<MonthStatusList> {
     return this.months.execute(projectId, query.logType);
+  }
+
+  @Post(`${P}/months/baseline`)
+  @RequirePermission('snapshot:close')
+  baseline(
+    @Auth() auth: RequestAuth,
+    @Param('projectId') projectId: string,
+    @Body(new ZodBody(CloseBaselineSchema)) body: CloseBaselineBody,
+  ): Promise<BaselineResult> {
+    return this.closeBaseline.execute({ projectId, ...body, closedById: auth.user.id });
   }
 
   @Get(`${P}/snapshots/:month`)

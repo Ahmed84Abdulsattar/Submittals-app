@@ -205,7 +205,8 @@ describe('exports', () => {
     expect(xlsx.contentType).toContain('spreadsheetml');
     expect(new TextDecoder().decode(xlsx.bytes.slice(0, 2))).toBe('PK');
     const pdf = await world.exporter.execute({ projectId: 'i128', month: MONTH, format: 'pdf', logType: 'MS' });
-    expect(new TextDecoder().decode(pdf.bytes.slice(0, 5))).toBe('%PDF-');
+    expect(pdf).toMatchObject({ fileName: 'I128-2026-09.pdf', contentType: 'application/pdf' });
+    expect(world.printed[0]).toMatchObject({ project: { code: 'I128' }, snapshot: { month: MONTH, logType: 'MS' }, closedOn: '2026-10-19', change: null });
     await expect(world.exporter.execute({ projectId: 'i128', month: '2026-08', format: 'pdf', logType: 'MS' })).rejects.toMatchObject({
       code: 'MONTH_NOT_CLOSED',
     });
@@ -240,4 +241,3 @@ describe('months awaiting close (D62: in the app, no e-mail)', () => {
     expect((await world.awaitingClose.execute()).items).toEqual([]);
   });
 });
-

@@ -1,23 +1,6 @@
 import type { ChartRow, ChartSeries, DonutSlice } from '@innovo/ui';
-import type { BreakdownBar, KpiSummary, Rate, Status, StatusByGroupRow } from '@innovo/contracts';
-import { dashboardMessages } from './messages';
-
-const text = dashboardMessages.charts;
-
-/**
- * Series of the 100 % stacked bars: every KPI bucket, so the bars total 100 %. Letters-only (A·B, C·D, UR, NS, E·TR) in
- * the legend and segments; the meaning is the description. Colours come from the status map (a bucket takes its first
- * letter's colour), never from a project's status group.
- */
-export function breakdownSeries(): ChartSeries[] {
-  return [
-    { key: 'approved', label: text.approved, color: 'A', code: 'A·B', description: text.approved, countKey: 'approvedCount' },
-    { key: 'rejected', label: text.rejected, color: 'C', code: 'C·D', description: text.rejected, countKey: 'rejectedCount' },
-    { key: 'underReview', label: text.underReview, color: 'UR', code: 'UR', description: text.underReview, countKey: 'underReviewCount' },
-    { key: 'notSubmitted', label: text.notSubmitted, color: 'NS', code: 'NS', description: text.notSubmitted, countKey: 'notSubmittedCount' },
-    { key: 'other', label: text.other, color: 'E', code: 'E·TR', description: text.other, countKey: 'otherCount' },
-  ];
-}
+import type { KpiSummary, Rate, Status, StatusByGroupRow } from '@innovo/contracts';
+import { displayLabel } from '@/shared/kpi';
 
 /**
  * Status distribution slices. Each slice is coloured by its own status letter (the one status palette), so the
@@ -34,24 +17,6 @@ export function donutSlices(kpis: KpiSummary): DonutSlice[] {
   }));
 }
 
-/** One 100 % bar per breakdown entry (discipline, group, category, Location 2): the API's rates and counts. */
-export function breakdownRows(bars: readonly BreakdownBar[]): ChartRow[] {
-  return bars.map((b) => ({
-    label: displayLabel(b.label),
-    total: b.total,
-    approved: b.approved.rate,
-    rejected: b.reviseOrRejected.rate,
-    underReview: b.underReview.rate,
-    notSubmitted: b.notSubmitted.rate,
-    other: b.other.rate,
-    approvedCount: b.approved.count,
-    rejectedCount: b.reviseOrRejected.count,
-    underReviewCount: b.underReview.count,
-    notSubmittedCount: b.notSubmitted.count,
-    otherCount: b.other.count,
-  }));
-}
-
 const STATUS_ORDER: readonly Status[] = ['A', 'B', 'C', 'D', 'E', 'TR', 'UR', 'NS'];
 
 /** The statuses that occur in the rows, in the template's order: each in its own letter colour, letters-only legend. */
@@ -64,8 +29,9 @@ export function statusByGroupSeries(rows: readonly StatusByGroupRow[]): ChartSer
   });
 }
 
+/** The bars: groups without submittals have none to draw and stay in the table only. */
 export function statusByGroupRows(rows: readonly StatusByGroupRow[]): ChartRow[] {
-  return rows.map((row) => ({
+  return rows.filter((row) => row.total > 0).map((row) => ({
     label: displayLabel(row.group),
     total: row.total,
     ...Object.fromEntries(row.statuses.map((s) => [s.status, s.rate])),
@@ -77,9 +43,6 @@ export function statusByGroupRows(rows: readonly StatusByGroupRow[]): ChartRow[]
 function asPercent(rate: Rate): number | null {
   return rate === null ? null : rate * 100;
 }
-
-/** The API labels rows without a value "?": show them as "Unassigned" (always last in the charts). */
-export const displayLabel = (label: string): string => (label.trim() === '?' ? text.unassigned : label);
 
 /** Rejection rate per project (portfolio) or per discipline (project). The overall figure is a header, not a bar. */
 export function rejectionRows(kpis: KpiSummary): ChartRow[] {

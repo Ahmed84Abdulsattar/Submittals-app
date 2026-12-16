@@ -85,7 +85,7 @@ flowchart LR
 - Packages never import apps (`packages-no-apps`).
 
 ## 4. Backend modules and allowed dependencies
-Eleven bounded contexts under `apps/api/src/modules/`. A solid arrow A → B means A imports B's `index.ts`. A dashed
+Twelve bounded contexts under `apps/api/src/modules/`. A solid arrow A → B means A imports B's `index.ts`. A dashed
 arrow A -.-> B is a domain event: B subscribes to A's event, so B imports A's `index.ts` (the publisher owns the event
 definition). Every module may also import `identity`. Anything else fails `pnpm arch:check`.
 
@@ -98,6 +98,7 @@ flowchart LR
   FI["files<br/>attachments, stored files,<br/>StoragePort"]
   IS["issues<br/>concerns, impact log<br/>(company-wide)"]
   LE["lessons<br/>lessons learned<br/>(company-wide)"]
+  ID_B["ideas<br/>ideas board: votes,<br/>comments (company-wide)"]
   RE["reporting<br/>KPIs, progress,<br/>month-end snapshots, exports"]
   IM["importing<br/>source files, sync runs, holds,<br/>mapping profiles, legacy path"]
   SPI["integrations/sharepoint<br/>SourceFilesPort:<br/>Graph and upload adapters"]
@@ -135,6 +136,7 @@ flowchart LR
 | files | identity | attachments, stored log files, `StoragePort` (local disk or Azure Blob) |
 | submittals | projects, files, identity | log rows of every log type and source, Technical Manager corrections and conflict review, comments |
 | issues, lessons | identity (company-wide, ADR-0017) | Area of Concern / Impact Log issues; lessons learned |
+| ideas | identity (company-wide, ADR-0021) | the Ideas board: ideas, votes, comments |
 | integrations/sharepoint | files, identity | `SourceFilesPort`, Graph and manual-upload adapters, watched folders, delta tokens, poll job |
 | importing | submittals, projects, integrations/sharepoint, files, identity | source files, sync runs, holds, row warnings, skipped and review rows, mapping profiles, legacy path |
 | reporting | submittals, projects, subcontractors, importing, identity | KPI and progress read models, month-end snapshots, exports (Excel, PDF) |
@@ -204,7 +206,7 @@ flowchart LR
   API --> D
 ```
 - Features: `auth`, `dashboard` (portfolio and project), `register`, `progress`, `subcontractors`, `import`, `files`,
-  `issues`, `lessons`, `projects-admin`, `users`. Each exposes an `index.ts`; routes import only that.
+  `issues`, `lessons`, `ideas`, `projects-admin`, `users`. Each exposes an `index.ts`; routes import only that.
 - A feature never imports another feature, and `shared/` never imports a feature (`features-no-cross-import`,
   `shared-no-features`). Only `src/shared/api` calls `fetch` (ESLint `no-restricted-globals`).
 - Responses are validated with the contract schemas inside the client; screens receive contract types only. KPIs and

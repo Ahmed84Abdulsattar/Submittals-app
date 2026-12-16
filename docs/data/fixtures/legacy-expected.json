@@ -340,18 +340,18 @@
         "NS": 0
       },
       "kpis": {
-        "total": 113,
+        "total": 114,
         "approved": 35,
         "underReview": 25,
         "reviseOrRejected": 49,
         "overdue": 25,
         "lateVsPlan": 0,
-        "approvalRate": 0.3097
+        "approvalRate": 0.307
       },
       "latestDisciplineCounts": {
         "ARC": 35,
         "GEN": 2,
-        "STU": 75,
+        "STU": 76,
         "VET": 1
       },
       "warnings": {
@@ -1153,7 +1153,7 @@
         "UR": 25,
         "NS": 0
       },
-      "latestStatusBlank": 0,
+      "latestStatusBlank": 1,
       "allRevisionStatusCounts": {
         "B": 52,
         "C": 67,
@@ -1162,18 +1162,18 @@
         "UR": 26
       },
       "kpis": {
-        "total": 113,
+        "total": 114,
         "approved": 35,
         "underReview": 25,
         "reviseOrRejected": 49,
         "overdue": 25,
         "lateVsPlan": 0,
-        "approvalRate": 0.3097
+        "approvalRate": 0.307
       },
       "latestDisciplineCounts": {
         "ARC": 35,
         "GEN": 2,
-        "STU": 75,
+        "STU": 76,
         "VET": 1
       },
       "warnings": {

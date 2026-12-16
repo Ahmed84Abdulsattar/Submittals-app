@@ -23,7 +23,7 @@ type PageMetrics = Omit<SwitchMetrics, 'rscRequests'>;
 const main = (page: Page) => page.getByRole('main');
 const projectSelect = (page: Page): Locator => main(page).getByRole('combobox', { name: 'Project', exact: true });
 
-/** Runs in the page: watches from the select's change event until the screen has been quiet for `quiet` ms. */
+/** Runs in the page: watches from the click on an option until the screen has been quiet for `quiet` ms. */
 function watchInPage(quiet: number): Promise<PageMetrics> {
   const pathOf = (el: Element): string => {
     const names: string[] = [];
@@ -50,18 +50,19 @@ function watchInPage(quiet: number): Promise<PageMetrics> {
       }
     });
     observer.observe(document.body, { subtree: true, childList: true, attributes: true, characterData: true });
-    const onChange = (e: Event) => {
-      if (!(e.target instanceof HTMLSelectElement)) return;
-      document.removeEventListener('change', onChange, true);
+    const onChoose = (e: Event) => {
+      const option = e.target instanceof Element ? e.target.closest('[role="option"]') : null;
+      if (option === null) return;
+      document.removeEventListener('click', onChoose, true);
       m.t0 = performance.now();
       m.last = m.t0;
-      m.wanted = e.target.value;
+      m.wanted = option.getAttribute('data-value') ?? '';
     };
-    document.addEventListener('change', onChange, true);
+    document.addEventListener('click', onChoose, true);
     const frame = () => {
       const now = performance.now();
       if (m.t0 >= 0) {
-        const shown = Array.from(root.querySelectorAll('select')).some((s) => s.value === m.wanted);
+        const shown = Array.from(root.querySelectorAll('input[role="combobox"]')).some((c) => c.getAttribute('data-value') === m.wanted);
         if (shown && m.control < 0) m.control = now;
         if (!shown) m.control = -1;
         const bone = root.querySelector('.ui-skeleton');
@@ -98,7 +99,9 @@ async function watchSwitch(page: Page, label: string, quietMs = 600): Promise<Sw
   };
   page.on('request', onRequest);
   const watching = page.evaluate(watchInPage, quietMs);
-  await projectSelect(page).selectOption({ label });
+  await projectSelect(page).click();
+  await projectSelect(page).fill(label);
+  await page.getByRole('option').filter({ hasText: label }).first().click();
   const result = await watching;
   page.off('request', onRequest);
   const metrics = { ...result, rscRequests: rsc.length };
@@ -106,11 +109,13 @@ async function watchSwitch(page: Page, label: string, quietMs = 600): Promise<Sw
   return metrics;
 }
 
-/** Two choices of the select: its first two projects, else All projects and its one project. */
+/** Two choices of the picker: its first two projects, else All projects and its one project (as "code name" text). */
 async function twoChoices(page: Page): Promise<[string, string]> {
-  const options = await projectSelect(page)
-    .locator('option')
-    .evaluateAll((els) => els.map((el) => ({ value: (el as HTMLOptionElement).value, label: el.textContent ?? '' })));
+  await projectSelect(page).click();
+  const options = await page
+    .getByRole('option')
+    .evaluateAll((els) => els.map((el) => ({ value: el.getAttribute('data-value') ?? '', label: (el.textContent ?? '').trim() })));
+  await page.keyboard.press('Escape');
   const projects = options.filter((o) => o.value !== '').map((o) => o.label);
   const all = options.find((o) => o.value === '')?.label ?? '';
   return projects.length >= 2 ? [projects[0] ?? '', projects[1] ?? ''] : [all, projects[0] ?? ''];
@@ -149,7 +154,8 @@ test.describe('Project switch is instant (D55)', () => {
   test('Project dashboard', async ({ page }) => {
     await page.goto('/projects/i128');
     await expect(projectSelect(page)).toBeVisible();
-    const to = await expectInstant(page);
+    // The option reads "<code> <name>", the page title only the name.
+    const to = (await expectInstant(page)).replace(/^\S+ /, '');
     const title = main(page).getByRole('heading', { level: 1 }).first();
     await expect(title).toContainText(to);
     await page.reload();

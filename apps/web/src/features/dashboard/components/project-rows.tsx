@@ -92,7 +92,7 @@ function figureColumn(index: number): Column<ProjectRow> {
 
 function columns(links: RowLinks): readonly Column<ProjectRow>[] {
   return [
-    { id: 'project', header: text.project, className: 'min-w-44', cell: (r) => <ProjectName row={r} links={links} /> },
+    { id: 'project', header: text.project, className: 'min-w-40', wrap: true, cell: (r) => <ProjectName row={r} links={links} /> },
     { id: 'total', header: text.total, align: 'end', cell: (r) => formatCount(r.tiles.total) },
     ...FIGURE_IDS.map((_, i) => figureColumn(i)),
   ];
@@ -167,7 +167,7 @@ export function ProjectRows({ rows, projects, logType }: ProjectRowsProps) {
   const withRows = rows.filter((r) => r.tiles.total > 0);
   const empty = rows.filter((r) => r.tiles.total === 0);
   return (
-    <Card title={text.heading} flush>
+    <Card title={text.heading} headingLevel={3} flush>
       <StackedRows rows={withRows} links={links} />
       <div className="hidden md:block">
         <DataTable

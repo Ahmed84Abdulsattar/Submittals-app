@@ -1,21 +1,53 @@
 'use client';
 
-import { SidebarButton, SidebarItem, SidebarSection } from '@innovo/ui';
-import Link from 'next/link';
-import { usePathname } from 'next/navigation';
-import { useState } from 'react';
+import { SidebarItem, SidebarSection } from '@innovo/ui';
+import { useQuery } from '@tanstack/react-query';
+import { usePathname, useSearchParams } from 'next/navigation';
+import { useEffect, useMemo, useSyncExternalStore } from 'react';
+import { queryKeys, useApiClient } from '../api';
 import { useCan } from '../session';
 import { ApiStatus } from './api-status';
-import { navMessages } from './messages';
-import { ADMIN_NAV_ITEMS, isNavItemActive, navLabel, NAV_ITEMS, NAV_SECTIONS } from './nav-items';
-import { THEME_COOKIE, type Theme } from './preferences';
+import { ADMIN_NAV_ITEMS, isNavItemActive, navLabel, NAV_ITEMS, NAV_SECTIONS, panelItems } from './nav-items';
+import {
+  dashboardCodeOf,
+  parseStoredScope,
+  readStoredScope,
+  scopeOfPage,
+  scopedHref,
+  writeStoredScope,
+  type NavScope,
+} from './nav-scope';
+import { PanelLink } from './panel-link';
 import { UserMenu } from './user-menu';
 
-/** Sections and links, shared by the rail and the phone drawer. Users appears only with the permission. */
-export function NavSections() {
-  const pathname = usePathname();
+const never = (): (() => void) => () => undefined;
+
+/**
+ * The project and log in view (ADR-0026): read from the page's URL, kept for the tab, so the panel's links open the
+ * next page on the same project and log. A project dashboard names its project by code; the project list (already
+ * loaded by that page) gives the id.
+ */
+function useNavScope(pathname: string): NavScope {
+  const search = useSearchParams().toString();
+  const client = useApiClient();
+  const stored = useSyncExternalStore(never, readStoredScope, () => null);
+  const list = useQuery({
+    queryKey: queryKeys.projects(),
+    queryFn: () => client.listProjects(),
+    enabled: dashboardCodeOf(pathname) !== null,
+  });
+  const projects = list.data?.items;
+  const scope = useMemo(() => {
+    const idOfCode = (code: string) => projects?.find((p) => p.code.toLowerCase() === code.toLowerCase())?.id;
+    return scopeOfPage(pathname, new URLSearchParams(search), parseStoredScope(stored), idOfCode);
+  }, [pathname, search, stored, projects]);
+  useEffect(() => writeStoredScope(scope), [scope]);
+  return scope;
+}
+
+function SectionList({ pathname, scope }: { pathname: string; scope: NavScope }) {
   const canManageUsers = useCan('users:manage');
-  const items = canManageUsers ? [...NAV_ITEMS, ...ADMIN_NAV_ITEMS] : NAV_ITEMS;
+  const items = panelItems(canManageUsers ? [...NAV_ITEMS, ...ADMIN_NAV_ITEMS] : NAV_ITEMS);
   return (
     <>
       {NAV_SECTIONS.map((section) => {
@@ -26,11 +58,11 @@ export function NavSections() {
             {sectionItems.map((item) => (
               <SidebarItem
                 key={item.href}
-                href={item.href}
+                href={scopedHref(item.href, scope)}
                 icon={item.icon}
                 label={navLabel(item)}
                 current={isNavItemActive(item.href, pathname)}
-                linkComponent={Link}
+                linkComponent={PanelLink}
               />
             ))}
           </SidebarSection>
@@ -40,33 +72,26 @@ export function NavSections() {
   );
 }
 
-/** Switches `<html data-theme>` and remembers the choice in a cookie (read by the server, so no flash). */
-function ThemeButton({ initial }: { initial: Theme }) {
-  const [theme, setTheme] = useState<Theme>(initial);
-  const toDark = theme === 'light';
-  const onClick = () => {
-    const next: Theme = toDark ? 'dark' : 'light';
-    document.documentElement.dataset.theme = next;
-    document.cookie = `${THEME_COOKIE}=${next}; path=/; max-age=31536000; samesite=lax`;
-    setTheme(next);
-  };
-  return (
-    <SidebarButton
-      icon="theme"
-      label={toDark ? navMessages.themeToDark : navMessages.themeToLight}
-      onClick={onClick}
-    />
-  );
+/**
+ * Sections and links, shared by the rail and the phone drawer. The admin pages appear only with the permission. The
+ * links carry the project and log in view. No Suspense boundary here: it would hydrate after the shell, and a user
+ * answer that arrived in between (the admin links) would no longer match the server's HTML. The root layout reads
+ * cookies, so no page is prerendered without its URL.
+ */
+export function NavSections() {
+  const pathname = usePathname();
+  return <SectionList pathname={pathname} scope={useNavScope(pathname)} />;
 }
 
 /**
- * Footer of the rail and drawer: theme toggle, user menu and, under it, the 11 px API / demo-mode note (the collapse
- * toggle is built into the rail). No Search item (D56): Ctrl/⌘ K opens the palette; phones get the bar's search button.
+ * Footer of the rail and drawer: the user menu (which holds the theme switch, change password and log out) and, under
+ * it, the 11 px API / demo-mode note (the collapse toggle is built into the rail). The theme switch is not a row of its
+ * own: it is used once, and its row pushed the last pages of the list off a 768 px laptop (ADR-0026). No Search item
+ * (D56): Ctrl/⌘ K opens the palette; phones get the bar's search button.
  */
-export function NavFooter({ theme }: { theme: Theme }) {
+export function NavFooter() {
   return (
     <>
-      <ThemeButton initial={theme} />
       <UserMenu />
       <ApiStatus />
     </>

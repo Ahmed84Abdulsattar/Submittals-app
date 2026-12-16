@@ -4,12 +4,15 @@ import {
   IsoDateSchema,
   IsoDateTimeSchema,
   MonthEndSnapshotSchema,
+  MonthReportSchema,
+  MonthReportVersionSchema,
   ProjectStatusSchema,
   RoleSchema,
   RowWarningCodeSchema,
   RowWarningSchema,
   SkippedRowSchema,
   SourceFileRefSchema,
+  SubmittalChangeSchema,
   SubmittalCommentSchema,
   SubmittalSchema,
   SyncRunSchema,
@@ -221,6 +224,13 @@ export const StoredSnapshotSchema = z.object({
   frozen: z.array(SubmittalRowDataSchema),
 });
 
+/** The written month-end report of one month: the draft text, and every frozen version (newest first). */
+export const StoredMonthReportSchema = MonthReportSchema.pick({ month: true, text: true, autoFreezeOn: true }).extend({
+  versions: z.array(
+    MonthReportVersionSchema.extend(MonthReportSchema.pick({ text: true, issues: true, checklist: true }).shape),
+  ),
+});
+
 export const StoredCommentSchema = SubmittalCommentSchema.extend({ projectId: IdSchema });
 export const StoredAttachmentSchema = AttachmentSchema.extend({ projectId: IdSchema });
 
@@ -297,6 +307,9 @@ export const StoredLegacyUploadSchema = z.object({
   createdAt: IsoDateTimeSchema,
 });
 
+/** What a sync changed in a stored row (ADR-0024). */
+export const StoredSubmittalChangeSchema = SubmittalChangeSchema.omit({ rev: true }).extend({ submittalId: IdSchema });
+
 /**
  * Every project-scoped collection. The key always carries the project id, so scoping cannot be forgotten.
  * Issues and lessons learned are company-wide (D46) and live outside these (`MockDb.issues`, `MockDb.lessons`).
@@ -308,20 +321,24 @@ export const COLLECTIONS = {
   warnings: RowWarningSchema,
   skipped: SkippedRowSchema,
   corrections: StoredCorrectionSchema,
+  changes: StoredSubmittalChangeSchema,
   comments: StoredCommentSchema,
   attachments: StoredAttachmentSchema,
   legacyMappings: StoredLegacyMappingSchema,
   legacyUploads: StoredLegacyUploadSchema,
   snapshots: StoredSnapshotSchema,
+  monthReports: StoredMonthReportSchema,
   reviewRows: StoredReviewRowSchema,
 } as const;
 
+export type StoredSubmittalChange = z.infer<typeof StoredSubmittalChangeSchema>;
 export type StoredReviewRow = z.infer<typeof StoredReviewRowSchema>;
 export type StoredAttachment = z.infer<typeof StoredAttachmentSchema>;
 export type StoredRow = z.infer<typeof StoredRowSchema>;
 export type StoredFile = z.infer<typeof StoredFileSchema>;
 export type StoredProject = z.infer<typeof StoredProjectSchema>;
 export type StoredUser = z.infer<typeof StoredUserSchema>;
+export type StoredMonthReport = z.infer<typeof StoredMonthReportSchema>;
 export type StoredSnapshot = z.infer<typeof StoredSnapshotSchema>;
 export type CollectionName = keyof typeof COLLECTIONS;
 export type Row<N extends CollectionName> = z.infer<(typeof COLLECTIONS)[N]>;

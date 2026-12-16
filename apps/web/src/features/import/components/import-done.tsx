@@ -12,12 +12,15 @@ import { RefusalCard } from './refusal-card';
 
 const m = flowMessages.done;
 
+/** Where the result leads to. */
+export type ImportedPath = '/submittals' | '/' | '/updates';
+
 interface ImportDoneProps {
   accepted: SyncRun;
   /** Project Code and name as imported, for the sentence. */
   projectLabel: string;
   /** Opens a screen of the project the import went to. */
-  onOpen: (projectId: string, path: '/submittals' | '/') => void;
+  onOpen: (projectId: string, path: ImportedPath) => void;
   onAnother: () => void;
   /** The file was rejected for a reason the panel can fix: back to the summary with that editor open. */
   onChange: (fix: FixTarget) => void;
@@ -56,7 +59,7 @@ function Outcome({ run, projectLabel }: { run: SyncRun; projectLabel: string }) 
   );
 }
 
-/** The way on: Open register (primary), Open dashboard (secondary), Upload another file (tertiary); the × closes. */
+/** The way on: Open register (primary), Open dashboard and What changed (secondary), Upload another file (tertiary); the × closes. */
 function NextSteps({ projectId, ok, onOpen, onAnother }: { projectId: string; ok: boolean } & Pick<ImportDoneProps, 'onOpen' | 'onAnother'>) {
   return (
     <div className="flex flex-wrap gap-2">
@@ -67,6 +70,9 @@ function NextSteps({ projectId, ok, onOpen, onAnother }: { projectId: string; ok
           </Button>
           <Button variant="secondary" icon="dashboard" onClick={() => onOpen(projectId, '/')}>
             {m.dashboard}
+          </Button>
+          <Button variant="secondary" icon="history" onClick={() => onOpen(projectId, '/updates')}>
+            {m.updates}
           </Button>
         </>
       )}

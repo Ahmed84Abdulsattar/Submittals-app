@@ -117,13 +117,15 @@
     "reviseOrRejected": 0.075,
     "overdue": 0.6667,
     "lateVsPlan": 0.3333,
-    "statusShares": {
-      "A": 0.075,
-      "B": 0.55,
-      "C": 0.075,
-      "UR": 0.075,
-      "NS": 0.15
-    }
+    "statusShares": { "A": 0.075, "B": 0.55, "C": 0.075, "D": 0.0, "E": 0.075, "TR": 0.0, "UR": 0.075, "NS": 0.15 }
   },
-  "ratesRule": "Percentages first (docs/05 §10.9, decision D11): unrounded fractions computed by packages/domain. approved / underReview / reviseOrRejected / statusShares use total latest rows; overdue uses withConsultant (latest rows with Date Submitted and no Date Returned); lateVsPlan uses notSubmitted (NS). The UI shows them with 1 decimal."
+  "ratesRule": "Percentages first (docs/05 §10.9, decision D11): unrounded fractions computed by packages/domain. approved / underReview / reviseOrRejected / statusShares use total latest rows; overdue uses withConsultant (latest rows with Date Submitted and no Date Returned); lateVsPlan uses notSubmitted (NS). The UI shows them with 1 decimal.",
+  "statusByGroup": [
+    {"group": "0. General & Preliminaries", "A": 0, "B": 4, "C": 0, "D": 0, "E": 0, "TR": 0, "UR": 0, "NS": 0, "total": 4, "overdue": 0, "approvedShare": 1},
+    {"group": "1. Structure", "A": 1, "B": 8, "C": 0, "D": 0, "E": 0, "TR": 0, "UR": 0, "NS": 0, "total": 9, "overdue": 0, "approvedShare": 1},
+    {"group": "2. Facade & Envelope", "A": 1, "B": 6, "C": 0, "D": 0, "E": 2, "TR": 0, "UR": 0, "NS": 0, "total": 9, "overdue": 0, "approvedShare": 0.7778},
+    {"group": "3. Fit-out & ID", "A": 1, "B": 3, "C": 3, "D": 0, "E": 1, "TR": 0, "UR": 1, "NS": 0, "total": 9, "overdue": 1, "approvedShare": 0.4444},
+    {"group": "4. Specialist Systems", "A": 0, "B": 0, "C": 0, "D": 0, "E": 0, "TR": 0, "UR": 2, "NS": 0, "total": 2, "overdue": 1, "approvedShare": 0},
+    {"group": "5. Landscape & External Works", "A": 0, "B": 1, "C": 0, "D": 0, "E": 0, "TR": 0, "UR": 0, "NS": 6, "total": 7, "overdue": 0, "approvedShare": 0.1429}
+  ]
 }

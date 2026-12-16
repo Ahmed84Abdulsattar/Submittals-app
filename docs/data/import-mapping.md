@@ -187,7 +187,7 @@ Input to `consultantCode`: trim, collapse spaces, upper-case, then look up:
 | blank | no code |
 | anything else (e.g. `Replied by Abdallah`, `NOT IN USE`, `fyi`, `AWA`) | **row warning `UNKNOWN_STATUS`**; the code is dropped (null) |
 
-Status = `consultantCode` if present; else `UR` if `dateSubmitted`; else `NS` if `plannedSubmissionDate`; else blank (the row is then not counted, but it is imported).
+Status = `consultantCode` if present; else `UR` if `dateSubmitted`; else `NS` if `plannedSubmissionDate`; else blank (the row is then in the Total and in no status, as in the Excel; since 16 Dec 2026).
 **Assumption A1:** ADR-0007 #8 says "anything else -> warning, status = blank". The importer implements it as "the *code* is blank", so the status then falls back to UR/NS by dates.
 (This keeps the row visible in the right bucket instead of dropping it from the KPIs; one line to change in the profile if a literally blank status is preferred.)
 Normalised variants (everything except an exact `A-E/TR/UR/NS` match) are counted in the import report as `normalisedStatuses` (info, not a warning).

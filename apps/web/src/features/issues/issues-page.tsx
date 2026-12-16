@@ -6,6 +6,7 @@ import { Reveal, Tabs } from '@innovo/ui';
 import { ScreenHeader } from '@/shared/project';
 import { issuesMessages as m } from './messages';
 import { IssueDrawer, type DrawerTarget } from './components/issue-drawer';
+import { ImpactCategoriesChart } from './components/impact-categories-chart';
 import { IssuesTable } from './components/issues-table';
 
 interface IssueSheetsProps {
@@ -23,7 +24,16 @@ function IssueSheets({ selectedId, onOpen, onCreate }: IssueSheetsProps) {
       label={m.tabsLabel}
       items={[
         { id: 'concern', label: m.tabs.concern, panel: sheet('CONCERN') },
-        { id: 'impact', label: m.tabs.impact, panel: sheet('IMPACT') },
+        {
+          id: 'impact',
+          label: m.tabs.impact,
+          panel: (
+            <div className="flex flex-col gap-6">
+              <ImpactCategoriesChart />
+              {sheet('IMPACT')}
+            </div>
+          ),
+        },
       ]}
     />
   );

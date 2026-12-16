@@ -1,23 +1,28 @@
 'use client';
 
 import type { ProjectImage } from '@innovo/contracts';
-import { ProjectThumb, Select, Skeleton, cx, type SelectOption } from '@innovo/ui';
-import { useState } from 'react';
+import { Combobox, ProjectThumb, Skeleton, cx, type ComboboxOption } from '@innovo/ui';
+import { useMemo, useState } from 'react';
 import { filterMessages as text } from './messages';
 
-/** A project option; `thumb` (D43) puts the chosen project's photo thumbnail beside the select. */
-export interface ProjectOption extends SelectOption {
+/** A project option; `thumb` (D43) carries the project code (typed to find it) and its photo for the chosen one. */
+export interface ProjectOption {
+  value: string;
+  label: string;
   thumb?: { code: string; image: ProjectImage | null };
 }
 
-/** One width for every Project select: never squashed, never wider than 320 px (long names get an ellipsis + title). */
-const WIDTH = 'w-full sm:w-64 sm:min-w-52 sm:max-w-80 sm:shrink-0';
+/**
+ * One width for every Project picker: 256 px when the row has the room, down to 176 px before anything in the row moves
+ * to a second line (long names get an ellipsis + title).
+ */
+const WIDTH = 'w-full sm:w-auto sm:min-w-44 sm:max-w-64 sm:flex-[1_1_11rem]';
 
 export interface ProjectSelectProps {
   /** Selected project id or "" for all projects. */
   value: string;
   options: readonly ProjectOption[];
-  /** Label of the empty option; omit when one project must always be chosen. */
+  /** Label of the "all" option; omit when one project must always be chosen. */
   allLabel?: string;
   onChange: (projectId: string) => void;
   /** The project list is still loading: a skeleton of the same size is shown. */
@@ -25,51 +30,42 @@ export interface ProjectSelectProps {
 }
 
 /**
- * THE Project select, used by every screen that has one (Dashboard, Register, Subcontractors, Progress, Lessons, Issues):
- * same label, width and height; a same-size skeleton while loading; a disabled "No projects yet" when there is none.
+ * THE Project picker, used by every screen that has one (Dashboard, Register, Subcontractors, Progress): type a project
+ * code or part of its name and pick from the matches (there will be many projects, a long dropdown does not scale).
+ * Same label, width and height everywhere; a same-size skeleton while loading; disabled "No projects yet" when empty.
  */
 export function ProjectSelect({ value: urlValue, options, allLabel, onChange, isLoading = false }: ProjectSelectProps) {
   const [value, choose] = useChosen(urlValue, onChange);
+  const choices = useMemo(() => toChoices(options, allLabel), [options, allLabel]);
   if (isLoading) return <ProjectSelectSkeleton />;
-  if (options.length === 0) {
-    return (
-      <Select
-        wrapperClassName={WIDTH}
-        label={text.project}
-        placeholder={text.noProjects}
-        options={[]}
-        value=""
-        disabled
-        onChange={() => undefined}
-      />
-    );
-  }
   const option = options.find((o) => o.value === value);
-  const select = (
-    <Select
-      wrapperClassName={option?.thumb ? 'w-full' : WIDTH}
-      className={cx('truncate', option?.thumb && 'ps-11')}
-      title={option?.label ?? allLabel}
+  const empty = options.length === 0;
+  return (
+    <Combobox
+      wrapperClassName={WIDTH}
       label={text.project}
-      placeholder={allLabel}
-      options={options}
+      title={option ? `${option.thumb?.code ?? ''} ${option.label}`.trim() : allLabel}
+      placeholder={empty ? text.noProjects : (allLabel ?? text.projectPlaceholder)}
+      noMatch={text.projectNoMatch}
+      countLabel={text.projectCount}
+      options={choices}
       value={value}
-      onChange={(e) => choose(e.target.value)}
+      disabled={empty}
+      onChange={choose}
+      leading={option?.thumb ? <SelectedThumb thumb={option.thumb} /> : undefined}
     />
   );
-  if (!option?.thumb) return select;
-  // D53: the thumbnail sits INSIDE the trigger (leading tile), so the "Project" label starts at the control's edge.
-  return (
-    <div className={cx(WIDTH, 'relative')}>
-      {select}
-      <SelectedThumb thumb={option.thumb} />
-    </div>
-  );
+}
+
+/** "All projects" first (value ""), then the projects with their code as the hint (shown and matched). */
+function toChoices(options: readonly ProjectOption[], allLabel: string | undefined): ComboboxOption[] {
+  const projects = options.map((o) => ({ value: o.value, label: o.label, ...(o.thumb ? { hint: o.thumb.code } : {}) }));
+  return allLabel === undefined ? projects : [{ value: '', label: allLabel }, ...projects];
 }
 
 /**
  * D55: the choice shows in the same frame. The page follows the URL in a transition (a whole page of figures re-renders),
- * so the controlled select would show the old project until that render commits; it shows the chosen one meanwhile and
+ * so the controlled picker would show the old project until that render commits; it shows the chosen one meanwhile and
  * follows `value` again as soon as it changes (or when the page keeps the old one, the next time it renders another).
  */
 function useChosen(value: string, onChange: (projectId: string) => void): [string, (projectId: string) => void] {
@@ -92,14 +88,14 @@ function ProjectSelectSkeleton() {
 }
 
 /**
- * The chosen project's thumbnail: a 28 px leading tile inside the 44 px select (8 px from its start and bottom edges),
- * decorative (the select names the project) and click-through, so a press on it opens the select.
+ * The chosen project's thumbnail: a 28 px leading tile inside the 44 px field (8 px from its start and bottom edges),
+ * decorative (the field names the project) and click-through, so a press on it focuses the field.
  */
 function SelectedThumb({ thumb }: { thumb: NonNullable<ProjectOption['thumb']> }) {
   const { image, code } = thumb;
   // The wrapper is positioned: `.ui-thumb` itself is position: relative (unlayered CSS, wins over a utility).
   return (
-    <span data-selected-thumb="" className="pointer-events-none absolute bottom-2 start-2 flex">
+    <span data-selected-thumb="" className={cx('pointer-events-none absolute bottom-2 start-2 flex')}>
       <ProjectThumb
         photoUrl={image?.thumbUrl ?? null}
         {...(image ? { focal: { x: image.focalX * 100, y: image.focalY * 100 } } : {})}

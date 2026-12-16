@@ -1,7 +1,8 @@
 import type { IssueStatus } from '@innovo/domain';
 import { describe, expect, it } from 'vitest';
 import { CreateIssue, ListIssues, UpdateIssue } from './issue-use-cases';
-import { MemoryIssueAudit, MemoryIssues, directUnitOfWork } from './issues.fakes.fixture';
+import { IssueSubmittals } from './issue-submittals';
+import { MemoryIssueAudit, MemoryIssueLinks, MemoryIssues, MemorySubmittals, directUnitOfWork } from './issues.fakes.fixture';
 
 const TRANSITION_REFUSED = {
   code: 'ISSUE_STATUS_TRANSITION_NOT_ALLOWED',
@@ -11,19 +12,22 @@ const TRANSITION_REFUSED = {
 function setup() {
   const repo = new MemoryIssues();
   const audit = new MemoryIssueAudit();
-  const create = new CreateIssue(repo);
-  const update = new UpdateIssue(repo, audit, directUnitOfWork);
+  const submittals = new MemorySubmittals();
+  const links = new IssueSubmittals(new MemoryIssueLinks(), submittals);
+  const list = new ListIssues(repo, links);
+  const create = new CreateIssue(repo, links, directUnitOfWork);
+  const update = new UpdateIssue(repo, audit, directUnitOfWork, links);
   const newIssue = async (): Promise<string> => (await create.execute({ type: 'CONCERN', title: 'Crane clash' }, 'u1')).id;
-  return { repo, audit, create, update, newIssue };
+  return { repo, audit, submittals, list, create, update, newIssue };
 }
 
 describe('issue use cases (company-wide, D46)', () => {
   it('creates an issue OPEN with the other sheet fields empty and lists it in a page envelope', async () => {
-    const { repo, create } = setup();
+    const { list, create } = setup();
     const created = await create.execute({ type: 'CONCERN', title: 'Crane clash' }, 'u1');
     expect(created).toMatchObject({ type: 'CONCERN', status: 'OPEN', buildingCodes: [], risk: null });
     expect((await create.execute({ type: 'IMPACT', title: 'Delay', status: 'OPEN' }, 'u1')).status).toBe('OPEN');
-    const page = await new ListIssues(repo).execute({ page: 1, pageSize: 10 });
+    const page = await list.execute({ page: 1, pageSize: 10 });
     expect(page).toMatchObject({ page: 1, pageSize: 10, total: 2, totalPages: 1 });
   });
 
@@ -33,10 +37,21 @@ describe('issue use cases (company-wide, D46)', () => {
     expect(repo.items).toHaveLength(0);
   });
 
+  it('names only projects the writer can open; projects already named by others stay allowed', async () => {
+    const { repo, create, update } = setup();
+    const { id } = await create.execute({ type: 'CONCERN', title: 't', projectIds: ['p1', 'p2'] }, 'u1');
+    repo.visibleProjects = ['p2', 'p3'];
+    const refused = { code: 'ISSUE_PROJECTS_UNKNOWN' };
+    await expect(create.execute({ type: 'CONCERN', title: 't', projectIds: ['p1'] }, 'u2')).rejects.toMatchObject(refused);
+    await expect(update.execute(id, { projectIds: ['p1', 'p4'] }, 'u2')).rejects.toMatchObject(refused);
+    expect((await update.execute(id, { projectIds: ['p1', 'p3'] }, 'u2')).projectIds).toEqual(['p1', 'p3']);
+    await expect(update.execute('nope', { projectIds: [] }, 'u2')).rejects.toMatchObject({ code: 'ISSUE_NOT_FOUND' });
+  });
+
   it('applies the default and the maximum page size', async () => {
-    const { repo } = setup();
-    expect(await new ListIssues(repo).execute({})).toMatchObject({ pageSize: 50, totalPages: 0 });
-    expect((await new ListIssues(repo).execute({ pageSize: 200 })).pageSize).toBe(200);
+    const { list } = setup();
+    expect(await list.execute({})).toMatchObject({ pageSize: 50, totalPages: 0 });
+    expect((await list.execute({ pageSize: 200 })).pageSize).toBe(200);
   });
 
   it('changes only the fields sent and answers ISSUE_NOT_FOUND for an unknown issue', async () => {
@@ -45,6 +60,40 @@ describe('issue use cases (company-wide, D46)', () => {
     expect(await update.execute(id, { title: 'Rain delay' }, 'u2')).toMatchObject({ title: 'Rain delay', risk: 'High', status: 'OPEN' });
     for (const patch of [{ status: 'CLOSED' as const }, { title: 'x' }])
       await expect(update.execute('nope', patch, 'u2')).rejects.toMatchObject({ code: 'ISSUE_NOT_FOUND' });
+  });
+});
+
+describe('the submittals an issue affects (ADR-0017 A2)', () => {
+  const MS1 = { projectId: 'p1', logType: 'MS' as const, submittalRef: 'MS-001' };
+  const refused = { code: 'ISSUE_SUBMITTALS_UNKNOWN' };
+
+  it('keeps each submittal once, spelled as in the log, with its title and latest revision', async () => {
+    const { submittals, create, list } = setup();
+    submittals.rows.push({ ...MS1, submittalId: 's2', title: 'Concrete' });
+    const { id } = await create.execute({ type: 'CONCERN', title: 't', submittals: [{ ...MS1, submittalRef: 'ms-001' }, MS1] }, 'u1');
+    await create.execute({ type: 'CONCERN', title: 'other' }, 'u1');
+    const found = await list.execute({ submittalId: 's2' });
+    expect(found.items).toMatchObject([{ id, submittals: [{ ...MS1, submittalId: 's2', title: 'Concrete' }] }]);
+    expect((await list.execute({ submittalId: 'unknown' })).total).toBe(0);
+  });
+
+  it('refuses a submittal the writer cannot open, and writes nothing', async () => {
+    const { repo, create, update, newIssue } = setup();
+    await expect(create.execute({ type: 'CONCERN', title: 't', submittals: [MS1] }, 'u1')).rejects.toMatchObject(refused);
+    expect(repo.items).toHaveLength(0);
+    await expect(update.execute(await newIssue(), { title: 'x', submittals: [MS1] }, 'u1')).rejects.toMatchObject(refused);
+    expect(repo.items[0]?.title).toBe('Crane clash');
+  });
+
+  it('keeps a link whose submittal left the log, without anything to open, until it is taken away', async () => {
+    const { submittals, create, update } = setup();
+    submittals.rows.push({ ...MS1, submittalId: 's2', title: 'Concrete' });
+    const { id } = await create.execute({ type: 'CONCERN', title: 't', submittals: [MS1] }, 'u1');
+    submittals.rows.length = 0;
+    const kept = await update.execute(id, { submittals: [MS1] }, 'u1');
+    expect(kept.submittals).toEqual([{ ...MS1, submittalId: null, title: null }]);
+    expect((await update.execute(id, { title: 'y' }, 'u1')).submittals).toHaveLength(1);
+    expect((await update.execute(id, { submittals: [] }, 'u1')).submittals).toEqual([]);
   });
 });
 

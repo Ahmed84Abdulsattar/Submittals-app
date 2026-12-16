@@ -7,6 +7,8 @@ export type { PhotoFact, PhotoFactsProps } from './photo-facts';
 export type { ProjectHeroProps } from './project-hero';
 export { ProjectMosaic, mosaicColumns } from './project-mosaic';
 export type { MosaicLinkComponent, ProjectMosaicProps, ProjectMosaicTile } from './project-mosaic';
+export { ProjectCarousel } from './project-carousel';
+export type { ProjectCarouselProps } from './project-carousel';
 export { MOSAIC_DWELL_MS } from './use-mosaic-cycle';
 export { ProjectCover } from './project-cover';
 export type { ProjectCoverProps } from './project-cover';

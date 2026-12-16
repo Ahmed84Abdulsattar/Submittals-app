@@ -9,10 +9,8 @@ import {
 import {
   PortfolioFiltersSchema,
   PortfolioSubmittalQuerySchema,
-  SubcontractorQuerySchema,
   SubmittalFiltersSchema,
 } from '../submittal-query';
-import { SubcontractorDirectorySchema, SubcontractorProfileSchema } from '../subcontractor';
 import { KpiSummarySchema } from '../kpi';
 import { SubmittalPageSchema } from '../submittal';
 import { MonthEndSnapshotSchema, LogTypeQuerySchema, PortfolioSnapshotSchema } from '../snapshot';
@@ -82,28 +80,6 @@ export const PROJECTS_ENDPOINTS: readonly Endpoint[] = [
     access: 'submittals:read',
     query: PortfolioFiltersSchema,
     file: true,
-    // D68: the concurrency cap of the heavy portfolio routes (503 + Retry-After).
-    problems: ['SERVICE_BUSY'],
-  },
-  {
-    method: 'get',
-    path: '/portfolio/subcontractors',
-    tag: 'Subcontractors',
-    summary: 'Subcontractors across the visible projects, one log type (D42)',
-    access: 'kpis:read',
-    query: SubcontractorQuerySchema,
-    response: SubcontractorDirectorySchema,
-    // D68: the concurrency cap of the heavy portfolio routes (503 + Retry-After).
-    problems: ['SERVICE_BUSY'],
-  },
-  {
-    method: 'get',
-    path: '/portfolio/subcontractors/{subcontractorKey}',
-    tag: 'Subcontractors',
-    summary: 'One subcontractor: KPIs per project and monthly history, one log type (D42)',
-    access: 'kpis:read',
-    query: SubcontractorQuerySchema,
-    response: SubcontractorProfileSchema,
     // D68: the concurrency cap of the heavy portfolio routes (503 + Retry-After).
     problems: ['SERVICE_BUSY'],
   },

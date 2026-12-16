@@ -148,7 +148,7 @@ export async function uploadLegacyLog(page: Page, file: UploadFile, project: { c
   await expect(dialog.getByRole('region', { name: 'Import finished' })).toBeVisible({ timeout: 60_000 });
 }
 
-/** Opens the Files page (every uploaded file) through the side panel. */
+/** Opens the Files page (every uploaded file): Import in the side panel, then "All files". */
 /** The upload panel stays open after an import (it offers "Open register"); its scrim covers the side panel. */
 async function closeOpenDialogs(page: Page): Promise<void> {
   for (let i = 0; i < 3 && (await page.getByRole('dialog').count()) > 0; i++) await page.keyboard.press('Escape');
@@ -157,7 +157,9 @@ async function closeOpenDialogs(page: Page): Promise<void> {
 
 export async function openFiles(page: Page): Promise<void> {
   await closeOpenDialogs(page);
-  await goViaNav(page, 'Files');
+  // Files has no side-panel entry of its own (ADR-0026): it is opened from the Import hub.
+  await goViaNav(page, 'Import');
+  await page.getByRole('link', { name: 'All files', exact: true }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Files' })).toBeVisible();
 }
 
@@ -197,19 +199,40 @@ export async function importMsSample(page: Page, file: UploadFile): Promise<void
   await uploadLog(page, file);
 }
 
-/** Picks the project whose name contains `text` in the Project filter. */
+/** The Project picker: a combobox you type a project code or name into. */
+export const projectPicker = (page: Page): Locator => page.getByRole('combobox', { name: 'Project' });
+
+/** Types `text` into the Project picker and returns the first matching option (its `data-value` is the project id). */
+async function findProjectOption(page: Page, text: string): Promise<Locator> {
+  const picker = projectPicker(page);
+  await picker.click();
+  await picker.fill(text);
+  const option = page.getByRole('option').filter({ hasText: text }).first();
+  await expect(option).toBeVisible();
+  return option;
+}
+
+/** Picks the project whose code or name contains `text` in the Project picker. */
 export async function selectProject(page: Page, text: string): Promise<void> {
-  const select = page.getByLabel('Project');
-  const value = await select.locator('option', { hasText: text }).getAttribute('value');
-  await select.selectOption(value ?? { index: 0 });
-  await expect(select).toHaveValue(value ?? '');
+  const option = await findProjectOption(page, text);
+  const value = await option.getAttribute('data-value');
+  await option.click();
+  await expect(projectPicker(page)).toHaveAttribute('data-value', value ?? '');
   await page.waitForLoadState('networkidle');
+}
+
+/** Id of the project whose code or name contains `text`, read from the Project picker on the current page. */
+async function pickerIdOf(page: Page, text: string): Promise<string> {
+  const id = await (await findProjectOption(page, text)).getAttribute('data-value');
+  await page.keyboard.press('Escape');
+  if (id === null) throw new Error('Unknown project ' + text);
+  return id;
 }
 
 /** Opens the register of the project whose name contains `text` for one log type, through the URL state. */
 export async function openRegisterOf(page: Page, text: string, logType: LogTypeCode): Promise<void> {
   await page.goto('/submittals');
-  const id = await page.getByLabel('Project').locator('option', { hasText: text }).getAttribute('value');
+  const id = await pickerIdOf(page, text);
   // Shop Drawings is the default and is left out of the URL; only logType=MS / AB appear.
   await page.goto('/submittals?project=' + String(id) + (logType === 'SD' ? '' : '&logType=' + logType));
   // A project with one log states it as text (no switch, D53); with several the chosen radio is checked.
@@ -222,9 +245,7 @@ export async function openRegisterOf(page: Page, text: string, logType: LogTypeC
 /** Id of the project whose name contains `text` (read from the Project filter of the register). */
 export async function projectIdOf(page: Page, text: string): Promise<string> {
   await page.goto('/submittals');
-  const id = await page.getByLabel('Project').locator('option', { hasText: text }).getAttribute('value');
-  if (id === null) throw new Error('Unknown project ' + text);
-  return id;
+  return pickerIdOf(page, text);
 }
 
 /** One summary tile: `data-testid="kpi-<name>"` holds the label, the percentage and the count text. */

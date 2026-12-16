@@ -1,0 +1,118 @@
+/*
+ * Stacked rows (DataTable `stacked`), below 640 px: a table of seven columns showed two of them on a phone and the rest
+ * one swipe away. Each row is a block instead: the title column first, in bold, then every other column as a line of
+ * "label   value" (the label is the column header, from data-label). Sorting is one line above the rows
+ * (StackSort: a select and a direction button); a table that cannot be sorted hides its header row from sight only.
+ * Columns hidden at narrow widths come back: a block has the room.
+ */
+/* The one-line sort control of stacked rows: phones only. */
+.ui-stack-sort {
+  display: none;
+}
+@media (max-width: 639.98px) {
+  table.ui-stack,
+  table.ui-stack > thead,
+  table.ui-stack > tbody {
+    display: block;
+    min-inline-size: 0 !important;
+  }
+  table.ui-stack > colgroup {
+    display: none;
+  }
+  /* The header row gives way to the one-line sort control; a table that cannot be sorted keeps it for screen readers. */
+  table.ui-stack > thead {
+    display: none;
+  }
+  table.ui-stack[data-sortable='false'] > thead {
+    position: absolute;
+    display: block;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .ui-stack-sort {
+    display: flex;
+  }
+  table.ui-stack > tbody > tr {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 12px 16px;
+    border-block-end: 1px solid var(--color-row);
+  }
+  table.ui-stack > tbody > tr.ui-row:hover {
+    background-color: var(--row-hover-fill);
+  }
+  table.ui-stack > tbody > tr > :is(td, th) {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 16px;
+    min-inline-size: 0;
+    padding: 0;
+    border: 0;
+    box-shadow: none;
+    text-align: end;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  table.ui-stack > tbody > tr > td > * {
+    min-inline-size: 0;
+  }
+  table.ui-stack > tbody > tr > td:first-child::before {
+    content: none;
+  }
+  /* ::after with order -1, not ::before: the first cell's ::before is the row indicator. */
+  table.ui-stack > tbody > tr > td[data-label]::after {
+    content: attr(data-label);
+    order: -1;
+    flex: none;
+    max-inline-size: 45%;
+    color: var(--color-fg-muted);
+    font-size: var(--text-caption);
+    font-weight: 400;
+    text-align: start;
+  }
+  table.ui-stack > tbody > tr > td[data-stack='title'] {
+    display: block;
+    order: -1;
+    padding-block-end: 4px;
+    padding-inline-end: 28px;
+    font-weight: 600;
+    text-align: start;
+  }
+  table.ui-stack > tbody > tr > td[data-stack='title']::after {
+    content: none;
+  }
+  table.ui-stack > tbody > tr > td[data-stack='hide'] {
+    display: none;
+  }
+  table.ui-stack > tbody > tr > td.ui-stack-chevron {
+    position: absolute;
+    inset-block-start: 12px;
+    inset-inline-end: 12px;
+    display: block;
+    inline-size: auto;
+  }
+  table.ui-stack > tbody > tr.ui-group-row {
+    padding-block: 16px 6px;
+  }
+  table.ui-stack > tbody > tr.ui-group-row > th {
+    display: block;
+    text-align: start;
+  }
+  table.ui-stack > tbody > tr.ui-expansion-row {
+    padding: 0;
+    border: 0;
+  }
+  table.ui-stack > tbody > tr.ui-expansion-row > td {
+    display: block;
+    text-align: start;
+  }
+  table.ui-stack > tbody > tr.ui-skeleton-row > td:nth-child(n + 4) {
+    display: none;
+  }
+}

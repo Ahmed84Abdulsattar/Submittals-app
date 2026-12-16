@@ -3,7 +3,10 @@ import {
   AttachmentSchema,
   CorrectionPageSchema,
   CorrectionSchema,
+  DataChecksSchema,
+  IssueCategoryListSchema,
   IssuePageSchema,
+  ProjectUpdatesSchema,
   LessonPageSchema,
   LessonSchema,
   lessonQueryToParams,
@@ -11,9 +14,12 @@ import {
   RevisionHistorySchema,
   SubmittalCommentPageSchema,
   SubmittalCommentSchema,
+  SubmittalHistorySchema,
   SubmittalPageSchema,
   SubmittalSchema,
   correctionQueryToParams,
+  dataChecksQueryToParams,
+  updatesQueryToParams,
   issueQueryToParams,
   submittalQueryToParams,
   type Attachment,
@@ -23,21 +29,30 @@ import {
   type CorrectionPage,
   type CreateComment,
   type CreateCorrection,
+  type DataChecks,
+  type DataChecksQuery,
+  type ProjectUpdates,
+  type UpdatesQuery,
   type Issue,
+  type IssueCategoryList,
   type IssueCreate,
   type IssueListQuery,
   type IssuePage,
+  type IssueType,
   type IssueUpdate,
   type PortfolioFilters,
   type CreateLesson,
   type Lesson,
   type LessonListQuery,
   type LessonPage,
+  type ProposeLessonChange,
+  type ReviewLesson,
   type UpdateLesson,
   type PortfolioSubmittalQuery,
   type ResolveCorrection,
   type RevisionHistory,
   type Submittal,
+  type SubmittalHistory,
   type SubmittalComment,
   type SubmittalCommentPage,
   type SubmittalFilters,
@@ -76,6 +91,18 @@ export abstract class RegisterHttp extends SyncHttp implements RegisterApi {
       `${submittalPath(projectId, submittalId)}/revisions`,
       RevisionHistorySchema,
     );
+  }
+
+  getSubmittalHistory(projectId: string, submittalId: string): Promise<SubmittalHistory> {
+    return this.transport.json('GET', `${submittalPath(projectId, submittalId)}/history`, SubmittalHistorySchema);
+  }
+
+  getUpdates(projectId: string, query: UpdatesQuery): Promise<ProjectUpdates> {
+    return this.transport.json('GET', `${projectPath(projectId)}/updates`, ProjectUpdatesSchema, { params: updatesQueryToParams(query) });
+  }
+
+  getDataChecks(projectId: string, query: DataChecksQuery): Promise<DataChecks> {
+    return this.transport.json('GET', `${projectPath(projectId)}/data-checks`, DataChecksSchema, { params: dataChecksQueryToParams(query) });
   }
 
   exportSubmittals(projectId: string, filters: SubmittalFilters): Promise<Blob> {
@@ -216,6 +243,12 @@ export abstract class RegisterHttp extends SyncHttp implements RegisterApi {
     });
   }
 
+  listIssueCategories(type: IssueType): Promise<IssueCategoryList> {
+    return this.transport.json('GET', '/issues/by-category', IssueCategoryListSchema, {
+      params: new URLSearchParams({ type }),
+    });
+  }
+
   createIssue(input: IssueCreate): Promise<Issue> {
     return this.transport.json('POST', '/issues', IssueSchema, { json: input });
   }
@@ -244,5 +277,21 @@ export abstract class RegisterHttp extends SyncHttp implements RegisterApi {
 
   deleteLesson(lessonId: string): Promise<void> {
     return this.transport.empty('DELETE', `/lessons/${enc(lessonId)}`);
+  }
+
+  submitLesson(lessonId: string): Promise<Lesson> {
+    return this.transport.json('POST', `/lessons/${enc(lessonId)}/submit`, LessonSchema);
+  }
+
+  reviewLesson(lessonId: string, input: ReviewLesson): Promise<Lesson> {
+    return this.transport.json('POST', `/lessons/${enc(lessonId)}/review`, LessonSchema, { json: input });
+  }
+
+  proposeLessonChange(lessonId: string, input: ProposeLessonChange): Promise<Lesson> {
+    return this.transport.json('PUT', `/lessons/${enc(lessonId)}/change`, LessonSchema, { json: input });
+  }
+
+  withdrawLessonChange(lessonId: string): Promise<Lesson> {
+    return this.transport.json('DELETE', `/lessons/${enc(lessonId)}/change`, LessonSchema);
   }
 }

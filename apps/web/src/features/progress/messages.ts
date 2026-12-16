@@ -13,16 +13,16 @@ export const progressMessages = {
     state: 'State',
     empty: 'No months yet',
     emptyDescription: 'Months appear here once the project has submittals.',
-    close: 'Close month',
-    /** Names start with the visible text (WCAG 2.5.3): "Close month: September 2026", "October 2026 Live, choose a month". */
-    closeFor: (month: string) => `Close month: ${month}`,
+    close: 'Review and close',
+    /** Names start with the visible text (WCAG 2.5.3): "Review and close: September 2026", "October 2026 Live, choose a month". */
+    closeFor: (month: string) => `Review and close: ${month}`,
     reclose: 'Re-close',
     recloseFor: (month: string) => `Re-close ${month}`,
     picker: 'Choose a month',
     pickerFor: (month: string, state: string) => `${month} ${state}, choose a month`,
-    reminderAction: 'Close months',
+    reminderAction: 'Review and close',
     reminder: (count: number) =>
-      `${count} ended ${count === 1 ? 'month has' : 'months have'} not been closed yet. Close ${count === 1 ? 'it' : 'them'} to freeze the month-end report.`,
+      `${count} ended ${count === 1 ? 'month has' : 'months have'} not been closed yet.`,
   },
   axis: {
     /** The month axis under the chart is the selector (v4 14.3): one radio per month. */
@@ -44,7 +44,7 @@ export const progressMessages = {
     notClosedTitle: 'This month has not been closed',
     notClosedDescription:
       'The month has ended but no admin has closed it, so there is no frozen report yet.',
-    notClosedAdmin: (log: string) => `Close it to freeze the ${log} month-end report.`,
+    notClosedAdmin: 'Check the figures, add your notes and close it on the Month-end page.',
     snapshotFailedTitle: 'The month-end report could not be loaded',
     summary: 'Summary',
     countsHeading: 'Figures as in Excel',
@@ -103,6 +103,11 @@ export const progressMessages = {
     reason: 'Reason',
     close: 'Closed',
     reclose: 'Re-closed',
+    auto: 'Frozen automatically',
+    baseline: 'Reconstructed at go-live',
+    baselineHint: (date: string) =>
+      `This month was closed on ${date} together with other old months, from the log as it was that day. What was known at the end of the month may have been different.`,
+    system: 'The system',
     noReason: '–',
     viewing: 'Viewing',
     /** Starts with the visible "v1" (WCAG 2.5.3). */
@@ -131,19 +136,14 @@ export const progressMessages = {
     done: (file: string) => `${file} downloaded`,
   },
   dialog: {
-    closeTitle: (month: string, log: string) => `Close ${month} (${log})?`,
-    closeBody: (log: string) =>
-      `This freezes the ${log} month-end report. The other logs are closed separately. Closed months are read-only and every later re-close keeps the earlier versions.`,
     recloseTitle: (month: string, log: string) => `Re-close ${month} (${log})?`,
     recloseBody:
       'Creates a new version from the current data. The earlier versions stay in the history.',
     reason: 'Reason',
     reasonHint: 'At least 10 characters. It is kept in the version history.',
-    confirmClose: 'Close month',
     confirmReclose: 'Re-close month',
     cancel: 'Cancel',
     failed: 'The month could not be saved.',
-    closedToast: (month: string) => `${month} closed`,
     reclosedToast: (month: string) => `${month} re-closed`,
   },
   loadFailedTitle: 'We could not load the months',

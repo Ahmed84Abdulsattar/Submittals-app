@@ -53,10 +53,15 @@ export function bodyLuminance(page: Page): Promise<number> {
   });
 }
 
-/** Clicks the theme button (side panel / menu drawer) and waits for `<html data-theme>`; a drawer left open is closed. */
+/**
+ * Opens the account menu (foot of the side panel / menu drawer), clicks its theme switch and waits for
+ * `<html data-theme>`; the menu and a drawer left open are closed.
+ */
 export async function switchTheme(page: Page, to: 'dark' | 'light'): Promise<void> {
   const scope = await sidePanel(page);
+  await scope.getByRole('button', { name: /account menu$/ }).click(); // same name as ACCOUNT_MENU in e2e/helpers.ts
   await scope.getByRole('button', { name: to === 'dark' ? 'Switch to dark theme' : 'Switch to light theme' }).click();
+  await page.keyboard.press('Escape');
   if (to === 'dark') await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   else await expect(page.locator('html')).not.toHaveAttribute('data-theme', 'dark');
   if ((await page.getByRole('dialog').count()) > 0) {

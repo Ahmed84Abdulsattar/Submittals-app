@@ -18,6 +18,15 @@ export const kpiMessages = {
   submitted: 'Submitted',
   approved: 'Approved',
   cumulativeApproval: 'Cumulative approval',
+  /** The buckets of the 100 % bars, and the name of a row the Lists do not know. */
+  buckets: {
+    approved: 'Approved and approved as noted',
+    rejected: 'Revise and resubmit, rejected',
+    underReview: 'Under review',
+    notSubmitted: 'Not submitted',
+    other: 'For information, terminated',
+    unassigned: 'Unassigned',
+  },
   excelSaved: (savedAt: string) => `Excel ${savedAt}`,
   /** "1,695 latest submittals": the base of every summary figure (Total is not a tile, v4 14.3). */
   latestSubmittals: (count: string) => `${count} latest submittals`,

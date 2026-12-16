@@ -9,6 +9,8 @@ export interface FilterBarProps {
   primary: ReactNode;
   /** Trailing extras (Key pill, search): grouped with the Filters toggle at the end, wrapping to the next line as one unit. */
   trailing?: ReactNode;
+  /** The page's actions (view switch, Export): after the Filters toggle, the last thing in the row on every page. */
+  actions?: ReactNode;
   /** Everything else (discipline, group, category, subcontractor, locations, status, revisions, toggles). */
   panel?: ReactNode;
   /** How many filters in the panel are active; drives "Filters (n)". */
@@ -48,6 +50,7 @@ export function FilterBar(props: FilterBarProps) {
       {panel !== undefined && (
         <FilterToggle count={count} open={open} onToggle={toggle} panelId={panelId} />
       )}
+      {props.actions}
     </>
   );
   return (
@@ -101,12 +104,12 @@ export function FilterRow({ children, trailing, trailingAt = 'end' }: FilterRowP
   return (
     <div className="flex flex-wrap items-end gap-3 [&>*]:max-sm:w-full">
       {children}
-      <div
-        data-filter-end={trailingAt}
-        className={cx('flex items-end gap-3', TRAILING[trailingAt])}
-      >
-        {trailing}
-      </div>
+      {/* No end group, no element: an empty one would still take a gap, and a line of its own on a phone. */}
+      {trailing !== undefined && trailing !== null && (
+        <div data-filter-end={trailingAt} className={cx('flex items-end gap-3', TRAILING[trailingAt])}>
+          {trailing}
+        </div>
+      )}
     </div>
   );
 }

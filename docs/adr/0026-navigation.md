@@ -1,0 +1,69 @@
+# ADR-0026: Navigation grouped by task, and the project in view kept between pages
+
+Date: 2026-12-15 · Status: accepted
+
+## Context
+The side panel had grown to 15 entries in four groups named after the system (Overview, Logs, Data, Admin). The product owner
+reported that navigation "does not feel comfortable". A review with fresh pictures of all 16 pages found:
+
+- Entries that belong together were apart (Look-ahead and Updates under Overview, away from the Register they filter), and
+  two entries overlapped (Import and Files: Files is the long list behind the Import hub's "Recent files").
+- The panel has no scrollbar (D56). On a laptop window of 900 px and less the last entries (Projects, sometimes Users) were
+  below the fold with nothing to say so.
+- A project's dashboard (`/projects/<code>`) highlighted the admin entry Projects, and nothing for everyone else.
+- Every panel link was a plain link: the project and log chosen on one page were lost on the next (Dashboard on i128,
+  Materials → Register opened on All projects, Shop Drawings).
+- On a phone the Log switch sat behind "Filters", so the Register, Subcontractors, Look-ahead and the dashboards did not
+  say which log their figures were of.
+
+## Decision
+1. **Four groups by what people do** (`apps/web/src/shared/layout/nav-items.ts`):
+   - **Overview**: Dashboard, Progress, Month-end (admins).
+   - **Submittals**: Register, Look-ahead, Updates, Packages, Subcontractors.
+   - **Team**: Issues, Lessons learned, Ideas.
+   - **Manage**: Import, Users (admins), Projects (admins).
+2. **Files is reached from Import**, not from the panel: the hub's "All files" opens it, the Files page has a link back to
+   Import, and Import stays highlighted on `/import/files…`. The URL, the command palette entry and `g f` are unchanged.
+   A `NavItem` with a `parent` is such a page. Admins have 14 panel entries, everyone else 11; no URL changed.
+3. **One entry is always highlighted.** The Dashboard entry is active on `/` and on a project's dashboard; Projects is
+   active on the project list and on a project's settings.
+4. **The panel's links keep the project and the log in view** (`nav-scope.ts`). The scope is read from the URL of the page
+   in view (`project`, `projectIds` or the dashboard's code; `logType`), remembered for the browser tab (`innovo.scope` in
+   session storage, cleared on sign-out) so it survives pages without a scope (Issues, Import), and written into the link
+   of every page that shows one project and one log, with the parameter that page already reads. "All projects" on a page
+   that offers it is a choice too: it clears the project. Pages, contracts and the API are untouched; a link opened in a
+   new tab or shared carries the scope in its URL as before.
+5. **Nothing hides below the fold unnoticed** (`packages/ui` Sidebar): while entries are below the visible part of the
+   list, the list fades out at its lower edge and a small "More pages below" button scrolls on. Still no scrollbar (D56).
+6. **The Log switch stays in the filter row on phones** (`ReportFilterBar`), full width with compact labels; only the two
+   date inputs move behind "Filters".
+
+## Options considered
+- A top bar with drop-down menus: fewer visible entries, but two clicks for every page and a second pattern on phones.
+- Merging Updates into the Register and Month-end into Progress as tabs: fewer entries, but both pages are long already and
+  Month-end is admin-only work; not before the 28 Dec deadline.
+- Remembering the scope inside every page (each page defaults to the last project): the URL would no longer say what the
+  page shows, and Shop Drawings, the default log, is left out of URLs by design (D40), so "none chosen" and "Shop Drawings
+  chosen" could not be told apart. Carrying it in the links keeps the URL the only source of truth of a page.
+
+## Consequences
+- The walkthrough and the e2e helper open Files through Import. Tests that named the old groups use the new ones.
+- A new page that shows one project and one log is added to `SCOPED_PAGES` in `nav-scope.ts` with its parameter name.
+## Amendment (16 Dec 2026): second round
+- **The theme switch is in the user menu** (foot of the panel, with Change password and Sign out), not a row of its own,
+  and the gap between groups is 4 px on windows up to 860 px high: an administrator sees all 14 entries at 1366 x 768.
+  The e2e helper `switchTheme` and the walkthrough open the account menu first.
+- **The panel's links do not prefetch by themselves** (`panel-link.tsx`). Because of decision 4 every scoped link gets a
+  new address on a project switch, and the router's link asked the server for each one (7 to 12 requests per switch;
+  D55 and `e2e/project-switch.spec.ts` expect none). A panel link prefetches its address when the pointer comes over
+  it, on keyboard focus and on touch start, once per address.
+- **One control row on every page** (`shared/filters`): `ControlRow` (Progress, Packages, Updates) and
+  `ReportFilterBar` (the filtered reports) are the same row: Project, Log (`LogSwitch`, sized to its labels), date or
+  period, search, "Filters", then the page's actions. Files and Issues use the same row geometry and order
+  (`FilterBar` with `actions`, `FilterRow`). Below 1536 px a row that holds the search keeps its dates behind "Filters".
+- **Tables on phones**: `DataTable stacked` (Register, Look-ahead, Packages, Issues, Progress) shows each row as a block,
+  the title column first and the other columns as "label, value" lines; sorting is one line above the rows (a "Sort by"
+  select and a direction button) in place of the header row.
+- **Phone menu**: no empty head under the drawer title, 40 px rows and 8 px between groups.
+- **Figures fit a 1366 px laptop**: `DataTable density="compact"` (10 px between columns) on the Register and Packages;
+  on the portfolio the Projects card takes the whole width and Consultant review time half of it.

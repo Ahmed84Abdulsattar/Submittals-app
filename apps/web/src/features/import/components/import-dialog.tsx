@@ -15,7 +15,7 @@ import { refusalMessages } from '../refusal-messages';
 import { AnalysisSummary } from './analysis-summary';
 import { DetectedFields } from './detected-fields';
 import { DropZone } from './drop-zone';
-import { ImportDone } from './import-done';
+import { ImportDone, type ImportedPath } from './import-done';
 import { LegacyMapping } from './legacy-mapping';
 import { LiveScan } from './live-scan';
 import { RefusalCard } from './refusal-card';
@@ -144,7 +144,7 @@ interface ImportDialogProps {
   onClose: () => void;
   /** The import was accepted: the page selects the project. */
   onImported: (run: SyncRun) => void;
-  onOpenProject: (projectId: string, path: '/submittals' | '/') => void;
+  onOpenProject: (projectId: string, path: ImportedPath) => void;
 }
 
 /** One step: drop a file, read what is in it, import. The summary is the dry run. */

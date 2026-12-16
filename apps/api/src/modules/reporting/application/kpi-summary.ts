@@ -9,6 +9,7 @@ import {
   computeKpis,
   computeMonthlyProgress,
   computePortfolioKpis,
+  computeReviewTimes,
   computeSubcontractorKpis,
   type IsoDate,
   type KpiFilter,
@@ -83,6 +84,7 @@ export function buildKpiSummary(request: KpiRequest): KpiSummary {
     scope: { projectIds: inputs.map((i) => i.project.id), filters: { ...filters } },
     subcontractors: computeSubcontractorKpis(sources, options),
     monthlyProgress: computeMonthlyProgress(sources, options),
+    reviewTimes: computeReviewTimes(sources, options),
     byProject: request.portfolio
       ? inputs.map((i, n) => ({
           projectId: i.project.id,

@@ -1,14 +1,21 @@
 import { assignRowKeys, type Correction, type LogType, type SubmittalRowData } from '@innovo/domain';
 import { msSampleRows, row, unifiedSettings } from '../../../../../../packages/domain/src/__tests__/builders';
-import { FixedClock } from '../../../platform/clock';
+import { FixedClock, isoDateIn, type Clock } from '../../../platform/clock';
 import type { EventBus } from '../../../platform/events';
+import { CloseBaseline } from './close-baseline';
 import { CloseMonth, ClosePortfolioMonth, RecloseMonth } from './close-month';
 import { ExportSnapshot } from './export-snapshot';
 import { GetPortfolioKpis, GetProjectKpis } from './get-kpis';
+import { GetProjectPackages } from './get-packages';
 import { GetPortfolioSnapshot } from './get-portfolio-snapshot';
 import { ListMonths } from './list-months';
 import { MemoryStore } from './memory-store.fixture';
 import { MonthCloser } from './month-closer';
+import { MemoryReportStore } from './month-report-store.fixture';
+import { GetMonthReport, SaveMonthReport } from './month-report';
+import { MonthReportFreezer } from './month-report-freezer';
+import type { MonthReportDocument, MonthReportPdf } from './month-report-pdf';
+import type { MonthReportIssue } from '@innovo/contracts';
 import type {
   LogRow,
   ProjectDirectory,
@@ -21,7 +28,8 @@ import type {
 import { presentLatest } from './present.fixture';
 import { GetSnapshot, ListSnapshotRows, ListSnapshotVersions } from './read-snapshots';
 import { ListMonthsAwaitingClose } from './months-awaiting-close';
-import { GetSubcontractorDirectory, GetSubcontractorProfile, SubcontractorScope } from './subcontractors';
+import { RunMonthEnd } from './run-month-end';
+import { GetSubcontractorDirectory, GetSubcontractorLogs, GetSubcontractorProfile, SubcontractorScope } from './subcontractors';
 
 /** Test doubles of everything the reporting use cases need, in memory. Fixture date 2026-10-19 (docs/data/fixtures). */
 export const FIXTURE_DATE = '2026-10-19';
@@ -88,7 +96,11 @@ function createPorts(projects: Map<string, WorldProject>) {
 
 /** The material sample (51 rows) per added project, the use cases wired to in-memory ports. */
 export function createWorld(today: string = FIXTURE_DATE) {
-  const clock = new FixedClock(new Date(`${today}T08:00:00Z`));
+  let day = new FixedClock(new Date(`${today}T08:00:00Z`));
+  const clock: Clock = { now: () => day.now(), today: () => day.today() };
+  const setToday = (next: string): void => {
+    day = new FixedClock(new Date(`${next}T08:00:00Z`));
+  };
   const store = new MemoryStore();
   const projects = new Map<string, WorldProject>();
   const published: { name: string; payload: unknown }[] = [];
@@ -106,28 +118,67 @@ export function createWorld(today: string = FIXTURE_DATE) {
     return entry;
   };
   const ports = createPorts(projects);
-  return { clock, events, ports, store, projects, published, add, ...createUseCases(ports, store, events, clock) };
+  return { clock, setToday, events, ports, store, projects, published, add, ...createUseCases(ports, store, events, clock) };
 }
 
-function createUseCases(ports: ReturnType<typeof createPorts>, store: MemoryStore, events: EventBus, clock: FixedClock) {
+const subcontractorUseCases = (scope: SubcontractorScope) => ({
+  subcontractors: new GetSubcontractorDirectory(scope),
+  subcontractor: new GetSubcontractorProfile(scope),
+  subcontractorLogs: new GetSubcontractorLogs(scope),
+});
+
+const day = { of: (instant: string) => isoDateIn(new Date(instant), 'Asia/Dubai') };
+
+/** Keeps the reports that were asked to be drawn; the drawing itself is tested in infrastructure/pdf. */
+function memoryPdf() {
+  const printed: MonthReportDocument[] = [];
+  const pdf: MonthReportPdf = {
+    render: (report) => {
+      printed.push(report);
+      return new TextEncoder().encode('%PDF-');
+    },
+  };
+  return { printed, pdf };
+}
+
+function createUseCases(ports: ReturnType<typeof createPorts>, store: MemoryStore, events: EventBus, clock: Clock) {
   const { directory, reader, files, users } = ports;
-  const closer = new MonthCloser(reader, files, store, events, clock);
-  const subcontractorScope = new SubcontractorScope(directory, reader, files, clock);
+  const reports = new MemoryReportStore();
+  const issues: MonthReportIssue[] = [];
+  const imports = { pending: 0 };
+  const freezer = new MonthReportFreezer(
+    reports,
+    { ofProject: () => Promise.resolve(issues) },
+    { rowsToReview: () => Promise.resolve(imports.pending) },
+    day,
+  );
+  const { printed, pdf } = memoryPdf();
+  const unitOfWork = { run: <T>(work: () => Promise<T>) => work() };
+  const closer = new MonthCloser(reader, files, store, events, clock, freezer, reports, unitOfWork);
+  const report = new GetMonthReport(directory, reader, files, store, reports, users, freezer, clock);
+  const awaitingClose = new ListMonthsAwaitingClose(directory, reader, files, store, clock, reports);
   return {
     kpis: new GetProjectKpis(directory, reader, files, clock),
     portfolioKpis: new GetPortfolioKpis(directory, reader, files, clock),
+    packages: new GetProjectPackages(directory, reader, files, clock),
     months: new ListMonths(directory, reader, files, store, clock),
     close: new CloseMonth(directory, users, closer),
+    baseline: new CloseBaseline(directory, reader, files, store, closer, clock),
     reclose: new RecloseMonth(directory, users, closer),
     closeAll: new ClosePortfolioMonth(directory, reader, files, store, users, closer, clock),
     snapshot: new GetSnapshot(store, users, directory),
     versions: new ListSnapshotVersions(store, users),
     rowsPage: new ListSnapshotRows(store, directory),
     portfolioSnapshot: new GetPortfolioSnapshot(directory, store),
-    exporter: new ExportSnapshot(directory, store, users),
-    awaitingClose: new ListMonthsAwaitingClose(directory, reader, files, store, clock),
-    subcontractors: new GetSubcontractorDirectory(subcontractorScope),
-    subcontractor: new GetSubcontractorProfile(subcontractorScope),
+    exporter: new ExportSnapshot(directory, store, users, reports, pdf, day),
+    ...{ printed, reports },
+    issues,
+    imports,
+    report,
+    saveReport: new SaveMonthReport(reports, report, freezer, unitOfWork, clock),
+    monthEnd: new RunMonthEnd(awaitingClose, reports, directory, closer, clock),
+    awaitingClose,
+    ...subcontractorUseCases(new SubcontractorScope(directory, reader, files, clock)),
   };
 }
 

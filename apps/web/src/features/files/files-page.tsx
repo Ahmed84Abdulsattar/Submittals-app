@@ -1,11 +1,12 @@
 'use client';
 
-import { PageHeader, Skeleton, formatTimeZone } from '@innovo/ui';
+import Link from 'next/link';
+import { Icon, PageHeader, Skeleton, cx, formatTimeZone, linkClass } from '@innovo/ui';
 import { usePermissions } from '@/shared/session';
 import { FilesTable } from './components/files-table';
 import { filesMessages as m } from './messages';
 
-/** `/import/files`: every file ever uploaded or synced, all projects (D32). The subtitle names the zone once. */
+/** `/import/files`: every file ever uploaded or synced, all projects (D32), reached from Import. The subtitle names the zone once. */
 export function FilesPage() {
   const { can, isLoading } = usePermissions();
   if (isLoading) return <Skeleton className="h-64 w-full" />;
@@ -19,6 +20,11 @@ export function FilesPage() {
   }
   return (
     <div className="space-y-6">
+      {/* Files has no side-panel entry of its own (ADR-0026): it is opened from Import, and this leads back. */}
+      <Link href="/import" className={cx(linkClass, 'self-start before:hidden')}>
+        <Icon name="chevron-left" size={16} className="ui-nudge-start" />
+        {m.backToImport}
+      </Link>
       <FilesTable
         renderHeader={(total) => (
           <PageHeader title={m.title} subtitle={total === undefined ? formatTimeZone() : m.subtitle(total, formatTimeZone())} />

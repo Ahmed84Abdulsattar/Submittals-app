@@ -4,7 +4,6 @@ import Link from 'next/link';
 import { Sidebar } from '@innovo/ui';
 import { navMessages } from './messages';
 import { NavFooter, NavSections } from './nav-content';
-import type { Theme } from './preferences';
 
 export function BrandLogo() {
   return (
@@ -19,7 +18,6 @@ interface SidePanelProps {
   onCollapsedChange: (collapsed: boolean) => void;
   /** True below 1280 px only: the expanded rail floats and closes on navigation / Esc. The pinned wide panel never does. */
   overlay: boolean;
-  theme: Theme;
 }
 
 /**
@@ -28,7 +26,7 @@ interface SidePanelProps {
  * expanded rail floats over the content (`overlay`); the content keeps its 100 px margin. From 1280 px the panel is pinned:
  * choosing a link or pressing Esc leaves it as it is (only its collapse button, or "[", changes the saved choice).
  */
-export function SidePanel({ collapsed, onCollapsedChange, overlay, theme }: SidePanelProps) {
+export function SidePanel({ collapsed, onCollapsedChange, overlay }: SidePanelProps) {
   return (
     <div className="fixed inset-y-0 start-0 z-30 hidden h-dvh lg:block">
       <Sidebar
@@ -36,7 +34,7 @@ export function SidePanel({ collapsed, onCollapsedChange, overlay, theme }: Side
         onCollapsedChange={onCollapsedChange}
         overlay={overlay}
         logo={<BrandLogo />}
-        footer={<NavFooter theme={theme} />}
+        footer={<NavFooter />}
         label="Main"
       >
         <NavSections />

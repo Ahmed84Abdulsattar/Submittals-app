@@ -43,6 +43,19 @@ describe('UserMenu', () => {
     expect(replace).not.toHaveBeenCalled();
   });
 
+  it('holds the theme switch: it changes the page theme, remembers it in a cookie and offers the way back', async () => {
+    renderWithSession(<UserMenu />, { getMe: () => Promise.resolve(meOf('VIEWER')) });
+    fireEvent.click(await screen.findByRole('button', { name: /Amira Admin/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Switch to dark theme' }));
+    expect(document.documentElement.dataset.theme).toBe('dark');
+    expect(document.cookie).toContain('innovo.theme=dark');
+    fireEvent.click(screen.getByRole('button', { name: 'Switch to light theme' }));
+    expect(document.documentElement.dataset.theme).toBe('light');
+    expect(document.cookie).toContain('innovo.theme=light');
+    document.cookie = 'innovo.theme=; path=/; max-age=0';
+    delete document.documentElement.dataset.theme;
+  });
+
   it('closes on Escape', async () => {
     renderWithSession(<UserMenu />, { getMe: () => Promise.resolve(meOf('VIEWER')) });
     fireEvent.click(await screen.findByRole('button', { name: /Amira Admin/ }));

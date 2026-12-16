@@ -2,7 +2,7 @@
 
 import { LOG_TYPES, type FileListQuery, type FileStatus, type LogType } from '@innovo/contracts';
 import { Button, DatePicker, FilterBar, SegmentedControl, Select, formatDate, type FilterChip } from '@innovo/ui';
-import { useProjectOptions } from '@/shared/filters';
+import { ProjectSelect, useProjectOptions } from '@/shared/filters';
 import { useUploaders } from '../hooks/use-files';
 import { filesMessages, statusNames } from '../messages';
 
@@ -33,13 +33,13 @@ function Primary({ filters, onChange, fixedProject }: Props) {
   return (
     <>
       {!fixedProject && (
-        <Select
-          label={m.project}
-          placeholder={m.allProjects}
+        // The same Project picker as every page: found by typing its code or name.
+        <ProjectSelect
           options={projects.options}
           value={filters.projectId ?? ''}
-          onChange={(e) => onChange({ ...filters, projectId: e.target.value || undefined })}
-          wrapperClassName="w-44"
+          allLabel={m.allProjects}
+          isLoading={projects.isLoading}
+          onChange={(projectId) => onChange({ ...filters, projectId: projectId || undefined })}
         />
       )}
       <Select
@@ -93,7 +93,7 @@ function chipsOf(filters: FileFilters, uploader: (id: string) => string): Filter
   return chips;
 }
 
-/** Files toolbar (v4 §14.3): Project, Log, Status, "Filters" for Uploaded by and dates, and Grouped | List at the end. */
+/** Files toolbar, in the order of every control row: Project, Log, Status, "Filters" (Uploaded by, dates), then the view. */
 export function FileFiltersBar(props: Props) {
   const { filters, onChange, view, onViewChange } = props;
   const uploaders = useUploaders();
@@ -107,15 +107,14 @@ export function FileFiltersBar(props: Props) {
       className="px-4"
       primary={<Primary {...props} />}
       trailing={
-        <>
-          {isActive(filters) && (
-            <Button variant="tertiary" icon="x" onClick={() => onChange({})}>
-              {m.clear}
-            </Button>
-          )}
-          <SegmentedControl label={m.view} options={viewOptions} value={view} onValueChange={(v) => onViewChange(v === 'list' ? 'list' : 'grouped')} />
-        </>
+        isActive(filters) ? (
+          <Button variant="tertiary" icon="x" onClick={() => onChange({})}>
+            {m.clear}
+          </Button>
+        ) : undefined
       }
+      // As on every page: "Filters" first, the page's own action (the view) last.
+      actions={<SegmentedControl label={m.view} fit="content" options={viewOptions} value={view} onValueChange={(v) => onViewChange(v === 'list' ? 'list' : 'grouped')} />}
       panel={<Panel filters={filters} onChange={onChange} />}
       count={chips.length}
       chips={chips}

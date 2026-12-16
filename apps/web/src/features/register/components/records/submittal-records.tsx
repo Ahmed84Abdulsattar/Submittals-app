@@ -95,6 +95,7 @@ export function SubmittalRecords({ query, caption }: SubmittalRecordsProps) {
         empty={<EmptyState title={text.emptyTitle} description={text.emptyDescription} />}
         layout="fixed"
         minTableWidth="52rem"
+        density="compact"
         scroll="page"
         showSummary={false}
         sort={page.sort}

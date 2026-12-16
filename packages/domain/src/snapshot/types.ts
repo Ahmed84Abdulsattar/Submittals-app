@@ -48,8 +48,9 @@ export interface MonthEndSnapshot {
   readonly rows: readonly SnapshotRow[];
 }
 
-/** CLOSE = first close of the month; RECLOSE = a new version (admin + reason). */
-export type MonthCloseTrigger = 'CLOSE' | 'RECLOSE';
+/** CLOSE = confirmed by an admin; AUTO = frozen by the system after the confirm days; RECLOSE = a new version (admin + reason);
+ * BASELINE = an old month closed together with others when the app went live, from the log as it was that day (admin + reason). */
+export type MonthCloseTrigger = 'CLOSE' | 'AUTO' | 'BASELINE' | 'RECLOSE';
 
 /** A stored, append-only version of a closed month. The store assigns the audit fields. */
 export interface MonthEndSnapshotVersion extends MonthEndSnapshot {
@@ -57,8 +58,9 @@ export interface MonthEndSnapshotVersion extends MonthEndSnapshot {
   readonly version: number;
   /** ISO timestamp. */
   readonly closedAt: string;
-  readonly closedBy: string;
+  /** Null when the system froze the month (AUTO). */
+  readonly closedBy: string | null;
   readonly trigger: MonthCloseTrigger;
-  /** Required for RECLOSE. */
+  /** Required for RECLOSE and BASELINE. */
   readonly reason: string | null;
 }

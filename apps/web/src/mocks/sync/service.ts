@@ -4,7 +4,8 @@ import { notFound } from '../problem';
 import { loadProjectData, type ProjectData } from '../model/project-data';
 import type { StoredFile, StoredProject, StoredRow, StoredUser } from '../stored';
 import { promote, storedReviewRows } from '../model/review';
-import { applyPlan } from './apply';
+import { applyPlan, type ApplyInput } from './apply';
+import { changesOf } from './history';
 import { refuseArchived } from './archived';
 import { envOf, type CommitArgs } from './commit-args';
 import { reportOnly } from './report-only';
@@ -168,14 +169,10 @@ export async function commitRun(ctx: HandlerContext, args: CommitArgs): Promise<
   const { data, parsed, plan } = args;
   refuseArchived(data.project);
   const nowIso = ctx.nowIso();
-  const result = applyPlan({
-    env: envOf(ctx, args, nowIso),
-    parsed,
-    plan,
-    rows: data.rows,
-    corrections: data.corrections,
-    retireLegacy: args.retireLegacy,
-  });
+  const { retireLegacy } = args;
+  const { rows, corrections } = data;
+  const input: ApplyInput = { env: envOf(ctx, args, nowIso), parsed, plan, rows, corrections, retireLegacy };
+  const result = applyPlan(input);
   const file = committedFile(args, nowIso);
   const clean = result.counts.warnings === 0 && result.counts.skipped === 0;
   const run = makeRun(parsed, {
@@ -201,6 +198,7 @@ export async function commitRun(ctx: HandlerContext, args: CommitArgs): Promise<
     warnings: result.warnings,
     rows: result.rows,
     corrections: result.corrections,
+    changes: changesOf(input, args.fileName),
   });
   return run;
 }

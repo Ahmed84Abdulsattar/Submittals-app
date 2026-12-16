@@ -200,14 +200,16 @@ function SegmentedTrack(props: SegmentedControlProps) {
  */
 export function SegmentedControl(props: SegmentedControlProps) {
   const id = useId();
-  if (!props.showLabel) return <SegmentedTrack {...props} />;
+  // Other options (a project with fewer logs) start a new track: the fit and the thumb are measured for them.
+  const options = props.options.map((o) => o.value).join('|');
+  if (!props.showLabel) return <SegmentedTrack key={options} {...props} />;
   return (
     <div className="flex min-w-0 flex-col gap-1.5">
       <div className="flex h-5 items-center gap-1.5">
         <span className="text-caption font-medium leading-5 text-fg">{props.label}</span>
         {props.info && <InfoButton text={props.info} id={id} />}
       </div>
-      <SegmentedTrack {...props} />
+      <SegmentedTrack key={options} {...props} />
     </div>
   );
 }

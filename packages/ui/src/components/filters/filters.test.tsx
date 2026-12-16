@@ -2,7 +2,7 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
-import { FilterBar } from './filter-bar';
+import { FilterBar, FilterRow } from './filter-bar';
 import { FilterChips } from './filter-parts';
 
 const chips = [
@@ -130,5 +130,27 @@ describe('FilterBar trailing group', () => {
     expect(end.className).toMatch(/flex-wrap/);
     expect(end.className).not.toMatch(/absolute/);
     expect(end.parentElement?.className).toMatch(/flex-wrap/);
+  });
+
+  it('ends the row with the page actions, after the Filters toggle (the same order on every page)', () => {
+    render(<FilterBar primary={null} trailing={<span>Clear</span>} actions={<button type="button">List</button>} panel={<p>More</p>} />);
+    const end = screen.getByText('Clear').closest('[data-filter-end]') as HTMLElement;
+    expect(within(end).getAllByRole('button').map((b) => b.textContent)).toEqual(['Filters', 'List']);
+  });
+});
+
+describe('FilterRow without an end group', () => {
+  it('renders no empty end element (it would take a gap, and a line of its own on a phone)', () => {
+    const { container } = render(
+      <FilterRow>
+        <button type="button">Project</button>
+      </FilterRow>,
+    );
+    expect(container.querySelector('[data-filter-end]')).toBeNull();
+  });
+
+  it('keeps the end group when one is given', () => {
+    const { container } = render(<FilterRow trailing={<button type="button">Export</button>}>{null}</FilterRow>);
+    expect(container.querySelector('[data-filter-end]')?.textContent).toBe('Export');
   });
 });

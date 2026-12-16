@@ -187,6 +187,7 @@ function mountRegister(overrides: Partial<ApiClient>, initialSearch: string): Ap
     listSubmittals: () => Promise.resolve(pageOf([row(), approvedRow])),
     getSubmittal: (_p, id) => Promise.resolve(id === 's2' ? approvedRow : row()),
     listRevisions: () => Promise.resolve({ items: [row()] }),
+    getSubmittalHistory: () => Promise.resolve({ stages: [], changes: [] }),
     ...overrides,
   });
   render(

@@ -58,7 +58,9 @@ export function SubcontractorsTable(props: SubcontractorsTableProps) {
       onSortChange={(sort) => onViewChange({ sort, page: 1 })}
       reRank
       layout="fixed"
-      minTableWidth={acrossProjects ? '70rem' : '64rem'}
+      minTableWidth={acrossProjects ? '60rem' : '56rem'}
+      density="compact"
+      stacked
       scroll="page"
       empty={<Empty filtered={filtered} onClear={onClear} />}
       pagination={{

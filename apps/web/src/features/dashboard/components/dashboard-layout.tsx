@@ -22,7 +22,7 @@ export interface ToolbarExtras {
 interface DashboardLayoutProps {
   /** The page header: the portfolio title with its subtitle, or the project's title block. */
   header: ReactNode;
-  /** The filter bar, one row 16 px under the ledger. */
+  /** The filter bar, one row between the header and the ledger. */
   filterBar: (extras: ToolbarExtras) => ReactNode;
   /** Clears the page's filters (the lens is released by the layout). */
   onClearFilters: () => void;
@@ -46,8 +46,8 @@ function keyItems(kpis: KpiSummary | undefined) {
 }
 
 /**
- * The v4 dashboard (docs/design/v2-direction.md 14.3): header, the asymmetric KPI ledger, the one-row toolbar with the
- * Key, then the chart grid R1-R4, with the loading, error and empty states in one place. Hovering a figure's letters
+ * The v4 dashboard (docs/design/v2-direction.md 14.3): header, the one-row toolbar with the Key, the asymmetric KPI
+ * ledger, then the chart grid R1-R4, with the loading, error and empty states in one place. Hovering a figure's letters
  * lights the status lens; a click pins it as a chip in the toolbar (Esc or its x releases it).
  */
 export function DashboardLayout(props: DashboardLayoutProps) {
@@ -75,13 +75,18 @@ function LayoutBody(props: DashboardLayoutProps) {
   return (
     <div data-lens={lens.lens?.join(' ')} aria-busy={props.refreshing || undefined}>
       {header}
-      {kpis === undefined && isLoading && <LedgerSkeleton />}
+      {/* The controls come before the figures they change (project, log and dates were under the tiles). */}
+      {filterBar(extras)}
+      {kpis === undefined && isLoading && (
+        <div className="mt-4">
+          <LedgerSkeleton />
+        </div>
+      )}
       {kpis !== undefined && hasData && (
-        <div className={dim}>
+        <div className={cx('mt-4', dim)}>
           <KpiLedger ledger={ledgerOf(kpis)} lens={lens.lens} onLens={lens.hover} onPin={lens.pin} onOpen={onOpenTile} />
         </div>
       )}
-      {filterBar(extras)}
       <div className={cx('mt-5', dim)}>
         <ReportBoundary isLoading={isLoading} error={error} onRetry={onRetry} skeleton={<DashboardSkeleton />}>
           {hasData ? <DashboardCharts kpis={kpis} projectsPanel={projectsPanel} /> : <NoData filtered={filtered} />}

@@ -6,6 +6,7 @@ import type {
   StoredProject,
   StoredReviewRow,
   StoredRow,
+  StoredSubmittalChange,
 } from '../stored';
 
 /** Insert or replace by `id`, keeping the order of what is already there. */
@@ -30,6 +31,8 @@ export interface RunRecords {
   readonly warnings?: readonly RowWarning[];
   readonly rows?: readonly StoredRow[];
   readonly corrections?: readonly StoredCorrection[];
+  /** Added to what earlier runs recorded. */
+  readonly changes?: readonly StoredSubmittalChange[];
 }
 
 /** Writes a run and what it changed. Rows and corrections replace the stored collections when given. */
@@ -58,4 +61,6 @@ export async function saveRun(db: MockDb, projectId: string, records: RunRecords
   if (records.rows !== undefined) await db.save(projectId, 'rows', [...records.rows]);
   if (records.corrections !== undefined)
     await db.save(projectId, 'corrections', [...records.corrections]);
+  if (records.changes !== undefined && records.changes.length > 0)
+    await db.save(projectId, 'changes', [...(await db.all(projectId, 'changes')), ...records.changes]);
 }

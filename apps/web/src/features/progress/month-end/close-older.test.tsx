@@ -1,0 +1,52 @@
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { MonthAwaitingClose } from '@innovo/contracts';
+import { resetUrl, navigationMock } from '@/shared/filters/test-navigation';
+import { renderScreen } from '@/shared/filters/test-utils';
+import type { ApiClient } from '@/shared/api';
+import { CloseOlder } from './close-older';
+
+vi.mock('next/navigation', () => navigationMock('/month-end'));
+beforeEach(() => resetUrl());
+afterEach(cleanup);
+
+const tower = { id: 'p1', code: 'i128', name: 'Tower' };
+const marina = { id: 'p2', code: 'i125', name: 'Marina' };
+const month = (project: MonthAwaitingClose['project'], name: string, autoFreezeOn: string | null = null): MonthAwaitingClose => ({
+  project,
+  month: name,
+  logTypes: ['SD'],
+  autoFreezeOn,
+});
+const ITEMS = [month(tower, '2026-09', '2026-10-06'), month(tower, '2026-08'), month(tower, '2026-07'), month(tower, '2026-06'), month(marina, '2026-07')];
+
+function show(items = ITEMS, projectId = 'p1') {
+  const closeBaseline = vi.fn<ApiClient['closeBaseline']>(() => Promise.resolve({ months: ['2026-06', '2026-07'] }));
+  renderScreen(<CloseOlder items={items} projectId={projectId} />, { closeBaseline });
+  return closeBaseline;
+}
+const open = () => fireEvent.click(screen.getByRole('button', { name: 'Close old months together' }));
+
+describe('closing old months together', () => {
+  it('lists the months it will close, never the one with its own draft, and needs a reason', async () => {
+    const closeBaseline = show();
+    open();
+    const dialog = await screen.findByRole('dialog');
+    const listed = () => within(within(dialog).getByRole('region', { name: 'Months that will be closed' })).getAllByRole('listitem').map((l) => l.textContent);
+    expect(listed()).toEqual(['June 2026Shop Drawings', 'July 2026Shop Drawings', 'August 2026Shop Drawings']);
+    fireEvent.change(within(dialog).getByLabelText('Up to and including'), { target: { value: '2026-07' } });
+    expect(listed()).toHaveLength(2);
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Close 2 months' }));
+    expect(closeBaseline).not.toHaveBeenCalled();
+    fireEvent.change(within(dialog).getByRole('textbox', { name: /Reason/ }), { target: { value: 'Before the app was used' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Close 2 months' }));
+    await waitFor(() => expect(closeBaseline).toHaveBeenCalledWith('p1', { upTo: '2026-07', reason: 'Before the app was used' }));
+    expect(await screen.findByText('i128: 2 months closed')).toBeTruthy();
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('is not offered when no project has several old months', () => {
+    show([month(tower, '2026-09', '2026-10-06'), month(tower, '2026-08'), month(marina, '2026-07')]);
+    expect(screen.queryByRole('button', { name: 'Close old months together' })).toBeNull();
+  });
+});

@@ -101,6 +101,11 @@ export function buildMonthEndSnapshot(input: MonthEndSnapshotInput): MonthEndSna
   };
 }
 
+/** The tiles a log of an ended month would be frozen with now (the draft an admin confirms); null while the month runs. */
+export function draftTiles(input: MonthEndSnapshotInput): KpiTiles | null {
+  return canCloseMonth(input.month, input.today) ? buildMonthEndSnapshot(input).kpis.tiles : null;
+}
+
 /**
  * Portfolio figures of a closed month: the sum of the project snapshots of that month, rates recomputed (ADR-0010).
  * Callers pass the snapshots of ONE log type (D40, ADR-0015: log types are never combined).

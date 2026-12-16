@@ -7,7 +7,6 @@ import { isBareRoute } from '../session';
 import { useCommandCenter } from './commands/command-center';
 import { navMessages } from './messages';
 import { NavFooter, NavSections } from './nav-content';
-import type { Theme } from './preferences';
 import { BrandLogo } from './side-panel';
 import { UserMenu } from './user-menu';
 
@@ -26,7 +25,6 @@ function SearchButton() {
 interface TopBarProps {
   drawerOpen: boolean;
   onDrawerOpenChange: (open: boolean) => void;
-  theme: Theme;
 }
 
 /**
@@ -34,7 +32,7 @@ interface TopBarProps {
  * navigation drawer; focus returns to the menu button when it closes. Search opens the command palette, which a
  * keyboard opens with Ctrl/⌘ K (the side panel has no Search item, D56). Hidden on the sign-in screens.
  */
-export function TopBar({ drawerOpen, onDrawerOpenChange, theme }: TopBarProps) {
+export function TopBar({ drawerOpen, onDrawerOpenChange }: TopBarProps) {
   const pathname = usePathname();
   const menuButton = useRef<HTMLButtonElement>(null);
   if (isBareRoute(pathname)) return null;
@@ -68,7 +66,7 @@ export function TopBar({ drawerOpen, onDrawerOpenChange, theme }: TopBarProps) {
         collapsed={false}
         onCollapsedChange={() => undefined}
         drawerTitle={navMessages.menuTitle}
-        footer={<NavFooter theme={theme} />}
+        footer={<NavFooter />}
       >
         <NavSections />
       </Sidebar>

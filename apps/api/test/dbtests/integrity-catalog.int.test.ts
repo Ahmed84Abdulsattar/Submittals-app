@@ -12,7 +12,7 @@ import { CHECK_PROBES, UNIQUE_PROBES, UNREACHABLE_CHECKS } from './integrity-pro
  */
 const ZERO = '00000000-0000-0000-0000-000000000000';
 /** Tables whose rows cannot be UPDATEd (append-only triggers): their foreign keys are attacked with an INSERT copy. */
-const APPEND_ONLY = new Set(['audit_log', 'month_snapshots', 'month_snapshot_rows']);
+const APPEND_ONLY = new Set(['audit_log', 'month_snapshots', 'month_snapshot_rows', 'month_report_versions', 'submittal_changes']);
 /** Columns that a CHECK ties to the foreign key and must move with it (reference_sets: scope_key = project_id). */
 const WITH_FK: Readonly<Record<string, string>> = { reference_sets_project_id_fkey: `, scope_key = '${ZERO}'` };
 
@@ -42,6 +42,13 @@ const EXPECTED_ON_DELETE: Readonly<Record<string, string>> = {
   lessons_project_id_fkey: 'n', review_rows_file_id_fkey: 'c', review_rows_project_id_fkey: 'r',
   review_rows_sync_run_id_fkey: 'c', project_images_project_id_fkey: 'c', project_images_uploaded_by_fkey: 'r',
   discipline_variants_discipline_id_fkey: 'c', discipline_variants_reference_set_id_fkey: 'c',
+  lessons_reviewed_by_fkey: 'n', lessons_change_by_fkey: 'r',
+  ideas_author_id_fkey: 'r', idea_comments_idea_id_fkey: 'c', idea_comments_author_id_fkey: 'r',
+  idea_votes_idea_id_fkey: 'c', idea_votes_user_id_fkey: 'c',
+  month_reports_project_id_fkey: 'c', month_report_versions_project_id_fkey: 'r',
+  submittal_changes_project_id_fkey: 'r', submittal_changes_submittal_id_fkey: 'r',
+  subcontractor_aliases_created_by_fkey: 'r',
+  issue_submittals_issue_id_fkey: 'c', issue_submittals_project_id_fkey: 'c',
 };
 
 describe('data integrity: every foreign key, CHECK and unique index (catalog-driven, D63)', () => {
@@ -72,13 +79,13 @@ describe('data integrity: every foreign key, CHECK and unique index (catalog-dri
     const { rows } = await owner.query<{ table: string; n: number }>(`
       SELECT c.relname AS table, (xpath('/row/n/text()', query_to_xml(format('SELECT count(*) AS n FROM %I', c.relname), false, true, '')))[1]::text::int AS n
       FROM pg_class c WHERE c.relnamespace = 'public'::regnamespace AND c.relkind = 'r' AND c.relname NOT LIKE '\\_prisma%'`);
-    expect(rows.length).toBe(32);
+    expect(rows.length).toBe(40);
     expect(rows.filter((r) => r.n === 0).map((r) => r.table)).toEqual([]);
   });
 
-  it('every foreign key (45) refuses a parent that does not exist, and is validated (not NOT VALID)', async () => {
+  it('every foreign key refuses a parent that does not exist, and is validated (not NOT VALID)', async () => {
     const fks = await foreignKeys();
-    expect(fks).toHaveLength(45);
+    expect(fks).toHaveLength(Object.keys(EXPECTED_ON_DELETE).length);
     const unvalidated = await owner.query(`SELECT conname FROM pg_constraint WHERE contype = 'f' AND NOT convalidated`);
     expect(unvalidated.rows).toEqual([]);
     const misses: string[] = [];
@@ -141,7 +148,7 @@ describe('data integrity: every foreign key, CHECK and unique index (catalog-dri
     expect(after.rows[0]).toEqual({ sets: 0, locations: 0, issues: 1, lessons: 1 });
   }
 
-  it('every CHECK constraint (30) refuses a violating row with its own name', async () => {
+  it('every CHECK constraint refuses a violating row with its own name', async () => {
     const { rows } = await owner.query<{ name: string }>(
       `SELECT conname AS name FROM pg_constraint WHERE contype = 'c' AND connamespace = 'public'::regnamespace ORDER BY 1`);
     expect(rows.map((r) => r.name)).toEqual(Object.keys(CHECK_PROBES).sort());

@@ -38,6 +38,11 @@ export interface Column<Row> {
   hideBelow?: 'md' | 'lg' | 'xl' | '2xl';
   /** A cell whose value is 0 (or the formatted "0") renders in fg-zero (66 % ink, AA), so the eye lands on the non-zero cells. */
   muteZero?: boolean;
+  /**
+   * Stacked rows (`stacked`, below 640 px): `title` heads the block in bold without a label (default: the first
+   * column); `hide` leaves the column out there (its value is already part of another cell).
+   */
+  stack?: 'title' | 'hide';
 }
 
 /** A group header row ("i125 Marina Heights · Material") inserted before the first row of each group. */
@@ -115,6 +120,16 @@ export interface DataTableProps<Row> {
   expandedRowIds?: readonly string[];
   /** → on a focused row asks to expand it, ← to collapse it. */
   onExpandedChange?: (rowId: string, expanded: boolean) => void;
+  /**
+   * Phones (below 640 px): each row is a stacked block, the title column first and every other column as a line of
+   * "label   value", instead of a table that scrolls sideways. Sorting is one line above the rows: a select and a direction button.
+   */
+  stacked?: boolean;
+  /**
+   * compact: 10 px between columns instead of 16 px (the outer edges keep 16 px), for tables of many figure columns
+   * that must fit a 1366 px laptop without a sideways scroll (Packages, Register). Default: default.
+   */
+  density?: 'default' | 'compact';
   /** Group header rows (Files grouped by project and log): rows must already be ordered by group. */
   groupBy?: (row: Row) => RowGroup | null;
   /** Row checkboxes + the floating selection bar with bulk actions (Rows to review triage). `x` on a focused row toggles it. */
