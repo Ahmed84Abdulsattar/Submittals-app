@@ -1,9 +1,9 @@
 import {
-  isAhead,
   matchesFilter,
+  matchesFlags,
   type KpiFilter,
   type LogType,
-  type LookAhead,
+  type RegisterFlags,
   type RevisionState,
 } from '@innovo/domain';
 import type { RowView } from './row-model';
@@ -13,7 +13,7 @@ import type { RowView } from './row-model';
  * Several values of one filter are OR, filters are AND. Values are compared trimmed and case-insensitively by
  * `matchesFilter` of @innovo/domain, the single place the filter rules live.
  */
-export interface RegisterCriteria {
+export interface RegisterCriteria extends RegisterFlags {
   readonly logTypes?: readonly LogType[] | undefined;
   readonly disciplines?: readonly string[] | undefined;
   readonly groups?: readonly string[] | undefined;
@@ -27,12 +27,6 @@ export interface RegisterCriteria {
   /** Inclusive range on Date Submitted, or Planned Submission Date for rows not submitted (D5). */
   readonly from?: string | undefined;
   readonly to?: string | undefined;
-  /** Only rows whose Overdue Days is above zero. */
-  readonly overdue?: boolean | undefined;
-  /** Only rows not submitted yet although their planned date has passed. */
-  readonly lateVsPlan?: boolean | undefined;
-  /** Only rows whose next step (submission or return) falls in the window. */
-  readonly lookAhead?: LookAhead | undefined;
   readonly includeRetired?: boolean | undefined;
   readonly includeRemoved?: boolean | undefined;
   /** Case-insensitive substring of Ref. No., title or description. */
@@ -89,9 +83,7 @@ export function registerPredicate(criteria: RegisterCriteria): (view: RowView) =
       states.includes(ev.revisionState) &&
       (!present(criteria.statuses) ||
         (ev.status !== null && criteria.statuses.includes(ev.status))) &&
-      (criteria.overdue !== true || ev.overdueDays > 0) &&
-      (criteria.lateVsPlan !== true || ev.lateVsPlan) &&
-      (criteria.lookAhead === undefined || isAhead(ev.nextStep, criteria.lookAhead)) &&
+      matchesFlags(ev, criteria) &&
       (!needle || matchesText(view, needle))
     );
   };

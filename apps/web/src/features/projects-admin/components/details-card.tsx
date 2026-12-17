@@ -8,7 +8,7 @@ import { settingsMessages } from '../messages';
 
 const m = settingsMessages.details;
 
-type Field = 'name' | 'reviewDaysRev0' | 'reviewDaysResubmission' | 'rejectionTarget';
+type Field = 'name' | 'reviewDaysRev0' | 'reviewDaysResubmission' | 'rejectionTarget' | 'excelAgeWarningDays';
 type Errors = Partial<Record<Field, string>>;
 
 const QUOTES = /^[\s"'‘’“”]+|[\s"'‘’“”]+$/g;
@@ -17,6 +17,7 @@ const messageOf: Record<Field, string> = {
   reviewDaysRev0: m.invalidDays,
   reviewDaysResubmission: m.invalidDays,
   rejectionTarget: m.invalidTarget,
+  excelAgeWarningDays: m.invalidDays,
 };
 
 /** Number inputs hold two or three digits: 10 rem wide at most (D54). */
@@ -32,6 +33,7 @@ function validate(values: Record<Field, string>) {
     reviewDaysRev0: Number(values.reviewDaysRev0),
     reviewDaysResubmission: Number(values.reviewDaysResubmission),
     rejectionTarget: values.rejectionTarget.trim() === '' ? Number.NaN : Number(values.rejectionTarget) / 100,
+    excelAgeWarningDays: Number(values.excelAgeWarningDays),
   });
   if (parsed.success) return { data: parsed.data, errors: {} as Errors };
   const errors: Errors = {};
@@ -48,6 +50,7 @@ function useDetailsForm(project: Project) {
     reviewDaysRev0: String(project.reviewDaysRev0),
     reviewDaysResubmission: String(project.reviewDaysResubmission),
     rejectionTarget: toPercent(project.settings.rejectionTarget),
+    excelAgeWarningDays: String(project.settings.excelAgeWarningDays),
   });
   const [errors, setErrors] = useState<Errors>({});
   const update = useUpdateProject(project.id);
@@ -72,7 +75,7 @@ function useDetailsForm(project: Project) {
   return { bind, submit, update };
 }
 
-/** Name, review days (first submission / resubmission) and rejection target of one project. */
+/** Name, review days (first submission / resubmission), rejection target and the age at which the Excel is old. */
 export function DetailsCard({ project }: { project: Project }) {
   const { bind, submit, update } = useDetailsForm(project);
   return (
@@ -85,6 +88,7 @@ export function DetailsCard({ project }: { project: Project }) {
           <Input label={m.reviewDaysRev0} type="number" inputMode="numeric" min={1} max={365} {...bind('reviewDaysRev0')} className={NUMBER} />
           <Input label={m.reviewDaysResubmission} type="number" inputMode="numeric" min={1} max={365} {...bind('reviewDaysResubmission')} className={NUMBER} />
           <Input label={m.rejectionTarget} type="number" inputMode="decimal" min={0} max={100} step="any" hint={m.rejectionHint} {...bind('rejectionTarget')} className={NUMBER} />
+          <Input label={m.excelAge} type="number" inputMode="numeric" min={1} max={365} hint={m.excelAgeHint} {...bind('excelAgeWarningDays')} className={NUMBER} />
         </div>
         {update.isError && (
           <p role="alert" className="text-sm font-medium">

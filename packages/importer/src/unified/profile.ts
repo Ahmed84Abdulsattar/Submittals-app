@@ -1,3 +1,5 @@
+import type { DashboardFigure } from '@innovo/domain';
+
 /**
  * A mapping profile is data (ADR-0007): where the importer finds the header row, the project cells and each
  * canonical field. A new template version adds a new profile; old profiles keep working.
@@ -54,6 +56,12 @@ export interface ProjectCells {
   readonly reviewDaysResubmissionLabel: string;
 }
 
+/** Where a template version shows its totals: the sheet, and the texts that start the label of each figure. */
+export interface DashboardSheetSpec {
+  readonly sheet: string;
+  readonly labels: Readonly<Record<DashboardFigure, readonly string[]>>;
+}
+
 export interface MappingProfile {
   readonly id: string;
   readonly templateVersion: string;
@@ -66,6 +74,8 @@ export interface MappingProfile {
   readonly headerRow: number;
   readonly firstDataRow: number;
   readonly projectCells: ProjectCells;
+  /** Where the workbook shows its own totals (only compared with the app's figures, ADR-0027). */
+  readonly dashboard: DashboardSheetSpec;
   readonly fields: readonly FieldSpec[];
   readonly mandatory: readonly MandatoryRule[];
   /** Share of the profile's headers that must match for the profile to be recognised. */
@@ -85,6 +95,18 @@ export const PROJECT_CELLS_V1: ProjectCells = {
   reviewDaysResubmission: 'I5',
   reviewDaysRev0Label: 'G4',
   reviewDaysResubmissionLabel: 'G5',
+};
+
+export const DASHBOARD_V1: DashboardSheetSpec = {
+  sheet: 'Dashboard',
+  labels: {
+    total: ['Total Submittals'],
+    approved: ['Approved'],
+    underReview: ['Under Review'],
+    reviseOrRejected: ['Revise / Rejected'],
+    overdue: ['Overdue'],
+    approvalRate: ['Approval Rate'],
+  },
 };
 
 type Spec = readonly [field: UnifiedField, header: string, kind: FieldKind, type: FieldType, required: boolean, aliases: string];

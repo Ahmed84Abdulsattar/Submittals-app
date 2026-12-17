@@ -1,4 +1,4 @@
-import { expect, loginAs, openMonths, test, type AccountKey, selectProject } from './helpers';
+import { chooseOption, expect, loginAs, openMonths, test, type AccountKey, selectProject } from './helpers';
 import type { Page } from '@playwright/test';
 
 // Clock pinned to 2026-10-19: 2026-10 is the live month; the seed closes 2026-08 and 2026-09 for Tower Residences only (ADR-0010).
@@ -79,7 +79,7 @@ test('the old months of a project are closed together and marked as reconstructe
   await page.getByRole('link', { name: 'Review and close' }).first().click();
   await page.getByRole('button', { name: 'Close old months together' }).click();
   const dialog = page.getByRole('dialog');
-  await dialog.getByLabel('Up to and including').selectOption({ label: 'August 2026' });
+  await chooseOption(dialog.getByLabel('Up to and including'), { label: 'August 2026' });
   await expect(dialog.getByRole('listitem').last()).toContainText('August 2026');
   await dialog.getByLabel('Reason').fill('Months from before the app was used');
   await dialog.getByRole('button', { name: /^Close \d+ months$/ }).click();

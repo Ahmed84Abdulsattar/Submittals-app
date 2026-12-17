@@ -2,7 +2,9 @@ import {
   applyCorrections,
   evaluateRows,
   isInEffect,
+  rowsAsAt,
   type Correction,
+  type EffectiveRow,
   type IsoDate,
   type ProjectSettings,
 } from '@innovo/domain';
@@ -22,6 +24,16 @@ function evaluateGroup(
   today: IsoDate,
 ): RowView[] {
   const effective = rows.map((r) => applyCorrections(r.data, r.rowKey, corrections));
+  return viewsOf(rows, effective, corrections, settings, today);
+}
+
+function viewsOf(
+  rows: readonly StoredRow[],
+  effective: readonly EffectiveRow[],
+  corrections: readonly Correction[],
+  settings: ProjectSettings,
+  today: IsoDate,
+): RowView[] {
   const evaluated = evaluateRows(
     effective.map((e) => e.row),
     settings,
@@ -55,6 +67,23 @@ export function viewRows(
   );
   const order = new Map(rows.map((r, i) => [r.id, i]));
   return views.sort((a, b) => (order.get(a.stored.id) ?? 0) - (order.get(b.stored.id) ?? 0));
+}
+
+/** The active rows as the log stood at the end of `day` (`rowsAsAt`): what a closed month keeps. Whole Refs, as above. */
+export function viewRowsAsAt(
+  rows: readonly StoredRow[],
+  corrections: readonly Correction[],
+  settings: ProjectSettings,
+  day: IsoDate,
+): RowView[] {
+  const active = rows.filter((row) => groupOf(row) === 'active');
+  const effective = active.map((r) => applyCorrections(r.data, r.rowKey, corrections));
+  const past = rowsAsAt(effective.map((e) => e.row), day);
+  const present = active.flatMap((stored, i) => {
+    const [eff, row] = [effective[i], past[i]];
+    return eff === undefined || row === undefined || row === null ? [] : [{ stored, effective: { ...eff, row } }];
+  });
+  return viewsOf(present.map((p) => p.stored), present.map((p) => p.effective), corrections, settings, day);
 }
 
 /** The read-model columns of a row (ADR-0009) from its view. A row with no status stays null. */

@@ -88,6 +88,16 @@ export function describeRegister(clients: Clients, target: ContractTarget, share
       expect(await all({ logType: 'MS', overdue: true })).toHaveLength(expected.kpis.overdue);
     });
 
+    it('splits the overdue rows by age: every age opens as many rows as it counts', async () => {
+      const ages = (await viewer.getKpis(shared.projectId, { logType: 'MS' })).overdueAges ?? [];
+      expect(ages).toHaveLength(4);
+      expect(ages.reduce((sum, age) => sum + age.count, 0)).toBe(expected.kpis.overdue);
+      for (const { from, to, count } of ages) {
+        const rows = await all({ logType: 'MS', overdueMin: from, ...(to === null ? {} : { overdueMax: to }) });
+        expect(rows).toHaveLength(count);
+      }
+    });
+
     it('sorts, with empty values last', async () => {
       const desc = await all({
         logType: 'MS',

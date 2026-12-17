@@ -43,8 +43,6 @@ const EXPECTED_ON_DELETE: Readonly<Record<string, string>> = {
   review_rows_sync_run_id_fkey: 'c', project_images_project_id_fkey: 'c', project_images_uploaded_by_fkey: 'r',
   discipline_variants_discipline_id_fkey: 'c', discipline_variants_reference_set_id_fkey: 'c',
   lessons_reviewed_by_fkey: 'n', lessons_change_by_fkey: 'r',
-  ideas_author_id_fkey: 'r', idea_comments_idea_id_fkey: 'c', idea_comments_author_id_fkey: 'r',
-  idea_votes_idea_id_fkey: 'c', idea_votes_user_id_fkey: 'c',
   month_reports_project_id_fkey: 'c', month_report_versions_project_id_fkey: 'r',
   submittal_changes_project_id_fkey: 'r', submittal_changes_submittal_id_fkey: 'r',
   subcontractor_aliases_created_by_fkey: 'r',
@@ -79,7 +77,7 @@ describe('data integrity: every foreign key, CHECK and unique index (catalog-dri
     const { rows } = await owner.query<{ table: string; n: number }>(`
       SELECT c.relname AS table, (xpath('/row/n/text()', query_to_xml(format('SELECT count(*) AS n FROM %I', c.relname), false, true, '')))[1]::text::int AS n
       FROM pg_class c WHERE c.relnamespace = 'public'::regnamespace AND c.relkind = 'r' AND c.relname NOT LIKE '\\_prisma%'`);
-    expect(rows.length).toBe(40);
+    expect(rows.length).toBe(37);
     expect(rows.filter((r) => r.n === 0).map((r) => r.table)).toEqual([]);
   });
 

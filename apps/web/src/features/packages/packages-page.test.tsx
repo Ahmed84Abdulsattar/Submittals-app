@@ -73,8 +73,16 @@ describe('Packages', () => {
     expect(hrefOf(el, 'P01 & Podium')).toEqual({ path: '/submittals', query: { project: 'p1', location1: 'P01 & Podium' } });
     expect(hrefOf(el, 'No Location 1 in the log').query).toEqual({ project: 'p1', location1: '(not set)' });
     expect(hrefOf(el, 'All packages').query).toEqual({ project: 'p1' });
-    // The register would read "Zone A, B" as two values: no link rather than a wrong one.
-    expect(within(el).queryByRole('link', { name: 'Zone A, B' })).toBeNull();
+    // A comma separates values in the URL, so the one in the name is written as %2C.
+    expect(hrefOf(el, 'Zone A, B').query).toEqual({ project: 'p1', location1: 'Zone A%2C B' });
+  });
+
+  it('opens the same register link from anywhere on the row', async () => {
+    renderScreen(<PackagesPage />, methods());
+    const row = within(await table()).getAllByRole('row')[2] as HTMLElement;
+    fireEvent.click(within(row).getAllByRole('cell').at(-1) as HTMLElement);
+    expect(currentPath()).toBe('/submittals');
+    expect(Object.fromEntries(currentSearch())).toEqual({ project: 'p1', location1: 'P01 & Podium' });
   });
 
   it('sorts the packages and keeps the whole log last', async () => {

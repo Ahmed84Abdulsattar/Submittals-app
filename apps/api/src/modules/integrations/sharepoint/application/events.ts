@@ -23,4 +23,10 @@ export type SourceFileChangedPayload = {
   readonly uploadedBy: string | null;
 };
 
+/** Files that left the watched folders since the last poll (deleted, moved or renamed); most ids may be unknown to the app. */
+export type SourceFilesGonePayload = {
+  readonly itemIds: string[];
+};
+
+export const SourceFilesGone = defineEvent<SourceFilesGonePayload>('integrations/sharepoint.SourceFilesGone');
 export const SourceFileChanged = defineEvent<SourceFileChangedPayload>('integrations/sharepoint.SourceFileChanged');

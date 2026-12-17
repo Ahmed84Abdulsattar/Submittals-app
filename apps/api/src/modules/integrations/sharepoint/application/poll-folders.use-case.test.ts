@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { EventBus, EventDefinition } from '../../../../platform/events';
 import type { JsonObject } from '../../../../platform/json';
 import { MemoryStateStore } from '../infrastructure/memory-state.store';
-import { SourceFileChanged } from './events';
+import { SourceFileChanged, SourceFilesGone } from './events';
 import { PollFolders } from './poll-folders.use-case';
 import { DELTA_STATE_KEY, type ChangeSet, type SourceFilesPort } from './ports';
 
@@ -37,7 +37,7 @@ describe('PollFolders', () => {
     const port: SourceFilesPort = {
       pollChanges: (token) => {
         seen.push(token);
-        return Promise.resolve<ChangeSet>({ files: [file], deletedItemIds: ['x'], nextToken: 'T2' });
+        return Promise.resolve<ChangeSet>({ files: [file], goneItemIds: ['x'], nextToken: 'T2' });
       },
       download: unused,
       describe: () => Promise.resolve(null),
@@ -45,9 +45,10 @@ describe('PollFolders', () => {
     const state = new MemoryStateStore();
     const bus = new RecordingBus();
     const poll = new PollFolders(port, state, bus);
-    expect(await poll.run()).toEqual({ changed: 1, deleted: 1 });
+    expect(await poll.run()).toEqual({ changed: 1, gone: 1 });
     expect(seen).toEqual([null]);
     expect(bus.published).toEqual([
+      { name: SourceFilesGone.name, payload: { itemIds: ['x'] } },
       {
         name: SourceFileChanged.name,
         payload: {
@@ -65,6 +66,18 @@ describe('PollFolders', () => {
     expect(await state.get(DELTA_STATE_KEY)).toBe('T2');
     await poll.run();
     expect(seen).toEqual([null, 'T2']);
+  });
+
+  it('announces many files that left in parts', async () => {
+    const ids = Array.from({ length: 1001 }, (_, i) => `item-${i}`);
+    const port: SourceFilesPort = {
+      pollChanges: () => Promise.resolve<ChangeSet>({ files: [], goneItemIds: ids, nextToken: 'T2' }),
+      download: unused,
+      describe: () => Promise.resolve(null),
+    };
+    const bus = new RecordingBus();
+    expect(await new PollFolders(port, new MemoryStateStore(), bus).run()).toEqual({ changed: 0, gone: 1001 });
+    expect(bus.published.map((e) => (e.payload['itemIds'] as string[]).length)).toEqual([500, 500, 1]);
   });
 
   it('keeps the old delta link when the poll fails, so the same changes come again', async () => {

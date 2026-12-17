@@ -19,13 +19,15 @@ import {
   type SyncRows,
   type UnitOfWork,
 } from './ports';
+import { OldFormatLog } from './old-format-log';
 import { PreviousFile } from './previous-file';
 import { FileRestorer } from './restore-file';
 import { RunEvents } from './run-events';
 
 /**
  * D31: an admin undoes an applied import. The file that was active before comes back with its rows (it is read again from
- * its kept copy and applied like any sync); when there was none, the rows of the undone file are removed. The undone run
+ * its kept copy and applied like any sync); when there was none, the rows of the undone file are removed and the old-format
+ * log that this log's switch put aside is used again (ADR-0011 A4), or the log stays empty. The undone run
  * becomes DISCARDED and its file REJECTED, so it can be deleted afterwards. All in one transaction, audited.
  */
 @Injectable()
@@ -41,6 +43,7 @@ export class UndoImport {
     @Inject(PreviousFile) private readonly previousOf: PreviousFile,
     @Inject(IMPORT_AUDIT) private readonly audit: ImportAudit,
     @Inject(RunEvents) private readonly events: RunEvents,
+    @Inject(OldFormatLog) private readonly oldFormat: OldFormatLog,
   ) {}
 
   async execute(actor: Actor, projectId: string, runId: string): Promise<UndoImportResult> {
@@ -53,18 +56,21 @@ export class UndoImport {
     const file = await this.current(run);
     const previous = await this.previousFile(run, file);
     const bytes = previous === null ? null : await this.restorer.copyOf(previous);
+    const oldLog = previous === null ? await this.oldFormat.behind(file) : null;
+    const restoredFileId = previous?.id ?? oldLog?.files[0]?.id ?? null;
     const at = this.clock.now();
     const restored = await this.uow.run(async () => {
       const applied = previous === null || bytes === null ? await this.removeRows(run, file, at) : await this.restorer.reapply({ actor, file: previous, project, bytes, at, replacesFileId: previous.source === 'LEGACY' ? file.id : null });
+      if (oldLog !== null) await this.oldFormat.bringBack(oldLog, actor.userId);
       await this.runs.discard(run.id, at);
       await this.files.markUndone(file.id, at);
-      await this.audit.record({ projectId, actorId: actor.userId, action: 'import.undone', runId: run.id, detail: { fileName: file.fileName, restoredFileId: previous?.id ?? null } });
+      await this.audit.record({ projectId, actorId: actor.userId, action: 'import.undone', runId: run.id, detail: { fileName: file.fileName, restoredFileId } });
       return applied;
     });
     await restored?.afterCommit();
     if (restored !== null) await this.events.announce(restored.write);
     const undone: SyncRun = { ...run, status: 'DISCARDED', finishedAt: at.toISOString() };
-    return { run: undone, restoredFileId: previous?.id ?? null };
+    return { run: undone, restoredFileId };
   }
 
   /** The run must be an applied import whose file is still the current one and not read again since. */
@@ -80,15 +86,7 @@ export class UndoImport {
   /** The file this import replaced: the one it names (legacy), else the applied run before it on another file. */
   private async previousFile(run: SyncRun, file: StoredFile): Promise<StoredFile | null> {
     if (run.projectId === null) return null;
-    const previous = await this.previousOf.of(file, new Date(run.startedAt));
-    if (previous === null && file.source !== 'LEGACY') await this.assertNoRetiredLegacy(run.projectId, run);
-    return previous;
-  }
-
-  /** A first unified file that retired the old-format rows cannot be undone here: the old rows would stay retired. */
-  private async assertNoRetiredLegacy(projectId: string, run: SyncRun): Promise<void> {
-    const retired = (await this.files.ofLog(projectId, run.logType)).some((f) => f.source === 'LEGACY' && f.status === 'SUPERSEDED');
-    if (retired) throw new ImportUndoNotPossibleError('This import replaced the project\'s old-format log; ask an administrator to restore it.');
+    return this.previousOf.of(file, new Date(run.startedAt));
   }
 
   /** No earlier file: the rows of the undone file go (soft-removed, as any row missing from a file). */

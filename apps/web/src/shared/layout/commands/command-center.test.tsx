@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Submittal } from '@innovo/contracts';
+import type { FileSummary, Submittal } from '@innovo/contracts';
 import { meOf, renderWithSession } from '../../session/test-utils';
 import { AppShell } from '../app-shell';
 import { goToBindings } from './go-to';
@@ -24,7 +24,7 @@ const projects = [
 ];
 const submittal = { id: 's1', projectId: 'p1', logType: 'AB', submittalRef: 'ARC-0023', rev: 1, status: 'C' } as unknown as Submittal;
 
-function renderShell(role: 'ENGINEER' | 'ADMIN' = 'ENGINEER') {
+function renderShell(role: 'VIEWER' | 'ENGINEER' | 'ADMIN' = 'ENGINEER', files: { items: FileSummary[]; total: number } = { items: [], total: 0 }) {
   const listPortfolioSubmittals = vi.fn((query: { logType: string }) =>
     Promise.resolve({ items: query.logType === 'AB' ? [submittal] : [], page: 1, pageSize: 6, total: 1, totalPages: 1 }),
   );
@@ -34,9 +34,9 @@ function renderShell(role: 'ENGINEER' | 'ADMIN' = 'ENGINEER') {
       <p>page</p>
     </AppShell>,
     {
-      getMe: () => Promise.resolve(meOf(role)),
+      getMe: () => Promise.resolve(meOf(role, files.total > 0 ? { permissions: ['projects:read', 'sync:manage'] } : {})),
       listProjects: () => Promise.resolve({ items: projects }),
-      listFiles: () => Promise.resolve({ items: [], page: 1, pageSize: 50, total: 0, totalPages: 0 }),
+      listFiles: () => Promise.resolve({ ...files, page: 1, pageSize: 50, totalPages: Math.ceil(files.total / 50) }),
       listPortfolioSubmittals,
       logout,
     } as never,
@@ -56,6 +56,18 @@ afterEach(() => {
 });
 
 describe('command palette', () => {
+  it('offers a viewer no Import page and no upload, in the palette and in the shortcuts', async () => {
+    renderShell('VIEWER');
+    await screen.findByText('page');
+    key('k', { ctrlKey: true });
+    fireEvent.change(within(palette()).getByRole('combobox'), { target: { value: 'Lessons' } });
+    await within(palette()).findByRole('option', { name: /Lessons learned/ });
+    fireEvent.change(within(palette()).getByRole('combobox'), { target: { value: 'Import' } });
+    await waitFor(() => expect(within(palette()).queryByRole('option', { name: /Lessons learned/ })).toBeNull());
+    expect(within(palette()).queryByRole('option', { name: /Import/ })).toBeNull();
+    expect(within(palette()).queryByRole('option', { name: /Upload Excel/ })).toBeNull();
+  });
+
   it('opens with Ctrl+K, finds a project by name and opens its dashboard', async () => {
     renderShell();
     await screen.findByText('page');
@@ -91,6 +103,28 @@ describe('command palette', () => {
     await waitFor(() => expect(push).toHaveBeenCalledWith('/submittals?project=p1&logType=AB&open=s1'));
   });
 
+  it('says that only the newest 50 files are searched when there are more, and not otherwise', async () => {
+    const file = { id: 'f1', fileName: 'i128 SD Log.xlsx', logType: 'SD', project: { id: 'p1', code: 'i128', name: 'Tower Residences' } } as unknown as FileSummary;
+    const type = (value: string) => fireEvent.change(within(palette()).getByRole('combobox'), { target: { value } });
+    renderShell('ADMIN', { items: [file], total: 320 });
+    await screen.findByText('page');
+    key('k', { ctrlKey: true });
+    type('SD Log');
+    expect(await within(palette()).findByRole('option', { name: /i128 SD Log/ })).toBeTruthy();
+    expect(within(palette()).getByText('Newest 50 files')).toBeTruthy();
+    type('zzzzqq');
+    expect(await within(palette()).findByText(/Only the newest 50 files are searched here/)).toBeTruthy();
+    cleanup();
+    renderShell('ADMIN', { items: [file], total: 1 });
+    await screen.findByText('page');
+    key('k', { ctrlKey: true });
+    type('SD Log');
+    await within(palette()).findByRole('option', { name: /i128 SD Log/ });
+    expect(within(palette()).getByText('Files')).toBeTruthy();
+    type('zzzzqq');
+    expect(await within(palette()).findByText('Nothing matches')).toBeTruthy();
+  });
+
   it('has no Search item in the side panel (D56); the phone bar search button opens it and signs out from Actions', async () => {
     const { logout } = renderShell();
     await screen.findByText('page');
@@ -122,7 +156,7 @@ describe('shortcuts', () => {
 
   it('binds g-keys only to pages the user can open', () => {
     const keys = goToBindings(NAV_ITEMS).map((b) => b.key);
-    expect(keys).toEqual(['d', 'p', 'n', 'c', 'r', 'k', 's', 'i', 'l', 'e', 'u']);
+    expect(keys).toEqual(['d', 'p', 'n', 'c', 'r', 'k', 's', 'i', 'l', 'u']);
   });
 
   it('groups the sheet with General first and no duplicates', () => {

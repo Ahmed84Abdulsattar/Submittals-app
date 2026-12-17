@@ -125,6 +125,12 @@ export abstract class ProjectsHttp extends SessionHttp implements ProjectsApi {
     );
   }
 
+  getPortfolioFilterOptions(logType: LogType): Promise<FilterOptions> {
+    return this.transport.json('GET', '/portfolio/filter-options', FilterOptionsSchema, {
+      params: new URLSearchParams({ logType }),
+    });
+  }
+
   listMappingProfiles(query: MappingProfileQuery = {}): Promise<MappingProfileList> {
     return this.transport.json('GET', '/mapping-profiles', MappingProfileListSchema, {
       params: mappingQueryToParams(query),

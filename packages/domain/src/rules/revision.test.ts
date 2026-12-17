@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { row } from '../__tests__/builders';
-import { refKeyOf, revisionStatesOf, statusOf } from './revision';
+import { countLatest, refKeyOf, revisionStatesOf, statusOf } from './revision';
 
 describe('statusOf', () => {
   it('uses the consultant code when entered', () => {
@@ -54,5 +54,18 @@ describe('revisionStatesOf', () => {
   it('compares retired legacy history only among itself', () => {
     const rows = [row({ rev: 0 }), row({ rev: 3, source: 'LEGACY', retired: true })];
     expect(revisionStatesOf(rows)).toEqual(['L', 'L']);
+  });
+});
+
+describe('countLatest', () => {
+  it('counts each Ref. No. once, by its latest revision, and leaves terminated ones out', () => {
+    const rows = [
+      row({ submittalRef: 'A-1', rev: 0 }),
+      row({ submittalRef: 'A-1', rev: 1 }),
+      row({ submittalRef: 'A-2', rev: 0 }),
+      row({ submittalRef: 'A-3', rev: 0, consultantCode: 'TR' }),
+    ];
+    expect(countLatest(rows)).toBe(2);
+    expect(countLatest([])).toBe(0);
   });
 });

@@ -9,7 +9,7 @@ function file(id: string, projectId: string, logType: LogType, over: Partial<Fak
   return {
     id, projectId, logType, source: 'UNIFIED', origin: 'UPLOAD', sharepointItemId: null, eTag: `"${id}"`, path: `/${id}.xlsx`,
     fileName: `${id}.xlsx`, lastModifiedAt: new Date('2026-10-18T07:30:00.000Z'), sizeBytes: 1, sha256: id, storageKey: null,
-    templateVersion: null, profileId: null, status: 'ACTIVE', lastSyncRunId: 'run', replacesFileId: null, createdBy: null, ...over,
+    templateVersion: null, profileId: null, status: 'ACTIVE', lastSyncRunId: 'run', replacesFileId: null, dashboardFigures: null, createdBy: null, ...over,
   };
 }
 

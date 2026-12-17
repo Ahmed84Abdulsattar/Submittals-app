@@ -4,15 +4,33 @@ import type { JsonObject } from '../../../platform/json';
 
 /** Audit, legacy mappings, pending uploads, lock, unit of work and settings ports of `importing` (re-exported by ports.ts). */
 
+export interface Page<T> {
+  readonly items: T[];
+  readonly total: number;
+}
+
+export interface Window {
+  readonly skip: number;
+  readonly take: number;
+}
+
+/** Where a version of a SharePoint file sits. */
+export interface SharePointItem {
+  readonly itemId: string;
+  readonly eTag: string;
+  readonly path: string;
+}
+
 /** One line of the append-only audit trail (who decided what on which run). */
 export interface AuditEntry {
   readonly projectId: string;
   readonly actorId: string | null;
-  /** `sync.hold.confirmed`, `sync.hold.rejected`, `legacy.switched`. */
+  /** `legacy.switched` puts an old-format log aside, `legacy.restored` brings it back (ADR-0011 A4). */
   readonly action:
     | 'sync.hold.confirmed'
     | 'sync.hold.rejected'
     | 'legacy.switched'
+    | 'legacy.restored'
     | 'legacy.mapping.saved'
     | 'import.committed'
     | 'import.undone'

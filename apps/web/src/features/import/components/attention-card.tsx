@@ -1,11 +1,14 @@
 'use client';
 
 import Link from 'next/link';
-import type { FileSummary, ImportAttention, MonthAwaitingClose } from '@innovo/contracts';
-import { Button, Card, ErrorState, Skeleton, inlineLinkClass, linkClass, useToast } from '@innovo/ui';
+import type { FileSummary, ImportAttention, MonthAwaitingClose, SharePointStatus } from '@innovo/contracts';
+import { Card, ErrorState, Skeleton, inlineLinkClass, linkClass } from '@innovo/ui';
+import { WaitingDecision, waitingLine } from '@/shared/import';
 import { useCan } from '@/shared/session';
 import { useDecideWaitingFile, useImportAttention, useMonthsAwaitingClose } from '../hooks/use-attention';
-import { FailedSyncs, MonthsToClose } from './attention-notices';
+import { AllFilesLink, FailedSyncs, MonthsToClose } from './attention-notices';
+import { MissingLogs, SyncHealthNotice, syncNeedsAttention } from './sharepoint-notices';
+import { useSharePointStatus } from '../hooks/use-sharepoint';
 import { hubLogNames, hubMessages } from '../hub-messages';
 import { busyMessageOf } from '@/shared/api';
 
@@ -13,12 +16,6 @@ const m = hubMessages.attention;
 
 function WaitingFile({ file }: { file: FileSummary }) {
   const decide = useDecideWaitingFile();
-  const toast = useToast();
-  const go = (kind: 'confirm' | 'reject') =>
-    decide.mutate(
-      { file, kind },
-      { onSuccess: () => toast.show({ tone: 'success', title: kind === 'confirm' ? m.confirmed : m.rejected }) },
-    );
   return (
     <li className="space-y-2 rounded-md border border-review bg-review-tint p-3">
       <p className="text-sm font-medium">
@@ -29,20 +26,15 @@ function WaitingFile({ file }: { file: FileSummary }) {
           {file.project.code} · {hubLogNames[file.logType]}
         </span>
       </p>
-      <p className="text-sm">{m.waitingLine(file.counts.added, file.counts.changed, file.counts.removed)}</p>
-      {decide.isError && (
-        <p role="alert" className="text-sm font-medium">
-          {m.failed}
-        </p>
-      )}
-      <div className="flex flex-wrap gap-2">
-        <Button size="sm" loading={decide.isPending && decide.variables?.kind === 'confirm'} disabled={decide.isPending} aria-label={m.confirmFor(file.fileName)} onClick={() => go('confirm')}>
-          {m.confirm}
-        </Button>
-        <Button size="sm" variant="danger" loading={decide.isPending && decide.variables?.kind === 'reject'} disabled={decide.isPending} aria-label={m.rejectFor(file.fileName)} onClick={() => go('reject')}>
-          {m.reject}
-        </Button>
-      </div>
+      <p className="text-sm">{waitingLine(file)}</p>
+      <WaitingDecision
+        inList
+        file={file}
+        pending={decide.isPending ? decide.variables.kind : null}
+        error={decide.error}
+        onReset={decide.reset}
+        onDecide={(kind, onSuccess) => decide.mutate({ file, kind }, { onSuccess })}
+      />
     </li>
   );
 }
@@ -72,6 +64,9 @@ function WaitingSyncs({ data }: { data: ImportAttention }) {
           <WaitingFile key={f.id} file={f} />
         ))}
       </ul>
+      {data.waitingSyncs > data.waitingFiles.length && (
+        <AllFilesLink status="WAITING">{m.waitingAll(data.waitingSyncs)}</AllFilesLink>
+      )}
     </section>
   );
 }
@@ -89,12 +84,15 @@ function RowsToReview({ count }: { count: number }) {
   );
 }
 
-function Content({ data, months }: { data: ImportAttention; months: MonthsState }) {
+function Content({ data, months, sync }: { data: ImportAttention; months: MonthsState; sync: SharePointStatus | undefined }) {
   const monthCount = months.items?.length ?? 0;
   const clear = data.waitingSyncs === 0 && data.failedSyncs === 0 && data.rowsToReview === 0 && monthCount === 0;
-  if (clear && !months.failed) return <AllClear />;
+  const synced = data.missingLogs === 0 && !syncNeedsAttention(sync);
+  if (clear && synced && !months.failed) return <AllClear />;
   return (
     <div className="space-y-4">
+      <SyncHealthNotice status={sync} />
+      <MissingLogs count={data.missingLogs} files={data.missingFiles} />
       <FailedSyncs count={data.failedSyncs} files={data.failedFiles} />
       <WaitingSyncs data={data} />
       <RowsToReview count={data.rowsToReview} />
@@ -109,6 +107,7 @@ function Content({ data, months }: { data: ImportAttention; months: MonthsState 
  */
 export function AttentionCard() {
   const attention = useImportAttention(true);
+  const sync = useSharePointStatus();
   // The months list is for those who may close a month (snapshot:close); a disabled query never shows a skeleton.
   const awaiting = useMonthsAwaitingClose(useCan('snapshot:close'));
   const months: MonthsState = { items: awaiting.data?.items, failed: awaiting.isError, retry: () => void awaiting.refetch() };
@@ -116,7 +115,7 @@ export function AttentionCard() {
     <Card title={m.title} description={m.description}>
       {(attention.isPending || awaiting.isLoading) && <Skeleton className="h-16 w-full" />}
       {attention.isError && <ErrorState title={m.error} message={busyMessageOf(attention.error)} onRetry={() => void attention.refetch()} />}
-      {attention.data && !awaiting.isLoading && <Content data={attention.data} months={months} />}
+      {attention.data && !awaiting.isLoading && <Content data={attention.data} months={months} sync={sync.data} />}
     </Card>
   );
 }

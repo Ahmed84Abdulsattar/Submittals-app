@@ -4,6 +4,7 @@
  * Owner: api-engineer; changes need architect approval. Rulebook: docs/api/conventions.md,
  * the change list for the unified templates: docs/api/contracts-v2-impact.md.
  */
+export { plainMessage } from './plain-messages';
 export { HealthResponseSchema, type HealthResponse } from './health';
 
 export {
@@ -42,6 +43,8 @@ export * from './sync';
 export * from './legacy-mapping';
 export * from './import-flow';
 export * from './files';
+export * from './dashboard-check';
+export * from './import-attention';
 export * from './submittal';
 export * from './submittal-query';
 export * from './correction';
@@ -56,8 +59,7 @@ export { buildOpenApi } from './openapi';
 export * from './issue';
 export * from './issue-categories';
 export * from './lesson';
-export * from './idea';
 export * from './month-report';
-export { queryFromParams, queryToParams, type QueryShape } from './query-string';
+export { listParam, queryFromParams, queryToParams, type QueryShape } from './query-string';
 export * from './submittal-history';
 export * from './updates';

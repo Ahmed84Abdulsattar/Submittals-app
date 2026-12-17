@@ -36,7 +36,7 @@ describe('LegacyUpload: any project (D23)', () => {
     expect([...w.mappings.saved.keys()]).toEqual(['legacy-custom-i900-ms']);
     expect(w.audit.entries.map((e) => e.action)).toEqual(['legacy.mapping.saved']);
     expect(w.audit.entries[0]?.detail).toMatchObject({ version: 1, logType: 'MS', sheet: 'Log', headerRow: 1, columns: { submittalRef: 'Submittal Reference No', status: 'Consultant Code' } });
-    expect([...w.files.files.values()][0]).toMatchObject({ profileId: 'legacy-custom-i900-ms', origin: 'LEGACY_UPLOAD' });
+    expect([...w.files.files.values()][0]).toMatchObject({ profileId: 'legacy-custom-i900-ms', origin: 'LEGACY_UPLOAD', dashboardFigures: null });
     const second = await w.legacyUpload.upload(input(w, p.id, recognisable(), { fileName: 'again.xlsx' }));
     expect(second.kind).toBe('run');
     expect(w.audit.entries).toHaveLength(1);

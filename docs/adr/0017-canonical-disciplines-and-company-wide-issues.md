@@ -124,3 +124,7 @@ company-wide route, project column kept nullable and hidden** — chosen.
 - `GET /issues?submittalId=` answers the issues of a submittal from any of its revisions: the "Issues" tab of the register's
   side panel. Adding a submittal in the form also ticks its project (A1); the writer may untick it.
 - Deleting a project deletes its links (FK cascade); the issue stays. `issues` may import `submittals` (`SubmittalLookup`).
+
+## Amendment A3 (2026-12-17): the Issues page can be narrowed to one project
+- Since A1 an issue names its projects, so the page shows their codes under the title and has a **project picker** (every
+  issue without one). Issues stay company-wide; an issue without a project is found under "All projects" only.

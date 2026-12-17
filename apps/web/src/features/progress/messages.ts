@@ -132,6 +132,7 @@ export const progressMessages = {
     heading: 'Export',
     excel: 'Export to Excel',
     pdf: 'Export to PDF',
+    allLogs: 'PDF of all logs',
     failedTitle: 'The export failed',
     done: (file: string) => `${file} downloaded`,
   },

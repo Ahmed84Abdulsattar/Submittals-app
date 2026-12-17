@@ -2,6 +2,7 @@ import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { currentSearch } from '../test/navigation-mock';
 import { approvedRow, pageOf, renderRegister, row } from '../test/harness';
+import { chooseOption, optionsOf } from '@/shared/test/choose-option';
 
 vi.mock('next/navigation', async () => (await import('../test/navigation-mock')).navigationMock);
 
@@ -88,7 +89,7 @@ describe('register filters, sort and paging', () => {
     renderRegister({ listSubmittals }, 'page=3');
     await screen.findByText('SD-ARC-001');
 
-    fireEvent.change(screen.getByLabelText('Status'), { target: { value: 'B' } });
+    chooseOption(screen.getByLabelText('Status'), 'B');
 
     // Page 1 is the default, so it is dropped from the URL and from the query.
     await waitFor(() => expect(listSubmittals).toHaveBeenLastCalledWith('p1', { logType: 'SD', status: ['B'] }));
@@ -100,8 +101,10 @@ describe('register filters, sort and paging', () => {
     renderRegister();
     await screen.findByText('SD-ARC-001');
     fireEvent.click(screen.getByRole('button', { name: 'Filters' }));
-    expect(await screen.findByRole('option', { name: 'STR' })).toBeTruthy();
-    expect(screen.getByRole('option', { name: 'Revise and Resubmit (C)' })).toBeTruthy();
+    const discipline = screen.getByLabelText('Discipline') as HTMLInputElement;
+    await waitFor(() => expect(discipline.disabled).toBe(false));
+    expect(optionsOf(discipline)).toContain('STR');
+    expect(optionsOf(screen.getByLabelText('Status'))).toContain('Revise and Resubmit (C)');
     expect(screen.getByRole('radio', { name: 'Materials' })).toBeTruthy();
   });
 

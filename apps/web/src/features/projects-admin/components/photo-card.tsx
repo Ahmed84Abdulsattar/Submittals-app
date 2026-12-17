@@ -2,8 +2,7 @@
 
 import { useState } from 'react';
 import type { Project } from '@innovo/contracts';
-import { Button, Card, CropPreview } from '@innovo/ui';
-import { toFocalPoint } from '../lib/photo';
+import { Button, Card, BannerPreview } from '@innovo/ui';
 import { settingsMessages } from '../messages';
 import { PhotoEditorDialog } from './photo-editor-dialog';
 
@@ -31,10 +30,8 @@ export function PhotoCard({ project, readOnly }: { project: Project; readOnly: b
   return (
     <Card title={m.title} description={m.description}>
       {image ? (
-        <CropPreview
-          crop="desktop"
+        <BannerPreview
           url={image.url}
-          focal={toFocalPoint(image)}
           code={project.code}
           title={project.name}
           captionAction={action}

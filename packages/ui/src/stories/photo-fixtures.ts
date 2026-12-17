@@ -1,5 +1,5 @@
 import { chartColors, colors } from '../tokens';
-import type { ProjectMosaicTile } from '../components/project-photo/project-mosaic';
+import type { ProjectSlide } from '../components/project-photo/project-carousel';
 
 /*
  * Stand-in "photos" for stories: SVG data URLs drawn from the brand palette (no network, no real project photo in
@@ -33,14 +33,13 @@ export function samplePhoto(kind: keyof typeof palettes = 'dusk', seed = 3): str
   return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
 }
 
-export const sampleTiles: ProjectMosaicTile[] = [
+export const sampleTiles: ProjectSlide[] = [
   {
     id: '1',
     code: 'i128',
     name: 'Dubai Police Academy',
     href: '#i128',
     photoUrl: samplePhoto('dusk', 3),
-    focal: { x: 50, y: 35 },
   },
   { id: '2', code: 'i125', name: 'Marina Heights', href: '#i125', photoUrl: samplePhoto('day', 5) },
   { id: '3', code: 'i121', name: 'Palm Court', href: '#i121', photoUrl: null },
@@ -51,7 +50,6 @@ export const sampleTiles: ProjectMosaicTile[] = [
     name: 'Harbour Gate',
     href: '#i117',
     photoUrl: samplePhoto('dusk', 9),
-    focal: { x: 20, y: 50 },
   },
   { id: '6', code: 'i110', name: 'Al Safa Villas', href: '#i110', photoUrl: null },
 ];

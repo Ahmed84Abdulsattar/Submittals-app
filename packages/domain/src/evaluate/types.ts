@@ -43,6 +43,8 @@ export interface EvaluatedRow {
   /** The next dated step: our submission or the consultant's answer; null when nothing is expected. */
   readonly nextStep: NextStep | null;
   readonly clearCopyReminder: boolean;
+  /** How many revisions of this submittal were rejected (C or D), this one included. */
+  readonly rejections: number;
   readonly warnings: readonly RowWarning[];
 }
 

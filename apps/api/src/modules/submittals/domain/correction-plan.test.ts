@@ -2,6 +2,7 @@ import {
   CorrectionReasonRequiredError,
   FieldNotCorrectableError,
   InvalidCorrectionValueError,
+  ReturnedBeforeSubmittedError,
   type Correction,
 } from '@innovo/domain';
 import { describe, expect, it } from 'vitest';
@@ -43,6 +44,13 @@ function open(overrides: Partial<Correction>): Correction {
 }
 
 describe('planCorrection', () => {
+  it('refuses a date returned before the date submitted, on the dates as corrected', () => {
+    const value = '2026-08-20';
+    expect(() => planCorrection(request({ field: 'dateReturned', value }))).toThrow(ReturnedBeforeSubmittedError);
+    const inEffect = [open({ field: 'dateSubmitted', correctedValue: '2026-08-10' })];
+    expect(planCorrection(request({ field: 'dateReturned', value, inEffect })).created.correctedValue).toBe(value);
+  });
+
   it('creates an ACTIVE correction against the Excel value, value coerced, reason trimmed', () => {
     const { created, replaced } = planCorrection(request({ reason: `  ${REASON}  ` }));
     expect(created).toMatchObject({

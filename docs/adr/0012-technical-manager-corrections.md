@@ -80,3 +80,13 @@ Option 3.
 - *Tests.* `tx-correction-sync.int.test.ts` (the former `it.fails` cases are now regression tests),
   `submittals/infrastructure/pg-log-lock.test.ts`, `importing/infrastructure/run-lock.test.ts`,
   `database/queries/log-lock.queries.test.ts`.
+
+**A2 (2026-12-16) — a correction keeps the two review dates in order.**
+- *Context.* A correction could put the Date Returned before the Date Submitted. The row then had no review time and its
+  drawer said "Not submitted yet" on an approved submittal.
+- *Decision.* Correcting Date Submitted or Date Returned is refused when the Date Returned would be before the Date
+  Submitted: 400 `VALIDATION_FAILED`, `errors[0].code` `RETURNED_BEFORE_SUBMITTED`. The rule is `assertDatesInOrder` in
+  `packages/domain`, checked on the effective row (the other date as corrected, else as in the Excel). The same day is
+  allowed, and a blank date has no order.
+- *Consequences.* Rows that come from the Excel with such dates are untouched (they are listed under "To fix in the
+  Excel"). Withdrawing a correction or deciding a conflict is never refused for the dates: the Excel is the master.

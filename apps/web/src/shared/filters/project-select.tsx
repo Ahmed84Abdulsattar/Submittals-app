@@ -3,6 +3,7 @@
 import type { ProjectImage } from '@innovo/contracts';
 import { Combobox, ProjectThumb, Skeleton, cx, type ComboboxOption } from '@innovo/ui';
 import { useMemo, useState } from 'react';
+import { afterPaint } from '../navigation';
 import { filterMessages as text } from './messages';
 
 /** A project option; `thumb` (D43) carries the project code (typed to find it) and its photo for the chosen one. */
@@ -64,7 +65,7 @@ function toChoices(options: readonly ProjectOption[], allLabel: string | undefin
 }
 
 /**
- * D55: the choice shows in the same frame. The page follows the URL in a transition (a whole page of figures re-renders),
+ * D55: the choice shows in the next frame, before the page starts on its figures (`afterPaint`). The page follows the URL in a transition (a whole page of figures re-renders),
  * so the controlled picker would show the old project until that render commits; it shows the chosen one meanwhile and
  * follows `value` again as soon as it changes (or when the page keeps the old one, the next time it renders another).
  */
@@ -73,7 +74,7 @@ function useChosen(value: string, onChange: (projectId: string) => void): [strin
   if (chosen !== null && chosen.from !== value) setChosen(null);
   const choose = (id: string) => {
     setChosen({ id, from: value });
-    onChange(id);
+    afterPaint(() => onChange(id));
   };
   return [chosen !== null && chosen.from === value ? chosen.id : value, choose];
 }

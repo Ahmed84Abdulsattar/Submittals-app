@@ -1,4 +1,5 @@
-import type { LogType, PackageBreakdown, PackageCounts, PackageKpis } from '@innovo/contracts';
+import type { PackageCounts, PackageKpis } from '@innovo/contracts';
+import { listParam, type LogType, type PackageBreakdown } from '@innovo/contracts';
 import type { SortState } from '@innovo/ui';
 import { PROJECT_PARAM, buildReportParams } from '@/shared/filters';
 
@@ -42,9 +43,11 @@ export function packageRows(data: PackageBreakdown, sort: SortState | null): Pac
 /** The register on this project and log, narrowed to one package when given. */
 export function registerHref(projectId: string, logType: LogType, item?: PackageKpis): string {
   const params = buildReportParams(new URLSearchParams({ [PROJECT_PARAM]: projectId }), { logType });
-  if (item !== undefined) params.set('location1', item.key === NOT_SET_KEY ? NOT_SET_KEY : item.name);
+  if (item !== undefined) params.set('location1', listParam([item.key === NOT_SET_KEY ? NOT_SET_KEY : item.name]));
   return `/submittals?${params.toString()}`;
 }
 
-/** Several values of one filter travel comma separated: a value with a comma would filter on something else. */
-export const canOpenInRegister = (item: PackageKpis): boolean => !item.name.includes(',');
+/** Where a row opens: the register on its submittals. */
+export function rowHrefOf(row: PackageRow, { projectId, logType }: PackageBreakdown): string {
+  return registerHref(projectId, logType, row.kind === 'all' ? undefined : row.item);
+}

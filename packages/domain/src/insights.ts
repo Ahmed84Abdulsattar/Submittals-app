@@ -6,7 +6,9 @@ export type { DisciplineReviewTime, ReviewTime, ReviewTimes, RevisionReviewTime 
 export { checkRows } from './rules/data-checks';
 export type { CheckableRow, DataCheckId, DataCheckItem, DataCheckResult } from './rules/data-checks';
 export { lookAlikeSubcontractors, type LookAlike } from './rules/look-alike';
-export { latestFile, periodStart, updatesSince } from './history/updates';
-export type { FiledRow, LatestFile, LoggedChange, LoggedRow, UpdateGroup, UpdateGroupId, UpdateItem, UpdatePeriod, UpdatesInput } from './history/updates';
+export { countUpdates, latestFile, periodStart, sumUpdates, updatesSince } from './history/updates';
+export type { FiledRow, LatestFile, LoggedChange, LoggedRow, UpdateCounts, UpdateGroup, UpdateGroupId, UpdateItem, UpdatePeriod, UpdatesInput } from './history/updates';
+export { UPDATE_PAGE_SIZE, pageGroups } from './history/group-page';
+export type { GroupPage, GroupPageQuery, SearchableItem } from './history/group-page';
 export { submittalKeyOf, type SubmittalRefOf } from './rules/revision';
 export { titleOfRow } from './submittal';

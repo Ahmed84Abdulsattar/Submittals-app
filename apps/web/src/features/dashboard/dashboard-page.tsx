@@ -9,12 +9,13 @@ import {
   useProjectOptions,
   useReportFilters,
 } from '@/shared/filters';
+import { figureHref } from '@/shared/kpi';
 import { useRouter } from 'next/navigation';
 import { DashboardLayout } from './components/dashboard-layout';
 import { PortfolioBanner } from './components/portfolio-banner';
 import { ProjectRows } from './components/project-rows';
+import { RecentUpdates } from './components/recent-updates';
 import { usePortfolioKpis } from './hooks/use-dashboard-kpis';
-import { registerHref } from './lib/register-link';
 
 /**
  * Portfolio dashboard `/`: the KPIs of every active project (or the chosen one) for ONE log, one row per project below
@@ -31,6 +32,7 @@ export function DashboardPage() {
   const options = useFilterOptions(selected ? [selected] : projects.projects.map((p) => p.id), logType);
   const { kpis, isLoading, refreshing, error, retry } = usePortfolioKpis(filters);
   const rows = kpis?.byProject ?? [];
+  const filtered = activeFilterCount(filters) > 0 || selected !== '';
   return (
     <DashboardLayout
       header={<PortfolioBanner projects={projects.projects} {...{ logType, selected, kpis }} />}
@@ -52,8 +54,9 @@ export function DashboardPage() {
       refreshing={refreshing}
       error={error ?? projects.error}
       onRetry={error ? retry : projects.retry}
-      filtered={activeFilterCount(filters) > 0 || selected !== ''}
-      onOpenTile={selected ? (target) => router.push(registerHref(selected, filters, target)) : undefined}
+      filtered={filtered}
+      note={!filtered && <RecentUpdates logType={logType} ready={kpis !== undefined} />}
+      onOpenTile={(target) => router.push(figureHref(selected || null, filters, target))}
       projectsPanel={rows.length > 0 ? <ProjectRows rows={rows} projects={projects.projects} logType={logType} /> : undefined}
     />
   );

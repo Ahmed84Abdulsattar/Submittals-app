@@ -1,4 +1,5 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react';
+import { afterPaint } from '../navigation';
 
 /** The Project picker (a combobox you can type into). */
 export const projectPicker = () => screen.getByRole<HTMLInputElement>('combobox', { name: 'Project' });
@@ -16,6 +17,8 @@ export async function pickProject(id: string): Promise<void> {
     if (!optionOf(id)) throw new Error(`No project option "${id}" in the picker`);
   });
   fireEvent.click(optionOf(id) as HTMLElement);
+  // The page hears of it once the picker has been drawn with the choice.
+  await act(() => new Promise<void>((done) => afterPaint(done)));
 }
 
 /** Types into the picker (filters the list). */

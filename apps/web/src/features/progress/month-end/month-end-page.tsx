@@ -2,17 +2,21 @@
 
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
+import { useRef } from 'react';
 import type { MonthAwaitingClose } from '@innovo/contracts';
+import { addMonths, monthOf } from '@innovo/domain';
 import { EmptyState, linkClass } from '@innovo/ui';
 import { PROJECT_PARAM } from '@/shared/filters';
-import { formatMonth } from '@/shared/kpi';
+import { formatDate, formatMonth } from '@/shared/kpi';
 import { ReportBoundary, ScreenHeader } from '@/shared/project';
 import { useCan } from '@/shared/session';
 import { DraftPanel } from './draft-panel';
 import { monthEndMessages as m } from './messages';
 import { monthEndHref, reportHref } from './month-end-link';
 import { useMonthReport, useWaitingMonths } from './use-month-report';
-import { WaitingList, isSame } from './waiting-list';
+import { WaitingList } from './waiting-list';
+import { inClosingOrder, isSame } from './waiting-months';
+import { useWaitingFilter } from './waiting-tools';
 
 const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
 
@@ -21,7 +25,7 @@ interface Selection {
   month: string;
 }
 
-/** The month the URL names, else the first one waiting (newest). */
+/** The month the URL names, else the first one waiting. */
 function useSelection(items: readonly MonthAwaitingClose[]): Selection | null {
   const params = useSearchParams();
   const projectId = params.get(PROJECT_PARAM);
@@ -32,6 +36,7 @@ function useSelection(items: readonly MonthAwaitingClose[]): Selection | null {
 }
 
 interface SelectedProps extends Selection {
+  /** In closing order, what the search leaves first: the next month to close is the first other one. */
   items: readonly MonthAwaitingClose[];
 }
 
@@ -91,18 +96,34 @@ function NoAccess() {
   );
 }
 
-/** The open months beside the chosen one; on narrow screens the list comes first. */
-function Workspace({ items }: { items: readonly MonthAwaitingClose[] }) {
+/** The open months beside the chosen one; on narrow screens a picker stands above it. */
+function Workspace({ waiting }: { waiting: readonly MonthAwaitingClose[] }) {
+  const items = inClosingOrder(waiting);
   const selected = useSelection(items);
+  const state = useWaitingFilter(items);
+  const report = useRef<HTMLDivElement>(null);
+  // Chosen from far down a report: the new one is read from its first line.
+  const showTop = () => {
+    const top = report.current?.getBoundingClientRect().top ?? 0;
+    if (top < 0) report.current?.scrollIntoView({ block: 'start' });
+  };
   if (selected === null) return <EmptyState title={m.doneTitle} description={m.doneDescription} graphic={false} />;
-  const detail = <Selected key={`${selected.projectId}:${selected.month}`} {...selected} items={items} />;
+  const detail = <Selected key={`${selected.projectId}:${selected.month}`} {...selected} items={[...state.shown, ...items]} />;
   if (items.length === 0) return detail;
   return (
-    <div className="grid gap-6 lg:grid-cols-[17rem_minmax(0,1fr)]">
-      <WaitingList items={items} {...selected} />
-      <div className="min-w-0">{detail}</div>
+    <div className="grid gap-6 lg:grid-cols-[17rem_minmax(0,1fr)] xl:grid-cols-[20rem_minmax(0,1fr)]">
+      <WaitingList {...{ items, state }} {...selected} onPick={showTop} />
+      <div ref={report} className="min-w-0 scroll-mt-16">
+        {detail}
+      </div>
     </div>
   );
+}
+
+/** Why the month people work in now is not in the list, and from when it can be closed. */
+function RunningMonth() {
+  const month = monthOf(new Date().toISOString().slice(0, 10));
+  return <span>{m.running(formatMonth(month), formatDate(`${addMonths(month, 1)}-01`))}</span>;
 }
 
 /** Month-end `/month-end` (admins): the one place where months are checked, written up and closed (ADR-0010 A4). */
@@ -114,9 +135,11 @@ export function MonthEndPage() {
       <ScreenHeader title={m.title} />
       {canClose ? (
         <>
-          <p className="max-w-prose text-sm text-fg-muted">{m.intro}</p>
+          <p className="mt-0 mb-6 text-pretty text-sm text-fg-muted">
+            {m.intro} <RunningMonth />
+          </p>
           <ReportBoundary isLoading={waiting.isPending} error={waiting.error} onRetry={() => void waiting.refetch()}>
-            <Workspace items={waiting.data?.items ?? []} />
+            <Workspace waiting={waiting.data?.items ?? []} />
           </ReportBoundary>
         </>
       ) : (

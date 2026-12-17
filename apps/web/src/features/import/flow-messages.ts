@@ -66,6 +66,13 @@ export const flowMessages = {
       `Only an administrator can create the new project ${code}. Ask an administrator to upload this file.`,
     legacy: 'Only an administrator can import an old-format log.',
   },
+  /** The upload was saved before the file in use (a manual upload only): said before Import, never blocked. */
+  older: {
+    title: 'This file is older than the one in use',
+    dates: (file: string, inUse: string) => `This file was saved on ${file}. The one in use was saved on ${inUse}.`,
+    advice: (name: string) => `Importing it puts the log back to the older state. Cancel to keep ${name}.`,
+    use: 'Use the older file',
+  },
   submit: (n: number) => `Import ${n} submittal${n === 1 ? '' : 's'}`,
   submitEmpty: 'Import',
   cancel: 'Cancel',
@@ -94,7 +101,13 @@ export const flowMessages = {
         .filter(Boolean)
         .join(' · '),
     importedPlain: (project: string) => `The log was imported into ${project}.`,
-    held: 'The file was read but needs a decision before it is applied. Open the Import page to confirm or reject it.',
+    held: {
+      title: 'File read, not used yet',
+      /** For who cannot decide it (an engineer). */
+      others: 'An administrator has to confirm it before it counts. Until then the dashboards stay as they are.',
+      admin: 'It counts only after you confirm it. Until then the dashboards stay as they are.',
+      open: 'Check and confirm',
+    },
     failed: 'The import did not finish.',
     register: 'Open register',
     dashboard: 'Open dashboard',
@@ -103,11 +116,14 @@ export const flowMessages = {
     members: {
       open: 'Choose who can see this project',
       legend: 'Who can see this project',
-      hint: 'Administrators always see every project, so you do not need to tick yourself.',
+      hint: 'Administrators always see every project, so you do not need to add yourself.',
       save: 'Save access',
       saved: 'Access saved',
       failed: 'The access could not be saved. Please try again.',
       none: 'There are no other active users yet.',
+      add: 'Type a name or e-mail to add a person',
+      noneChosen: 'Nobody added yet',
+      allChosen: 'Every user is added',
     },
     projectCreated: (code: string) => `Project ${code} was created.`,
   },

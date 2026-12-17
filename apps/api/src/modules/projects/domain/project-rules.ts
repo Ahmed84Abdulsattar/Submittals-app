@@ -74,3 +74,12 @@ export function assertStatusChange(from: ProjectStatus, to: ProjectStatus): void
   if (from === to) return;
   if (from === 'PENDING' || to === 'PENDING') throw new ProjectStatusChangeNotAllowedError(from, to);
 }
+
+/**
+ * When a log of the project was last read into the app (ISO), null when never. A current-template file stamps the project
+ * itself; an old-format log is only ever uploaded by hand and leaves that stamp empty, so its own import time counts too.
+ */
+export function lastUpdateOf(synced: Date | null, oldFormatImport: Date | undefined): string | null {
+  const newest = Math.max(synced?.getTime() ?? 0, oldFormatImport?.getTime() ?? 0);
+  return newest === 0 ? null : new Date(newest).toISOString();
+}

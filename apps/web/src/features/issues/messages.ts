@@ -25,6 +25,7 @@ export const issuesMessages = {
     allStatuses: 'All statuses',
     noMatch: 'No issues match these filters',
     clearFilters: 'Clear filters',
+    notSet: 'Not set',
     emptyTitle: 'No issues yet',
     emptyHint: 'Issues are added here in the app.',
     affects: (count: number) => `Affects ${count} ${count === 1 ? 'submittal' : 'submittals'}`,
@@ -76,6 +77,9 @@ export const issuesMessages = {
     },
     projectsHint: 'The projects this issue concerns. Everyone still sees it; the projects’ month-end reports list it.',
     noProjects: 'No projects yet.',
+    addProject: 'Type a code or name to add a project',
+    noneChosen: 'No project named',
+    allChosen: 'Every project is named',
     submittals: {
       hint: 'The submittals this issue affects, whatever their revision. Each one shows the issue in the register.',
       none: 'No submittals yet.',

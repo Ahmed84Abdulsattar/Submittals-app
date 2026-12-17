@@ -61,10 +61,10 @@ describe('Project dashboard banner (D43)', () => {
     expect(within(banner).getByText('i128')).toBeTruthy();
     expect(within(banner).getByText('November 2026')).toBeTruthy();
     expect(banner.querySelector('.ui-photo-subtitle')?.textContent).toBe('Palm Developments · Materials register');
-    // The banner rendition at the admin's focal point (fractions from the API, percent for CSS).
+    // The banner rendition, whole: no crop position.
     const photo = banner.querySelector('img');
     expect(photo?.getAttribute('src')).toBe(image.url);
-    expect(photo?.style.objectPosition).toBe('50% 35%');
+    expect(photo?.classList.contains('ui-photo-whole')).toBe(true);
     expect(screen.getByTestId('dashboard-log').textContent).toBe('Materials');
   });
 
@@ -113,10 +113,10 @@ describe('Portfolio banner: one project at a time (D43, Dec 2026)', () => {
     await waitFor(() => expect(shown().getAttribute('href')).toBe('/projects/i128?logType=AB'));
     expect(shown().textContent).toBe('i128Project i128Open project');
     expect(banner.querySelectorAll('img')).toHaveLength(1);
-    expect(within(banner).getByText('1 / 2')).toBeTruthy();
+    expect(within(banner).getByRole('button', { name: 'i128 Project i128' }).getAttribute('aria-current')).toBe('true');
     fireEvent.click(within(banner).getByRole('button', { name: 'Next project' }));
     expect(shown().getAttribute('href')).toBe('/projects/i125?logType=AB');
-    expect(within(banner).getByText('2 / 2')).toBeTruthy();
+    expect(within(banner).getByRole('button', { name: 'i128 Project i128' }).getAttribute('aria-current')).toBeNull();
     fireEvent.click(within(banner).getByRole('button', { name: 'Next project' }));
     expect(shown().getAttribute('href')).toBe('/projects/i128?logType=AB');
     fireEvent.click(within(banner).getByRole('button', { name: 'Previous project' }));
@@ -138,7 +138,7 @@ describe('Portfolio with one project chosen (D44)', () => {
     const photos = banner.querySelectorAll('img');
     expect(photos).toHaveLength(1);
     expect(photos[0]?.getAttribute('src')).toBe(image.url);
-    expect(photos[0]?.classList.contains('ui-photo-img')).toBe(true);
+    expect(photos[0]?.classList.contains('ui-photo-whole')).toBe(true);
     expect(within(banner).queryByRole('button', { name: 'Next project' })).toBeNull();
     expect(screen.queryByRole('link', { name: /Marina Heights/ })).toBeNull();
   });

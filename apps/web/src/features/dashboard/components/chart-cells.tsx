@@ -1,7 +1,8 @@
 import { BarChart, DonutChart, PercentBarChart, formatAxisPercent } from '@innovo/ui';
 import type { KpiSummary } from '@innovo/contracts';
 import { formatCount, formatPercent } from '@/shared/project';
-import { BreakdownChart } from '@/shared/kpi';
+import { BreakdownChart, openBar } from '@/shared/kpi';
+import { useOpenRows } from '../hooks/use-open-rows';
 import { useWideScreen } from '../hooks/use-wide-screen';
 import {
   donutSlices,
@@ -21,6 +22,7 @@ const percentLabel = (v: number) => `${v.toFixed(1)}%`;
 export function StatusSplitChart({ kpis }: { kpis: KpiSummary }) {
   // Desktop: the letter list sits beside the ring even in a 4-column card, so row 2 stays about 360 px tall.
   const wide = useWideScreen();
+  const open = useOpenRows();
   return (
     <DonutChart
       className="h-full"
@@ -29,6 +31,7 @@ export function StatusSplitChart({ kpis }: { kpis: KpiSummary }) {
       title={text.statusTitle}
       description={text.statusDescription}
       data={donutSlices(kpis)}
+      onOpen={open && ((slice) => open({ status: slice.code ? [slice.code] : [] }))}
       centre={{ value: formatCount(kpis.tiles.total), caption: text.statusCaption }}
     />
   );
@@ -68,6 +71,7 @@ export function RejectionChart({ kpis }: { kpis: KpiSummary }) {
 
 /** Status by group: one segment per status letter, in the template's group order. */
 export function GroupChart({ kpis }: { kpis: KpiSummary }) {
+  const open = useOpenRows();
   return (
     <PercentBarChart
       className="h-full"
@@ -77,12 +81,14 @@ export function GroupChart({ kpis }: { kpis: KpiSummary }) {
       categoryLabel={text.groupCategory}
       series={statusByGroupSeries(kpis.statusByGroup)}
       table={groupTable(kpis)}
+      openRow={open && openBar((group) => open({ group: [group] }))}
     />
   );
 }
 
 /** By category in the template's order; as a table it is the Excel's "Status by category". */
 export function CategoryChart({ kpis, limit }: { kpis: KpiSummary; limit: number }) {
+  const open = useOpenRows();
   return (
     <BreakdownChart
       title={text.categoryTitle}
@@ -92,6 +98,35 @@ export function CategoryChart({ kpis, limit }: { kpis: KpiSummary; limit: number
       ordinal
       limit={limit}
       table={categoryTable(kpis)}
+      onOpen={open && ((category) => open({ category: [category] }))}
+    />
+  );
+}
+
+export function DisciplineChart({ kpis, limit }: { kpis: KpiSummary; limit?: number }) {
+  const open = useOpenRows();
+  return (
+    <BreakdownChart
+      title={text.disciplineTitle}
+      description={text.disciplineDescription}
+      category={text.disciplineCategory}
+      bars={kpis.byDiscipline}
+      limit={limit}
+      onOpen={open && ((discipline) => open({ discipline: [discipline] }))}
+    />
+  );
+}
+
+/** By building / block (Location 2): Shop Drawings and As Built of one project. */
+export function LocationChart({ kpis }: { kpis: KpiSummary }) {
+  const open = useOpenRows();
+  return (
+    <BreakdownChart
+      title={text.locationTitle}
+      description={text.locationDescription}
+      category={text.locationCategory}
+      bars={kpis.byLocation2}
+      onOpen={open && ((location) => open({ location2: [location] }))}
     />
   );
 }

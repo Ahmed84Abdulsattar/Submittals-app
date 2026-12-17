@@ -55,7 +55,10 @@ LABEL org.opencontainers.image.title="innovo-submittals-web" \
       org.opencontainers.image.revision="${GIT_SHA}"
 # npm, npx and corepack are removed: nothing runs them at runtime, and the npm bundled with the base image carries its
 # own vulnerable dependencies (image scan).
-RUN apk add --no-cache tini && apk upgrade --no-cache \
+# OS_PATCHES: the build date from CI, so a cached layer never keeps yesterday's OS packages.
+ARG OS_PATCHES=none
+RUN echo "OS packages as of ${OS_PATCHES}" \
+    && apk add --no-cache tini && apk upgrade --no-cache \
     && rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack \
               /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack
 WORKDIR /app

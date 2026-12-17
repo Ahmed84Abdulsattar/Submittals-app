@@ -1258,7 +1258,7 @@ No parallax, no scroll-jacking, no scroll-triggered replays.
 - **Optimistic with undo instead of confirm** (reversible actions only):
   | Optimistic + undo toast | Keeps a confirm dialog (says exactly what happens) |
   |---|---|
-  | Accept / reject review rows (deferred commit, §14.3) · remove filter chip / Clear all (the Clear pill becomes "Undo" for 6 s) · Archive / Activate project · Disable / enable user · delete own comment | Undo import · Use this file again · Delete file · Delete project (type to arm) · Close and re-close month · Reset password · the import itself (the summary is the confirmation) · TM correction (form with reason) |
+  | Accept / reject review rows (deferred commit, §14.3) · remove filter chip / Clear all (the Clear pill becomes "Undo" for 6 s) · Archive / Activate project · enable user · delete own comment | Undo import · Use this file again · Delete file · Delete project (type to arm) · Close and re-close month · Reset password · Disable user (they are signed out at once; not offered on your own row) · the import itself (the summary is the confirmation) · TM correction (form with reason) |
 - **Keyboard** (`useShortcut`, ignored while typing in a field; shown as `kbd` hints in tooltips and in the palette;
   Windows labels show Ctrl): `Ctrl/⌘ K` palette · `/` focus the page search (or open the palette when the page has none)
   · `?` shortcut sheet · `g d` dashboard, `g p` progress, `g r` register, `g s` subcontractors, `g i` issues, `g l`

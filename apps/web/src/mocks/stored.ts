@@ -1,5 +1,6 @@
 import {
   AttachmentSchema,
+  DashboardFigureSchema,
   IdSchema,
   IsoDateSchema,
   IsoDateTimeSchema,
@@ -187,6 +188,8 @@ export function toDomainCorrection(c: StoredCorrection): DomainCorrection {
 }
 
 /** A source file as stored: the contract's reference plus the content hash (idempotent re-upload). */
+const StoredDashboardValuesSchema = z.record(DashboardFigureSchema, z.number().nullable());
+
 export const StoredFileSchema = SourceFileRefSchema.extend({
   contentHash: z.string(),
   /** Legacy re-upload: the file this one replaces. */
@@ -194,6 +197,11 @@ export const StoredFileSchema = SourceFileRefSchema.extend({
   /** Who uploaded it (null = SharePoint / the system) and when it arrived. Absent in data written before D32. */
   uploadedBy: UserRefSchema.nullable().optional(),
   uploadedAt: IsoDateTimeSchema.optional(),
+  /** ADR-0027: the Excel's own totals and the app's for this file. Absent in older data. */
+  dashboardFigures: z
+    .object({ excel: StoredDashboardValuesSchema, app: StoredDashboardValuesSchema })
+    .nullable()
+    .optional(),
 });
 
 /**
@@ -271,6 +279,8 @@ export const StoredProjectSchema = z.object({
   reviewDaysRev0: z.number().int().min(1),
   reviewDaysResubmission: z.number().int().min(1),
   rejectionTarget: z.number().min(0).max(1),
+  /** Absent in stores written before the setting existed = the default. */
+  excelAgeWarningDays: z.number().int().min(1).optional(),
   lastSyncedAt: IsoDateTimeSchema.nullable(),
   lists: ProjectListsSchema,
   /** The project photo (D43); absent in stores written before photos existed = none. */

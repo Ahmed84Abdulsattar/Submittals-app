@@ -102,6 +102,24 @@ export function describeCorrections(
     });
   });
 
+  describe('the two review dates', () => {
+    it('refuses a date returned before the date submitted (400 RETURNED_BEFORE_SUBMITTED)', async () => {
+      const row = await find((s) => s.status === 'UR' && s.dateSubmitted !== null);
+      const correct = (field: string, value: string) =>
+        tm.createCorrection(shared.projectId, row.id, { field, value, reason: REASON });
+      await expectProblem(
+        correct('dateReturned', '2000-01-01'),
+        400,
+        'VALIDATION_FAILED',
+        'RETURNED_BEFORE_SUBMITTED',
+      );
+      expect(await viewer.getSubmittal(shared.projectId, row.id)).toMatchObject({
+        dateReturned: null,
+        correctedInApp: row.correctedInApp,
+      });
+    });
+  });
+
   describe('effective values', () => {
     it('applies the correction to the row, the status and the KPIs, and keeps the Excel value in the audit trail', async () => {
       const before = await tm.getKpis(shared.projectId, MS);

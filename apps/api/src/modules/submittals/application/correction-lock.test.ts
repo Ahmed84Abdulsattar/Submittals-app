@@ -38,7 +38,7 @@ function world(options: { busy?: boolean; rowReads?: readonly StoredRow[] } = {}
   const recordOf = (c: Correction, row: StoredRow): CorrectionRecord => ({
     correction: c, projectId: PROJECT, submittalId: row.id,
     identity: { logType: row.data.logType, submittalRef: row.data.submittalRef, rev: row.data.rev },
-    createdBy: { id: TM, name: 'TM' }, resolutionReason: null, resolvedBy: null, resolvedAt: null,
+    sheet: 'SD Log', rowNumber: 10, createdBy: { id: TM, name: 'TM' }, resolutionReason: null, resolvedBy: null, resolvedAt: null,
   });
   const lock: LogLock = {
     acquire: (projectId, logType) => Promise.resolve(void steps.push(`lock:${projectId}:${logType}`)),
@@ -154,7 +154,7 @@ describe('ApplySync takes the same lock as its first statement', () => {
       softRemove: () => Promise.resolve(),
     } as unknown as LogRowWriter;
     const reconciler = { reconcile: () => Promise.resolve({ resolved: 0, inConflict: 0, raised: [] }) } as unknown as CorrectionReconciler;
-    const apply = new ApplySync(w.clock, w.uow, writer, reconciler, w.refresher, w.bus, w.lock, { record: () => Promise.resolve(), listOf: () => Promise.resolve([]), listSince: () => Promise.resolve([]), newest: () => Promise.resolve(null) });
+    const apply = new ApplySync(w.clock, w.uow, writer, reconciler, w.refresher, w.bus, w.lock, { record: () => Promise.resolve(), listOf: () => Promise.resolve([]), listSince: () => Promise.resolve([]), listSinceOf: () => Promise.resolve(new Map()), newest: () => Promise.resolve(null) });
     await apply.execute({ projectId: PROJECT, logType: 'MS', source: 'UNIFIED', sourceFileId: 'file-1', syncRunId: 'run-1', records: [] });
     expect(w.steps.slice(0, 2)).toEqual([`lock:${PROJECT}:MS`, 'rows.load']);
   });

@@ -4,7 +4,7 @@
  * `SubmittalLog` (inject it; import `SubmittalsModule`) is the write side `importing` calls during a sync, inside the
  * sync's transaction (docs/02 section 3): `loadRows` -> plan -> `applySync` (upsert on the ADR-0007 section 7 key, soft
  * removal, Technical Manager correction reconciliation, computed columns) -> after the commit `announce`;
- * `retireLegacyRows` for a confirmed LEGACY_SWITCH (ADR-0011). Corrections and comments are used through HTTP only.
+ * `retireLegacyRows` for a confirmed LEGACY_SWITCH (ADR-0011), `lastRetiredLegacy` / `restoreLegacyRows` to undo one (A4). Corrections and comments are used through HTTP only.
  */
 export { SubmittalsModule } from './submittals.module';
 export { SubmittalLog } from './application/submittal-log';
@@ -15,7 +15,7 @@ export type {
   LoadedLogRow,
 } from './application/sync-log';
 export type { RaisedConflict } from './application/reconcile-corrections';
-export type { SyncScope } from './application/ports';
+export type { RetiredSet, SyncScope } from './application/ports';
 export type { FileRecord } from './domain/sync-plan';
 export {
   CorrectionApplied,

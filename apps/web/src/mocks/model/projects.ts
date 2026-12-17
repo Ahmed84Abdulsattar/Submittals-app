@@ -5,11 +5,13 @@ import type {
   ProjectSyncStatus,
   SyncRun,
 } from '@innovo/contracts';
-import { computeKpis, type IsoDate } from '@innovo/domain';
+import { DEFAULT_EXCEL_AGE_WARNING_DAYS, computeKpis, excelAgeOf, type IsoDate } from '@innovo/domain';
+import { dashboardCheckOf } from './dashboard-check';
 import { kpiRows } from './kpis';
 import { projectImageOf } from './project-image';
 import { settingsOf, type ProjectData } from './project-data';
 import { logTypesOf } from './snapshots';
+import type { StoredFile } from '../stored';
 
 /** The newest run of each (log type, source): runs are appended, so the last one wins. */
 function latestRuns(runs: readonly SyncRun[]): SyncRun[] {
@@ -28,21 +30,35 @@ export function syncStatusOf(runs: readonly SyncRun[]): ProjectSyncStatus {
   return states.includes('SUCCEEDED_WITH_WARNINGS') ? 'WARNINGS' : 'OK';
 }
 
-/** GET /projects/{id}: header facts, review days, the files it reads and its settings. */
-export function toProject(data: ProjectData): Project {
-  const { project, files } = data;
+/** What each log is read from and how it stands: its current file, the file's age and the check against its Dashboard. */
+function filesOf(files: readonly StoredFile[], today: IsoDate, warnAfter: number) {
   const current = (logType: LogType) =>
     files
       .filter((f) => f.logType === logType && f.source === 'UNIFIED' && f.status === 'ACTIVE')
       .at(-1) ?? null;
-  const strip = <T extends { contentHash: string }>({ contentHash, ...ref }: T) => {
+  const strip = ({ contentHash, dashboardFigures, ...ref }: StoredFile) => {
     void contentHash; // storage-only
+    void dashboardFigures;
     return ref;
   };
+  const age = (file: StoredFile | null) =>
+    file === null ? null : excelAgeOf(file.lastModified.slice(0, 10), today, warnAfter);
+  const perLog = <T>(of: (file: StoredFile | null) => T) => ({ SD: of(current('SD')), MS: of(current('MS')), AB: of(current('AB')) });
+  return {
+    sourceFiles: {
+      ...perLog((f) => (f === null ? null : strip(f))),
+      legacy: files.filter((f) => f.source === 'LEGACY').map(strip),
+    },
+    excelAge: perLog(age),
+    dashboardCheck: perLog(dashboardCheckOf),
+  };
+}
+
+/** GET /projects/{id}: header facts, review days, the files it reads and its settings. */
+export function toProject(data: ProjectData, today: IsoDate): Project {
+  const { project, files } = data;
   const settings = settingsOf(project);
-  const SD = current('SD');
-  const MS = current('MS');
-  const AB = current('AB');
+  const warnAfter = project.excelAgeWarningDays ?? DEFAULT_EXCEL_AGE_WARNING_DAYS;
   return {
     id: project.id,
     code: project.code,
@@ -53,16 +69,12 @@ export function toProject(data: ProjectData): Project {
     reviewDaysRev0: project.reviewDaysRev0,
     reviewDaysResubmission: project.reviewDaysResubmission,
     status: project.status,
-    sourceFiles: {
-      SD: SD === null ? null : strip(SD),
-      MS: MS === null ? null : strip(MS),
-      AB: AB === null ? null : strip(AB),
-      legacy: files.filter((f) => f.source === 'LEGACY').map(strip),
-    },
+    ...filesOf(files, today, warnAfter),
     lastSyncedAt: project.lastSyncedAt,
     memberIds: [...project.memberIds],
     settings: {
       rejectionTarget: project.rejectionTarget,
+      excelAgeWarningDays: warnAfter,
       statusCodes: settings.statusCodes.map((s) => ({ ...s })),
     },
     image: projectImageOf(project),

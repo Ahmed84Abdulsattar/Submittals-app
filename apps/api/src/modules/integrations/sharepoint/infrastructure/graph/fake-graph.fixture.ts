@@ -68,6 +68,15 @@ export class FakeGraphTenant {
     this.log.push({ seq: ++this.seq, id });
   }
 
+  /** Somebody moves the file to another watched folder, or elsewhere in the library (`null`); it keeps its id. */
+  move(id: string, folder: FakeFolder | null): void {
+    const item = this.items.get(id);
+    if (item === undefined) return;
+    item.parent = folder === null ? 'folder-elsewhere' : this.folderId(folder);
+    item.version += 1;
+    this.log.push({ seq: ++this.seq, id });
+  }
+
   /** The next `count` Graph requests fail with `status` (429 / 503 for retry tests). */
   failNext(status: number, count: number, retryAfter: string | null = '0'): void {
     this.failures = { status, remaining: count, retryAfter };

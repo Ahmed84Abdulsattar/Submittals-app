@@ -1,13 +1,14 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { SyncCounts } from '@innovo/contracts';
+import type { DashboardFigures } from '@innovo/domain';
 import { TransactionRunner, type Prisma } from '../../../database';
 import type { FileCatalog, FileEntry, FileFilter, FileHistoryEntry, PersonRef } from '../application/file-catalog';
 import { WITH_HOLDS, toRunView } from './run-mappers';
 
 const INCLUDE = {
   profile: { select: { code: true } },
-  project: { select: { code: true, name: true } },
-  syncRuns: { where: { dryRun: false }, orderBy: [{ startedAt: 'desc' }, { id: 'asc' }], take: 1 },
+  project: { select: { code: true, name: true, status: true } },
+  syncRuns: { where: { dryRun: false }, orderBy: [{ startedAt: 'desc' }, { id: 'asc' }], take: 1, include: WITH_HOLDS },
 } satisfies Prisma.SourceFileInclude;
 type Row = Prisma.SourceFileGetPayload<{ include: typeof INCLUDE }>;
 
@@ -34,13 +35,16 @@ const entryOf = (f: Row, names: Map<string, PersonRef>): FileEntry => {
     uploadedBy: f.createdBy === null ? null : (names.get(f.createdBy) ?? null),
     uploadedAt: f.createdAt.toISOString(),
     undoneAt: f.undoneAt?.toISOString() ?? null,
+    missingSince: f.missingSince?.toISOString() ?? null,
+    projectArchived: f.project?.status === 'ARCHIVED',
+    dashboardFigures: f.dashboardFigures as unknown as DashboardFigures | null,
     lastRun:
       run === undefined
         ? null
         : {
             id: run.id, status: run.status, counts: run.counts as unknown as SyncCounts,
             rejectReason: run.rejectReason === null ? null : (run.rejectReason as unknown as NonNullable<FileEntry['lastRun']>['rejectReason']),
-            startedAt: run.startedAt.toISOString(), finishedAt: run.finishedAt?.toISOString() ?? null,
+            holds: toRunView(run).holds, startedAt: run.startedAt.toISOString(), finishedAt: run.finishedAt?.toISOString() ?? null,
           },
   };
 };

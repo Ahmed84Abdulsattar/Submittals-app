@@ -15,5 +15,6 @@ export interface MonthReportDocument {
 
 /** Port: draws the report (infrastructure/pdf). */
 export abstract class MonthReportPdf {
-  abstract render(report: MonthReportDocument): Uint8Array;
+  /** One log, or several logs of the same project and month: each on pages of its own, the written report once at the end. */
+  abstract render(logs: readonly [MonthReportDocument, ...MonthReportDocument[]]): Uint8Array;
 }

@@ -1,7 +1,7 @@
 'use client';
 
 import type { ReactNode } from 'react';
-import { CheckboxGroup, DatePicker, Input, Textarea } from '@innovo/ui';
+import { DatePicker, Input, MultiPick, Textarea } from '@innovo/ui';
 import { useProjectOptions } from '@/shared/filters';
 import { issuesMessages as m } from '../messages';
 import { submittalsOf, withSubmittal, type DraftKey, type IssueDraft } from '../lib/draft';
@@ -35,19 +35,21 @@ const SPECS: Record<DraftKey, FieldSpec> = {
 
 const idsOf = (text: string) => text.split(',').filter((id) => id !== '');
 
-/** The projects the issue names, as checkboxes "<code> · <name>" (ids in the draft, never typed). */
+/** The projects the issue names, as chips "<code> · <name>" (ids in the draft, never typed). */
 function ProjectsField({ draft, disabled, onChange }: Pick<FormFieldProps, 'draft' | 'disabled' | 'onChange'>) {
   const { projects } = useProjectOptions(false);
-  const options = projects.map((p) => ({ value: p.id, label: `${p.code} · ${p.name}` }));
+  const options = projects.map((p) => ({ value: p.id, hint: p.code, label: p.name }));
   return (
-    <CheckboxGroup
-      legend={SPECS.projectIds.label}
+    <MultiPick
+      label={SPECS.projectIds.label}
       hint={options.length > 0 ? SPECS.projectIds.hint : m.form.noProjects}
       options={options}
       value={idsOf(draft.projectIds)}
       onChange={(next) => onChange('projectIds', next.join(','))}
       disabled={disabled}
-      columns={2}
+      placeholder={m.form.addProject}
+      noneText={m.form.noneChosen}
+      allChosenText={m.form.allChosen}
     />
   );
 }

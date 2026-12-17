@@ -4,6 +4,7 @@ import { useState, type ReactNode } from 'react';
 import type { FileSummary } from '@innovo/contracts';
 import { Button, Card, DataTable, EmptyState, ErrorState, Pagination, type Column } from '@innovo/ui';
 import { useNavigate } from '@/shared/layout';
+import type { FileFilterState, FileFilters } from '../hooks/use-file-filters';
 import { useFiles } from '../hooks/use-files';
 import { useNarrowScreen } from '../hooks/use-narrow-screen';
 import { groupFiles, type StackedFile } from '../lib/groups';
@@ -11,7 +12,7 @@ import { fileHref } from '../lib/href';
 import { filesMessages as m } from '../messages';
 import { FileCards } from './file-cards';
 import { FileNameCell, ProjectCell, ReviewCell, StatusCell, SubmittalsCell, UploadedCell } from './file-cells';
-import { FileFiltersBar, isActive, type FileFilters, type FileView } from './file-filters';
+import { FileFiltersBar, isActive, type FileView } from './file-filters';
 import { busyMessageOf } from '@/shared/api';
 
 const PAGE_SIZE = 25;
@@ -35,7 +36,7 @@ function columns(view: FileView, fixedProject: boolean): readonly Column<Row>[] 
     view === 'list' && !fixedProject
       ? { id: 'project', header: m.columns.project, width: '11rem', wrap: true, cell: (r) => <ProjectCell file={r.file} /> }
       : null,
-    { id: 'submittals', header: m.columns.submittals, width: '12rem', wrap: true, cell: (r) => <SubmittalsCell file={r.file} /> },
+    { id: 'submittals', header: m.columns.submittals, width: view === 'list' ? '12rem' : '17rem', wrap: true, cell: (r) => <SubmittalsCell file={r.file} /> },
     { id: 'review', header: m.columns.review, width: '6.5rem', align: 'end', cell: (r) => <ReviewCell file={r.file} /> },
     { id: 'uploaded', header: m.columns.uploaded, width: '9rem', wrap: true, cell: (r) => <UploadedCell file={r.file} /> },
   ];
@@ -77,11 +78,14 @@ interface Props {
   title?: string;
   /** The page header, given the total of the current filter (the Files page subtitle). */
   renderHeader?: (total: number | undefined) => ReactNode;
+  /** Filters kept by the page (in its URL). Without it the table keeps its own. */
+  filterState?: FileFilterState;
 }
 
 /** Every uploaded or synced file, newest first, with filters and server-side paging. Click a row to open the file. */
-function useFileList(projectId: string | undefined) {
-  const [filters, setFilters] = useState<FileFilters>({});
+function useFileList(projectId: string | undefined, kept: FileFilterState | undefined) {
+  const [own, setOwn] = useState<FileFilters>({});
+  const { filters, setFilters } = kept ?? { filters: own, setFilters: setOwn };
   const [view, setView] = useState<FileView>('grouped');
   const [page, setPage] = useState(1);
   const files = useFiles({ ...filters, ...(projectId ? { projectId } : {}), page, pageSize: PAGE_SIZE });
@@ -92,10 +96,10 @@ function useFileList(projectId: string | undefined) {
   return { filters, change, view, setView, page, setPage, files };
 }
 
-export function FilesTable({ projectId, title, renderHeader }: Props) {
+export function FilesTable({ projectId, title, renderHeader, filterState }: Props) {
   const narrow = useNarrowScreen();
   const open = useOpenFile();
-  const { filters, change, view, setView, page, setPage, files } = useFileList(projectId);
+  const { filters, change, view, setView, page, setPage, files } = useFileList(projectId, filterState);
   const fixedProject = projectId !== undefined;
   const items = files.data?.items ?? [];
   const pagination = { page, pageSize: PAGE_SIZE, total: files.data?.total ?? 0, onPageChange: setPage };

@@ -5,7 +5,6 @@ import type { KpiSummary, LogType, ProjectSummary } from '@innovo/contracts';
 import { logTypeLabel } from '@/shared/filters';
 import { formatMonth } from '@/shared/kpi';
 import { formatCount } from '@/shared/project';
-import { heroImage } from '../lib/hero-image';
 import { projectHref } from '../lib/project-link';
 import { dashboardMessages } from '../messages';
 
@@ -70,13 +69,13 @@ interface ChosenBannerProps {
 }
 
 /**
- * D44: one project chosen in the Project filter = that project's photo fills the whole banner (cover at its focal
- * point), like the project dashboard; never the mosaic or another project's tile. The name is the page's h1.
+ * D44: one project chosen in the Project filter = that project's whole photo in the banner, like the
+ * project dashboard; never another project's. The name is the page's h1.
  */
 function ChosenBanner({ project, monthLabel, caption }: ChosenBannerProps) {
   return (
     <ProjectHero
-      {...heroImage(project?.image)}
+      photoUrl={project?.image?.url ?? null}
       code={project?.code ?? ''}
       monthLabel={monthLabel}
       title={project?.name ?? text.portfolioTitle}
@@ -91,7 +90,7 @@ function ChosenBanner({ project, monthLabel, caption }: ChosenBannerProps) {
 
 /**
  * The portfolio header (D43, Dec 2026): for All projects, ONE active project's photo at a time, moving on to the next
- * every few seconds (pause, previous and next buttons), with that project as a link to its dashboard on the log in view;
+ * every few seconds (arrows and dots choose one), with that project as a link to its dashboard on the log in view;
  * headed "ALL PROJECTS · <month>", the
  * title "Portfolio" as the page's h1 and "n active projects · <log> · n latest submittals · Times in UTC" (what the
  * figures are of, folded in by D54). With one project chosen, only its photo (D44).
@@ -108,7 +107,7 @@ export function PortfolioBanner({ projects, logType, selected, kpis }: Portfolio
     id: p.id,
     code: p.code,
     name: p.name,
-    ...heroImage(p.image),
+    photoUrl: p.image?.url ?? null,
     href: projectHref(p.code, logType),
   }));
   const scope = active.length > 0 ? text.banner.activeProjects(active.length) : text.banner.noActiveProjects;

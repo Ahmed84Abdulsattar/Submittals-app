@@ -1,11 +1,10 @@
-import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { KpiSummary, ProjectList, SourceFileRef } from '@innovo/contracts';
+import type { KpiSummary, ProjectList } from '@innovo/contracts';
 import { currentPath, currentSearch, navigationMock, resetUrl } from '@/shared/filters/test-navigation';
 import { renderScreen } from '@/shared/filters/test-utils';
-import { emptyKpis, kpis, project, projectMethods, summaryOf } from '@/shared/project/test-utils';
+import { emptyKpis, kpis, project, summaryOf } from '@/shared/project/test-utils';
 import { DashboardPage } from './dashboard-page';
-import { ProjectDashboardPage } from './project-dashboard-page';
 
 vi.mock('next/navigation', () => navigationMock('/'));
 
@@ -24,23 +23,6 @@ const portfolioKpis: KpiSummary = {
   ...kpis,
   fileLastSavedAt: '2026-10-19T09:30:00.000Z',
   byProject: [{ projectId: 'p1', code: 'i128', name: 'Project i128', tiles: kpis.tiles }],
-};
-
-const msFile: SourceFileRef = {
-  id: 'f1',
-  projectId: 'p1',
-  logType: 'MS',
-  source: 'UNIFIED',
-  origin: 'UPLOAD',
-  sharepointItemId: null,
-  eTag: null,
-  path: 'i128-ms.xlsx',
-  fileName: 'i128-ms.xlsx',
-  lastModified: '2026-10-19T09:00:00.000Z',
-  templateVersion: null,
-  profileId: null,
-  status: 'ACTIVE',
-  lastSyncRunId: null,
 };
 
 const portfolioProjects: ProjectList = {
@@ -91,10 +73,19 @@ describe('Portfolio dashboard', () => {
     fireEvent.click(screen.getByRole('button', { name: 'How is Late vs plan counted?' }));
     const help = screen.getByRole('dialog', { name: 'How is this counted?' });
     expect(help.textContent).toMatch(/Planned Submission Date has passed/);
-    // The portfolio has no single register, so the popover offers no register link.
-    expect(within(help).queryByRole('button', { name: 'Open these in the register' })).toBeNull();
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(screen.queryByRole('dialog', { name: 'How is this counted?' })).toBeNull();
+  });
+
+  it('opens a figure in the register of every project', async () => {
+    resetUrl('logType=MS');
+    renderPortfolio();
+    await loaded();
+    fireEvent.click(within(screen.getByTestId('kpi-overdue')).getByRole('button', { name: /^Overdue/ }));
+    expect(currentPath()).toBe('/submittals');
+    expect(currentSearch().get('project')).toBeNull();
+    expect(currentSearch().get('logType')).toBe('MS');
+    expect(currentSearch().get('overdue')).toBe('true');
   });
 
   it('lights the status lens on hover and pins it as a toolbar chip on click; Esc releases it', async () => {
@@ -205,78 +196,5 @@ describe('Portfolio dashboard', () => {
     resetUrl('discipline=ARC');
     renderPortfolio({ getPortfolioKpis: () => Promise.resolve(emptyKpis) });
     expect(await screen.findByText('No submittals match these filters')).toBeTruthy();
-  });
-});
-
-describe('Project dashboard', () => {
-  it('shows the project named in the route with its KPIs', async () => {
-    const getKpis = vi.fn(() => Promise.resolve(kpis));
-    renderScreen(<ProjectDashboardPage projectCode="I128" />, { getKpis });
-    expect(await screen.findByRole('heading', { name: 'Project i128' })).toBeTruthy();
-    await loaded();
-    expect(getKpis).toHaveBeenCalledWith('p1', { logType: 'SD' });
-  });
-
-  it('keeps the facts strip under the banner: total, review days, rejection target and the Excel saved time of the log', async () => {
-    resetUrl('logType=MS');
-    const withFiles = { ...project, sourceFiles: { ...project.sourceFiles, MS: msFile } };
-    renderScreen(<ProjectDashboardPage projectCode="i128" />, { ...projectMethods([withFiles]), getKpis: () => Promise.resolve(kpis) });
-    await loaded();
-    expect(await screen.findByText('Rev 0 14 · Resub 7')).toBeTruthy();
-    const facts = screen.getByRole('region', { name: 'Project facts' });
-    expect(within(facts).getByText('10%')).toBeTruthy();
-    expect(within(facts).getByText('19 Oct 09:00')).toBeTruthy();
-    expect(within(facts).getByText('Excel saved · UTC')).toBeTruthy();
-    expect(screen.getByTestId('kpi-total-value').textContent).toBe('1,695');
-    expect(screen.getByTestId('dashboard-log').textContent).toBe('Materials');
-  });
-
-  it('says "No file yet" for a project without a file, on every log', async () => {
-    renderScreen(<ProjectDashboardPage projectCode="i128" />, { getKpis: () => Promise.resolve(kpis) });
-    await loaded();
-    expect(await screen.findByText('No file yet')).toBeTruthy();
-    expect(screen.getAllByRole('radio').map((r) => r.textContent)).toEqual(['Shop Drawings', 'Materials', 'As Built']);
-  });
-
-  it('opens a Materials-only project on Materials, shown as its one log (no switch)', async () => {
-    const withFiles = { ...project, sourceFiles: { ...project.sourceFiles, MS: msFile } };
-    const getKpis = vi.fn(() => Promise.resolve(kpis));
-    renderScreen(<ProjectDashboardPage projectCode="i128" />, { ...projectMethods([withFiles]), getKpis });
-    await loaded();
-    await waitFor(() => expect(currentSearch().get('logType')).toBe('MS'));
-    expect(getKpis).toHaveBeenLastCalledWith('p1', { logType: 'MS' });
-    expect(await screen.findByText('19 Oct 09:00')).toBeTruthy();
-    // One log: no switch, the log is stated as text (D53).
-    expect(screen.queryAllByRole('radio')).toHaveLength(0);
-    expect(screen.getByRole('group', { name: 'Log' }).textContent).toContain('Materials');
-  });
-
-  it('opens the register for the project on what a figure counts, keeping the dashboard filters', async () => {
-    resetUrl('logType=MS');
-    renderScreen(<ProjectDashboardPage projectCode="I128" />, { getKpis: () => Promise.resolve(kpis) });
-    await loaded();
-    const approved = within(screen.getByTestId('kpi-approved')).getByRole('button', { name: /^Approved/ });
-    expect(approved.getAttribute('aria-label')).toBe('Approved 95.2%');
-    fireEvent.click(approved);
-    expect(currentPath()).toBe('/submittals');
-    expect(currentSearch().get('project')).toBe('p1');
-    expect(currentSearch().get('status')).toBe('A,B');
-    expect(currentSearch().get('logType')).toBe('MS');
-    fireEvent.click(within(screen.getByTestId('kpi-overdue')).getByRole('button', { name: /^Overdue/ }));
-    expect(currentSearch().get('overdue')).toBe('true');
-  });
-
-  it('offers the register from the "How is this counted?" popover', async () => {
-    renderScreen(<ProjectDashboardPage projectCode="I128" />, { getKpis: () => Promise.resolve(kpis) });
-    await loaded();
-    fireEvent.click(screen.getByRole('button', { name: 'How is Revise / rejected counted?' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Open these in the register' }));
-    expect(currentSearch().get('status')).toBe('C,D');
-  });
-
-  it('says so when the project does not exist', async () => {
-    renderScreen(<ProjectDashboardPage projectCode="zzz" />, {});
-    expect(await screen.findByText('Project not found')).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'Back to the portfolio' }).getAttribute('href')).toBe('/');
   });
 });

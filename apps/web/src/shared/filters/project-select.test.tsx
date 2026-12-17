@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ProjectSelect } from './project-select';
 import { chosenProject, pickProject, projectPicker, typeInPicker } from './test-pick-project';
@@ -41,7 +41,7 @@ describe('ProjectSelect', () => {
     expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual(['i128 Dubai Police Academy']);
     typeInPicker('mansion');
     fireEvent.keyDown(projectPicker(), { key: 'Enter' });
-    expect(onChange).toHaveBeenCalledWith('p1');
+    await waitFor(() => expect(onChange).toHaveBeenCalledWith('p1'));
   });
 
   it('shows the choice at once, before the page follows, and the page’s value again once it changes (D55)', async () => {

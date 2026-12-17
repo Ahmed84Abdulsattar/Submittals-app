@@ -46,6 +46,8 @@ export interface PercentBarChartProps extends Pick<
    * 36 % of the card, 7.5rem to 17rem), above them in narrower cards; "above" always puts the name above its bar (4-column cards).
    */
   labels?: PercentLabels;
+  /** Makes a bar clickable (Enter too): opens the rows it counts. Return undefined for a bar that opens nothing. */
+  openRow?: (row: ChartRow) => (() => void) | undefined;
   /** The table behind "Show as table", when it says more than the shares of the bars (default: those shares). */
   table?: ChartTable;
 }
@@ -81,6 +83,7 @@ interface RowsProps {
   format: ValueFormatter;
   target?: ChartTarget;
   labels: PercentLabels;
+  openRow?: PercentBarChartProps['openRow'];
 }
 
 function Rows(p: RowsProps) {
@@ -97,6 +100,7 @@ function Rows(p: RowsProps) {
           format={p.format}
           target={p.target}
           labels={p.labels}
+          onOpen={p.openRow?.(row)}
         />
       ))}
     </div>
@@ -140,7 +144,7 @@ export function PercentBarChart(props: PercentBarChartProps) {
     >
       <div className="@container">
         <Rows
-          {...{ title: props.title, series, categoryKey, totalKey, plotWidth, target, labels }}
+          {...{ title: props.title, series, categoryKey, totalKey, plotWidth, target, labels, openRow: props.openRow }}
           rows={expanded ? rows : rows.slice(0, limit)}
           format={valueFormatter}
         />

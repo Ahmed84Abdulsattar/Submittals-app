@@ -2,7 +2,8 @@
 
 import { useId, useState, type FormEvent } from 'react';
 import { MAX_MERGE_REASON, type LookAlike } from '@innovo/contracts';
-import { Button, Card, Modal, Textarea, useToast } from '@innovo/ui';
+import { UPDATE_PAGE_SIZE } from '@innovo/domain';
+import { Button, Card, Modal, Pagination, Textarea, useToast } from '@innovo/ui';
 import { ApiError } from '@/shared/api';
 import { useCan } from '@/shared/session';
 import { useCountAsOne } from '../hooks/use-updates';
@@ -67,12 +68,16 @@ const Name = ({ name, rows }: { name: string; rows: number }) => (
 export function LookAlikes({ pairs }: { pairs: readonly LookAlike[] }) {
   const canMerge = useCan('subcontractors:merge');
   const [chosen, setChosen] = useState<LookAlike | null>(null);
+  const [asked, setPage] = useState(1);
+  // Joining two names takes a pair off the list: the last page may be gone.
+  const page = Math.min(asked, Math.ceil(pairs.length / UPDATE_PAGE_SIZE));
+  const shown = pairs.slice((page - 1) * UPDATE_PAGE_SIZE, page * UPDATE_PAGE_SIZE);
   return (
     <Card title={text.title} description={text.intro}>
       <ul aria-label={text.title} className="divide-y divide-hair">
-        {pairs.map((pair) => (
+        {shown.map((pair) => (
           <li key={`${pair.name}|${pair.like}`} className="flex flex-wrap items-center justify-between gap-3 py-3">
-            <p className="min-w-0 text-sm">
+            <p className="min-w-0 text-sm wrap-anywhere">
               <Name name={pair.name} rows={pair.rows} /> / <Name name={pair.like} rows={pair.likeRows} />
             </p>
             {canMerge && (
@@ -83,6 +88,7 @@ export function LookAlikes({ pairs }: { pairs: readonly LookAlike[] }) {
           </li>
         ))}
       </ul>
+      {pairs.length > UPDATE_PAGE_SIZE && <Pagination page={page} pageSize={UPDATE_PAGE_SIZE} total={pairs.length} onPageChange={setPage} />}
       {chosen !== null && <CountAsOneDialog pair={chosen} onClose={() => setChosen(null)} />}
     </Card>
   );

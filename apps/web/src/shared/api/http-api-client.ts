@@ -1,13 +1,13 @@
 import type { ApiClient } from './api-client';
-import { IdeasHttp } from './http/ideas-http';
+import { FilesHttp } from './http/files-http';
 
 /**
  * ApiClient over HTTP + JSON. Every response is validated against its contract, so a drifting
  * mock or backend fails loudly instead of rendering wrong data. The methods live in the area classes
- * under `./http` (session, projects, sync, register, reporting, files, ideas); this class is the finished chain.
+ * under `./http` (session, projects, sync, register, reporting, files); this class is the finished chain.
  * `baseUrl` is a parameter on purpose: the same client (and the contract tests) run against the mock or the real API.
  */
-export class HttpApiClient extends IdeasHttp implements ApiClient {
+export class HttpApiClient extends FilesHttp implements ApiClient {
   constructor(
     baseUrl: string,
     /** Awaited before every request; mock mode uses it to wait until the mock worker is running. */

@@ -2,6 +2,7 @@ import type { Correction } from '@innovo/contracts';
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { VIEWER, renderConflicts, sessionMethods } from '../test/harness';
+import { currentSearch } from '../test/navigation-mock';
 
 vi.mock('next/navigation', async () => (await import('../test/navigation-mock')).navigationMock);
 
@@ -12,6 +13,8 @@ const conflict: Correction = {
   projectId: 'p1',
   submittalId: 's1',
   rowIdentity: { logType: 'SD', submittalRef: 'SD-ARC-001', rev: 0 },
+  sheet: 'SD Log',
+  rowNumber: 12,
   field: 'dateReturned',
   excelValue: '2026-09-08',
   correctedValue: '2026-09-10',
@@ -26,19 +29,24 @@ const conflict: Correction = {
   resolvedAt: null,
 };
 
-const page = (items: Correction[]) => ({ items, page: 1, pageSize: 100, total: items.length, totalPages: 1 });
+const page = (items: Correction[], total = items.length) => ({ items, page: 1, pageSize: 25, total, totalPages: Math.ceil(total / 25) });
+const inForce: Correction = { ...conflict, id: 'c2', status: 'ACTIVE', conflictExcelValue: null };
+const ENGINEER = sessionMethods(VIEWER);
 
 describe('correction conflicts', () => {
   it('lists the conflicts with the three values side by side', async () => {
     const listCorrections = vi.fn().mockResolvedValue(page([conflict]));
     renderConflicts({ listCorrections });
     const table = await screen.findByRole('table', { name: 'Open correction conflicts' });
-    expect(within(table).getByText('SD-ARC-001 · Rev 0')).toBeTruthy();
+    expect(within(table).getByRole('link', { name: 'Open SD-ARC-001 Rev 0 in the register' }).getAttribute('href')).toBe(
+      '/submittals?project=p1&logType=SD&open=s1',
+    );
+    expect(within(table).getByText('SD Log, row 12')).toBeTruthy();
     expect(within(table).getByText('Date returned')).toBeTruthy();
     expect(within(table).getByText('8 Sep 2026')).toBeTruthy();
     expect(within(table).getByText('10 Sep 2026')).toBeTruthy();
     expect(within(table).getByText('12 Sep 2026')).toBeTruthy();
-    expect(listCorrections).toHaveBeenCalledWith('p1', { status: ['CONFLICT'], pageSize: 100 });
+    expect(listCorrections).toHaveBeenCalledWith('p1', { status: ['CONFLICT'], page: 1, pageSize: 25 });
   });
 
   it('keeps the correction after a confirmation', async () => {
@@ -79,8 +87,9 @@ describe('correction conflicts', () => {
   });
 
   it('is for the Technical Manager only', async () => {
-    renderConflicts({ ...sessionMethods(VIEWER) });
-    expect(await screen.findByText('Only the Technical Manager can review corrections')).toBeTruthy();
+    renderConflicts(ENGINEER, 'project=p1&tab=conflicts');
+    expect(await screen.findByText('Only the Technical Manager decides conflicts')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Export to Excel' })).toBeNull();
     expect(screen.queryByRole('table')).toBeNull();
   });
 
@@ -88,5 +97,47 @@ describe('correction conflicts', () => {
     const listCorrections = vi.fn().mockRejectedValue(new Error('down'));
     renderConflicts({ listCorrections });
     expect(await screen.findByText('Could not load the conflicts', {}, { timeout: 4000 })).toBeTruthy();
+  });
+});
+
+describe('corrections in force and history', () => {
+  it('opens on the corrections in force for who only reads: values, reason, who, sheet and row, no action', async () => {
+    const listCorrections = vi.fn().mockResolvedValue(page([inForce]));
+    renderConflicts({ ...ENGINEER, listCorrections });
+    const table = await screen.findByRole('table', { name: 'Corrections in force' });
+    for (const value of ['8 Sep 2026', '10 Sep 2026', 'Stamp date was misread', 'SD Log, row 12']) expect(within(table).getByText(value)).toBeTruthy();
+    expect(within(table).queryByRole('button')).toBeNull();
+    expect(listCorrections).toHaveBeenCalledWith('p1', { status: ['ACTIVE'], page: 1, pageSize: 25 });
+  });
+
+  it('lets the Technical Manager withdraw one', async () => {
+    renderConflicts({ listCorrections: () => Promise.resolve(page([inForce])) }, 'project=p1&tab=inForce');
+    fireEvent.click(await screen.findByRole('button', { name: 'Withdraw correction: Date returned on SD-ARC-001' }));
+    expect(await screen.findByRole('dialog', { name: 'Withdraw correction' })).toBeTruthy();
+  });
+
+  it('shows how a closed correction ended, and pages at 25', async () => {
+    const closed: Correction = { ...conflict, status: 'RESOLVED', resolution: 'ACCEPT_EXCEL', resolvedBy: { id: 'u1', name: 'Test User' }, resolvedAt: '2026-09-20T10:00:00.000Z', sheet: null, rowNumber: null };
+    const listCorrections = vi.fn().mockResolvedValue(page([closed], 30));
+    renderConflicts({ listCorrections });
+    fireEvent.click(await screen.findByRole('tab', { name: 'History' }));
+    const table = await screen.findByRole('table', { name: 'Closed corrections' });
+    expect(within(table).getByText('Excel value accepted')).toBeTruthy();
+    expect(within(table).getByText('No longer in the Excel')).toBeTruthy();
+    expect(currentSearch().get('tab')).toBe('history');
+    fireEvent.click(screen.getByRole('button', { name: /next/i }));
+    await waitFor(() => expect(listCorrections).toHaveBeenLastCalledWith('p1', { status: ['RESOLVED', 'WITHDRAWN'], page: 2, pageSize: 25 }));
+  });
+
+  it('lists every project when none is chosen, with its code, and exports the list in view', async () => {
+    const listPortfolioCorrections = vi.fn().mockResolvedValue(page([inForce]));
+    const exportPortfolioCorrections = vi.fn().mockResolvedValue(new Blob(['xlsx']));
+    URL.createObjectURL = vi.fn(() => 'blob:x');
+    URL.revokeObjectURL = vi.fn();
+    renderConflicts({ ...ENGINEER, listPortfolioCorrections, exportPortfolioCorrections }, '');
+    const table = await screen.findByRole('table', { name: 'Corrections in force' });
+    expect(within(table).getByText('i128')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Export to Excel' }));
+    await waitFor(() => expect(exportPortfolioCorrections).toHaveBeenCalledWith({ status: ['ACTIVE'] }));
   });
 });

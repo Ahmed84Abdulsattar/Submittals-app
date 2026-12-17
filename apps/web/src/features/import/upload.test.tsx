@@ -1,9 +1,11 @@
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { AnalysisRefused } from '@innovo/contracts';
+import { clickTwice } from '@/shared/api/test-click-twice';
 import { project } from '@/shared/project/test-utils';
 import { problem } from '@/shared/session/test-utils';
 import { ADMIN, ENGINEER, VIEWER, chooseFile, openUpload, ready, renderImport, run, spy } from './test-utils';
+import { chooseOption, optionsOf } from '@/shared/test/choose-option';
 
 const replace = vi.fn();
 const push = vi.fn();
@@ -85,6 +87,16 @@ describe('One-step upload', () => {
     expect(screen.getByRole('button', { name: 'Open dashboard' })).toBeTruthy();
   });
 
+  it('sends one import for a double click, so a new project is not created twice', async () => {
+    const commitImport = spy(run({ projectId: 'p1' }));
+    renderImport(ENGINEER, { analyseUpload: spy(ready()), commitImport });
+    await openUpload();
+    chooseFile();
+    clickTwice(await screen.findByRole('button', { name: 'Import 379 submittals' }));
+    expect(await screen.findByText('Import finished')).toBeTruthy();
+    expect(commitImport).toHaveBeenCalledTimes(1);
+  });
+
   it('selects the project of the finished import', async () => {
     renderImport(ENGINEER, { analyseUpload: spy(ready()), commitImport: spy(run({ projectId: 'p9' })) });
     await openUpload();
@@ -121,7 +133,10 @@ describe('One-step upload', () => {
     chooseFile();
     fireEvent.click(await screen.findByRole('button', { name: 'Import 379 submittals' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Choose who can see this project' }));
-    fireEvent.click(await screen.findByRole('checkbox', { name: /Sara/ }));
+    await screen.findByText('Nobody added yet');
+    const field = screen.getByRole('combobox', { name: 'Who can see this project' });
+    await waitFor(() => expect(optionsOf(field)).toEqual(['Sara (sara@innovogroup.com)']));
+    chooseOption(field, 'u2');
     fireEvent.click(screen.getByRole('button', { name: 'Save access' }));
     await waitFor(() => expect(setProjectMembers).toHaveBeenCalledWith('p9', { userIds: ['u2'] }));
   });
@@ -143,7 +158,7 @@ describe('One-step upload', () => {
     await openUpload();
     chooseFile();
     fireEvent.click(await screen.findByRole('button', { name: 'Change the log type' }));
-    fireEvent.change(screen.getByRole('combobox'), { target: { value: 'MS' } });
+    chooseOption(screen.getByRole('combobox'), 'MS');
     fireEvent.click(screen.getByRole('button', { name: 'Import 379 submittals' }));
     await waitFor(() => expect(commitImport).toHaveBeenCalledTimes(1));
     expect(commitImport.mock.calls[0]?.[1]).toMatchObject({ logType: 'MS' });
@@ -222,6 +237,47 @@ describe('One-step upload', () => {
     chooseFile();
     expect(await screen.findByText('Only an administrator can import an old-format log.')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Import 379 submittals' }).hasAttribute('disabled')).toBe(true);
+  });
+
+  it('says when the file is older than the one in use, and imports only by choosing the older file', async () => {
+    const olderThanInUse = { fileSavedAt: '2026-10-19T07:00:00.000Z', inUseSavedAt: '2026-12-15T10:00:00.000Z', inUseFileName: 'current.xlsx' };
+    const commitImport = spy(run());
+    renderImport(ENGINEER, { analyseUpload: spy(ready({ olderThanInUse })), commitImport });
+    await openUpload();
+    chooseFile();
+    const notice = await screen.findByRole('alert', { name: 'This file is older than the one in use' });
+    expect(within(notice).getByText('This file was saved on 19 Oct 2026. The one in use was saved on 15 Dec 2026.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Import 379 submittals' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Use the older file' }));
+    await waitFor(() => expect(commitImport).toHaveBeenCalledTimes(1));
+  });
+
+  it('shows the times too when both files were saved on one day, and drops the notice for another log', async () => {
+    const olderThanInUse = { fileSavedAt: '2026-12-15T07:00:00.000Z', inUseSavedAt: '2026-12-15T10:00:00.000Z', inUseFileName: 'current.xlsx' };
+    renderImport(ENGINEER, { analyseUpload: spy(ready({ olderThanInUse })) });
+    await openUpload();
+    chooseFile();
+    expect(await screen.findByText('This file was saved on 15 Dec 2026 · 07:00 UTC. The one in use was saved on 15 Dec 2026 · 10:00 UTC.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Change the log type' }));
+    chooseOption(screen.getByRole('combobox'), 'MS');
+    expect(screen.queryByText('This file is older than the one in use')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Import 379 submittals' })).toBeTruthy();
+  });
+
+  it.each([
+    [ENGINEER, 'An administrator has to confirm it before it counts. Until then the dashboards stay as they are.', false],
+    [ADMIN, 'It counts only after you confirm it. Until then the dashboards stay as they are.', true],
+  ] as const)('says a held file is read but not used yet, why, and who decides', async (role, text, decides) => {
+    const held = run({ status: 'NEEDS_CONFIRMATION', holds: [{ code: 'LEGACY_SWITCH', message: 'The reason.', legacyRowsToRetire: 905 }] });
+    renderImport(role, { analyseUpload: spy(ready()), commitImport: spy(held), getSyncRun: () => Promise.resolve(held) });
+    await openUpload();
+    chooseFile();
+    fireEvent.click(await screen.findByRole('button', { name: 'Import 379 submittals' }));
+    const result = await screen.findByRole('region', { name: 'File read, not used yet' });
+    expect(within(result).getByText(text)).toBeTruthy();
+    expect(within(result).getByText('The reason.')).toBeTruthy();
+    expect(within(result).queryByRole('link', { name: 'Check and confirm' })?.getAttribute('href') ?? null).toBe(decides ? '/import/files/f1' : null);
+    expect(screen.queryByText('Import finished')).toBeNull();
   });
 
   it('asks to choose the file again when the stored upload expired', async () => {

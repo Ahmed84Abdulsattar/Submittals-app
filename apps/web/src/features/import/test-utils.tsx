@@ -101,6 +101,7 @@ export function renderImport(permissions: readonly Permission[], overrides: Part
     ...projectMethods(),
     getMe: () => Promise.resolve(meWith(permissions)),
     getSharePointStatus: () => Promise.resolve(sharePointOff),
+    getAppConfig: () => Promise.resolve({ allowLogEdits: true, sharepointConfigured: false, allowedEmailDomain: 'innovogroup.com', correctableFields: { SD: [], MS: [], AB: [] } }),
     getImportAttention: () => Promise.resolve(attention()),
     listMonthsAwaitingClose: () => Promise.resolve({ items: [] }),
     listSourceFiles: () => Promise.resolve({ items: [sourceFile] }),
@@ -163,6 +164,7 @@ export const sharePointOff: SharePointStatus = {
   signIn: { state: 'NOT_REQUIRED', challenge: null },
   account: null,
   lastPollAt: null,
+  health: null,
   folders: [],
 };
 
@@ -190,5 +192,7 @@ export const attention = (overrides: Partial<ImportAttention> = {}): ImportAtten
   recentFiles: [],
   failedSyncs: 0,
   failedFiles: [],
+  missingLogs: 0,
+  missingFiles: [],
   ...overrides,
 });

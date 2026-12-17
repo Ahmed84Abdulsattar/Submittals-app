@@ -54,6 +54,10 @@ export const SyncCountsSchema = z.object({
   mepExcluded: z.number().int().min(0),
   normalisedStatuses: z.number().int().min(0),
   skippedByReason: z.partialRecord(SkipReasonSchema, z.number().int().min(0)),
+  /** Submittals the file holds, counted as on the dashboard (latest revisions only). Absent on runs read before this was kept. */
+  submittals: z.number().int().min(0).optional(),
+  /** Only when the project's log ran on old-format data: its submittals (latest revisions), which the file puts aside. */
+  oldFormatSubmittals: z.number().int().min(0).optional(),
 });
 
 export const SyncRunStatusSchema = z.enum([

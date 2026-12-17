@@ -23,6 +23,7 @@ import { parseUnified } from './parse';
 import { planFile } from './plan-file';
 import { liveLegacy, unifiedRows } from './service';
 import { storeImportUpload } from './import-uploads';
+import { olderFields } from './older-file';
 
 /** Analyse step of the one-step import (D30): reads any .xlsx, writes nothing but the stored upload (24 h). */
 
@@ -131,6 +132,7 @@ async function unifiedAnalysis(
     skippedRows: skippedOf(parsed.sheet, parsed.skipped),
     reviewRows: reviewOf(parsed.sheet, parsed.review),
     ...blockFields(blocked, project.exists || can(user, 'projects:approve')),
+    ...(await olderFields(ctx, project, parsed)),
   };
 }
 

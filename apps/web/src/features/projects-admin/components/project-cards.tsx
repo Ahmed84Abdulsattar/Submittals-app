@@ -1,7 +1,8 @@
 import Link from 'next/link';
-import type { ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
+import { flushSync } from 'react-dom';
 import type { LogType, ProjectAdminRow } from '@innovo/contracts';
-import { Icon, ProjectCover, Skeleton } from '@innovo/ui';
+import { Button, Icon, ProjectCover, Skeleton } from '@innovo/ui';
 import { logTypeLabel } from '@/shared/filters';
 import { formatCount } from '@/shared/project';
 import { toFocalPoint } from '../lib/photo';
@@ -11,6 +12,7 @@ import { ProjectRowMenu } from './project-row-menu';
 import { ProjectStatusChip } from './project-status-chip';
 
 const LOADING_CARDS = 6;
+const PAGE_SIZE = 24;
 
 /** 3 columns at 1440, 2 on tablets, 1 on phones (D47). */
 const GRID = 'grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3';
@@ -112,29 +114,47 @@ interface Props {
   projects: readonly ProjectAdminRow[];
   /** The log whose file and submittals the cards show (D40). */
   log: LogType;
-  loading: boolean;
-  empty: ReactNode;
   /** Admins who may delete get the Open / Delete menu; null hides it. */
   onDelete?: OnDelete;
 }
 
-/** The Projects page list (D47): a grid of large cards at every width, one card per row on phones. */
-export function ProjectCards({ projects, log, loading, empty, onDelete = null }: Props) {
-  if (loading) {
-    return (
-      <div aria-busy="true" className={GRID}>
-        {Array.from({ length: LOADING_CARDS }, (_, i) => (
-          <Skeleton key={i} className="aspect-[4/3] w-full rounded-card" />
-        ))}
-      </div>
-    );
-  }
-  if (projects.length === 0) return <>{empty}</>;
+/** The place of the cards while the projects load. */
+export function ProjectCardsSkeleton() {
   return (
-    <ul aria-label={m.caption} className={GRID}>
-      {projects.map((p) => (
-        <ProjectCard key={p.id} project={p} log={log} onDelete={onDelete} />
+    <div aria-busy="true" className={GRID}>
+      {Array.from({ length: LOADING_CARDS }, (_, i) => (
+        <Skeleton key={i} className="aspect-[4/3] w-full rounded-card" />
       ))}
-    </ul>
+    </div>
+  );
+}
+
+/**
+ * The Projects page list (D47): a grid of large cards at every width, one card per row on phones. It starts with 24
+ * (eight rows of three); "Show more" adds as many and moves the keyboard to the first new card.
+ */
+export function ProjectCards({ projects, log, onDelete = null }: Props) {
+  const [limit, setLimit] = useState(PAGE_SIZE);
+  const list = useRef<HTMLUListElement>(null);
+  const more = () => {
+    flushSync(() => setLimit(limit + PAGE_SIZE));
+    list.current?.children[limit]?.querySelector('a')?.focus();
+  };
+  return (
+    <>
+      <ul ref={list} aria-label={m.caption} className={GRID}>
+        {projects.slice(0, limit).map((p) => (
+          <ProjectCard key={p.id} project={p} log={log} onDelete={onDelete} />
+        ))}
+      </ul>
+      {projects.length > limit && (
+        <div className="flex flex-col items-center gap-2 pt-2">
+          <p className="m-0 text-sm text-fg-muted">{m.showing(limit, projects.length)}</p>
+          <Button variant="secondary" trailingIcon="chevron-down" onClick={more}>
+            {m.more}
+          </Button>
+        </div>
+      )}
+    </>
   );
 }

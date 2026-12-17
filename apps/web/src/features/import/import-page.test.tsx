@@ -1,7 +1,7 @@
-import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type * as sharedApi from '@/shared/api';
-import { ADMIN, VIEWER, attention, fileSummary, renderImport, run, spy } from './test-utils';
+import { ADMIN, ENGINEER, VIEWER, attention, fileSummary, renderImport, run, spy } from './test-utils';
 
 vi.mock('next/navigation', () => ({
   usePathname: () => '/import',
@@ -42,10 +42,25 @@ describe('Import hub', () => {
     expect(screen.queryByText('Pending projects')).toBeNull();
   });
 
-  it('shows no cards to someone who is not an administrator', async () => {
+  it('tells who can do nothing here what the page is for, with the way to the dashboard', async () => {
     renderImport(VIEWER);
-    await screen.findByRole('heading', { name: 'Import' });
+    expect(await screen.findByText('Nothing to do here for you')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Open the dashboard' }).getAttribute('href')).toBe('/');
     expect(screen.queryByText('Needs your attention')).toBeNull();
+  });
+
+  it('tells an engineer what uploading is for, naming SharePoint only when its sync is on', async () => {
+    const config = (sharepointConfigured: boolean) => ({
+      getAppConfig: () => Promise.resolve({ allowLogEdits: true, sharepointConfigured, allowedEmailDomain: 'innovogroup.com', correctableFields: { SD: [], MS: [], AB: [] } }),
+    });
+    renderImport(ENGINEER, config(true));
+    expect(await screen.findByText('Logs normally arrive from SharePoint by themselves. Upload an Excel log by hand only when it is needed.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Upload Excel' })).toBeTruthy();
+    cleanup();
+    renderImport(ENGINEER, config(false));
+    expect(await screen.findByText('Upload an Excel log. The project and the log are found from the file itself.')).toBeTruthy();
+    expect(screen.queryByText(/SharePoint/)).toBeNull();
+    expect(screen.queryByText('Nothing to do here for you')).toBeNull();
   });
 
   it('lists the last files with their log, plain statuses and a link to all files', async () => {
@@ -82,7 +97,7 @@ describe('Import hub', () => {
 
   it('confirms a waiting file through its latest run', async () => {
     const waiting = fileSummary({ id: 'f9', fileName: 'i128 MS Log.xlsx', logType: 'MS', status: 'WAITING', origin: 'SHAREPOINT', uploadedBy: null, waitingRunId: 'r9' });
-    const getFile = spy({ ...waiting, latestRunId: 'r9', holds: [], fileWarnings: [], skippedRows: 0, history: [], allowed: { undo: false, reuse: false, delete: true } });
+    const getFile = spy({ ...waiting, latestRunId: 'r9', holds: [], fileWarnings: [], skippedRows: 0, history: [], dashboardCheck: null, allowed: { undo: false, reuse: false, delete: true } });
     const confirmSyncRun = spy(run());
     renderImport(ADMIN, {
       getImportAttention: () => Promise.resolve(attention({ waitingSyncs: 1, waitingFiles: [waiting] })),
@@ -96,12 +111,55 @@ describe('Import hub', () => {
     expect(getFile).not.toHaveBeenCalled();
   });
 
+  it('asks before the first current-template file puts the old-format log aside, with the figures of both', async () => {
+    const waiting = fileSummary({
+      id: 'f9',
+      fileName: 'i128 SD Log v2.xlsx',
+      status: 'WAITING',
+      waitingRunId: 'r9',
+      counts: { added: 51, changed: 0, removed: 0 },
+      waiting: { holds: [{ code: 'LEGACY_SWITCH', message: 'x', legacyRowsToRetire: 905 }], rows: 51, submittals: 40, oldFormat: { rows: 905, submittals: 557 } },
+    });
+    const confirmSyncRun = spy(run());
+    renderImport(ADMIN, { getImportAttention: () => Promise.resolve(attention({ waitingSyncs: 1, waitingFiles: [waiting] })), confirmSyncRun });
+    expect(await screen.findByText('First file in the current template for this log. It brings 40 submittals and puts the old-format log aside (557 submittals).')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm i128 SD Log v2.xlsx' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Use this file?' });
+    expect(confirmSyncRun).not.toHaveBeenCalled();
+    expect(within(dialog).getByLabelText('What you are confirming').textContent).toBe('Projecti128 · Project i128LogShop DrawingsFilei128 SD Log v2.xlsx');
+    expect(within(dialog).getByText(/its 557 submittals stay as history and no longer count/)).toBeTruthy();
+    expect(within(dialog).getByText('This file takes its place with 40 submittals.')).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Use this file?' })).toBeNull());
+    expect(confirmSyncRun).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm i128 SD Log v2.xlsx' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Confirm and use this file' }));
+    await waitFor(() => expect(confirmSyncRun).toHaveBeenCalledWith('p1', 'r9'));
+  });
+
+  it('asks before a file that removes rows, and speaks of rows when the submittals were not counted', async () => {
+    const removing = fileSummary({ id: 'f8', fileName: 'small.xlsx', status: 'WAITING', waitingRunId: 'r8', counts: { added: 0, changed: 0, removed: 1200 } });
+    const older = fileSummary({
+      id: 'f9',
+      fileName: 'first.xlsx',
+      status: 'WAITING',
+      waitingRunId: 'r9',
+      waiting: { holds: [], rows: 51, submittals: null, oldFormat: { rows: 905, submittals: null } },
+    });
+    renderImport(ADMIN, { getImportAttention: () => Promise.resolve(attention({ waitingSyncs: 2, waitingFiles: [removing, older] })) });
+    expect(await screen.findByText('Would add 0, change 0 and remove 1,200 rows.')).toBeTruthy();
+    expect(screen.getByText(/It brings 51 rows and puts the old-format log aside \(905 rows\)\./)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm small.xlsx' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Use this file?' });
+    expect(within(dialog).getByText(/1,200 rows of the file in use are not in this one/)).toBeTruthy();
+  });
+
   it('refuses a waiting file', async () => {
     const waiting = fileSummary({ id: 'f9', fileName: 'i128 MS Log.xlsx', status: 'WAITING', waitingRunId: 'r9' });
     const rejectSyncRun = spy(run());
     renderImport(ADMIN, {
       getImportAttention: () => Promise.resolve(attention({ waitingSyncs: 1, waitingFiles: [waiting] })),
-      getFile: spy({ ...waiting, latestRunId: 'r9', holds: [], fileWarnings: [], skippedRows: 0, history: [], allowed: { undo: false, reuse: false, delete: true } }),
+      getFile: spy({ ...waiting, latestRunId: 'r9', holds: [], fileWarnings: [], skippedRows: 0, history: [], dashboardCheck: null, allowed: { undo: false, reuse: false, delete: true } }),
       rejectSyncRun,
     });
     fireEvent.click(await screen.findByRole('button', { name: 'Refuse i128 MS Log.xlsx' }));

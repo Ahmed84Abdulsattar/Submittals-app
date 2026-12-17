@@ -57,15 +57,19 @@ function server() {
 const confirmButton = () => screen.findByRole('button', { name: 'Confirm and close September 2026' });
 
 describe('Month-end page', () => {
-  it('opens the newest waiting month: figures, what needs a look, issues and when it closes by itself', async () => {
+  it('says why the running month is not here and from when it can be closed; the figures name their day', async () => {
+    renderScreen(<MonthEndPage />, server());
+    expect(await screen.findByText(/October 2026 is still running\. It can be closed from 1 Nov 2026/)).toBeTruthy();
+    expect(await screen.findByText(/As they stood on 30 Sep 2026/)).toBeTruthy();
+  });
+
+  it('opens the first waiting month: figures, what needs a look, issues and when it closes by itself', async () => {
     renderScreen(<MonthEndPage />, server());
     const waiting = await screen.findByRole('navigation', { name: 'Waiting to be closed' });
     const links = within(waiting).getAllByRole('link');
-    // Only the newest month is spread out; the older ones wait folded.
-    expect(links.map((a) => a.getAttribute('href'))).toEqual(['/month-end?project=p1&month=2026-09']);
-    expect(links[0]?.getAttribute('aria-current')).toBe('true');
-    fireEvent.click(within(waiting).getByRole('button', { name: 'Older months (1)' }));
-    expect(within(waiting).getAllByRole('link')[1]?.getAttribute('href')).toBe('/month-end?project=p2&month=2026-07');
+    // The month with a closing day first; the older one simply waits.
+    expect(links.map((a) => a.getAttribute('href'))).toEqual(['/month-end?project=p1&month=2026-09', '/month-end?project=p2&month=2026-07']);
+    expect(links.map((a) => a.getAttribute('aria-current'))).toEqual(['true', null]);
     const figures = await screen.findByRole('table', { name: 'Figures of the month by log' });
     expect(within(figures).getByText('1,695')).toBeTruthy();
     expect(screen.getByText(/Confirm by 0?5 Oct 2026, then it is closed automatically/)).toBeTruthy();

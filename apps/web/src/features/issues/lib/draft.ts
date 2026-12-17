@@ -3,7 +3,7 @@ import { submittalKeyOf } from '@innovo/domain';
 
 /**
  * The edit form's state: everything is text so inputs stay controlled; `buildingCodes` and `projectIds` are comma
- * separated (the project ids come from the project checkboxes, never typed); `submittals` is the picker's list as JSON. The
+ * separated (the project ids come from the project picker, never typed); `submittals` is the picker's list as JSON. The
  * status is not a form field (D57): it changes only through the Close issue / Reopen issue actions.
  */
 export interface IssueDraft {

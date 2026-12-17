@@ -11,6 +11,7 @@ import {
   projectIdOf,
   test,
   uploadLog,
+  chooseOption,
 } from '../helpers';
 import { SD_EXPECTED, SD_PROJECT_CODE, sdSyntheticFile } from '../workbooks';
 import { bodyLuminance, switchTheme, trackPageErrors } from './compat-helpers';
@@ -66,7 +67,7 @@ test('register: search and the Status filter narrow the rows; a row opens its dr
   await expect(total).toHaveText(before);
 
   await openFilters(page);
-  await page.getByLabel('Status', { exact: true }).selectOption('A');
+  await chooseOption(page.getByLabel('Status', { exact: true }), 'A');
   await expect(total).not.toHaveText(before);
 
   const drawer = await openRow(page, /.+/);

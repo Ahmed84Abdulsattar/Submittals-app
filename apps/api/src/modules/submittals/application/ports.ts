@@ -102,6 +102,16 @@ export interface RowWrite {
   readonly syncRunId: string;
 }
 
+/** The old-format rows one switch to the current template retired (ADR-0011). */
+export interface RetiredSet {
+  /** The run whose confirmation retired them. */
+  readonly syncRunId: string;
+  readonly rows: number;
+  /** The latest revisions among them (what the dashboard counted). */
+  readonly submittals: number;
+  readonly sourceFileIds: readonly string[];
+}
+
 /** Writes of the log rows done by a sync (ADR-0007 section 7). */
 export interface LogRowWriter {
   /** Live and soft-removed rows of the scope (not retired ones), with their ids. */
@@ -115,6 +125,10 @@ export interface LogRowWriter {
   softRemove(rowIds: readonly string[], syncRunId: string, at: Date): Promise<void>;
   /** Retires the live legacy rows of a project + log type; returns how many (ADR-0011). */
   retireLegacy(projectId: string, logType: LogType, syncRunId: string, at: Date): Promise<number>;
+  /** The old-format rows the newest switch of a project + log retired; null when nothing is retired. */
+  lastRetired(projectId: string, logType: LogType): Promise<RetiredSet | null>;
+  /** The inverse of `retireLegacy`: the rows that run retired are live again, as they were; returns how many (ADR-0011 A4). */
+  restoreRetired(projectId: string, logType: LogType, syncRunId: string): Promise<number>;
   /**
    * D32: deletes for good every row that points at a file, with the corrections, comments and attachment records on
    * them (the stored blobs may stay). Returns the project + log types whose rows changed.
@@ -131,6 +145,9 @@ export interface CorrectionRecord {
   readonly projectId: string;
   readonly submittalId: string;
   readonly identity: RowIdentity;
+  /** Where the row sits in the Excel file in use; null when the row is no longer in it. */
+  readonly sheet: string | null;
+  readonly rowNumber: number | null;
   readonly createdBy: UserRef;
   readonly resolutionReason: string | null;
   readonly resolvedBy: UserRef | null;
@@ -170,11 +187,11 @@ export interface CorrectionRepository {
   /** `allOfProject` of many projects in one statement (P1). */
   allOfProjects(projectIds: readonly string[]): Promise<Map<string, Correction[]>>;
   find(projectId: string, correctionId: string): Promise<CorrectionRecord | null>;
-  /** Newest first. */
+  /** Newest first, across the given projects; without a window every match (an export). */
   list(
-    projectId: string,
+    projectIds: readonly string[],
     filter: CorrectionFilter,
-    window: { readonly skip: number; readonly take: number },
+    window?: { readonly skip: number; readonly take: number },
   ): Promise<{ items: CorrectionRecord[]; total: number }>;
   insert(correction: NewCorrection): Promise<void>;
   save(change: CorrectionChange): Promise<void>;

@@ -1,5 +1,7 @@
 # ADR-0021: Ideas board
-- Status: Accepted (owner decision 14 Dec 2026)
+- Status: **Withdrawn on 16 Dec 2026** (product owner: the page is not needed). The page, its endpoints, permissions and
+  tables are removed (migration `20261221100000_remove_ideas_board`); entries `idea.*` stay in the append-only audit log.
+  Accepted from 14 to 16 Dec 2026; the text below is history.
 - Date: 2026-12-15
 - Deciders: product owner; architect
 

@@ -69,6 +69,12 @@ export function describeReconciliation(
         403,
         'FORBIDDEN',
       );
+      // The same list across projects (the Register on All projects), with the same rule.
+      const everywhere = await tm.listPortfolioCorrections({ status: ['CONFLICT'] });
+      expect(everywhere.items.find((c) => c.id === created.id)).toMatchObject({ projectId: shared.projectId, sheet: 'MS Log' });
+      expect(everywhere.items.find((c) => c.id === created.id)?.rowNumber).toBeGreaterThanOrEqual(10);
+      await expectProblem(engineer.listPortfolioCorrections({ status: ['CONFLICT'] }), 403, 'FORBIDDEN');
+      await expectProblem(engineer.exportPortfolioCorrections({ status: ['CONFLICT'] }), 403, 'FORBIDDEN');
       await expectProblem(
         tm.createCorrection(shared.projectId, row().id, {
           field: 'remarks',
@@ -163,6 +169,14 @@ export function describeReconciliation(
         });
         expect(comment.body).toBe('Comments stay allowed.');
         expect((await viewer.listCorrections(shared.projectId)).total).toBeGreaterThan(0);
+        const inForce = await viewer.listPortfolioCorrections({ status: ['ACTIVE'], projectIds: [shared.projectId] });
+        expect(inForce.items.map((c) => c.id)).toContain(live.id);
+        expect(inForce.items.every((c) => c.status === 'ACTIVE' && c.projectId === shared.projectId)).toBe(true);
+        for (const blob of [
+          await viewer.exportCorrections(shared.projectId, { status: ['ACTIVE'] }),
+          await viewer.exportPortfolioCorrections({ status: ['ACTIVE'] }),
+        ])
+          expect(new TextDecoder().decode((await blob.arrayBuffer()).slice(0, 2))).toBe('PK');
         await admin.setDemoConfig({ allowLogEdits: true });
         expect((await viewer.getAppConfig()).allowLogEdits).toBe(true);
         await tm.withdrawCorrection(shared.projectId, live.id, {

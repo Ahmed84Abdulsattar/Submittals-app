@@ -1,11 +1,13 @@
 'use client';
 
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import type { User } from '@innovo/contracts';
-import { Button, DataTable, EmptyState, Tag, type Column } from '@innovo/ui';
+import { Button, DataTable, EmptyState, Tag, Tooltip, type Column } from '@innovo/ui';
+import { SearchField } from '@/shared/filters';
+import { matchesText } from '@/shared/search';
 import { byRole, groupLabel, initialsOf, projectChips, roleCounts } from '../lib/role-groups';
 import { usersMessages as m } from '../messages';
-import { RowMenu } from './row-menu';
+import { RowMenu, type RowMenuItem } from './row-menu';
 
 export interface UserActions {
   onEdit: (user: User) => void;
@@ -13,6 +15,8 @@ export interface UserActions {
   onToggleStatus: (user: User) => void;
   /** Id of the user whose status change is in flight. */
   busyId: string | null;
+  /** The signed-in administrator: Disable is not offered on their own row. */
+  ownId: string | undefined;
 }
 
 /**
@@ -38,7 +42,7 @@ function PersonCell({ user }: { user: User }) {
   );
 }
 
-/** Up to three project codes as chips, then "+n"; administrators see every project. */
+/** Up to three project codes as chips, then "+n" whose tooltip lists the rest; administrators see every project. */
 function ProjectsCell({ user, names }: { user: User; names: ReadonlyMap<string, string> }) {
   const { chips, more, all } = projectChips(user, names);
   if (all) return <span className="text-sm text-fg-muted">{m.allProjects}</span>;
@@ -50,7 +54,17 @@ function ProjectsCell({ user, names }: { user: User; names: ReadonlyMap<string, 
           {code}
         </span>
       ))}
-      {more > 0 && <span className="text-caption text-fg-muted">{m.moreProjects(more)}</span>}
+      {more.length > 0 && (
+        <Tooltip content={more.join(', ')}>
+          <button
+            type="button"
+            aria-label={m.moreProjectsLabel(more)}
+            className="ui-focus ui-press inline-flex min-h-6 cursor-pointer items-center rounded-full px-2 text-caption text-fg-muted hover:bg-hover hover:text-fg"
+          >
+            {m.moreProjects(more.length)}
+          </button>
+        </Tooltip>
+      )}
     </span>
   );
 }
@@ -67,22 +81,23 @@ function StatusCell({ user }: { user: User }) {
 
 function ActionsCell({ user, actions }: { user: User; actions: UserActions }) {
   const active = user.status === 'ACTIVE';
-  return (
-    <RowMenu
-      label={m.actions.menu(user.name)}
-      items={[
-        { id: 'edit', label: m.actions.editShort, onSelect: () => actions.onEdit(user) },
-        { id: 'reset', label: m.actions.resetShort, onSelect: () => actions.onReset(user) },
-        {
-          id: 'status',
-          label: active ? m.actions.disableShort : m.actions.enableShort,
-          danger: active,
-          disabled: actions.busyId === user.id,
-          onSelect: () => actions.onToggleStatus(user),
-        },
-      ]}
-    />
-  );
+  const own = user.id === actions.ownId;
+  const items: RowMenuItem[] = [
+    { id: 'edit', label: m.actions.editShort, onSelect: () => actions.onEdit(user) },
+  ];
+  // Not on your own row: a reset ends your session before the new password can be copied (use Change password).
+  if (!own)
+    items.push(
+      { id: 'reset', label: m.actions.resetShort, onSelect: () => actions.onReset(user) },
+      {
+        id: 'status',
+        label: active ? m.actions.disableShort : m.actions.enableShort,
+        danger: active,
+        disabled: actions.busyId === user.id,
+        onSelect: () => actions.onToggleStatus(user),
+      },
+    );
+  return <RowMenu label={m.actions.menu(user.name)} items={items} note={own ? m.disable.ownAccount : undefined} />;
 }
 
 function columnsFor(names: ReadonlyMap<string, string>, actions: UserActions): Column<User>[] {
@@ -92,6 +107,20 @@ function columnsFor(names: ReadonlyMap<string, string>, actions: UserActions): C
     // Audit 2026-11-23: "Actions" needs 6.5rem; the status chips live in the name cell at every width (D54).
     { id: 'actions', header: m.columns.actions, width: '6.5rem', align: 'end', cell: (u) => <ActionsCell user={u} actions={actions} /> },
   ];
+}
+
+function NoUsers({ onCreate }: { onCreate: () => void }) {
+  return (
+    <EmptyState
+      title={m.empty.title}
+      description={m.empty.message}
+      action={
+        <Button icon="plus" onClick={onCreate}>
+          {m.createButton}
+        </Button>
+      }
+    />
+  );
 }
 
 interface UsersTableProps {
@@ -104,14 +133,21 @@ interface UsersTableProps {
 
 /**
  * Users grouped by role (docs/design/v2-direction.md 14.3): each group headed by the role, what it can do and its size;
- * a row opens Edit, the "…" menu holds Edit, Reset password and Disable / Enable.
+ * a search by name or e-mail above; a row opens Edit, the "…" menu holds Edit, Reset password and Disable / Enable.
  */
 export function UsersTable({ users, projectNames, actions, loading, onCreate }: UsersTableProps) {
-  const ordered = useMemo(() => byRole(users), [users]);
-  const counts = useMemo(() => roleCounts(users), [users]);
+  const [search, setSearch] = useState('');
+  const ordered = useMemo(() => byRole(users.filter((u) => matchesText(search, u.name, u.email))), [users, search]);
+  const counts = useMemo(() => roleCounts(ordered), [ordered]);
   return (
     <DataTable
       caption={m.tableCaption}
+      toolbar={
+        <>
+          <SearchField value={search} onSearch={(q) => setSearch(q ?? '')} label={m.search} placeholder={m.searchPlaceholder} />
+          <span role="status" className="sr-only">{search !== '' && m.found(ordered.length)}</span>
+        </>
+      }
       columns={columnsFor(projectNames, actions)}
       rows={ordered}
       getRowId={(u) => u.id}
@@ -122,17 +158,7 @@ export function UsersTable({ users, projectNames, actions, loading, onCreate }: 
       layout="fixed"
       minTableWidth="19rem"
       scroll="page"
-      empty={
-        <EmptyState
-          title={m.empty.title}
-          description={m.empty.message}
-          action={
-            <Button icon="plus" onClick={onCreate}>
-              {m.createButton}
-            </Button>
-          }
-        />
-      }
+      empty={search === '' ? <NoUsers onCreate={onCreate} /> : <EmptyState title={m.noMatch.title} description={m.noMatch.message} />}
     />
   );
 }

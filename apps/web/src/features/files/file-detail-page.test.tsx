@@ -1,5 +1,5 @@
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
-import type { FileAction, FileActionResult } from '@innovo/contracts';
+import type { FileAction, FileActionResult, FileDetail } from '@innovo/contracts';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { problem } from '@/shared/session/test-utils';
 import { FileDetailPage } from './file-detail-page';
@@ -29,6 +29,38 @@ describe('File detail', () => {
     expect(screen.getByText('Imported')).toBeTruthy();
     const history = screen.getByRole('list', { name: 'Every time this file was read' });
     expect(within(history).getByText(/Uploaded/)).toBeTruthy();
+  });
+
+  it('says whether the file agrees with its own Excel Dashboard, with both values where it does not (ADR-0027)', async () => {
+    const same = { figure: 'approved', excel: 13, app: 13, agrees: true } as const;
+    const total = { figure: 'total', excel: 34, app: 31, agrees: false } as const;
+    const show = (o: Partial<FileDetail>) => render({ getFile: () => Promise.resolve(fileDetail(o)) });
+    show({ dashboardCheck: { result: 'DIFFERS', figures: [total, same] }, rowsToReview: 3 });
+    expect((await screen.findByTestId('excel-check-result')).textContent).toBe('Differs from the Excel Dashboard');
+    const table = screen.getByRole('table', { name: 'Figures that differ, in Excel and in the app' });
+    expect(within(table).getAllByRole('row').map((r) => r.textContent)).toEqual(['FigureExcelApp', 'Total3431']);
+    expect(screen.getByText(/3 rows of this file wait for review/)).toBeTruthy();
+    cleanup();
+    show({ dashboardCheck: { result: 'AGREES', figures: [same] } });
+    expect((await screen.findByTestId('excel-check-result')).textContent).toBe('Agrees with the Excel Dashboard');
+    cleanup();
+    show({ dashboardCheck: { result: 'NOT_SAVED', figures: [{ ...same, excel: null, agrees: null }] } });
+    expect((await screen.findByTestId('excel-check-result')).textContent).toBe('Dashboard figures not saved by Excel');
+    cleanup();
+    show({ dashboardCheck: null });
+    await screen.findByText('What this file did');
+    expect(screen.queryByTestId('excel-check-result')).toBeNull();
+  });
+
+  it('lists the ten newest imports and the older ones on request', async () => {
+    const [first] = fileDetail().history;
+    const history = Array.from({ length: 12 }, (_, i) => ({ ...first, runId: `r${i}`, at: `2026-11-${10 + i}T09:15:00.000Z` })) as FileDetail['history'];
+    render({ getFile: () => Promise.resolve(fileDetail({ history })) });
+    const list = await screen.findByRole('list', { name: 'Every time this file was read' });
+    expect(within(list).getAllByRole('listitem')).toHaveLength(10);
+    expect(within(list).getAllByRole('listitem')[0]?.textContent).toContain('21 Nov 2026');
+    fireEvent.click(screen.getByRole('button', { name: 'Show all 12' }));
+    expect(within(list).getAllByRole('listitem')).toHaveLength(12);
   });
 
   it('heads the page with a title block and the lifecycle track, the current node lit', async () => {
@@ -173,7 +205,10 @@ describe('Waiting file', () => {
     render({ getFile: () => Promise.resolve(waiting()), confirmSyncRun });
     expect(await screen.findByText('This file is waiting for you')).toBeTruthy();
     expect(screen.getByText('Many submittals would be removed.')).toBeTruthy();
+    // It takes a row out (removed: 1), so it asks first.
     fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
+    expect(confirmSyncRun).not.toHaveBeenCalled();
+    fireEvent.click(await screen.findByRole('button', { name: 'Confirm and use this file' }));
     await waitFor(() => expect(confirmSyncRun).toHaveBeenCalledWith('p1', 'r1'));
   });
 

@@ -31,7 +31,8 @@ required columns, mandatory-per-row fields, status table, lists blocks. A new te
 Detection order: (1) pick the log sheet by name (`SD Log`, `MS Log` or `AB Log` and its aliases, case/space-insensitive; if more than one log sheet exists, the file is rejected as ambiguous `SHEET_NOT_FOUND`);
 (2) read row 9 and match headers to the profile fields (section 3); (3) **v1 is recognised when at least 80% of the profile's v1 headers are matched AND every required column is present**
 (SD and AB: 29 headers, MS: 32). Otherwise `PROFILE_NOT_RECOGNISED` (few matches) or `REQUIRED_COLUMN_MISSING` (matches ok, required missing). If a version cell is added to a later template it takes priority over the header set.
-The workbook sheets `Dashboard`, `Logs Review`, `Category Mapping`, `Guide` are ignored. Only the log sheet and `Lists` are read.
+The workbook sheets `Logs Review`, `Category Mapping`, `Guide` are ignored. Only the log sheet and `Lists` are imported. The saved totals of the
+`Dashboard` sheet are read only to compare them with the app's figures (ADR-0027); they are never used as figures.
 
 ## 2. Positions in the sheet (profile v1)
 

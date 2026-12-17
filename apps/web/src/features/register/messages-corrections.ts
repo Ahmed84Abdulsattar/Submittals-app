@@ -1,4 +1,4 @@
-/** Wording of Technical Manager corrections (ADR-0012) and the correction conflicts screen. */
+/** Wording of Technical Manager corrections (ADR-0012) and the Corrections page. */
 export const correctionMessages = {
   correct: {
     title: 'Correct field',
@@ -14,6 +14,11 @@ export const correctionMessages = {
     save: 'Save correction',
     cancel: 'Cancel',
     invalidValue: 'This value is not valid for the field.',
+    /** The API refused the two review dates in this order; said at the date being corrected. */
+    returnedBeforeSubmitted: {
+      dateReturned: (submitted: string) => `The date returned cannot be before the date submitted (${submitted}).`,
+      dateSubmitted: (returned: string) => `The date submitted cannot be after the date returned (${returned}).`,
+    },
     errors: {
       LOG_EDITS_DISABLED: 'Corrections are switched off on this deployment.',
       FIELD_NOT_CORRECTABLE: 'This field cannot be corrected.',
@@ -58,28 +63,61 @@ export const correctionMessages = {
     cancel: 'Cancel',
     failed: 'The correction could not be withdrawn. Try again.',
   },
+  /** The Corrections page: its three lists and what they share. */
+  corrections: {
+    title: 'Corrections',
+    back: 'Back to the register',
+    tabsLabel: 'Corrections',
+    tabs: { conflicts: 'Conflicts', inForce: 'In force', history: 'History' },
+    export: 'Export to Excel',
+    exportFailed: 'The Excel file could not be made. Try again.',
+    loadFailedTitle: 'Could not load the corrections',
+    loadFailedMessage: 'Check your connection and try again.',
+    /** The zone once for the table's times (audit A15). */
+    intro: {
+      inForce: (zone: string) => `The app uses these values instead of the Excel value until the Excel says the same. ${zone}.`,
+      history: (zone: string) => `Corrections that no longer apply: the Excel agrees now, its value was accepted, or the correction was withdrawn. ${zone}.`,
+    },
+    caption: { inForce: 'Corrections in force', history: 'Closed corrections' },
+    empty: {
+      inForce: { title: 'No correction in force', description: 'Every figure comes from the Excel as it is.' },
+      history: { title: 'No closed corrections', description: 'A correction comes here when it no longer applies.' },
+    },
+    columns: {
+      project: 'Project',
+      submittal: 'Submittal',
+      field: 'Field',
+      excelValue: 'Excel value',
+      corrected: 'Corrected value',
+      reason: 'Reason',
+      madeBy: 'Corrected by',
+      place: 'Sheet and row',
+      closed: 'How it ended',
+      actions: 'Action',
+    },
+    openSubmittal: (ref: string) => `Open ${ref} in the register`,
+    place: (sheet: string, row: number) => `${sheet}, row ${row}`,
+    noPlace: 'No longer in the Excel',
+    withdraw: 'Withdraw',
+    withdrawFor: (ref: string, field: string) => `Withdraw correction: ${field} on ${ref}`,
+  },
   conflicts: {
-    title: 'Correction conflicts',
     /** The zone once for the table's times (audit A15). */
     intro: (zone: string) =>
       `After a sync, Excel changed a field that has a correction. The correction stays applied until you decide. ${zone}.`,
     caption: 'Open correction conflicts',
-    back: 'Back to the register',
-    forbiddenTitle: 'Only the Technical Manager can review corrections',
-    forbiddenDescription: 'Ask the Technical Manager to resolve these conflicts.',
+    forbiddenTitle: 'Only the Technical Manager decides conflicts',
+    forbiddenDescription: 'The corrections that apply now are under In force.',
     emptyTitle: 'No open conflicts',
     emptyDescription: 'Every correction agrees with the latest Excel file.',
     loadFailedTitle: 'Could not load the conflicts',
     loadFailedMessage: 'Check your connection and try again.',
     switchedOff: 'Corrections are switched off on this deployment, so conflicts cannot be resolved now.',
     columns: {
-      row: 'Submittal',
-      field: 'Field',
       previousExcel: 'Excel before',
       corrected: 'Corrected value',
       newExcel: 'Excel now',
       reason: 'Reason',
-      madeBy: 'Corrected by',
       actions: 'Decision',
     },
     keep: 'Keep correction',

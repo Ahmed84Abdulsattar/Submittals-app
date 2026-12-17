@@ -1,6 +1,7 @@
 /**
- * The one place that remembers which project the tab works on: `?project=<id>` wins and is remembered for the tab, so links
- * without it keep the chosen project. Browser only; callers on the server render use no choice.
+ * The one place that remembers which project the tab works on: `?project=<id>` wins and is remembered for the tab (by the
+ * shell, once it is known to be a project the user can see), so links without it keep the chosen project. Browser only;
+ * callers on the server render use no choice.
  */
 const STORED_KEY = 'innovo.project';
 export const PROJECT_PARAM = 'project';
@@ -9,9 +10,12 @@ export const SCOPE_KEY = 'innovo.scope';
 
 /** The chosen project id from the URL, else the one remembered for this tab, else null. */
 export function readProjectChoice(): string | null {
-  const fromUrl = new URLSearchParams(window.location.search).get(PROJECT_PARAM);
-  if (fromUrl) window.sessionStorage.setItem(STORED_KEY, fromUrl);
-  return fromUrl ?? window.sessionStorage.getItem(STORED_KEY);
+  return new URLSearchParams(window.location.search).get(PROJECT_PARAM) ?? readStoredProject();
+}
+
+/** The project remembered for this tab, whatever the URL says. */
+export function readStoredProject(): string | null {
+  return window.sessionStorage.getItem(STORED_KEY);
 }
 
 export function writeProjectChoice(projectId: string): void {

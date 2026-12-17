@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { failedSyncEntries } from './attention-summary.use-case';
+import { failedSyncEntries, missingEntries } from './attention-summary.use-case';
 import type { FileEntry, FileLastRun } from './file-catalog';
 import type { StoredFile } from './ports';
 
@@ -12,7 +12,7 @@ function entry(id: string, projectId: string | null, status: StoredFile['status'
     lastSyncRunId: `r-${id}`, replacesFileId: null,
   } satisfies StoredFile;
   const lastRun = { id: `r-${id}`, status: run, counts: COUNTS, rejectReason: null, startedAt: '2026-11-01T08:00:00.000Z', finishedAt: null } as FileLastRun;
-  return { file, projectId: null, projectCode: null, projectName: null, uploadedBy: null, uploadedAt: '2026-11-01T08:00:00.000Z', undoneAt: null, lastRun } as FileEntry;
+  return { file, projectId: null, projectCode: null, projectName: null, uploadedBy: null, uploadedAt: '2026-11-01T08:00:00.000Z', undoneAt: null, missingSince: null, projectArchived: false, dashboardFigures: null, lastRun } as FileEntry;
 }
 
 describe('failed syncs on the Import hub (D62, no e-mail)', () => {
@@ -30,5 +30,21 @@ describe('failed syncs on the Import hub (D62, no e-mail)', () => {
     expect(failedSyncEntries([entry('f2', 'p1', 'ACTIVE', 'SUCCEEDED'), entry('f1', 'p1', 'REJECTED', 'FAILED')])).toEqual([]);
     expect(failedSyncEntries([entry('f1', 'p1', 'REJECTED', 'DISCARDED')])).toEqual([]);
     expect(failedSyncEntries([{ ...entry('f1', 'p1', 'REJECTED', 'SUCCEEDED'), undoneAt: '2026-11-02T08:00:00.000Z' }])).toEqual([]);
+  });
+});
+
+describe('logs that left their SharePoint folder', () => {
+  const gone = (id: string, since: string | null, archived = false, status: StoredFile['status'] = 'ACTIVE'): FileEntry => ({
+    ...entry(id, id, status, 'SUCCEEDED'), missingSince: since, projectArchived: archived,
+  });
+
+  it('lists the files in use that are gone, longest gone first', () => {
+    const entries = [gone('a', '2026-12-16T08:00:00.000Z'), gone('b', null), gone('c', '2026-12-10T08:00:00.000Z')];
+    expect(missingEntries(entries).map((e) => e.file.id)).toEqual(['c', 'a']);
+  });
+
+  it('leaves out a replaced file and an archived project', () => {
+    const since = '2026-12-10T08:00:00.000Z';
+    expect(missingEntries([gone('a', since, false, 'SUPERSEDED'), gone('b', since, true)])).toEqual([]);
   });
 });

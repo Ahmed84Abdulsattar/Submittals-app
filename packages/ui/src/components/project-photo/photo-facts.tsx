@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { cx } from '../../lib/cx';
 
 export interface PhotoFact {
   /** Stable key (and the React key). */
@@ -8,6 +9,8 @@ export interface PhotoFact {
   value: ReactNode;
   /** Optional test id on the fact (label + value). */
   testId?: string;
+  /** A sentence rather than a figure: a line of its own under the others. */
+  wide?: boolean;
 }
 
 export interface PhotoFactsProps {
@@ -26,7 +29,7 @@ export function PhotoFacts({ label, facts }: PhotoFactsProps) {
     <section aria-label={label}>
       <ul className="ui-photo-facts">
         {facts.map((f) => (
-          <li key={f.id} className="ui-photo-fact" data-testid={f.testId}>
+          <li key={f.id} className={cx('ui-photo-fact', f.wide && 'ui-photo-fact--wide')} data-testid={f.testId}>
             <span className="ui-photo-fact__label">{f.label}</span>
             <span className="ui-photo-fact__value">{f.value}</span>
           </li>

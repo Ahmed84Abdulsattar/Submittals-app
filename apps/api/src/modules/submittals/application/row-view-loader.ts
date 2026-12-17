@@ -1,10 +1,10 @@
-import type { LogType } from '@innovo/domain';
+import type { Correction, LogType, ProjectSettings } from '@innovo/domain';
 import { Inject, Injectable } from '@nestjs/common';
 import { CLOCK, type Clock } from '../../../platform/clock';
 import { ProjectNotFoundError } from '../domain/errors';
 import { revisionCounter, type RevisionCounter } from '../domain/revision-count';
-import type { RowView } from '../domain/row-model';
-import { viewRows } from '../domain/row-views';
+import type { RowView, StoredRow } from '../domain/row-model';
+import { viewRows, viewRowsAsAt } from '../domain/row-views';
 import {
   CORRECTION_REPOSITORY,
   PROJECT_SETTINGS_READER,
@@ -39,18 +39,25 @@ export class RowViewLoader {
 
   /** Whole project (all Refs complete), so revision states are right before any filter or page is applied. */
   async forProject(projectId: string, scope: LoadScope, today?: string): Promise<LoadedViews> {
+    return this.load(projectId, scope, (...args) => viewRows(...args, today ?? this.clock.today()));
+  }
+
+  /** `forProject` as the log stood at the end of `day` (active rows only). */
+  async forProjectAsAt(projectId: string, scope: LoadScope, day: string): Promise<LoadedViews> {
+    return this.load(projectId, scope, (...args) => viewRowsAsAt(...args, day));
+  }
+
+  private async load(
+    projectId: string,
+    scope: LoadScope,
+    view: (rows: readonly StoredRow[], corrections: readonly Correction[], settings: ProjectSettings) => RowView[],
+  ): Promise<LoadedViews> {
     // D52: settings, rows and corrections are read side by side; an unknown project still answers ProjectNotFound first.
     const loads = Promise.all([this.rows.loadProjectRows(projectId, scope), this.corrections.inEffect(projectId)]);
     void loads.catch(() => undefined);
     const project = await this.project(projectId);
     const [rows, records] = await loads;
-    const views = viewRows(
-      rows,
-      records.map((r) => r.correction),
-      project.settings,
-      today ?? this.clock.today(),
-    );
-    return { project, views };
+    return { project, views: view(rows, records.map((r) => r.correction), project.settings) };
   }
 
   /**

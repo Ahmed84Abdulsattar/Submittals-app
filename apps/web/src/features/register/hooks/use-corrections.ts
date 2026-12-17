@@ -2,6 +2,8 @@
 
 import type {
   Correction,
+  CorrectionFilters,
+  CorrectionListQuery,
   CorrectionPage,
   CreateCorrection,
   ResolveCorrection,
@@ -13,7 +15,8 @@ import {
   type UseMutationResult,
   type UseQueryResult,
 } from '@tanstack/react-query';
-import { queryKeys, useApiClient, useInvalidateProject } from '@/shared/api';
+import { queryKeys, useApiClient, useInvalidateProject, useSingleMutation } from '@/shared/api';
+import { downloadBlob } from '../lib/download';
 
 /** The audit trail of one row, newest first, including resolved and withdrawn corrections. */
 export function useRowCorrections(projectId: string, submittalId: string): UseQueryResult<CorrectionPage> {
@@ -24,14 +27,32 @@ export function useRowCorrections(projectId: string, submittalId: string): UseQu
   });
 }
 
-/** Corrections in conflict after a sync: the Technical Manager's review list. `enabled` is false without the permission. */
-export function useCorrectionConflicts(projectId: string, enabled: boolean, pageSize = 100): UseQueryResult<CorrectionPage> {
+/** Corrections of one project, or of every visible active project (`null`, All projects), newest first. */
+export function useCorrectionList(projectId: string | null, query: CorrectionListQuery, enabled = true): UseQueryResult<CorrectionPage> {
   const api = useApiClient();
-  const query = { status: ['CONFLICT' as const], pageSize };
   return useQuery({
-    queryKey: queryKeys.corrections(projectId, query),
-    queryFn: () => api.listCorrections(projectId, query),
+    queryKey: projectId === null ? queryKeys.portfolioCorrections(query) : queryKeys.corrections(projectId, query),
+    queryFn: () => (projectId === null ? api.listPortfolioCorrections(query) : api.listCorrections(projectId, query)),
     enabled,
+    // The next page replaces the rows when it is there; another project or list never shows the previous one's rows.
+    placeholderData: (previous, last) => (last !== undefined && sameList(last.queryKey, projectId, query) ? previous : undefined),
+  });
+}
+
+/** Whether a cached list differs from the wanted one by its page only. */
+function sameList(key: readonly unknown[], projectId: string | null, query: CorrectionListQuery): boolean {
+  const last = key[2] as CorrectionListQuery | undefined;
+  return key[0] === (projectId ?? 'portfolio') && String(last?.status) === String(query.status);
+}
+
+/** The .xlsx of the list in view (every match, not the page). */
+export function useCorrectionsExport(projectId: string | null): UseMutationResult<void, Error, CorrectionFilters> {
+  const api = useApiClient();
+  return useMutation({
+    mutationFn: async (filters) => {
+      const blob = projectId === null ? await api.exportPortfolioCorrections(filters) : await api.exportCorrections(projectId, filters);
+      downloadBlob(blob, `corrections-${new Date().toISOString().slice(0, 10)}.xlsx`);
+    },
   });
 }
 
@@ -42,7 +63,7 @@ export function useCreateCorrection(
 ): UseMutationResult<Correction, Error, CreateCorrection> {
   const api = useApiClient();
   const refresh = useInvalidateProject(projectId);
-  return useMutation({
+  return useSingleMutation({
     mutationFn: (input) => api.createCorrection(projectId, submittalId, input),
     onSuccess: refresh,
   });
@@ -53,7 +74,7 @@ export function useWithdrawCorrection(
 ): UseMutationResult<Correction, Error, { correctionId: string; input: WithdrawCorrection }> {
   const api = useApiClient();
   const refresh = useInvalidateProject(projectId);
-  return useMutation({
+  return useSingleMutation({
     mutationFn: ({ correctionId, input }) => api.withdrawCorrection(projectId, correctionId, input),
     onSuccess: refresh,
   });
@@ -64,7 +85,7 @@ export function useResolveCorrection(
 ): UseMutationResult<Correction, Error, { correctionId: string; input: ResolveCorrection }> {
   const api = useApiClient();
   const refresh = useInvalidateProject(projectId);
-  return useMutation({
+  return useSingleMutation({
     mutationFn: ({ correctionId, input }) => api.resolveCorrection(projectId, correctionId, input),
     onSuccess: refresh,
   });

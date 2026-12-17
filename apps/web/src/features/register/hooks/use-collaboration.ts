@@ -8,7 +8,7 @@ import {
   type UseMutationResult,
   type UseQueryResult,
 } from '@tanstack/react-query';
-import { queryKeys, useApiClient } from '@/shared/api';
+import { queryKeys, useApiClient, useSingleMutation } from '@/shared/api';
 
 /** App-only comments and attachments: always allowed, even with the corrections kill switch off. */
 export function useComments(projectId: string, submittalId: string): UseQueryResult<SubmittalCommentPage> {
@@ -25,7 +25,7 @@ export function useAddComment(
 ): UseMutationResult<SubmittalComment, Error, string> {
   const api = useApiClient();
   const queryClient = useQueryClient();
-  return useMutation({
+  return useSingleMutation({
     mutationFn: (body) => api.addComment(projectId, submittalId, { body }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.comments(projectId, submittalId) }),
   });
@@ -45,7 +45,7 @@ export function useUploadAttachment(
 ): UseMutationResult<Attachment, Error, File> {
   const api = useApiClient();
   const queryClient = useQueryClient();
-  return useMutation({
+  return useSingleMutation({
     mutationFn: (file) => api.uploadAttachment(projectId, submittalId, file),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.attachments(projectId, submittalId) }),
   });

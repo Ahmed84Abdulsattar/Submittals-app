@@ -1,3 +1,4 @@
+import { ImportAttentionSchema } from '@innovo/contracts';
 import { buildUnifiedWorkbook, msSampleRows } from '@innovo/importer/fixtures';
 import { UNIFIED_MS_V1 } from '@innovo/importer';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -95,6 +96,39 @@ describe('SharePoint sync (HTTP, PostgreSQL, fake tenant)', () => {
     }
   });
 
+  it('says when a log left its folder, keeps its data, and forgets it when the file is back', async () => {
+    const tenant = new FakeGraphTenant();
+    const { app, admin, queue } = await boot(tenant, 'app');
+    const missing = async () => ImportAttentionSchema.parse((await admin.send('get', '/imports/attention')).body);
+    try {
+      const id = tenant.put('MS', 'i703 MS.xlsx', msFile('i703', 51), '2026-10-18T07:30:00.000Z');
+      await pollNow(admin, queue);
+      expect((await admin.send('get', '/integrations/sharepoint')).body).toMatchObject({ health: 'OK' });
+      expect(await missing()).toMatchObject({ missingLogs: 0, missingFiles: [] });
+
+      tenant.move(id, null);
+      await pollNow(admin, queue);
+      expect(await missing()).toMatchObject({ missingLogs: 1, missingFiles: [{ fileName: 'i703 MS.xlsx', logType: 'MS', project: { code: 'i703' } }] });
+      expect(await db.prisma.submittalRow.count({ where: { project: { code: 'i703' }, removedAt: null } })).toBe(51);
+
+      tenant.move(id, 'MS');
+      await pollNow(admin, queue);
+      expect((await missing()).missingLogs).toBe(0);
+
+      // Deleted, then the same file copied in again: a new item with the same bytes.
+      tenant.remove(id);
+      await pollNow(admin, queue);
+      expect((await missing()).missingLogs).toBe(1);
+      const again = tenant.put('MS', 'i703 MS copy.xlsx', msFile('i703', 51), '2026-10-18T07:30:00.000Z');
+      await pollNow(admin, queue);
+      expect((await missing()).missingLogs).toBe(0);
+      const inUse = await db.prisma.sourceFile.findFirstOrThrow({ where: { project: { code: 'i703' }, status: 'ACTIVE' } });
+      expect(inUse).toMatchObject({ sharepointItemId: again, missingSince: null });
+    } finally {
+      await app.close();
+    }
+  });
+
   it('a manual sync of a SharePoint file fetches its current version again', async () => {
     const tenant = new FakeGraphTenant();
     const { app, admin, queue } = await boot(tenant, 'app');
@@ -121,6 +155,7 @@ describe('SharePoint sync (HTTP, PostgreSQL, fake tenant)', () => {
         signIn: { state: 'SIGNED_OUT' },
         account: null,
         lastPollAt: null,
+        health: 'SIGN_IN',
         folders: [
           { logType: 'SD', path: tenant.folderPaths.SD },
           { logType: 'MS', path: tenant.folderPaths.MS },
@@ -135,7 +170,7 @@ describe('SharePoint sync (HTTP, PostgreSQL, fake tenant)', () => {
       tenant.approveDeviceCode();
       // The real poll runs on a timer inside the admin's request context; here the test drives it as the system.
       await asSystem(app.app.get<SharePointSignIn>(SHAREPOINT_SIGN_IN) as DeviceCodeSignIn).pollOnce();
-      expect((await admin.send('get', '/integrations/sharepoint')).body).toMatchObject({ signIn: { state: 'SIGNED_IN' } });
+      expect((await admin.send('get', '/integrations/sharepoint')).body).toMatchObject({ signIn: { state: 'SIGNED_IN' }, health: 'NEVER' });
 
       const stored = await db.prisma.integrationState.findUniqueOrThrow({ where: { key: 'sharepoint.delegated-token' } });
       expect(stored.value.startsWith('v1.')).toBe(true);

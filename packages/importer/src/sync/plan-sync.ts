@@ -102,7 +102,7 @@ function holdsOf(parsed: PlanInput, live: number, removed: number, options: Plan
   if (parsed.source === 'UNIFIED' && options.legacyLive > 0) {
     hold(
       'LEGACY_SWITCH',
-      `The first unified file for this project and log arrived. Confirming retires ${options.legacyLive} legacy rows (kept as history).`,
+      `This is the first file in the current template for this log. Confirming it puts the ${options.legacyLive} rows of the old-format log aside; they stay as history.`,
       options.legacyLive,
     );
   }

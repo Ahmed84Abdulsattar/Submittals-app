@@ -1,5 +1,6 @@
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { pickProject } from '@/shared/filters/test-pick-project';
 import { ReviewPage } from './review-page';
 import { ReviewRows } from './components/review-rows';
 import { optimisticCounts, visibleRows } from './lib/triage';
@@ -154,6 +155,19 @@ describe('Rows to review page (all files)', () => {
     expect(await screen.findByRole('heading', { name: 'Rows to review' })).toBeTruthy();
     expect((await screen.findAllByRole('link', { name: 'i128' }))[0]?.getAttribute('href')).toBe('/import/files/f1');
     expect(screen.getAllByText(/not counted until you accept them/)).toHaveLength(1);
+  });
+
+  it('narrows the queue to one project and back, starting at its first page', async () => {
+    const listReviewRows = vi.fn((q?: { projectId?: string }) => Promise.resolve(q?.projectId === undefined ? { ...reviewPage(rows()), total: 40, totalPages: 2 } : reviewPage([reviewRow()])));
+    renderFiles(<ReviewPage />, { listReviewRows });
+    await screen.findByText('SD-ARC-002');
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+    await waitFor(() => expect(listReviewRows).toHaveBeenLastCalledWith(expect.objectContaining({ page: 2 })));
+    await pickProject('p1');
+    await waitFor(() => expect(listReviewRows).toHaveBeenLastCalledWith(expect.objectContaining({ projectId: 'p1', page: 1 })));
+    await waitFor(() => expect(screen.queryByText('SD-ARC-002')).toBeNull());
+    await pickProject('');
+    expect(await screen.findByText('SD-ARC-002')).toBeTruthy();
   });
 
   it('is for administrators only', async () => {

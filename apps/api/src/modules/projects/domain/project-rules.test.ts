@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ProjectAlreadyApprovedError } from './errors';
-import { assertApprovable, assertStatusChange, summariseCounts, syncStateOf } from './project-rules';
+import { assertApprovable, assertStatusChange, lastUpdateOf, summariseCounts, syncStateOf } from './project-rules';
 import { ProjectStatusChangeNotAllowedError } from './errors';
 
 describe('assertApprovable', () => {
@@ -57,5 +57,21 @@ describe('assertStatusChange', () => {
     expect(() => assertStatusChange('PENDING', 'PENDING')).not.toThrow();
     expect(() => assertStatusChange('PENDING', 'ACTIVE')).toThrow(ProjectStatusChangeNotAllowedError);
     expect(() => assertStatusChange('ACTIVE', 'PENDING')).toThrow(ProjectStatusChangeNotAllowedError);
+  });
+});
+
+describe('lastUpdateOf', () => {
+  const synced = new Date('2026-12-01T08:00:00.000Z');
+  const uploaded = new Date('2026-12-10T08:00:00.000Z');
+
+  it('is the import of the old-format log when no current-template file was read (never "Never")', () => {
+    expect(lastUpdateOf(null, uploaded)).toBe('2026-12-10T08:00:00.000Z');
+  });
+
+  it('is the newer of the two, and null only when nothing was read', () => {
+    expect(lastUpdateOf(synced, uploaded)).toBe('2026-12-10T08:00:00.000Z');
+    expect(lastUpdateOf(uploaded, synced)).toBe('2026-12-10T08:00:00.000Z');
+    expect(lastUpdateOf(synced, undefined)).toBe('2026-12-01T08:00:00.000Z');
+    expect(lastUpdateOf(null, undefined)).toBeNull();
   });
 });

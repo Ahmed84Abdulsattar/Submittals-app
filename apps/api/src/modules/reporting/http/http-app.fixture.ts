@@ -18,6 +18,7 @@ import {
 } from '../../../common';
 import { CloseBaseline } from '../application/close-baseline';
 import { ClosePortfolioMonth, CloseMonth, RecloseMonth } from '../application/close-month';
+import { ExportMonthReport } from '../application/export-month-report';
 import { ExportSnapshot } from '../application/export-snapshot';
 import { GetPortfolioKpis, GetProjectKpis } from '../application/get-kpis';
 import { GetProjectPackages } from '../application/get-packages';
@@ -105,6 +106,7 @@ function providersOf(world: World) {
     { provide: ClosePortfolioMonth, useValue: world.closeAll },
     { provide: GetPortfolioSnapshot, useValue: world.portfolioSnapshot },
     { provide: ExportSnapshot, useValue: world.exporter },
+    { provide: ExportMonthReport, useValue: world.reportExporter },
     { provide: GetSubcontractorDirectory, useValue: world.subcontractors },
     { provide: GetSubcontractorProfile, useValue: world.subcontractor },
     { provide: GetSubcontractorLogs, useValue: world.subcontractorLogs },

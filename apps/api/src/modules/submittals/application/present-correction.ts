@@ -13,6 +13,8 @@ export function presentCorrection(record: CorrectionRecord): Correction {
       submittalRef: record.identity.submittalRef,
       rev: record.identity.rev,
     },
+    sheet: record.sheet,
+    rowNumber: record.rowNumber,
     field: c.field,
     excelValue: c.excelValue,
     correctedValue: c.correctedValue,

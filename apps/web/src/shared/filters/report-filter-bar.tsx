@@ -7,6 +7,7 @@ import { CONTROL_ROW_BOX } from './control-row';
 import { DateRange, DateRangeButton } from './date-range-filter';
 import { LogSwitch } from './log-switch';
 import { ProjectSelect, type ProjectSelectProps } from './project-select';
+import { displayLabel } from '../kpi/display-label';
 import { useCompactFilters, useTightFilters } from './use-compact';
 import { useStuck } from './use-stuck';
 import { filterMessages as text } from './messages';
@@ -68,8 +69,16 @@ export interface ReportFilterBarProps {
   onRemoveExtra?: (id: string) => void;
 }
 
-const toOptions = (values: readonly string[] | undefined): SelectOption[] =>
-  (values ?? []).map((value) => ({ value, label: value }));
+/** An empty filter says why it is off: still loading, or the log has no such value (e.g. no locations). */
+export const noValues = (values: readonly string[] | undefined): string => (values === undefined ? text.loadingValues : text.noValues);
+
+const UNASSIGNED = '?';
+
+/** The values as choices; rows without a known value ("?" in the API) are "Unassigned", as in the charts, and last. */
+export const valueOptions = (values: readonly string[] | undefined): SelectOption[] =>
+  [...(values ?? [])]
+    .sort((a, b) => Number(a === UNASSIGNED) - Number(b === UNASSIGNED))
+    .map((value) => ({ value, label: displayLabel(value) }));
 
 function listSelect(
   key: 'discipline' | 'group' | 'category' | 'subcontractor' | 'location2',
@@ -82,9 +91,10 @@ function listSelect(
     <Select
       label={label}
       placeholder={all}
-      options={toOptions(values)}
+      options={valueOptions(values)}
       value={filters[key]?.[0] ?? ''}
-      onChange={(e) => onChange({ [key]: e.target.value === '' ? undefined : [e.target.value] })}
+      emptyText={noValues(values)}
+      onValueChange={(v) => onChange({ [key]: v === '' ? undefined : [v] })}
     />
   );
 }

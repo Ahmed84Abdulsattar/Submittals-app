@@ -2,6 +2,7 @@ import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Permission, SubcontractorDirectoryEntry, SubcontractorMerge } from '@innovo/contracts';
 import { ApiError, type ApiClient } from '@/shared/api';
+import { clickTwice } from '@/shared/api/test-click-twice';
 import { navigationMock, resetUrl } from '@/shared/filters/test-navigation';
 import { renderScreen } from '@/shared/filters/test-utils';
 import { MergeThisName, MergedNames } from './merged-names';
@@ -61,6 +62,16 @@ describe('Merged subcontractor names (ADR-0015 A2)', () => {
     expect(item.textContent).toContain('Same trade licence · Sara Admin');
   });
 
+  it('lists ten merges, then all of them', async () => {
+    const items = Array.from({ length: 11 }, (_, i) => ({ ...merge, id: `m${i}`, from: { key: `firm${i}`, name: `Firm ${i}` } }));
+    setup({ listSubcontractorMerges: () => Promise.resolve({ items }) });
+    await openList();
+    const list = await screen.findByRole('list', { name: 'Merged names' });
+    expect(within(list).getAllByRole('listitem')).toHaveLength(10);
+    fireEvent.click(screen.getByRole('button', { name: 'Show all 11' }));
+    expect(within(list).getAllByRole('listitem')).toHaveLength(11);
+  });
+
   it('merges two names of any log after saying what will change', async () => {
     const { mergeSubcontractors, listSubcontractors } = setup();
     await openList();
@@ -74,9 +85,10 @@ describe('Merged subcontractor names (ADR-0015 A2)', () => {
     await choose('Counts as', 'Beta');
     expect(screen.getByText('Every submittal of "Beta Con" will count under "Beta", in all projects and logs.')).toBeTruthy();
     writeReason(' Same firm ');
-    fireEvent.click(submit);
+    clickTwice(submit);
     await waitFor(() => expect(mergeSubcontractors).toHaveBeenCalledWith({ from: 'Beta Con', into: 'Beta', reason: 'Same firm' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(mergeSubcontractors).toHaveBeenCalledTimes(1);
   });
 
   it('keeps the form open with the reason the server gives when the merge is refused', async () => {

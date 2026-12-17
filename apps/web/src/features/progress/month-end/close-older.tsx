@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { CloseBaselineSchema, type MonthAwaitingClose } from '@innovo/contracts';
+import { addMonths, monthOf } from '@innovo/domain';
 import { Button, Input, Modal, Select, useToast } from '@innovo/ui';
 import { logTypeLabel } from '@/shared/filters';
 import { formatMonth } from '@/shared/kpi';
@@ -30,7 +31,13 @@ function Preview({ months }: { months: readonly MonthAwaitingClose[] }) {
   );
 }
 
-/** Project, last month and reason; newest month first in `items`, so the first one is the widest choice. */
+/** The newest old month; not the month that ended last, which can still get a proper report of its own. */
+function suggestedMonth(own: readonly MonthAwaitingClose[]): string {
+  const lastMonth = addMonths(monthOf(new Date().toISOString().slice(0, 10)), -1);
+  return (own.find((i) => i.month < lastMonth) ?? own[0])?.month ?? '';
+}
+
+/** Project, last month and reason. */
 function useOlderForm(items: readonly MonthAwaitingClose[], startWith: string, onDone: () => void) {
   const toast = useToast();
   const [projectId, setProjectId] = useState(startWith);
@@ -39,7 +46,7 @@ function useOlderForm(items: readonly MonthAwaitingClose[], startWith: string, o
   const [touched, setTouched] = useState(false);
   const close = useCloseOlder(projectId);
   const own = items.filter((i) => i.project.id === projectId);
-  const upTo = chosen ?? own[0]?.month ?? '';
+  const upTo = chosen ?? suggestedMonth(own);
   const problem = CloseBaselineSchema.shape.reason.safeParse(reason).error?.issues[0]?.message;
   const submit = () => {
     setTouched(true);
@@ -84,13 +91,14 @@ function CloseOlderDialog({ items, startWith, onDone }: DialogProps) {
           label={m.project}
           options={projects.map((p) => ({ value: p.id, label: `${p.code} · ${p.name}` }))}
           value={form.projectId}
-          onChange={(e) => form.pickProject(e.target.value)}
+          onValueChange={form.pickProject}
         />
         <Select
           label={m.upTo}
+          hint={m.upToHint}
           options={form.own.map(({ month }) => ({ value: month, label: formatMonth(month) }))}
           value={form.upTo}
-          onChange={(e) => form.setChosen(e.target.value)}
+          onValueChange={form.setChosen}
         />
         <Preview months={form.months} />
         <Input label={m.reason} hint={m.reasonHint} required value={form.reason} error={form.problem} onChange={(e) => form.setReason(e.target.value)} />

@@ -6,7 +6,9 @@ import { ProjectsModule } from '../projects';
 import { SubmittalsModule } from '../submittals';
 import { CloseBaseline } from './application/close-baseline';
 import { CloseMonth, ClosePortfolioMonth, RecloseMonth } from './application/close-month';
+import { ExportMonthReport } from './application/export-month-report';
 import { ExportSnapshot } from './application/export-snapshot';
+import { MonthDocuments } from './application/month-documents';
 import { MonthReportPdf } from './application/month-report-pdf';
 import { BrandedMonthReportPdf } from './infrastructure/pdf/month-report-pdf';
 import { GetPortfolioKpis, GetProjectKpis } from './application/get-kpis';
@@ -106,7 +108,9 @@ import { SubmittalReaderAdapter } from './infrastructure/submittal-reader.adapte
     RecloseMonth,
     ClosePortfolioMonth,
     GetPortfolioSnapshot,
+    MonthDocuments,
     ExportSnapshot,
+    ExportMonthReport,
     { provide: MonthReportPdf, useClass: BrandedMonthReportPdf },
     ListMonthsAwaitingClose,
     SubcontractorScope,

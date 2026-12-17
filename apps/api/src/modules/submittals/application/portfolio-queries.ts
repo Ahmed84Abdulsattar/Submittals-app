@@ -27,6 +27,12 @@ export class GetFilterOptions {
     const { views } = await this.loader.forProject(projectId, { retired: false, removed: false, logType });
     return filterOptionsOf(views);
   }
+
+  /** GET /portfolio/filter-options?logType=: the same across the projects the caller may see, in one request. */
+  async acrossProjects(visible: readonly string[], logType: LogType): Promise<FilterOptions> {
+    const loaded = await this.loader.forProjects(visible, { retired: false, removed: false, logType });
+    return filterOptionsOf(loaded.flatMap((l) => l.views));
+  }
 }
 
 /**
@@ -76,7 +82,7 @@ export abstract class SubmittalReports {
     projectIds: readonly string[],
     logType?: LogType,
   ): Promise<ReadonlyMap<string, { rows: readonly (SubmittalRowData & { rowKey: string })[]; corrections: readonly Correction[] }>>;
-  /** Live revision-L rows of one log type, corrections applied, calculated columns for `asOf`; ordered by Ref. then Rev. */
+  /** The latest (L) rows of one log type as the log stood at the end of `asOf`, corrections applied; ordered by Ref. then Rev. */
   abstract presentLatestRows(projectId: string, logType: LogType, asOf: IsoDate): Promise<readonly Submittal[]>;
 }
 
@@ -110,7 +116,7 @@ export class SubmittalReportsService extends SubmittalReports {
   }
 
   async presentLatestRows(projectId: string, logType: LogType, asOf: IsoDate): Promise<readonly Submittal[]> {
-    const { project, views } = await this.loader.forProject(projectId, { retired: false, removed: false, logType }, asOf);
+    const { project, views } = await this.loader.forProjectAsAt(projectId, { retired: false, removed: false, logType }, asOf);
     const latest = views.filter((v) => v.ev.revisionState === 'L');
     const revisions = await this.loader.revisionCounts(projectId);
     return sortViews(latest, undefined).map((v) => presentSubmittal(v, project.settings, revisions));

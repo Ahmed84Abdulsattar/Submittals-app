@@ -71,15 +71,6 @@ describe('demo seed', () => {
     expect(waiting.find((l) => l.status === 'APPROVED')?.pendingChange?.proposedBy.id).toBe('u-eng');
   });
 
-  it('seeds the ideas board with ideas, comments and votes (ADR-0021)', async () => {
-    const { items } = await admin.listIdeas();
-    expect(items.map((i) => [i.status, i.voteCount, i.commentCount, i.votedByMe])).toEqual([
-      ['UNDER_REVIEW', 3, 2, true],
-      ['ACCEPTED', 1, 1, false],
-      ['NEW', 0, 0, false],
-    ]);
-  });
-
   it('has subcontractors spelled differently across projects, shown as one firm', async () => {
     const { items } = await admin.listSubcontractors({ logType: 'SD' });
     const nasr = items.find((e) => e.key === 'alnasrcontracting');

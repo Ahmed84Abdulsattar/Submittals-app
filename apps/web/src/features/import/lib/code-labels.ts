@@ -75,7 +75,7 @@ export const holdLabels: Record<HoldCode, string> = {
   MANY_ROWS_REMOVED: 'Many rows would be removed',
   EMPTY_FILE_WOULD_REMOVE_ALL: 'The file is empty and would remove every row',
   TOO_MANY_SKIPPED: 'Too many rows were skipped',
-  LEGACY_SWITCH: 'First unified file of a project with legacy history',
+  LEGACY_SWITCH: 'First file in the current template; the old-format log is put aside',
 };
 
 export const runStatusLabels: Record<SyncRunStatus, string> = {

@@ -135,10 +135,13 @@ export class FakeCatalog implements FileCatalog {
       uploadedBy: f.createdBy === null ? null : { id: f.createdBy, name: f.createdBy },
       uploadedAt: f.lastModifiedAt.toISOString(),
       undoneAt: f.undoneAt ?? null,
+      missingSince: f.missingSince ?? null,
+      projectArchived: project?.status === 'ARCHIVED',
+      dashboardFigures: f.dashboardFigures,
       lastRun:
         run === undefined
           ? null
-          : { id: run.id, status: run.status, counts: run.counts as SyncCounts, rejectReason: run.rejectReason, startedAt: run.startedAt.toISOString(), finishedAt: run.finishedAt.toISOString() },
+          : { id: run.id, status: run.status, counts: run.counts as SyncCounts, rejectReason: run.rejectReason, holds: [...run.holds], startedAt: run.startedAt.toISOString(), finishedAt: run.finishedAt.toISOString() },
     };
   }
 

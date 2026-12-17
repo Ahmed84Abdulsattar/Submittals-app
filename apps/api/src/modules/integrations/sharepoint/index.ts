@@ -3,10 +3,11 @@
  * `SOURCE_FILES` / `SourceFilesPort`: where log files come from (Graph delta polling, manual upload bytes);
  * `RegisterUpload`: keeps an uploaded file and returns its reference; `CheckSharePointConnection` /
  * `commandLineSharePointCheck`: the go-live connection check (D58); `uploadStorageKey`: the StoragePort key behind
- * an `upload:` reference (the project delete removes those bytes). `SourceFileChanged`: a watched file has a new version.
+ * an `upload:` reference (the project delete removes those bytes). `SourceFileChanged`: a watched file has a new version;
+ * `SourceFilesGone`: files left the watched folders.
  */
 export { SharePointModule } from './sharepoint.module';
-export { SourceFileChanged, type SourceFileChangedPayload } from './application/events';
+export { SourceFileChanged, SourceFilesGone, type SourceFileChangedPayload, type SourceFilesGonePayload } from './application/events';
 export { SOURCE_FILES, type SourceFilesPort } from './application/ports';
 export { RegisterUpload, type RegisteredUpload } from './application/register-upload.use-case';
 export { CheckSharePointConnection, type SharePointCheckReport } from './application/check-connection.use-case';

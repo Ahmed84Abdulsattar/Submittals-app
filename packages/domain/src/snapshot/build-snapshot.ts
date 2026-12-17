@@ -18,6 +18,7 @@ import type {
 } from '../kpi/types';
 import type { ProjectSettings } from '../project';
 import type { SubmittalRowData } from '../submittal';
+import { rowsAsAt } from './as-at';
 import type { MonthEndSnapshot, SnapshotRow, SourceFileStamp } from './types';
 
 export interface MonthEndSnapshotInput {
@@ -58,25 +59,27 @@ function frozenRow(f: Frozen, files: ReadonlyMap<string, SourceFileStamp>): Snap
   };
 }
 
-/** Evaluates the whole project (L/S/X across both log types) for the report date and keeps one log type. */
+/** The log as it stood on the report date (`rowsAsAt`), L/S/X across the whole project, then one log type. */
 function freeze(input: MonthEndSnapshotInput, reportDate: IsoDate): Frozen[] {
   const active = input.rows.filter((r) => !r.retired);
   const effective = active.map((r) => applyCorrections(r, r.rowKey, input.corrections));
-  const evaluated = evaluateRows(
-    effective.map((e) => e.row),
-    input.settings,
-    reportDate,
-  );
-  return active
-    .map((source, i) => ({ source, effective: effective[i], evaluated: evaluated[i] }))
-    .filter((f): f is Frozen => f.effective !== undefined && f.evaluated !== undefined)
+  const past = rowsAsAt(effective.map((e) => e.row), reportDate);
+  const present = active.flatMap((source, i) => {
+    const [e, row] = [effective[i], past[i]];
+    return e === undefined || row === undefined || row === null ? [] : [{ source, effective: { ...e, row } }];
+  });
+  const evaluated = evaluateRows(present.map((p) => p.effective.row), input.settings, reportDate);
+  return present
+    .map((p, i) => ({ ...p, evaluated: evaluated[i] }))
+    .filter((f): f is Frozen => f.evaluated !== undefined)
     .filter((f) => f.source.logType === input.logType);
 }
 
 /**
  * Frozen month-end report for one project + log type (ADR-0010 as amended A1–A3; docs/05 §10.8): KPI summary and
  * breakdowns, subcontractor table, 12-month progress ending in the month, and a copy of every latest-revision row.
- * Report date = last day of the month. Effective values (TM corrections in effect applied, Excel values kept per field);
+ * Report date = last day of the month, and the figures are those of that day: what the log says happened later is left
+ * out (docs/05 §20), so a month closed late, or long ago, holds its own figures. Effective values (TM corrections in effect applied, Excel values kept per field);
  * retired legacy rows are left out. Computed once; the stored result is never recomputed.
  * @throws MonthNotEndedError when the month has not ended yet.
  */

@@ -4,11 +4,13 @@ import Link from 'next/link';
 import { Icon, PageHeader, Skeleton, cx, formatTimeZone, linkClass } from '@innovo/ui';
 import { usePermissions } from '@/shared/session';
 import { FilesTable } from './components/files-table';
+import { useUrlFileFilters } from './hooks/use-file-filters';
 import { filesMessages as m } from './messages';
 
 /** `/import/files`: every file ever uploaded or synced, all projects (D32), reached from Import. The subtitle names the zone once. */
 export function FilesPage() {
   const { can, isLoading } = usePermissions();
+  const filterState = useUrlFileFilters();
   if (isLoading) return <Skeleton className="h-64 w-full" />;
   if (!can('sync:manage')) {
     return (
@@ -26,6 +28,7 @@ export function FilesPage() {
         {m.backToImport}
       </Link>
       <FilesTable
+        filterState={filterState}
         renderHeader={(total) => (
           <PageHeader title={m.title} subtitle={total === undefined ? formatTimeZone() : m.subtitle(total, formatTimeZone())} />
         )}

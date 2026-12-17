@@ -4,13 +4,14 @@ import { ApiError } from '@/shared/api';
 import { refusalOfError } from './lib/refusal';
 import { refusalMessages } from './refusal-messages';
 import { ENGINEER, chooseFile, openUpload, ready, renderImport, run, spy } from './test-utils';
+import { chooseOption, optionsOf } from '@/shared/test/choose-option';
 
 vi.mock('next/navigation', () => ({ usePathname: () => '/import', useRouter: () => ({ replace: vi.fn(), push: vi.fn() }) }));
 
 afterEach(cleanup);
 
 const optionNames = (select: HTMLElement) =>
-  [...(select as HTMLSelectElement).options].map((o) => o.textContent);
+  optionsOf(select);
 
 describe('As Built uploads (D41)', () => {
   it('shows a detected As Built log and imports it as As Built', async () => {
@@ -33,7 +34,7 @@ describe('As Built uploads (D41)', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Change the log type' }));
     const select = screen.getByRole('combobox', { name: 'Change the log type' });
     expect(optionNames(select)).toEqual(['Shop Drawings', 'Materials', 'As Built']);
-    fireEvent.change(select, { target: { value: 'AB' } });
+    chooseOption(select, 'AB');
     fireEvent.click(screen.getByRole('button', { name: 'Import 379 submittals' }));
     await waitFor(() => expect(commitImport).toHaveBeenCalledTimes(1));
     expect(commitImport.mock.calls[0]?.[1]).toMatchObject({ logType: 'AB' });

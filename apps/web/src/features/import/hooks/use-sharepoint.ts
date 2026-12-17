@@ -1,7 +1,7 @@
 'use client';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useApiClient, useInvalidateProject } from '@/shared/api';
+import { queryKeys, useApiClient, useInvalidateProject } from '@/shared/api';
 
 const STATUS_KEY = ['integrations', 'sharepoint'] as const;
 const WAIT_MS = 3000;
@@ -14,6 +14,13 @@ export function useSharePointStatus() {
     queryFn: () => client.getSharePointStatus(),
     refetchInterval: (query) => (query.state.data?.signIn.state === 'PENDING' ? WAIT_MS : false),
   });
+}
+
+/** Whether the logs arrive from SharePoint, for who may not read the connection itself; false until it is known. */
+export function useFilesFromSharePoint(enabled: boolean): boolean {
+  const client = useApiClient();
+  const config = useQuery({ queryKey: queryKeys.appConfig(), queryFn: () => client.getAppConfig(), enabled });
+  return config.data?.sharepointConfigured ?? false;
 }
 
 /** Starts the device-code flow (delegated mode); the status then reports PENDING with the challenge. */

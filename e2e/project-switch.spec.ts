@@ -95,7 +95,10 @@ function watchInPage(quiet: number): Promise<PageMetrics> {
 async function watchSwitch(page: Page, label: string, quietMs = 600): Promise<SwitchMetrics> {
   const rsc: string[] = [];
   const onRequest = (r: { url: () => string; headers: () => Record<string, string> }) => {
-    if (r.headers()['rsc'] === '1' || r.url().includes('_rsc=')) rsc.push(r.url());
+    const headers = r.headers();
+    // A link that Next loads ahead is not part of the switch: nothing waits for it.
+    const ahead = 'next-router-prefetch' in headers || 'next-router-segment-prefetch' in headers;
+    if (!ahead && (headers['rsc'] === '1' || r.url().includes('_rsc='))) rsc.push(r.url());
   };
   page.on('request', onRequest);
   const watching = page.evaluate(watchInPage, quietMs);

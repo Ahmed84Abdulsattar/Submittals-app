@@ -5,12 +5,12 @@ import {
   FileDetailSchema,
   FileListQuerySchema,
   FilePageSchema,
-  ImportAttentionSchema,
   ReviewDecisionRequestSchema,
   ReviewDecisionResultSchema,
   ReviewRowListQuerySchema,
   ReviewRowPageSchema,
 } from '../files';
+import { ImportAttentionSchema } from '../import-attention';
 import { ProjectAdminListSchema, ProjectSchema, UpdateProjectSchema } from '../project';
 import type { Endpoint } from './types';
 

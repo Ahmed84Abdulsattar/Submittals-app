@@ -1,11 +1,12 @@
 'use client';
 
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useMemo, useState } from 'react';
 import type { PackageBreakdown, PackageCounts } from '@innovo/contracts';
 import { DataTable, Figure, type Column, type SortState } from '@innovo/ui';
 import { logTypeLabel } from '@/shared/filters';
-import { NOT_SET_KEY, canOpenInRegister, packageRows, registerHref, rowIdOf, type PackageRow } from '../lib/package-rows';
+import { NOT_SET_KEY, packageRows, rowHrefOf, rowIdOf, type PackageRow } from '../lib/package-rows';
 import { packagesMessages } from '../messages';
 
 const text = packagesMessages.table;
@@ -25,15 +26,16 @@ const countColumn = (id: CountKey, width: string): Column<PackageRow> => ({
 
 const LINK = 'ui-focus rounded-sm font-semibold underline decoration-line underline-offset-4 hover:decoration-current';
 
+function nameOf(row: PackageRow): string {
+  if (row.kind === 'all') return text.allPackages;
+  return row.item.key === NOT_SET_KEY ? packagesMessages.notSet : row.item.name;
+}
+
 function NameCell({ row, data }: { row: PackageRow; data: PackageBreakdown }) {
-  if (row.kind === 'all') {
-    return <Link href={registerHref(data.projectId, data.logType)} className={LINK}>{text.allPackages}</Link>;
-  }
-  const { item } = row;
-  const name = item.key === NOT_SET_KEY ? packagesMessages.notSet : item.name;
-  if (!canOpenInRegister(item)) return <span title={text.comma} className="font-semibold">{name}</span>;
+  const href = rowHrefOf(row, data);
+  const name = nameOf(row);
   return (
-    <Link href={registerHref(data.projectId, data.logType, item)} title={text.open(name)} className={LINK}>
+    <Link href={href} title={row.kind === 'all' ? undefined : text.open(name)} className={LINK}>
       {name}
     </Link>
   );
@@ -61,23 +63,27 @@ function columnsOf(data: PackageBreakdown): readonly Column<PackageRow>[] {
 }
 
 /**
- * One row per package in the order of the project's Lists, the whole log last. A package's name opens the register on
- * its submittals. Sorting only reorders what the API returned; the last row stays last.
+ * One row per package in the order of the project's Lists, the whole log last. A package opens the register on its
+ * submittals. Sorting only reorders what the API returned; the last row stays last.
  */
 export function PackagesTable({ data }: { data: PackageBreakdown }) {
   const [sort, setSort] = useState<SortState | null>(null);
   const columns = useMemo(() => columnsOf(data), [data]);
   const rows = useMemo(() => packageRows(data, sort), [data, sort]);
+  const router = useRouter();
   return (
     <DataTable
       caption={text.caption(logTypeLabel(data.logType))}
       columns={columns}
       rows={rows}
       getRowId={rowIdOf}
+      // A click anywhere on a row opens what its name links to.
+      onRowClick={(row) => router.push(rowHrefOf(row, data))}
       sort={sort}
       onSortChange={setSort}
       layout="fixed"
-      minTableWidth="59rem"
+      // The columns and the chevron of a clickable row, inside a 1366 px laptop.
+      minTableWidth="61rem"
       density="compact"
       scroll="page"
       stacked

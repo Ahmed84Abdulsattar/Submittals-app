@@ -121,3 +121,14 @@ replaces "closing is always manual" and "no scheduler" of A1).
   transaction: after an error the months done so far stay closed and the same request goes on from there.
 - The written report of such a month has no notes unless a draft had some; notes can be added later with a reason (A4).
 - A later re-close of such a month is a normal `RECLOSE` version; the baseline version stays in the history.
+
+**A6 (2026-12-16) — the figures of the month's last day** (product owner decision of 16 Dec 2026; replaces "as it is at closing
+time" of the Decision and the first point of A5).
+- A live review found that old months closed together all held the same totals, and a November closed on 16 December held
+  December's submissions. A closed month now holds the log **as it stood on its last day**, worked back from the dates of the
+  rows (`rowsAsAt` in `packages/domain`, docs/05 §20). The figures, the change since the month before and the frozen row list
+  use the same rows.
+- What the dates cannot tell (values other than dates and codes, rows deleted from the Excel since) is as it was on the day of closing.
+- Versions stored before this change stay as they are. A re-close makes a new version under this rule.
+- Considered: keeping the figures of the closing day with a label. Rejected: a reader compares months, and late closing is normal.
+- The running month still cannot be closed; an interim report was offered and declined.

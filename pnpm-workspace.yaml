@@ -35,3 +35,5 @@ minimumReleaseAgeExclude:
 # Security (penetration test F2, GHSA-7589-6fvf-x4pw): prisma 7.10.1 pulls effect 3.20.x; force the patched release.
 overrides:
   effect: '^3.22.1'
+  # Security (dependency audit 16 Dec 2026, GHSA-w3gc-668g-rf8f and two more): Windows command injection in cross-spawn < 7.1.1.
+  cross-spawn: '^7.1.1'

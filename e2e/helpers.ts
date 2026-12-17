@@ -103,11 +103,22 @@ export async function openUploadPanel(page: Page): Promise<Locator> {
   return dialog;
 }
 
-const IMPORT_BUTTON = /^Import( \d+ submittals?)?$/;
+/** Adds one project or person to a multi-pick (a field with a list; the chosen ones are chips under it), then closes its list. */
+export async function addToPick(scope: Locator, label: string, search: string): Promise<void> {
+  const field = scope.getByRole('combobox', { name: label, exact: true });
+  await field.fill(search);
+  await scope.page().getByRole('listbox', { name: label, exact: true }).getByRole('option').first().click();
+  await field.press('Escape');
+}
+
+/** A file saved before the one in use is imported with "Use the older file" instead of "Import n submittals". */
+const IMPORT_BUTTON = /^(Import( \d+ submittals?)?|Use the older file)$/;
+/** The result panel: imported, or (a first current-template file of an old-format log) held for an administrator. */
+const IMPORT_RESULT = /^(Import finished|File read, not used yet)$/;
 
 /**
  * Uploads a workbook on /import in ONE step: choose the file, wait for the summary (format, project and counts are read
- * from the file), click Import and wait for "Import finished". `checkOnly` stops at the summary (nothing is imported; the caller cancels). `members` gives those accounts access to a project the import created.
+ * from the file), click Import and wait for the result. `checkOnly` stops at the summary (nothing is imported; the caller cancels). `members` gives those accounts access to a project the import created.
  */
 export async function uploadLog(page: Page, file: UploadFile, options: { checkOnly?: boolean; members?: readonly AccountKey[] } = {}): Promise<Locator> {
   await page.goto('/import', { waitUntil: 'networkidle' });
@@ -117,10 +128,10 @@ export async function uploadLog(page: Page, file: UploadFile, options: { checkOn
   await expect(importButton).toBeVisible({ timeout: 60_000 });
   if (options.checkOnly === true) return dialog;
   await importButton.click();
-  await expect(dialog.getByRole('region', { name: 'Import finished' })).toBeVisible({ timeout: 60_000 });
+  await expect(dialog.getByRole('region', { name: IMPORT_RESULT })).toBeVisible({ timeout: 60_000 });
   if (options.members && options.members.length > 0) {
     await dialog.getByRole('button', { name: 'Choose who can see this project' }).click();
-    for (const who of options.members) await dialog.getByRole('checkbox', { name: new RegExp(ACCOUNTS[who].email) }).check();
+    for (const who of options.members) await addToPick(dialog, 'Who can see this project', ACCOUNTS[who].email);
     await dialog.getByRole('button', { name: 'Save access' }).click();
     await expect(dialog.getByRole('button', { name: 'Choose who can see this project' })).toBeVisible();
   }
@@ -197,6 +208,24 @@ export async function openProjectSettings(page: Page, code: string): Promise<voi
 export async function importMsSample(page: Page, file: UploadFile): Promise<void> {
   await loginAs(page, 'admin');
   await uploadLog(page, file);
+}
+
+/** The choices of a dropdown field: opens it, reads them and closes it again. */
+export async function optionsOf(field: Locator): Promise<string[]> {
+  await field.click();
+  const options = field.page().getByRole('listbox').getByRole('option');
+  await expect(options.first()).toBeVisible();
+  const texts = (await options.allInnerTexts()).map((t) => t.trim());
+  await field.press('Escape');
+  return texts;
+}
+
+/** Opens a dropdown field and clicks the choice with this value, or with this visible text. */
+export async function chooseOption(field: Locator, choice: string | { label: string }): Promise<void> {
+  await field.click();
+  const list = field.page().getByRole('listbox');
+  await (typeof choice === 'string' ? list.locator(`[role="option"][data-value="${choice}"]`) : list.getByRole('option', { name: choice.label, exact: true })).click();
+  await expect(list).toHaveCount(0);
 }
 
 /** The Project picker: a combobox you type a project code or name into. */

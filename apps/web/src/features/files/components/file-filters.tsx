@@ -1,14 +1,14 @@
 'use client';
 
-import { LOG_TYPES, type FileListQuery, type FileStatus, type LogType } from '@innovo/contracts';
+import { LOG_TYPES, type FileStatus, type LogType } from '@innovo/contracts';
 import { Button, DatePicker, FilterBar, SegmentedControl, Select, formatDate, type FilterChip } from '@innovo/ui';
 import { ProjectSelect, useProjectOptions } from '@/shared/filters';
+import type { FileFilters } from '../hooks/use-file-filters';
 import { useUploaders } from '../hooks/use-files';
 import { filesMessages, statusNames } from '../messages';
 
 const m = filesMessages.filters;
 
-export type FileFilters = Omit<FileListQuery, 'page' | 'pageSize'>;
 export type FileView = 'grouped' | 'list';
 
 /** Shop Drawings, Material, As Built: one entry per log type, in the contract's order. */
@@ -47,7 +47,7 @@ function Primary({ filters, onChange, fixedProject }: Props) {
         placeholder={m.allLogs}
         options={logOptions}
         value={filters.logType ?? ''}
-        onChange={(e) => onChange({ ...filters, logType: (e.target.value || undefined) as LogType | undefined })}
+        onValueChange={(v) => onChange({ ...filters, logType: (v || undefined) as LogType | undefined })}
         wrapperClassName="w-40"
       />
       <Select
@@ -55,7 +55,7 @@ function Primary({ filters, onChange, fixedProject }: Props) {
         placeholder={m.allStatuses}
         options={statusOptions}
         value={filters.status?.[0] ?? ''}
-        onChange={(e) => onChange({ ...filters, status: e.target.value ? [e.target.value as FileStatus] : undefined })}
+        onValueChange={(v) => onChange({ ...filters, status: v ? [v as FileStatus] : undefined })}
         wrapperClassName="w-44"
       />
     </>
@@ -72,7 +72,7 @@ function Panel({ filters, onChange }: Pick<Props, 'filters' | 'onChange'>) {
         placeholder={m.anyone}
         options={uploaders.data ?? []}
         value={filters.uploadedBy ?? ''}
-        onChange={(e) => onChange({ ...filters, uploadedBy: e.target.value || undefined })}
+        onValueChange={(v) => onChange({ ...filters, uploadedBy: v || undefined })}
         wrapperClassName="w-44"
       />
       <DatePicker label={m.from} value={filters.from ?? ''} max={filters.to} onChange={(v) => onChange({ ...filters, from: v || undefined })} />

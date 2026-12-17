@@ -1,4 +1,6 @@
 import type { SyncRun } from '@innovo/contracts';
+import type { DashboardFigures } from '@innovo/domain';
+import { dashboardFiguresOf } from '@innovo/importer';
 import type { ParsedFile } from './parse-file';
 import type { FileOutcomeStatus } from '../domain/run-status';
 import type { Actor, FileOrigin, FileWrite, ProjectRef, RunWrite } from './ports';
@@ -78,6 +80,13 @@ export function lastSavedOf(ctx: RunContext): Date {
   return ctx.now;
 }
 
+/** ADR-0027: what the file says on its Dashboard sheet and what the app counts in the same rows, before corrections. */
+function dashboardOf({ parsed, now }: RunContext): DashboardFigures | null {
+  const { dashboard, lists, rejection } = parsed;
+  if (dashboard === null || lists === null || rejection !== null) return null;
+  return dashboardFiguresOf({ excel: dashboard, rows: parsed.records.map((r) => r.data), lists, today: now.toISOString().slice(0, 10) });
+}
+
 /** The source file record of this version, with the status its run result gives it. */
 export function fileWriteOf(ctx: RunContext, project: ProjectRef, status: FileOutcomeStatus): FileWrite {
   const { parsed, sharepoint } = ctx;
@@ -100,6 +109,7 @@ export function fileWriteOf(ctx: RunContext, project: ProjectRef, status: FileOu
     status,
     lastSyncRunId: ctx.runId,
     replacesFileId: ctx.replacesFileId,
+    dashboardFigures: dashboardOf(ctx),
     createdBy: ctx.createdBy,
   };
 }

@@ -82,6 +82,8 @@ export interface ReportingApi {
   ): Promise<SnapshotVersionList>;
   /** Sum of the log type's project snapshots of the month (never across logs). */
   getPortfolioSnapshot(month: string, logType: LogType): Promise<PortfolioSnapshot>;
+  /** Every closed log of the month in one PDF, with the written report once. */
+  exportMonthReport(projectId: string, month: string): Promise<Blob>;
   exportSnapshot(
     projectId: string,
     month: string,

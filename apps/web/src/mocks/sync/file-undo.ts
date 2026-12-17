@@ -12,11 +12,14 @@ import {
   type FileTarget,
   type Plan,
 } from './file-targets';
+import { backText, oldFormatIn, type OldFormatCounts } from './old-format';
 import { APPLIED_RUN, dropUndoSnapshot, loadUndoSnapshot, type UndoSnapshot } from './undo';
 
 export interface UndoOk {
   readonly snapshot: UndoSnapshot;
   readonly restored: StoredFile | null;
+  /** Set when `restored` is the old-format log this file had put aside (ADR-0011 A4). */
+  readonly oldFormat: OldFormatCounts | null;
   readonly affected: number;
 }
 
@@ -31,18 +34,23 @@ export async function planUndo(ctx: HandlerContext, t: FileTarget): Promise<Plan
     return { reason: 'Only an import that was applied can be undone.' };
   const snapshot = await loadUndoSnapshot(ctx, run.id);
   if (snapshot === null) return { reason: 'The data from before this import is no longer kept.' };
-  const restored = snapshot.files.find(
-    (f) =>
-      f.logType === file.logType &&
-      f.status === 'ACTIVE' &&
-      f.source === file.source &&
-      t.pf.files.some((x) => x.id === f.id),
-  );
+  const before = (source: StoredFile['source']) =>
+    snapshot.files.find(
+      (f) =>
+        f.logType === file.logType &&
+        f.status === 'ACTIVE' &&
+        f.source === source &&
+        t.pf.files.some((x) => x.id === f.id),
+    );
+  const previous = before(file.source);
+  const restored = previous ?? before('LEGACY') ?? null;
+  const switched = previous === undefined && restored !== null && file.source === 'UNIFIED';
   const rows = await ctx.db.all(t.pf.project.id, 'rows');
   const affected = rows.filter(
     (r) => r.data.logType === file.logType && !r.data.retired && r.removedAt === null,
   ).length;
-  return { ok: { snapshot, restored: restored ?? null, affected } };
+  const oldFormat = switched ? oldFormatIn(snapshot.rows, file.logType) : null;
+  return { ok: { snapshot, restored, oldFormat, affected } };
 }
 
 export function previewUndo(t: FileTarget, ok: UndoOk): FileActionPreview {
@@ -53,7 +61,7 @@ export function previewUndo(t: FileTarget, ok: UndoOk): FileActionPreview {
     consequence:
       ok.restored === null
         ? emptyLog(t)
-        : `The previous file ${ok.restored.fileName} will be used again.`,
+        : backText(t.file, ok.restored, ok.oldFormat),
     willUse: toWillUse(ok.restored),
     logBecomesEmpty: ok.restored === null,
     submittalsAffected: ok.affected,
@@ -68,7 +76,9 @@ export async function applyUndo(ctx: HandlerContext, t: FileTarget, ok: UndoOk):
   const lt = t.file.logType;
   const before = ok.snapshot;
   const data = await loadProjectData(ctx.db, project);
-  const known = new Set(before.files.map((f) => f.id));
+  // The undone file itself may be in the snapshot (it waited for a decision, or was used before): it ends as Undone.
+  const earlier = before.files.filter((f) => f.id !== t.file.id);
+  const known = new Set(earlier.map((f) => f.id));
   const present = new Set(data.files.map((f) => f.id));
   const kept = data.files
     .filter((f) => f.logType === lt && !known.has(f.id))
@@ -84,16 +94,18 @@ export async function applyUndo(ctx: HandlerContext, t: FileTarget, ok: UndoOk):
   ]);
   await ctx.db.save(project.id, 'files', [
     ...data.files.filter((f) => f.logType !== lt),
-    ...before.files.filter((f) => f.logType === lt && present.has(f.id)),
+    ...earlier.filter((f) => f.logType === lt && present.has(f.id)),
     ...kept,
   ]);
-  await ctx.db.saveProject({
-    ...project,
-    lists: before.project.lists,
-    reviewDaysRev0: before.project.reviewDaysRev0,
-    reviewDaysResubmission: before.project.reviewDaysResubmission,
-    lastSyncedAt: before.project.lastSyncedAt,
-  });
+  // The facts a current-template file sets are kept nowhere else: an old-format log that comes back does not change them.
+  if (ok.oldFormat === null)
+    await ctx.db.saveProject({
+      ...project,
+      lists: before.project.lists,
+      reviewDaysRev0: before.project.reviewDaysRev0,
+      reviewDaysResubmission: before.project.reviewDaysResubmission,
+      lastSyncedAt: before.project.lastSyncedAt,
+    });
   await discardRun(ctx, t);
 }
 

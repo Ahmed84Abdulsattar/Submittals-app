@@ -2,9 +2,13 @@ import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/re
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { IssueListQuery, IssueUpdate } from '@innovo/contracts';
 import { ApiError } from '@/shared/api';
+import { clickTwice } from '@/shared/api/test-click-twice';
+import { chosenProject, pickProject } from '@/shared/filters/test-pick-project';
+import { project, projectMethods } from '@/shared/project/test-utils';
 import { meOf } from '@/shared/session/test-utils';
 import { IssuesPage } from './issues-page';
 import { concern, fakeClient, impact, page, renderWithApi } from './test-utils';
+import { chooseOption, chosenValue, optionsOf } from '@/shared/test/choose-option';
 
 vi.mock('next/navigation', () => ({ usePathname: () => '/issues', useRouter: () => ({ push: vi.fn() }) }));
 
@@ -42,13 +46,12 @@ describe('Issues screen', () => {
     renderWithApi(<IssuesPage />, fakeClient({ listIssues }));
     await screen.findByText('Crane clash');
     const filter = screen.getByRole('combobox', { name: 'Status' });
-    const options = within(filter).getAllByRole('option').map((o) => o.textContent);
-    expect(options).toEqual(['All statuses', 'Open', 'Closed', 'Reopened']);
-    fireEvent.change(filter, { target: { value: 'CLOSED' } });
+    expect(optionsOf(filter)).toEqual(['All statuses', 'Open', 'Closed', 'Reopened']);
+    chooseOption(filter, 'CLOSED');
     await waitFor(() => expect(listIssues).toHaveBeenLastCalledWith(expect.objectContaining({ status: ['CLOSED'], page: 1 })));
     fireEvent.click(await screen.findByRole('button', { name: 'Clear filters' }));
     expect(await screen.findByText('Crane clash')).toBeTruthy();
-    expect((screen.getByRole('combobox', { name: 'Status' }) as HTMLSelectElement).value).toBe('');
+    expect(chosenValue(screen.getByRole('combobox', { name: 'Status' }))).toBe('');
   });
 
   it('shows an empty state when there are no issues', async () => {
@@ -58,15 +61,39 @@ describe('Issues screen', () => {
     expect(screen.getAllByRole('button', { name: 'New issue' })).toHaveLength(1);
   });
 
-  it('is company-wide: no project picker, project column or project name, and no project calls', async () => {
-    const listIssues = vi.fn((query?: IssueListQuery) => byType(query));
-    renderWithApi(<IssuesPage />, fakeClient({ listIssues }));
+  it('lists the issues of every project first, and narrows to the ones that name the chosen project', async () => {
+    const listIssues = vi.fn((query?: IssueListQuery) => Promise.resolve(query?.project ? page([]) : page([concern])));
+    renderWithApi(<IssuesPage />, fakeClient({ ...projectMethods(), listIssues }));
     expect(await screen.findByText('Crane clash')).toBeTruthy();
-    expect(screen.getByRole('heading', { level: 1, name: 'Issues' })).toBeTruthy();
-    expect(screen.queryByLabelText(/Project/)).toBeNull();
-    expect(screen.queryByRole('columnheader', { name: /Project/ })).toBeNull();
-    expect(screen.queryByText(/Project i128/)).toBeNull();
-    expect(listIssues).toHaveBeenCalledWith(expect.objectContaining({ type: ['CONCERN'] }));
+    expect(chosenProject()).toBe('');
+    expect(listIssues).toHaveBeenCalledWith({ type: ['CONCERN'], page: 1, pageSize: 25 });
+    await pickProject('p1');
+    await waitFor(() => expect(listIssues).toHaveBeenLastCalledWith(expect.objectContaining({ project: ['p1'], page: 1 })));
+    fireEvent.click(await screen.findByRole('button', { name: 'Clear filters' }));
+    expect(await screen.findByText('Crane clash')).toBeTruthy();
+    expect(chosenProject()).toBe('');
+  });
+
+  it('shows the codes of the projects an issue names, without those the reader cannot open', async () => {
+    const projects = projectMethods([project, { ...project, id: 'p2', code: 'i125', name: 'Marina Heights' }]);
+    const named = { ...concern, projectIds: ['p1', 'p2', 'hidden'] };
+    renderWithApi(<IssuesPage />, fakeClient({ ...projects, listIssues: () => Promise.resolve(page([named])) }));
+    const codes = await screen.findByText('i128, i125');
+    expect(codes.title).toBe('i128 Project i128, i125 Marina Heights');
+    expect(codes.closest('td')?.textContent).toContain('Crane clash');
+  });
+
+  it('cuts long free text to one line with the whole text as a tooltip', async () => {
+    const buildingCodes = Array.from({ length: 12 }, (_, i) => `B${i + 1}`);
+    const long = { ...impact, buildingCodes, letterReference: 'INN/2026/CONS/LET/000123', risk: 'High, on the critical path', originator: 'Consultant, structural team' };
+    renderWithApi(<IssuesPage />, fakeClient({ listIssues: () => Promise.resolve(page([long])) }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Impact log' }));
+    await screen.findByText('Late drawings');
+    for (const text of [buildingCodes.join(', '), long.letterReference, long.risk, long.originator]) {
+      const cell = screen.getByTitle(text);
+      expect(cell.className).toContain('truncate');
+      expect(cell.textContent).toBe(text);
+    }
   });
 
   it('shows a filtered-empty state with Clear filters when a search finds nothing', async () => {
@@ -175,7 +202,6 @@ describe('Issues screen', () => {
     fireEvent.click(await screen.findByRole('tab', { name: 'Impact log' }));
     fireEvent.click(await screen.findByRole('button', { name: 'New issue' }));
     const drawer = await screen.findByRole('dialog');
-    expect(within(drawer).queryByLabelText(/Project/)).toBeNull();
     expect(within(drawer).queryByLabelText(/Status/)).toBeNull();
     expect(within(drawer).getByText('A new issue starts as Open.')).toBeTruthy();
     fireEvent.click(await screen.findByRole('button', { name: 'Create issue' }));
@@ -184,7 +210,7 @@ describe('Issues screen', () => {
 
     fireEvent.change(screen.getByLabelText(/Title/), { target: { value: ' Slab delay ' } });
     fireEvent.change(screen.getByLabelText(/Risk/), { target: { value: 'High' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Create issue' }));
+    clickTwice(screen.getByRole('button', { name: 'Create issue' }));
     await waitFor(() =>
       expect(createIssue).toHaveBeenCalledWith({
         type: 'IMPACT',
@@ -194,6 +220,7 @@ describe('Issues screen', () => {
       }),
     );
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(createIssue).toHaveBeenCalledTimes(1);
   });
 
   it('offers no New issue button and no create hint to a viewer', async () => {
@@ -217,5 +244,17 @@ describe('Issues screen', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
     expect(await screen.findByText('Enter a title.')).toBeTruthy();
     expect(updateIssue).not.toHaveBeenCalled();
+  });
+
+  it('says in plain words that a title is too long, and drops the message once the title is edited', async () => {
+    const updateIssue = vi.fn();
+    renderWithApi(<IssuesPage />, fakeClient({ listIssues: (query) => byType(query), updateIssue }));
+    fireEvent.click(await screen.findByText('Crane clash'));
+    fireEvent.change(await screen.findByLabelText(/Title/), { target: { value: 'x'.repeat(201) } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    expect(await screen.findByText('Use at most 200 characters.')).toBeTruthy();
+    expect(updateIssue).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByLabelText(/Title/), { target: { value: 'Crane clash, east' } });
+    expect(screen.queryByText('Use at most 200 characters.')).toBeNull();
   });
 });

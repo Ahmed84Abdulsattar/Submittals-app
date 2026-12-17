@@ -2,9 +2,11 @@ import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/re
 import type { User } from '@innovo/contracts';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ApiClient } from '@/shared/api';
+import { clickTwice } from '@/shared/api/test-click-twice';
 import { projectMethods } from '@/shared/project/test-utils';
 import { meOf, problem, renderWithSession } from '@/shared/session/test-utils';
 import { UsersPage } from './components/users-page';
+import { chooseOption } from '@/shared/test/choose-option';
 
 vi.mock('next/navigation', () => ({ usePathname: () => '/users', useRouter: () => ({ replace: vi.fn() }) }));
 afterEach(cleanup);
@@ -61,6 +63,31 @@ describe('UsersPage', () => {
     expect(within(row).getAllByText('Disabled')).toHaveLength(1);
     expect(within(row).getAllByText('Temporary password')).toHaveLength(1);
     expect(screen.queryByRole('columnheader', { name: 'Status' })).toBeNull();
+  });
+
+  it('lists the other projects in a tooltip of "+n" that the keyboard reaches, without opening Edit', async () => {
+    const codes = ['a9', 'a10', 'a2', 'a1', 'a30'];
+    render({ listUsers: () => Promise.resolve({ items: [admin, { ...engineer, projectIds: codes }] }) });
+    const more = await screen.findByRole('button', { name: '+2 more: a10, a30' });
+    fireEvent.focus(more);
+    expect((await screen.findByRole('tooltip')).textContent).toBe('a10, a30');
+    fireEvent.click(more);
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('finds users by name or e-mail', async () => {
+    render();
+    await screen.findByText('Elena Engineer');
+    const search = screen.getByRole('searchbox', { name: 'Search' });
+    fireEvent.change(search, { target: { value: 'engineer@' } });
+    await waitFor(() => expect(screen.queryByText('Amira Admin')).toBeNull());
+    expect(screen.getByText('Elena Engineer')).toBeTruthy();
+    expect(screen.getByText('1 user found')).toBeTruthy();
+    fireEvent.change(search, { target: { value: 'amira' } });
+    expect(await screen.findByText('Amira Admin')).toBeTruthy();
+    fireEvent.change(search, { target: { value: 'zzz' } });
+    expect(await screen.findByText('No user matches')).toBeTruthy();
+    expect(screen.queryByText('No users yet')).toBeNull();
   });
 
   it('opens Edit when a row is clicked, and the menu with the keyboard', async () => {
@@ -121,11 +148,12 @@ describe('UsersPage', () => {
     const dialog = await openCreate();
     fireEvent.change(within(dialog).getByLabelText(/Email/), { target: { value: 'Nadia@innovogroup.com' } });
     fireEvent.change(within(dialog).getByLabelText(/Name/), { target: { value: 'Nadia New' } });
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Create user' }));
+    clickTwice(within(dialog).getByRole('button', { name: 'Create user' }));
 
     expect((await screen.findByTestId('temporary-password')).textContent).toBe('Xk7mQ2pLw9RtVb4N');
     expect(screen.getByText(/You will not see this password again/)).toBeTruthy();
     expect(screen.getByText('Shown once · hidden when you close this')).toBeTruthy();
+    expect(createUser).toHaveBeenCalledTimes(1);
     expect(createUser).toHaveBeenCalledWith({ email: 'Nadia@innovogroup.com', name: 'Nadia New', role: 'ENGINEER', projectIds: [] });
     fireEvent.click(screen.getByRole('button', { name: 'Copy password' }));
     await waitFor(() => expect(writeText).toHaveBeenCalledWith('Xk7mQ2pLw9RtVb4N'));
@@ -169,8 +197,10 @@ describe('UsersPage', () => {
     const resetUserPassword = vi.fn(() => Promise.resolve({ temporaryPassword: 'NewTemp2026abcdEF' }));
     render({ resetUserPassword });
     await pick('Elena Engineer', 'Reset password');
-    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Reset password' }));
+    clickTwice(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Reset password' }));
     expect((await screen.findByTestId('temporary-password')).textContent).toBe('NewTemp2026abcdEF');
+    // A second reset would make the password just shown useless.
+    expect(resetUserPassword).toHaveBeenCalledTimes(1);
     expect(resetUserPassword).toHaveBeenCalledWith('u2');
   });
 
@@ -179,25 +209,76 @@ describe('UsersPage', () => {
     render({ updateUser });
     await pick('Elena Engineer', 'Edit');
     const dialog = await screen.findByRole('dialog');
-    fireEvent.change(within(dialog).getByLabelText('Role'), { target: { value: 'VIEWER' } });
+    chooseOption(within(dialog).getByLabelText('Role'), 'VIEWER');
     fireEvent.click(within(dialog).getByRole('button', { name: 'Save changes' }));
     await waitFor(() =>
       expect(updateUser).toHaveBeenCalledWith('u2', { name: 'Elena Engineer', role: 'VIEWER', projectIds: ['p1'] }),
     );
   });
 
-  it('disables a user, and explains the last-admin protection (409)', async () => {
-    const updateUser = vi.fn((id: string) =>
-      id === 'u1' ? Promise.reject(problem(409, 'CONFLICT')) : Promise.resolve({ ...engineer, status: 'DISABLED' as const }),
-    );
+  it('gives and takes away projects one by one in the form', async () => {
+    const updateUser = vi.fn(() => Promise.resolve(engineer));
+    render({ updateUser });
+    await pick('Elena Engineer', 'Edit');
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).queryByRole('checkbox')).toBeNull();
+    fireEvent.click(await within(dialog).findByRole('button', { name: 'Remove i128 · Project i128' }));
+    expect(within(dialog).getByText('No project chosen')).toBeTruthy();
+    chooseOption(within(dialog).getByRole('combobox', { name: 'Projects' }), 'p1');
+    expect(within(within(dialog).getByRole('list', { name: 'Projects: chosen' })).getByText('i128 · Project i128')).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Remove i128 · Project i128' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => expect(updateUser).toHaveBeenCalledWith('u2', { name: 'Elena Engineer', role: 'ENGINEER', projectIds: [] }));
+  });
+
+  it('disables a user only after a dialog that names them and says what happens', async () => {
+    const updateUser = vi.fn(() => Promise.resolve({ ...engineer, status: 'DISABLED' as const }));
     render({ updateUser });
     await pick('Elena Engineer', 'Disable');
+    const dialog = await screen.findByRole('dialog', { name: 'Disable Elena Engineer?' });
+    expect(within(dialog).getByText(/signed out at once and cannot sign in again until an administrator enables/)).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(updateUser).not.toHaveBeenCalled();
+
+    await pick('Elena Engineer', 'Disable');
+    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Disable user' }));
     expect(await screen.findByText('Elena Engineer was disabled')).toBeTruthy();
     expect(updateUser).toHaveBeenCalledWith('u2', { status: 'DISABLED' });
-    // Reversible: the toast offers Undo instead of a confirm dialog.
     fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
     await waitFor(() => expect(updateUser).toHaveBeenCalledWith('u2', { status: 'ACTIVE' }));
-    await pick('Amira Admin', 'Disable');
-    expect(await screen.findByText('The last active administrator cannot be disabled or demoted.')).toBeTruthy();
+  });
+
+  it('enables a user without a dialog', async () => {
+    const updateUser = vi.fn(() => Promise.resolve(engineer));
+    render({ updateUser, listUsers: () => Promise.resolve({ items: [admin, { ...engineer, status: 'DISABLED' }] }) });
+    await pick('Elena Engineer', 'Enable');
+    expect(await screen.findByText('Elena Engineer was enabled')).toBeTruthy();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(updateUser).toHaveBeenCalledWith('u2', { status: 'ACTIVE' });
+  });
+
+  it('keeps the dialog open with the reason when the API refuses (the last administrator)', async () => {
+    const other: User = { ...admin, id: 'u5', name: 'Omar Other' };
+    render({ updateUser: () => Promise.reject(problem(409, 'CONFLICT')), listUsers: () => Promise.resolve({ items: [admin, other] }) });
+    await pick('Omar Other', 'Disable');
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Disable user' }));
+    expect((await within(dialog).findByRole('alert')).textContent).toBe('The last active administrator cannot be disabled or demoted.');
+  });
+
+  it('does not offer to disable or demote yourself, and says why', async () => {
+    render({ getMe: () => Promise.resolve(meOf('ADMIN', { id: 'u1' })) });
+    fireEvent.click(await screen.findByRole('button', { name: 'Actions for Amira Admin' }));
+    const menu = screen.getByRole('menu');
+    expect(within(menu).getAllByRole('menuitem').map((i) => i.textContent)).toEqual(['Edit']);
+    const note = document.getElementById(menu.getAttribute('aria-describedby') ?? '');
+    expect(note?.textContent).toBe(
+      'Your own password: use Change password in the menu at the bottom of the side panel. Another administrator can disable this account.',
+    );
+    fireEvent.click(within(menu).getByRole('menuitem', { name: 'Edit' }));
+    const role = within(await screen.findByRole('dialog')).getByLabelText('Role');
+    expect((role as HTMLInputElement).disabled).toBe(true);
+    expect(screen.getByText('You cannot change your own role. Another administrator can.')).toBeTruthy();
   });
 });

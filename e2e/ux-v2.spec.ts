@@ -1,4 +1,4 @@
-import { ACCOUNT_MENU, expect, loginAs, openFilters, expectTableLoaded, test } from './helpers';
+import { chooseOption, ACCOUNT_MENU, expect, loginAs, openFilters, expectTableLoaded, test } from './helpers';
 
 test.setTimeout(90_000);
 test.use({ reducedMotion: 'reduce' });
@@ -132,7 +132,7 @@ test.describe('filter chips', () => {
     await expect(page.getByRole('button', { name: /^Filters/ })).toHaveAttribute('aria-expanded', 'false');
 
     await openFilters(page);
-    await page.getByLabel('Status', { exact: true }).selectOption('A');
+    await chooseOption(page.getByLabel('Status', { exact: true }), 'A');
     await expect(page).toHaveURL(/status=A/);
     const chips = page.getByRole('list', { name: 'Active filters' });
     await expect(chips).toBeVisible();

@@ -1,10 +1,15 @@
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { currentSearch, navigationMock, resetUrl } from '@/shared/filters/test-navigation';
 import { FilesPage } from './files-page';
+import { readFileFilters } from './hooks/use-file-filters';
 import { fileSummary, page, renderFiles } from './test-utils';
+import { chooseOption, chosenValue, optionsOf } from '@/shared/test/choose-option';
 
 const push = vi.fn();
-vi.mock('next/navigation', () => ({ usePathname: () => '/import/files', useRouter: () => ({ replace: vi.fn(), push }) }));
+vi.mock('next/navigation', () => ({ ...navigationMock('/import/files'), useRouter: () => ({ replace: vi.fn(), push }) }));
+
+beforeEach(() => resetUrl());
 
 afterEach(() => {
   cleanup();
@@ -121,9 +126,9 @@ describe('Files page', () => {
     await screen.findByText('AB v1.xlsx');
     const headers = screen.getAllByRole('columnheader').filter((h) => h.getAttribute('scope') === 'colgroup').map((h) => h.textContent);
     expect(headers).toEqual(['i128 Project i128 · As Built', 'i128 Project i128 · Shop Drawings']);
-    const options = [...(screen.getByLabelText('Log') as HTMLSelectElement).options].map((o) => o.textContent);
+    const options = optionsOf(screen.getByLabelText('Log'));
     expect(options).toEqual(['All logs', 'Shop Drawings', 'Materials', 'As Built']);
-    fireEvent.change(screen.getByLabelText('Log'), { target: { value: 'AB' } });
+    chooseOption(screen.getByLabelText('Log'), 'AB');
     await waitFor(() => expect(listFiles).toHaveBeenLastCalledWith(expect.objectContaining({ logType: 'AB', page: 1 })));
   });
 
@@ -169,13 +174,13 @@ describe('Files page', () => {
     const listFiles = vi.fn(() => Promise.resolve(page([fileSummary()])));
     renderFiles(<FilesPage />, { listFiles });
     await screen.findByText('i128 SD Log.xlsx');
-    fireEvent.change(screen.getByLabelText('Status'), { target: { value: 'WAITING' } });
+    chooseOption(screen.getByLabelText('Status'), 'WAITING');
     await waitFor(() => expect(listFiles).toHaveBeenLastCalledWith(expect.objectContaining({ status: ['WAITING'], page: 1 })));
-    fireEvent.change(screen.getByLabelText('Log'), { target: { value: 'MS' } });
+    chooseOption(screen.getByLabelText('Log'), 'MS');
     await waitFor(() => expect(listFiles).toHaveBeenLastCalledWith(expect.objectContaining({ status: ['WAITING'], logType: 'MS' })));
     fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
-    await waitFor(() => expect((screen.getByLabelText('Status') as HTMLSelectElement).value).toBe(''));
-    expect((screen.getByLabelText('Log') as HTMLSelectElement).value).toBe('');
+    await waitFor(() => expect(chosenValue(screen.getByLabelText('Status'))).toBe(''));
+    expect(chosenValue(screen.getByLabelText('Log'))).toBe('');
     expect(screen.queryByRole('button', { name: 'Clear filters' })).toBeNull();
   });
 
@@ -186,10 +191,31 @@ describe('Files page', () => {
     expect(within(screen.getByRole('tooltip')).getByText(/dashboard and register read this file now/)).toBeTruthy();
   });
 
+  it('opens on the status of the URL and keeps its filters there', async () => {
+    resetUrl('status=WAITING');
+    const listFiles = vi.fn(() => Promise.resolve(page([fileSummary({ status: 'WAITING' })])));
+    renderFiles(<FilesPage />, { listFiles });
+    await screen.findByText('i128 SD Log.xlsx');
+    expect(listFiles).toHaveBeenCalledTimes(1);
+    expect(listFiles).toHaveBeenCalledWith(expect.objectContaining({ status: ['WAITING'], page: 1 }));
+    expect(chosenValue(screen.getByLabelText('Status'))).toBe('WAITING');
+    chooseOption(screen.getByLabelText('Log'), 'MS');
+    await waitFor(() => expect(Object.fromEntries(currentSearch())).toEqual({ status: 'WAITING', logType: 'MS' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    await waitFor(() => expect(currentSearch().toString()).toBe(''));
+  });
+
+  it('leaves out what the URL gets wrong and keeps the rest', () => {
+    const read = (query: string) => readFileFilters(new URLSearchParams(query));
+    expect(read('status=LOST&logType=AB&project=p1')).toEqual({ logType: 'AB' });
+    expect(read('status=WAITING,REFUSED&from=2026-12-01&to=soon')).toEqual({ status: ['WAITING'], from: '2026-12-01' });
+    expect(read('')).toEqual({});
+  });
+
   it('shows an empty state, with and without filters', async () => {
     renderFiles(<FilesPage />, { listFiles: () => Promise.resolve(page([])) });
     expect(await screen.findByText('No files yet')).toBeTruthy();
-    fireEvent.change(screen.getByLabelText('Status'), { target: { value: 'UNDONE' } });
+    chooseOption(screen.getByLabelText('Status'), 'UNDONE');
     expect(await screen.findByText('No files match')).toBeTruthy();
     expect(screen.getAllByRole('button', { name: 'Clear filters' }).length).toBe(2);
   });

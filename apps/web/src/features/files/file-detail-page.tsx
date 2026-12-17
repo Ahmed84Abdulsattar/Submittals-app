@@ -6,6 +6,7 @@ import type { FileDetail } from '@innovo/contracts';
 import { ErrorState, Icon, LifecycleTrack, Skeleton, TitleBlock, cx, formatDateTime, formatTimeZone, linkClass, type TitleBlockCell } from '@innovo/ui';
 import { ApiError, busyMessageOf } from '@/shared/api';
 import { usePermissions } from '@/shared/session';
+import { ExcelCheckSection } from './components/excel-check-section';
 import { FileHeaderActions } from './components/file-header-actions';
 import { FileStatusChip } from './components/file-status-chip';
 import { FileNotesSection, FileSummarySection } from './components/file-summary-card';
@@ -61,6 +62,7 @@ function FileSurface({ file }: { file: FileDetail }) {
   return (
     <div className="glass-card space-y-6 divide-y divide-hair rounded-[20px] p-6 [&>*:not(:first-child)]:pt-6">
       <FileSummarySection file={file} />
+      <ExcelCheckSection file={file} />
       <FileNotesSection file={file} />
       <ImportHistory history={file.history} />
     </div>

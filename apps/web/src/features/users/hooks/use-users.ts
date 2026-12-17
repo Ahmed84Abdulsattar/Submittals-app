@@ -2,7 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { CreateUser, UpdateUser } from '@innovo/contracts';
-import { queryKeys, useApiClient } from '@/shared/api';
+import { queryKeys, useApiClient, useSingleMutation } from '@/shared/api';
 
 export function useUsers() {
   const client = useApiClient();
@@ -34,7 +34,7 @@ function useRefreshUsers() {
 export function useCreateUser() {
   const client = useApiClient();
   const refresh = useRefreshUsers();
-  return useMutation({
+  return useSingleMutation({
     mutationFn: (input: CreateUser) => client.createUser(input),
     gcTime: 0, // the answer holds the temporary password: never keep it in the cache
     onSuccess: refresh,
@@ -58,7 +58,7 @@ export function useUpdateUser() {
 export function useResetUserPassword() {
   const client = useApiClient();
   const refresh = useRefreshUsers();
-  return useMutation({
+  return useSingleMutation({
     mutationFn: (userId: string) => client.resetUserPassword(userId),
     gcTime: 0, // the answer holds the temporary password: never keep it in the cache
     onSuccess: refresh,

@@ -142,7 +142,7 @@ function filesLeavingService(
       ? sameLog.filter((f) => f.status === 'ACTIVE' && f.source === 'UNIFIED' && f.id !== file.id)
       : [];
   const replaced = files.filter((f) => f.id === args.replacesFileId);
-  const legacy = args.retireLegacy ? sameLog.filter((f) => f.source === 'LEGACY') : [];
+  const legacy = args.retireLegacy ? sameLog.filter((f) => f.source === 'LEGACY' && f.status === 'ACTIVE') : [];
   return [...previous, ...legacy, ...replaced].map(superseded);
 }
 

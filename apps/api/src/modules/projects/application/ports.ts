@@ -7,7 +7,7 @@ import type {
   StatusCodeDefinition,
 } from '@innovo/contracts';
 import type { ProjectHeader as ImportedHeader } from '@innovo/importer';
-import type { ProjectSettings, SubcontractorAlias } from '@innovo/domain';
+import type { DashboardFigures, ProjectSettings, SubcontractorAlias } from '@innovo/domain';
 import type { ProjectCounts, ProjectStatus } from '../domain';
 
 /** The project's own facts (header cells, review days, rejection target, status). */
@@ -23,6 +23,8 @@ export interface ProjectHeader {
   readonly status: ProjectStatus;
   /** Fraction 0..1. */
   readonly rejectionTarget: number;
+  /** Days after which the Excel of a log is shown as old. */
+  readonly excelAgeWarningDays: number;
   readonly lastSyncedAt: Date | null;
 }
 
@@ -31,6 +33,7 @@ export interface ProjectPatch {
   readonly reviewDaysRev0?: number;
   readonly reviewDaysResubmission?: number;
   readonly rejectionTarget?: number;
+  readonly excelAgeWarningDays?: number;
   readonly status?: ProjectStatus;
 }
 
@@ -47,9 +50,15 @@ export interface ProjectRepository {
   create(project: NewProject, at: Date): Promise<ProjectHeader>;
 }
 
+export interface ProjectFiles {
+  readonly sourceFiles: Project['sourceFiles'];
+  /** Per log, the figures kept with its current file (ADR-0027); null without one and when the file has none. */
+  readonly dashboards: Readonly<Record<LogType, DashboardFigures | null>>;
+}
+
 /** The files a project is read from (read side; the sync modules write them). */
 export interface ProjectFilesReader {
-  sourceFilesOf(projectId: string): Promise<Project['sourceFiles']>;
+  filesOf(projectId: string): Promise<ProjectFiles>;
 }
 
 /** Reference lists of a project: its own Lists, else the template defaults. */
@@ -69,6 +78,8 @@ export interface ProjectFigures {
   /** The logs each project has (live rows or an active source file), in the order SD, MS, AB. */
   logTypesOf(projectIds: readonly string[]): Promise<Map<string, LogType[]>>;
   syncStatusOf(projectIds: readonly string[]): Promise<Map<string, ProjectSyncStatus>>;
+  /** When an old-format log of the project was last imported (always by hand); projects without one are left out. */
+  oldFormatImportedAt(projectIds: readonly string[]): Promise<Map<string, Date>>;
 }
 
 export interface AuditEntry {

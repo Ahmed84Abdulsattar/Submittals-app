@@ -4,10 +4,10 @@ export {
   GetProject,
   GetReferenceLists,
   ListProjects,
-  ProjectAssembler,
   ReplaceProjectMembers,
   type Viewer,
 } from './project-use-cases';
+export { ProjectAssembler } from './project-assembler';
 export {
   PROJECT_CONFIG,
   ProjectConfigService,

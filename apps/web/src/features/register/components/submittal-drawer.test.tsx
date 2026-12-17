@@ -2,8 +2,9 @@ import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/re
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { currentSearch } from '../test/navigation-mock';
 import type { Project, SubmittalHistory } from '@innovo/contracts';
+import { clickTwice } from '@/shared/api/test-click-twice';
 import { projectMethods } from '@/shared/project/test-utils';
-import { msRow, project, renderRegister, row, pageOf } from '../test/harness';
+import { TECHNICAL_MANAGER, msRow, project, renderRegister, row, pageOf, sessionMethods } from '../test/harness';
 
 vi.mock('next/navigation', async () => (await import('../test/navigation-mock')).navigationMock);
 
@@ -87,6 +88,17 @@ describe('markers', () => {
     const table = await within(dialog).findByRole('table', { name: 'Drawings combined into this legacy submittal' });
     expect(within(table).getByText('A-102')).toBeTruthy();
     expect(within(table).getByText('Ground floor plan')).toBeTruthy();
+    expect(within(dialog).queryByRole('button', { name: /^Show all/ })).toBeNull();
+  });
+
+  it('lists ten drawings, then all of them', async () => {
+    const drawings = Array.from({ length: 14 }, (_, i) => ({ drawingNo: `A-${200 + i}`, title: 'Plan', status: 'B' }));
+    renderRegister({ getSubmittal: () => Promise.resolve(row({ source: 'LEGACY', drawings })) });
+    const dialog = await openFirstRow();
+    const table = await within(dialog).findByRole('table', { name: 'Drawings combined into this legacy submittal' });
+    expect(within(table).getAllByRole('row')).toHaveLength(11);
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Show all 14' }));
+    expect(within(table).getByText('A-213')).toBeTruthy();
   });
 });
 
@@ -175,5 +187,48 @@ describe('comments and attachments', () => {
     const dialog = await openFirstRow();
     fireEvent.click(within(dialog).getByRole('tab', { name: 'Attachments' }));
     expect(await within(dialog).findByText('No attachments yet.')).toBeTruthy();
+  });
+});
+
+describe('review track', () => {
+  const answered = { consultantCode: 'A', status: 'A', statusDescription: 'Approved' } as const;
+  it.each([
+    ['not submitted', { dateSubmitted: null, daysUnderReview: null, status: 'NS' }, /^Not submitted yet · 14 review days once submitted$/],
+    ['answered without a date submitted', { ...answered, dateSubmitted: null, dateReturned: '2026-09-10', daysUnderReview: null }, /^The date submitted is missing/],
+    ['answered without a date returned', { ...answered, daysUnderReview: 49 }, /^The date returned is missing/],
+    ['returned before it was submitted', { ...answered, dateReturned: '2026-08-10', daysUnderReview: null }, /^The date returned is before the date submitted/],
+    ['submitted later than today', { dateSubmitted: '2027-01-10', daysUnderReview: null }, /^The date submitted is still to come/],
+  ] as const)('says what is known: %s', async (_case, dates, sentence) => {
+    const shown = row(dates);
+    renderRegister({ listSubmittals: () => Promise.resolve(pageOf([shown])), getSubmittal: () => Promise.resolve(shown) });
+    const track = within(await openFirstRow()).getByRole('region', { name: 'Review track' });
+    expect(within(track).getByText(sentence)).toBeTruthy();
+    expect(within(track).queryByText(/so far|in review/)).toBeNull();
+  });
+});
+
+describe('a double click', () => {
+  it('stores one comment for a double click', async () => {
+    const addComment = vi.fn(() => new Promise<never>(() => undefined));
+    renderRegister({ ...sessionMethods(TECHNICAL_MANAGER), addComment });
+    const dialog = await openFirstRow();
+    fireEvent.click(within(dialog).getByRole('tab', { name: 'Comments' }));
+    fireEvent.change(await within(dialog).findByLabelText('Comment'), { target: { value: ' Call the consultant ' } });
+    clickTwice(within(dialog).getByRole('button', { name: 'Add comment' }));
+    await waitFor(() => expect(addComment).toHaveBeenCalledWith('p1', 's1', { body: 'Call the consultant' }));
+    expect(addComment).toHaveBeenCalledTimes(1);
+  });
+
+  it('stores one attachment when the same file arrives twice', async () => {
+    const uploadAttachment = vi.fn(() => new Promise<never>(() => undefined));
+    renderRegister({ ...sessionMethods([...TECHNICAL_MANAGER, 'attachments:write']), uploadAttachment });
+    const dialog = await openFirstRow();
+    fireEvent.click(within(dialog).getByRole('tab', { name: 'Attachments' }));
+    const input = await within(dialog).findByLabelText('Attach a file', { selector: 'input' });
+    const files = [new File(['x'], 'letter.pdf', { type: 'application/pdf' })];
+    fireEvent.change(input, { target: { files } });
+    fireEvent.change(input, { target: { files } });
+    await waitFor(() => expect(uploadAttachment).toHaveBeenCalled());
+    expect(uploadAttachment).toHaveBeenCalledTimes(1);
   });
 });

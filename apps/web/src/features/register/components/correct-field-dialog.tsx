@@ -2,7 +2,7 @@ import { CONSULTANT_CODES, type Submittal } from '@innovo/contracts';
 import { Button, DatePicker, Input, Modal, Select, Textarea } from '@innovo/ui';
 import { useState } from 'react';
 import { useCreateCorrection } from '../hooks/use-corrections';
-import { checkCorrection, correctionErrorMessage } from '../lib/correction-form';
+import { checkCorrection, correctionErrorMessage, dateOrderMessage } from '../lib/correction-form';
 import { type FieldView, displayField } from '../lib/fields';
 import { registerMessages } from '../messages';
 
@@ -25,7 +25,7 @@ function ValueInput({ field, value, error, onChange }: {
   const common = { label: text.newValue, error };
   if (field.kind === 'date') return <DatePicker {...common} value={value} onChange={onChange} />;
   if (field.kind === 'code') {
-    return <Select {...common} placeholder={text.blank} options={codeOptions} value={value} onChange={(e) => onChange(e.target.value)} />;
+    return <Select {...common} placeholder={text.blank} options={codeOptions} value={value} onValueChange={onChange} />;
   }
   return (
     <Input
@@ -49,7 +49,12 @@ function useCorrectionForm(submittal: Submittal, field: FieldView, onClose: () =
     setErrors(checked.ok ? {} : checked.errors);
     setFailure(null);
     if (!checked.ok) return;
-    create.mutate(checked.input, { onSuccess: onClose, onError: (e) => setFailure(correctionErrorMessage(e)) });
+    const onError = (e: Error) => {
+      const atField = dateOrderMessage(e, field.key, submittal);
+      if (atField !== undefined) return setErrors({ value: atField });
+      setFailure(correctionErrorMessage(e));
+    };
+    create.mutate(checked.input, { onSuccess: onClose, onError });
   };
   return { value, setValue, reason, setReason, errors, failure, submit, pending: create.isPending };
 }

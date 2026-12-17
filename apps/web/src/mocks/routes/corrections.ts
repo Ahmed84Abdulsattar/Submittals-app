@@ -6,7 +6,7 @@ import {
 } from '@innovo/contracts';
 import { http, HttpResponse } from 'msw/http';
 import { created, param, readBody, type HandlerContext } from '../context';
-import { createCorrection, listCorrections, resolve, withdraw } from '../model/corrections';
+import { createCorrection, listCorrections, loadCorrections, resolve, withdraw } from '../model/corrections';
 import { MockProblem, fieldProblems, notFound } from '../problem';
 
 const base = '*/api/projects/:projectId';
@@ -33,10 +33,9 @@ const getProjectsByProjectIdSubmittalsBySubmittalIdCorrections = (ctx: HandlerCo
     ctx.respond(async () => {
       const { project } = await ctx.scope(request, param(params, 'projectId'), 'submittals:read');
       const submittalId = param(params, 'submittalId');
-      const all = (await ctx.db.all(project.id, 'corrections')).filter(
-        (c) => c.submittalId === submittalId,
-      );
-      return HttpResponse.json(listCorrections(all, { pageSize: 200 }));
+      const loaded = await loadCorrections(ctx, [project.id]);
+      const own = loaded.all.filter((c) => c.submittalId === submittalId);
+      return HttpResponse.json(listCorrections({ ...loaded, all: own }, { pageSize: 200 }));
     }),
   );
 
@@ -53,9 +52,7 @@ const getProjectsByProjectIdCorrections = (ctx: HandlerContext) =>
         param(params, 'projectId'),
         wantsReview ? 'submittal:correct' : 'submittals:read',
       );
-      return HttpResponse.json(
-        listCorrections(await ctx.db.all(project.id, 'corrections'), query.data),
-      );
+      return HttpResponse.json(listCorrections(await loadCorrections(ctx, [project.id]), query.data));
     }),
   );
 

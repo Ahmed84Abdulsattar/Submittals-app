@@ -1,11 +1,15 @@
+'use client';
+
 import type { DrawingLine } from '@innovo/contracts';
+import { useFirstRows } from '@/shared/lists';
 import { formatValue } from '../lib/labels';
 import { registerMessages } from '../messages';
 
 const text = registerMessages.drawings;
 
-/** The drawing lines of a combined legacy Shop Drawing submittal (ADR-0011 A2). Nothing is shown when there are none. */
+/** The drawing lines of a combined legacy Shop Drawing submittal (ADR-0011 A2): ten, then "Show all". Nothing is shown when there are none. */
 export function DrawingsList({ drawings }: { drawings: readonly DrawingLine[] }) {
+  const { shown, toggle } = useFirstRows(drawings);
   if (drawings.length === 0) return null;
   return (
     <section aria-labelledby="drawings-heading" className="flex flex-col gap-2">
@@ -23,7 +27,7 @@ export function DrawingsList({ drawings }: { drawings: readonly DrawingLine[] })
             </tr>
           </thead>
           <tbody>
-            {drawings.map((line, index) => (
+            {shown.map((line, index) => (
               <tr key={`${line.drawingNo ?? ''}-${index}`} className="border-b border-line">
                 <td className="py-2 pe-3">{formatValue(line.drawingNo)}</td>
                 <td className="py-2 pe-3">{formatValue(line.title)}</td>
@@ -33,6 +37,7 @@ export function DrawingsList({ drawings }: { drawings: readonly DrawingLine[] })
           </tbody>
         </table>
       </div>
+      {toggle}
     </section>
   );
 }

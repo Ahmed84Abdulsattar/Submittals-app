@@ -30,6 +30,19 @@ export const sharePointMessages = {
   checkNow: 'Check now',
   checking: 'Checking SharePoint…',
   checkFailed: 'SharePoint could not be checked. Sign in again or try later.',
+  /** In "Needs your attention": what stops the logs from arriving. */
+  notices: {
+    late: (when: string) => `SharePoint not checked since ${when}`,
+    never: 'SharePoint has not been checked yet',
+    lateHint: 'The figures may be behind the Excel files. Use Check now in the SharePoint connection card; if it does not help, the server needs a look.',
+    signIn: 'The sign-in to SharePoint is not valid',
+    signInHint: 'No log is read until somebody signs in. Use the sign-in button in the SharePoint connection card.',
+    missingTitle: (n: number) => (n === 1 ? '1 log is no longer in its SharePoint folder' : `${n} logs are no longer in their SharePoint folders`),
+    missingHint: 'The last figures stay on the dashboards. Put the file back in its folder, or upload the log by hand.',
+    missing: (code: string, log: string) => `The log of ${code} ${log} is no longer in its folder`,
+    missingSince: (when: string) => `noticed ${when}`,
+    missingMore: (n: number) => (n === 1 ? 'and 1 more' : `and ${n} more`),
+  },
   device: {
     title: 'Enter this code to sign in',
     instruction: (uri: string) => `Open ${uri} and enter the code below.`,

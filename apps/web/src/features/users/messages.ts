@@ -24,6 +24,12 @@ export const usersMessages = {
   allProjects: 'All projects',
   noProjects: 'None',
   moreProjects: (n: number) => `+${n}`,
+  /** Spoken for "+n": the codes are in the tooltip, which a screen reader may not reach in time. */
+  moreProjectsLabel: (codes: readonly string[]) => `+${codes.length} more: ${codes.join(', ')}`,
+  search: 'Search',
+  searchPlaceholder: 'Name or e-mail',
+  noMatch: { title: 'No user matches', message: 'Check the name or the e-mail.' },
+  found: (n: number) => (n === 1 ? '1 user found' : `${n} users found`),
   groups: {
     admin: 'manages users, projects and month-end',
     correct: 'can correct log data',
@@ -49,6 +55,9 @@ export const usersMessages = {
     role: 'Role',
     projects: 'Projects',
     projectsHint: 'Administrators always see every project.',
+    addProject: 'Type a code or name to add a project',
+    noneChosen: 'No project chosen',
+    allChosen: 'Every project is chosen',
     emailRequired: 'Enter an e-mail address.',
     emailInvalid: 'Enter a valid e-mail address.',
     emailDomain: (domain: string) => `E-mail must end with @${domain}.`,
@@ -93,6 +102,17 @@ export const usersMessages = {
     shownOnce: 'Shown once · hidden when you close this',
     confirmClose: 'You have not copied the password and it cannot be shown again. Close anyway?',
   },
+  disable: {
+    title: (name: string) => `Disable ${name}?`,
+    message: (name: string) =>
+      `${name} is signed out at once and cannot sign in again until an administrator enables the account. Everything they entered stays: comments, issues, corrections and the history.`,
+    submit: 'Disable user',
+    /** In the menu of your own row, in place of the action. */
+    ownAccount: 
+      'Your own password: use Change password in the menu at the bottom of the side panel. Another administrator can disable this account.',
+    failed: 'The user could not be disabled. Try again.',
+  },
+  ownRole: 'You cannot change your own role. Another administrator can.',
   statusChange: {
     disabled: (name: string) => `${name} was disabled`,
     enabled: (name: string) => `${name} was enabled`,

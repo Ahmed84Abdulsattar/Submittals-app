@@ -126,16 +126,13 @@ export class GraphSourceFilesAdapter implements SourceFilesPort {
       const url = `${GRAPH_ROOT}/drives/${layout.driveId}/items/${folderId}/children?${SELECT}`;
       items.push(...(await this.collect(url)).items);
     }
-    return { files: toRemoteFiles(layout, items), deletedItemIds: [], nextToken };
+    return { files: toRemoteFiles(layout, items), goneItemIds: [], nextToken };
   }
 
   private async deltaPoll(layout: Layout, link: string): Promise<ChangeSet> {
     const { items, nextToken } = await this.walk(layout, link);
-    return {
-      files: toRemoteFiles(layout, items),
-      deletedItemIds: items.filter((i) => i.deleted !== undefined).map((i) => i.id),
-      nextToken,
-    };
+    const files = toRemoteFiles(layout, items);
+    return { files, goneItemIds: goneOf(items, files), nextToken };
   }
 
   private async walk(layout: Layout, start: string): Promise<{ items: DriveItem[]; nextToken: string }> {
@@ -156,6 +153,13 @@ export class GraphSourceFilesAdapter implements SourceFilesPort {
     }
     return { items, deltaLink: null };
   }
+}
+
+/** The changed files that are no log in a watched folder (any more); a changed folder is no file. */
+function goneOf(items: readonly DriveItem[], logs: readonly RemoteFile[]): string[] {
+  const kept = new Set(logs.map((f) => f.itemId));
+  const files = items.filter((i) => i.deleted !== undefined || i.file !== undefined);
+  return [...new Set(files.map((i) => i.id))].filter((id) => !kept.has(id));
 }
 
 /** Direct children of a watched folder that are `.xlsx` workbooks (Office lock files `~$...` excluded); newest wins. */

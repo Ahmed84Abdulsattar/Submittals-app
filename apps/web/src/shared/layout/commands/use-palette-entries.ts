@@ -12,14 +12,15 @@ import {
 import type { CommandToken } from '@innovo/ui';
 import { queryKeys, useApiClient } from '../../api';
 import { usePermissions } from '../../session';
-import { ADMIN_NAV_ITEMS, NAV_ITEMS } from '../nav-items';
+import { useNavItems } from '../use-nav-items';
+import { commandMessages as m } from './messages';
 import {
-  PALETTE_GROUPS,
   addActions,
   addFiles,
   addPages,
   addProjects,
   addSubmittals,
+  paletteGroups,
   vocabulary,
   type PaletteData,
   type PaletteProject,
@@ -99,7 +100,12 @@ function useLists(open: boolean) {
     queryFn: () => client.listFiles(fileQuery),
     enabled: open && can('sync:manage'),
   });
-  return { projects: projects.data?.items ?? [], files: files.data?.items ?? [] };
+  return {
+    projects: projects.data?.items ?? [],
+    files: files.data?.items ?? [],
+    /** How many files are searched when there are more; null when all of them are. */
+    newestFiles: (files.data?.total ?? 0) > FILE_LIMIT ? FILE_LIMIT : null,
+  };
 }
 
 /**
@@ -111,6 +117,7 @@ export function usePaletteEntries(open: boolean) {
   const { can } = usePermissions();
   const admin = can('users:manage');
   const canUpload = can('sync:run') || can('legacy:import');
+  const pages = useNavItems();
   const lists = useLists(open);
   const [search, setSearch] = useState<PortfolioSubmittalQuery[] | null>(null);
   const submittals = useSubmittalSearch(open, search);
@@ -122,17 +129,19 @@ export function usePaletteEntries(open: boolean) {
   const data = useMemo<PaletteData>(() => {
     const d: PaletteData = { items: [], targets: new Map() };
     const codeOf = (id: string) => lists.projects.find((p) => p.id === id)?.code ?? '';
-    addPages(d, admin ? [...NAV_ITEMS, ...ADMIN_NAV_ITEMS] : NAV_ITEMS);
+    addPages(d, pages);
     addProjects(d, lists.projects, admin);
     if (search !== null) addSubmittals(d, submittals.items, codeOf);
     addFiles(d, lists.files);
     addActions(d, { canUpload });
     return d;
-  }, [lists.projects, lists.files, submittals.items, search, admin, canUpload]);
+  }, [lists.projects, lists.files, submittals.items, search, pages, admin, canUpload]);
+  const groups = useMemo(() => paletteGroups(lists.newestFiles), [lists.newestFiles]);
   const vocab = useMemo(() => vocabulary(lists.projects), [lists.projects]);
   return {
     ...data,
-    groups: PALETTE_GROUPS,
+    groups,
+    emptyText: lists.newestFiles === null ? m.empty : m.emptyNewest(lists.newestFiles),
     vocabulary: vocab,
     onSearch,
     loading: search !== null && submittals.fetching,

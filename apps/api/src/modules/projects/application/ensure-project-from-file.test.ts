@@ -19,7 +19,7 @@ function build() {
   const row = (code: string, name: string, status: 'ACTIVE' | 'PENDING'): ProjectHeader => {
     const r: ProjectHeader = {
       id: `p${rows.length + 1}`, code, name, client: null, consultant: null, mainContractor: null,
-      reviewDaysRev0: 14, reviewDaysResubmission: 14, status, rejectionTarget: 0.1, lastSyncedAt: null,
+      reviewDaysRev0: 14, reviewDaysResubmission: 14, status, rejectionTarget: 0.1, excelAgeWarningDays: 7, lastSyncedAt: null,
     };
     rows.push(r);
     return r;

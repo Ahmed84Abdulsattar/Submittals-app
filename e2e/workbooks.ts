@@ -200,3 +200,33 @@ export function ratePattern(fraction: number): RegExp {
 
 /** ISO date of an Excel serial number. */
 export const serialToIso = (serial: number): string => new Date(Date.UTC(1899, 11, 30) + serial * 86_400_000).toISOString().slice(0, 10);
+
+/** The code of `longRefSdFile`, one no seed project uses. */
+export const LONG_REF_CODE = 'LNG1';
+/** 50 characters without a space: the longest references of the real logs. */
+export const longRef = (n: number): string => `INN-LNG1-SUB-STR-B2-PODIUM-LEVEL-03-DRAWING-${String(n).padStart(6, '0')}`;
+
+/** A Shop Drawing log of `count` submittals with 50-character references. */
+export const longRefSdFile = (count: number): UploadFile => ({
+  name: `${LONG_REF_CODE}-shop-drawing-log.xlsx`,
+  mimeType: XLSX_MIME,
+  buffer: Buffer.from(
+    buildUnifiedWorkbook({
+      profile: UNIFIED_SD_V1,
+      header: {
+        name: 'Long Reference Project',
+        code: LONG_REF_CODE,
+        client: 'Test Client',
+        consultant: 'Test Consultant',
+        mainContractor: 'Innovo Build LLC',
+        reviewDaysRev0: 14,
+        reviewDaysResubmission: 14,
+      },
+      rows: Array.from({ length: count }, (_, i) => {
+        const [first] = sdSyntheticRows();
+        // Answered without a Date Returned: every row is also something to fix in the Excel.
+        return { fields: { ...first?.fields, submittalRef: longRef(i + 1), rev: 0, dateReturned: null, consultantCode: 'B' } };
+      }),
+    }),
+  ),
+});

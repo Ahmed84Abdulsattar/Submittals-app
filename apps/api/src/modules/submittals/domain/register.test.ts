@@ -49,6 +49,19 @@ describe('registerPredicate', () => {
     expect(refs({ q: 'concrete' })).toEqual(['M-1#0']);
   });
 
+  it('filters overdue rows by age, and never a returned row with an Overdue Days value left on it', () => {
+    expect(refs({ overdueMin: 1, overdueMax: 7 })).toEqual(['A-3#0']);
+    expect(refs({ overdueMin: 8 })).toEqual([]);
+    const returned = viewRows([storedRow({ submittalRef: 'B-1', dateSubmitted: '2026-09-01', dateReturned: '2026-09-20', consultantCode: 'B', overdueDays: 5 })], [], SETTINGS, TODAY);
+    expect(returned.filter(registerPredicate({ overdue: true }))).toEqual([]);
+  });
+
+  it('finds what was rejected in two or more revisions, whatever its latest answer', () => {
+    const rejected = (submittalRef: string, rev: number) => storedRow({ submittalRef, rev, dateSubmitted: '2026-09-01', dateReturned: '2026-09-10', consultantCode: 'C' });
+    const rows = viewRows([rejected('B-1', 0), rejected('B-1', 1), storedRow({ submittalRef: 'B-1', rev: 2, dateSubmitted: '2026-10-01' }), rejected('B-2', 0)], [], SETTINGS, TODAY);
+    expect(rows.filter(registerPredicate({ rejectedTwice: true })).map((v) => `${v.effective.row.submittalRef}#${v.effective.row.rev}`)).toEqual(['B-1#2']);
+  });
+
   it('matches subcontractors trimmed and case-insensitive, with (none) for blanks', () => {
     expect(refs({ revisionStates: ['L', 'S'], subcontractors: ['ALPHA CO'] })).toEqual(['A-1#0']);
     expect(refs({ subcontractors: ['(none)'] })).toEqual(['A-3#0', 'A-4#0', 'M-1#0', 'A-1#1']);

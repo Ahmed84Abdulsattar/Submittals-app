@@ -31,7 +31,7 @@ Lists (categories, material items, codes, disciplines, level codes): `docs/data/
 
 ## 3. Layout contract (how the importer finds things)
 - Workbook sheets: `Dashboard`, `SD Log` / `MS Log`, `Lists`, `Logs Review`, `Category Mapping` (SD only), `Guide`.
-  Only the **log sheet** and **Lists** are imported. `Dashboard` is ignored (the app calculates its own).
+  Only the **log sheet** and **Lists** are imported. `Dashboard` is never imported (the app calculates its own); its saved totals are compared with the app's (§22, ADR-0027).
 - Project header: **C3** Project Name · **C4** Project Code (identifies the project — never use the file name) · **C5** Client ·
   **C6** Consultant · **I3** Main Contractor · **I4** Review Days Rev 0 · **I5** Review Days Resubmission · I6 Report Date (ignored; app uses today).
 - Row 8 = column groups, **row 9 = headers**, **data from row 10**. A row is a record when **Submittal Ref. No.** (col B) is filled.
@@ -314,7 +314,7 @@ in their newest version, so re-closing the earlier month changes the comparison,
 Computed in `packages/domain` (`monthChange`). Also in the month's PDF and, as the sheet "Change", in its Excel export (ADR-0025).
 
 ## 18. Amendment of 15 Dec 2026 — what a file changed, and what to fix in it
-Computed in `packages/domain` (`updatesSince`, `checkRows`, `lookAlikeSubcontractors`), one log of one project at a time:
+Computed in `packages/domain` (`updatesSince`, `checkRows`, `lookAlikeSubcontractors`), one log at a time:
 - **What changed** compares the values of the Excel files (ADR-0024), not corrections made in the app. "Latest file" is the newest
   file that changed the log; a file read again without a change is not one. Over several files a field counts once, from its
   first to its last value, and not at all when it came back to where it was. A row is listed once, under what says most: the
@@ -325,6 +325,11 @@ Computed in `packages/domain` (`updatesSince`, `checkRows`, `lookAlikeSubcontrac
   still wrong. It holds the warnings of the last sync and four checks of its own: a code without a Date Returned or Date
   Submitted (TR needs neither), a Date Returned without a code, and a row without any date. Latest revisions only, except a
   repeated Ref. and Rev. and an unreadable Rev., which decide which revision is the latest.
+- **Counts are complete**: the number on a tab is the sum of its lists, and every counted row can be paged to (`pageGroups`). A row
+  with two mistakes counts in both lists, and a changed row that also became overdue in both of its lists.
+- **Every project** (17 Dec 2026): without a chosen project the page shows one line per active project with the number of rows in
+  each list over 7 or 30 days (`countUpdates`, the same numbers as on the project's own page); the home page has one line for
+  the log in view. "Latest file" belongs to one project.
 - **Names that may be the same**: two subcontractor names one or two letters apart (the numbers in them equal), or equal without
   words like Trading or Contracting. Only a proposal; an admin joins them with the merge of ADR-0015 A2.
 
@@ -335,3 +340,30 @@ Computed in `packages/domain` (`computeReviewTimes`), one log at a time, on the 
 - **In time** = answered within the review days of its own project: I4 for Rev 0, I5 for a resubmission. Shown for the first
   submission, the resubmissions and each discipline. Over several projects the allowed days are named only when they agree.
 - Live figures only. A closed month keeps the figures it was frozen with, and has none of these.
+
+## 20. Amendment of 16 Dec 2026 — a closed month shows its own last day (product owner)
+Computed in `packages/domain` (`rowsAsAt`), for every way a month is closed (confirmed, automatic, re-closed, old months together):
+- The figures and the row list of a closed month are those of the **last day of the month**, worked back from the dates in the
+  log: what was submitted after that day was not submitted yet, what was answered after it is still Under review.
+- A first submission sent later counts as Not submitted when it has a planned date; without one, and for a resubmission, the
+  row is left out, and the revision before it is the latest one.
+- Rows whose dates do not tell (a code without Date Returned, no dates at all) count as they are today.
+- **Overdue** is calculated for that day (as for old-format logs): the Excel only knows the value of the day it was saved.
+  On the live dashboards Overdue Days is still read from the Excel as it is.
+- **The running month cannot be closed** (product owner, 16 Dec 2026). The Month-end page says from which day it can.
+
+## 21. Amendment of 17 Dec 2026 — late answers and repeated rejections
+Computed in `packages/domain` (`OVERDUE_AGES`, `matchesFlags`), from the figures the template already has:
+- **How late the consultant is** (Look-ahead): the overdue rows by Overdue Days, 1 to 7, 8 to 14, 15 to 30, 31 or more. The four add up to the
+  Overdue tile and each opens its rows in the Register.
+- The Register's **Overdue only** counts as the Overdue tile does: a value left on a returned row is not overdue.
+- **Rejected twice or more** (Register filter): submittals with code C or D in two or more of their revisions, whatever the latest answer is;
+  the Status filter narrows it to what is still rejected.
+
+## 22. Amendment of 17 Dec 2026 — is the Excel current, and does the app agree with it
+- **Age of the Excel**: whole days since the file of a log was last saved, beside the saved time on the project banner. Amber after the
+  project's own number of days (setting, default 7). Not for old-format logs, whose overdue days are calculated today.
+- **Agrees with the Excel Dashboard** (ADR-0027): at import, Total, Approved, Under review, Revise / rejected, Overdue and Approval rate saved
+  on the template's Dashboard are compared with the app's figures for the same file before corrections. The banner and the file page say that
+  they agree, or name the figures that differ with both values. The app never changes a figure to match. Late vs plan is not compared.
+- **Corrections in force**: the Corrections page lists what differs from the Excel on purpose, with sheet and row, as .xlsx too.

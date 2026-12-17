@@ -1,4 +1,5 @@
 import type { FilterChip } from '@innovo/ui';
+import { displayLabel } from '../kpi/display-label';
 import { filterMessages as text } from './messages';
 import { isMaterialOnly, type ReportFilterKey, type ReportFilters } from './report-filters';
 
@@ -33,7 +34,7 @@ const FIELD_OF: Record<SharedChipId, string> = {
 function textOf(filters: ReportFilters, id: SharedChipId): string {
   const value = filters[id];
   if (value === undefined) return '';
-  return Array.isArray(value) ? value.join(', ') : String(value);
+  return Array.isArray(value) ? value.map(displayLabel).join(', ') : String(value);
 }
 
 /** Number of active filters behind the "Filters (n)" button. */

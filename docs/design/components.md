@@ -10,6 +10,7 @@ UX v2 ("Lightbox", `docs/design/v2-direction.md`): letters only in legends, chip
 - `Input`, `Select`, `DatePicker`: all need `label` (use `hideLabel` for table filters), optional `hint`, `error`, `required`, `wrapperClassName`. `Input` adds `icon`. `Select` takes `options: {value,label,disabled?}[]` and `placeholder` (adds an empty option). `DatePicker` value is an ISO `yyyy-mm-dd` string and `onChange(value: string)`.
 - `Textarea`: same field props as `Input` plus native textarea props. `value: string` is required and `onChange` is the native change event. With `maxLength` a `n / max` counter shows.
 - `CheckboxGroup legend options value onChange hint error required disabled columns(1-4, default 3)`: native fieldset of checkboxes. Collapses to 1 column at 360px.
+- `MultiPick label options(value,label,hint?,chip?) value onChange placeholder noneText hint error disabled`: pick several from a long list (projects, people). A Combobox to add (the list stays open), the chosen ones below as chips with a remove button. Use it instead of `CheckboxGroup` when the list can grow past about 10.
 - `Field` is the wrapper for building another control (render prop gives id and aria props).
 
 ## Filters (v2)

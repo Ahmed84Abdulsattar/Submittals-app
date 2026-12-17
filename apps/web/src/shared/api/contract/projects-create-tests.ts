@@ -20,7 +20,9 @@ export function describeProjectCreate(clients: Clients): void {
         status: 'ACTIVE',
         reviewDaysRev0: 14,
         reviewDaysResubmission: 14,
+        excelAge: { SD: null, MS: null, AB: null },
       });
+      expect(project.settings.excelAgeWarningDays).toBe(7);
       expect((await admin.getProject(project.id)).code).toBe('Manual-01');
       expect((await admin.listProjects()).items.map((p) => p.id)).toContain(project.id);
     });

@@ -9,6 +9,7 @@ import { FakeCatalog, FakeReviewRows } from './fake-files-view.fixture';
 import { GetAttentionSummary } from './attention-summary.use-case';
 import { ListFiles } from './list-files.use-case';
 import { PreviewFileAction } from './preview-file-action.use-case';
+import { OldFormatLog } from './old-format-log';
 import { PreviousFile } from './previous-file';
 import { FileRestorer } from './restore-file';
 import { ReuseFile } from './reuse-file.use-case';
@@ -113,15 +114,16 @@ function fileUseCases(d: FileDeps) {
   const { clock, projects, files, runs, rows, uow, sources, mappings, audit, applier, events, reviews, catalog } = d;
   const restorer = new FileRestorer(clock, sources, mappings, applier, reader);
   const previousOf = new PreviousFile(files, runs);
-  const undo = new UndoImport(clock, projects, files, runs, rows, uow, restorer, previousOf, audit, events);
+  const oldFormat = new OldFormatLog(files, rows, audit);
+  const undo = new UndoImport(clock, projects, files, runs, rows, uow, restorer, previousOf, audit, events, oldFormat);
   return {
     restorer,
     undo,
     undoFile: new UndoFile(catalog, undo),
-    reuse: new ReuseFile(clock, projects, files, catalog, uow, restorer, audit, events),
-    deleteFile: new DeleteFile(clock, projects, files, catalog, rows, uow, restorer, previousOf, audit, events),
+    reuse: new ReuseFile(clock, projects, files, catalog, uow, restorer, audit, events, oldFormat),
+    deleteFile: new DeleteFile(clock, projects, files, catalog, rows, uow, restorer, previousOf, audit, events, oldFormat),
     decideReview: new DecideReviewRows(clock, projects, catalog, reviews, uow, restorer, audit, events),
-    preview: new PreviewFileAction(catalog, files, previousOf, rows, projects),
+    preview: new PreviewFileAction(catalog, files, previousOf, rows, projects, oldFormat),
     listFiles: new ListFiles(catalog, reviews, projects),
     attention: new GetAttentionSummary(catalog, reviews),
   };
@@ -145,7 +147,7 @@ export function buildWorld() {
   });
   const sharepoint = new Map<string, Uint8Array>();
   const sources: SourceFilesPort = {
-    pollChanges: () => Promise.resolve({ files: [], deletedItemIds: [], nextToken: '' }),
+    pollChanges: () => Promise.resolve({ files: [], goneItemIds: [], nextToken: '' }),
     download: (ref) => {
       const bytes = ref.startsWith('sp:') ? sharepoint.get(ref.slice(3)) : stored.get(ref.slice('upload:'.length));
       return bytes === undefined ? Promise.reject(new TypeError(`no bytes for ${ref}`)) : Promise.resolve(bytes);
@@ -161,7 +163,7 @@ export function buildWorld() {
   const sync = new SyncFile(clock, projects, projects, files, runs, uow, applier, events, keep, reader);
   const decide = new DecideRun(clock, projects, files, runs, uow, sources, applier, events, audit, mappings, reader);
   const legacyUpload = new LegacyUpload(clock, projects, files, mappings, pending, audit, sources, keep, sync, reader);
-  const analyse = new AnalyseUpload(clock, projects, projects, files, rows, pending, { manyRemoved: 0.2, tooManySkipped: 0.25 }, keep, reader);
+  const analyse = new AnalyseUpload(clock, projects, projects, files, rows, pending, { manyRemoved: 0.2, tooManySkipped: 0.25 }, keep, reader, runs);
   const commit = new CommitImport(clock, projects, projects, files, pending, sources, audit, sync, legacyUpload, reader);
   const files2 = fileUseCases({ clock, projects, files, runs, rows, uow, sources, mappings, audit, applier, events, reviews, catalog });
   const trigger = new TriggerSync(files, sources, sync);

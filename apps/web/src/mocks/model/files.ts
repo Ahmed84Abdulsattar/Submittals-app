@@ -9,6 +9,7 @@ import type {
 } from '@innovo/contracts';
 import type { MockDb } from '../db';
 import type { StoredFile, StoredProject, StoredReviewRow } from '../stored';
+import { waitingOf } from '../sync/old-format';
 
 /** The Files area (D32): one project's files with the runs, skipped rows and review decisions that describe them. */
 export interface ProjectFiles {
@@ -86,7 +87,7 @@ export function summaryOf(pf: ProjectFiles, file: StoredFile): FileSummary {
     counts: countsOf(run),
     rowsToReview: pending,
     refusedReason: status === 'REFUSED' ? refusedReason(file, run) : null,
-    ...(status === 'WAITING' && run !== undefined ? { waitingRunId: run.id } : {}),
+    ...(status === 'WAITING' && run !== undefined ? { waitingRunId: run.id, waiting: waitingOf(run) } : {}),
   };
 }
 

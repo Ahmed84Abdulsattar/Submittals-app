@@ -33,6 +33,7 @@ export function statusByGroupSeries(rows: readonly StatusByGroupRow[]): ChartSer
 export function statusByGroupRows(rows: readonly StatusByGroupRow[]): ChartRow[] {
   return rows.filter((row) => row.total > 0).map((row) => ({
     label: displayLabel(row.group),
+    value: row.group,
     total: row.total,
     ...Object.fromEntries(row.statuses.map((s) => [s.status, s.rate])),
     ...Object.fromEntries(row.statuses.map((s) => [`${s.status}Count`, s.count])),

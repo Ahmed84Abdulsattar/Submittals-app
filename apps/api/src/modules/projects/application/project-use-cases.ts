@@ -16,6 +16,7 @@ import {
   ProjectNotFoundError,
   UnknownUsersError,
   assertApprovable,
+  lastUpdateOf,
   stripSurroundingQuotes,
   validateProjectCode,
   type ProjectCounts,
@@ -24,19 +25,18 @@ import {
   PROJECTS_AUDIT_TRAIL,
   PROJECTS_UNIT_OF_WORK,
   PROJECT_FIGURES,
-  PROJECT_FILES_READER,
   PROJECT_REPOSITORY,
   REFERENCE_READER,
   type AuditTrail,
   type ProjectFigures,
-  type ProjectFilesReader,
   type ProjectHeader,
   type ProjectRepository,
   type ReferenceReader,
   type UnitOfWork,
 } from './ports';
 import { PROJECT_IMAGE_REPOSITORY, type ProjectImageRepository } from './project-image-ports';
-import { imageOf, toProjectImage } from './project-image-presenter';
+import { imageOf } from './project-image-presenter';
+import { ProjectAssembler } from './project-assembler';
 
 /** Who is asking: admins see every project, everyone else the active projects they are a member of. */
 export interface Viewer {
@@ -52,42 +52,6 @@ const NO_COUNTS: ProjectCounts = {
   overdue: 0,
   approvalRate: null,
 };
-
-/** Builds the `Project` contract of one project. */
-@Injectable()
-export class ProjectAssembler {
-  constructor(
-    @Inject(PROJECT_FILES_READER) private readonly files: ProjectFilesReader,
-    @Inject(REFERENCE_READER) private readonly reference: ReferenceReader,
-    @Inject(ProjectMemberships) private readonly memberships: ProjectMemberships,
-    @Inject(PROJECT_IMAGE_REPOSITORY) private readonly images: ProjectImageRepository,
-  ) {}
-
-  async build(header: ProjectHeader): Promise<Project> {
-    const [sourceFiles, statusCodes, memberIds, image] = await Promise.all([
-      this.files.sourceFilesOf(header.id),
-      this.reference.statusCodesOf(header.id),
-      this.memberships.memberIdsOfProject(header.id),
-      this.images.find(header.id),
-    ]);
-    return {
-      id: header.id,
-      code: header.code,
-      name: header.name,
-      client: header.client,
-      consultant: header.consultant,
-      mainContractor: header.mainContractor,
-      reviewDaysRev0: header.reviewDaysRev0,
-      reviewDaysResubmission: header.reviewDaysResubmission,
-      status: header.status,
-      sourceFiles,
-      lastSyncedAt: header.lastSyncedAt?.toISOString() ?? null,
-      memberIds,
-      settings: { statusCodes, rejectionTarget: header.rejectionTarget },
-      image: image === null ? null : toProjectImage(image),
-    };
-  }
-}
 
 async function requireProject(projects: ProjectRepository, id: string): Promise<ProjectHeader> {
   const header = await projects.findById(id);
@@ -111,14 +75,12 @@ export class ListProjects {
     const headers =
       viewer.role === 'ADMIN'
         ? await this.projects.list({ ...(status === undefined ? {} : { status }) })
-        : await this.projects.list({
-            ids: await this.memberships.activeProjectIdsOfMember(viewer.id),
-            ...(status === undefined ? {} : { status }),
-          });
+        : await this.projects.list({ ids: await this.memberships.activeProjectIdsOfMember(viewer.id), ...(status === undefined ? {} : { status }) });
     const ids = headers.map((h) => h.id);
-    const [counts, sync, logs, images] = await Promise.all([
+    const [counts, sync, oldFormat, logs, images] = await Promise.all([
       this.figures.countsOf(ids, logType),
       this.figures.syncStatusOf(ids),
+      this.figures.oldFormatImportedAt(ids),
       this.figures.logTypesOf(ids),
       this.images.findMany(ids),
     ]);
@@ -129,7 +91,7 @@ export class ListProjects {
         name: h.name,
         client: h.client,
         status: h.status,
-        lastSyncedAt: h.lastSyncedAt?.toISOString() ?? null,
+        lastSyncedAt: lastUpdateOf(h.lastSyncedAt, oldFormat.get(h.id)),
         syncStatus: sync.get(h.id) ?? 'NEVER_SYNCED',
         logType,
         logTypes: logs.get(h.id) ?? [],

@@ -24,11 +24,11 @@ import {
   RequirePermission,
   ZodBody,
   ZodQuery,
-  forbidden,
   type RequestAuth,
 } from '../../../common';
 import { CorrectionDecisions } from '../application/decide-correction';
 import { ListCorrections } from '../application/list-corrections';
+import { assertMayReview } from './may-review-conflicts';
 import { SubmittalsErrorInterceptor } from './submittals-error.interceptor';
 
 /** `/api/projects/:projectId/corrections`: the audit trail, the conflict review list and the Technical Manager's decisions. */
@@ -48,9 +48,8 @@ export class CorrectionsController {
     @Param('projectId') projectId: string,
     @Query(new ZodQuery(correctionQueryFromParams)) query: CorrectionListQuery,
   ): Promise<CorrectionPage> {
-    if (query.status?.includes('CONFLICT') === true && !auth.permissions.includes('submittal:correct'))
-      throw forbidden('The conflict review list is for the Technical Manager.');
-    return this.list.execute(projectId, query);
+    assertMayReview(auth, query.status);
+    return this.list.execute([projectId], query);
   }
 
   @Post(':correctionId/withdraw')

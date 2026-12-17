@@ -8,6 +8,7 @@ import { useCan, useMe } from '@/shared/session';
 import { useUserActions } from '../hooks/use-user-actions';
 import { useAppConfig, useProjectOptions, useUsers } from '../hooks/use-users';
 import { usersMessages as m } from '../messages';
+import { DisableUserDialog } from './disable-user-dialog';
 import { ResetPasswordDialog } from './reset-password-dialog';
 import { TemporaryPasswordDialog } from './temporary-password-dialog';
 import { UserFormDialog } from './user-form-dialog';
@@ -47,6 +48,7 @@ export function UsersPage() {
 
 function UsersList({ actions, projects }: { actions: ReturnType<typeof useUserActions>; projects: readonly ProjectSummary[] }) {
   const users = useUsers();
+  const { me } = useMe();
   const projectNames = useMemo(() => new Map(projects.map((p) => [p.id, p.code])), [projects]);
   if (users.isError) {
     return <ErrorState title={m.loadFailed.title} message={busyMessageOf(users.error) ?? m.loadFailed.message} onRetry={() => void users.refetch()} />;
@@ -56,7 +58,7 @@ function UsersList({ actions, projects }: { actions: ReturnType<typeof useUserAc
       users={users.data?.items ?? []}
       projectNames={projectNames}
       loading={users.isPending}
-      actions={{ onEdit: actions.openEdit, onReset: actions.openReset, onToggleStatus: actions.toggleStatus, busyId: actions.busyId }}
+      actions={{ onEdit: actions.openEdit, onReset: actions.openReset, onToggleStatus: actions.toggleStatus, busyId: actions.busyId, ownId: me?.id }}
       onCreate={actions.openCreate}
     />
   );
@@ -70,6 +72,7 @@ type DialogsProps = {
 
 function Dialogs({ actions, domain, projects }: DialogsProps) {
   const { dialog, close } = actions;
+  const { me } = useMe();
   if (dialog === null) return null;
   switch (dialog.kind) {
     case 'create':
@@ -81,6 +84,7 @@ function Dialogs({ actions, domain, projects }: DialogsProps) {
         <UserFormDialog
           key={dialog.user.id}
           user={dialog.user}
+          own={dialog.user.id === me?.id}
           domain={domain}
           projects={projects}
           onClose={close}
@@ -90,6 +94,8 @@ function Dialogs({ actions, domain, projects }: DialogsProps) {
       );
     case 'reset':
       return <ResetPasswordDialog user={dialog.user} onClose={close} onReset={actions.showReset} />;
+    case 'disable':
+      return <DisableUserDialog user={dialog.user} onClose={close} onDisabled={actions.disabled} />;
     case 'secret':
       return <TemporaryPasswordDialog secret={dialog.secret} onClose={close} />;
   }

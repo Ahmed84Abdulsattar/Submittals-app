@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import type { MonthCheck, MonthFigure, MonthReport, MonthReportIssue, MonthReportLog, MonthReportText } from '@innovo/contracts';
+import { endOfMonth } from '@innovo/domain';
 import { Card, DataTable, Icon, formatRate, inlineLinkClass, type Column } from '@innovo/ui';
 import { logTypeLabel } from '@/shared/filters';
 import { formatDate, formatMonth } from '@/shared/kpi';
@@ -55,9 +56,9 @@ const columns: readonly Column<MonthReportLog>[] = [
 ];
 
 /** What confirming freezes, one row per log (logs are never added up, D40). */
-export function DraftFigures({ logs }: { logs: MonthReport['logs'] }) {
+export function DraftFigures({ logs, month }: Pick<MonthReport, 'logs' | 'month'>) {
   return (
-    <Card title={figures.heading} headingLevel={3} flush lift={false}>
+    <Card title={figures.heading} headingLevel={3} description={figures.asAt(formatDate(endOfMonth(month)))} flush lift={false}>
       <DataTable density="compact" stacked caption={figures.caption} columns={columns} rows={logs} getRowId={(log) => log.logType} />
     </Card>
   );
@@ -66,12 +67,15 @@ export function DraftFigures({ logs }: { logs: MonthReport['logs'] }) {
 function CheckLine({ check }: { check: MonthCheck }) {
   const wording = checks.items[check.id];
   const log = check.logType === null ? '' : logTypeLabel(check.logType);
-  const fixable = !check.ok && check.id !== 'REPORT_WRITTEN';
+  const optional = check.id === 'REPORT_WRITTEN';
+  // Conflicts are the Technical Manager's: nothing to open for who closes the month.
+  const fixable = !check.ok && !optional && check.id !== 'NO_CONFLICTS';
+  const open = optional ? checks.optional : checks.look;
   return (
     <li className="flex items-start gap-2 text-sm">
-      <Icon name={check.ok ? 'check-circle' : 'alert'} size={20} className="mt-px shrink-0" />
+      <Icon name={check.ok ? 'check-circle' : optional ? 'info' : 'alert'} size={20} className="mt-px shrink-0" />
       <span className="min-w-0">
-        <span className="sr-only">{check.ok ? checks.good : checks.look} </span>
+        <span className="sr-only">{check.ok ? checks.good : open} </span>
         {check.ok ? wording.ok(log) : wording.warn(check.count ?? 0, log)}{' '}
         {fixable && (
           <Link href="/import" className={inlineLinkClass}>

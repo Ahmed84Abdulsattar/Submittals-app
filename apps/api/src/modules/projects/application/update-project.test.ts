@@ -4,11 +4,11 @@ import { FixedClock } from '../../../platform/clock';
 import { ProjectNotFoundError, ProjectStatusChangeNotAllowedError } from '../domain';
 import type { AuditEntry, ProjectHeader, ProjectPatch, ProjectRepository } from './ports';
 import { UpdateProject } from './admin-project-use-cases';
-import type { ProjectAssembler } from './project-use-cases';
+import type { ProjectAssembler } from './project-assembler';
 
 const base: ProjectHeader = {
   id: 'p1', code: 'i121', name: '"i121"', client: null, consultant: null, mainContractor: null,
-  reviewDaysRev0: 14, reviewDaysResubmission: 7, status: 'ACTIVE', rejectionTarget: 0.1, lastSyncedAt: null,
+  reviewDaysRev0: 14, reviewDaysResubmission: 7, status: 'ACTIVE', rejectionTarget: 0.1, excelAgeWarningDays: 7, lastSyncedAt: null,
 };
 
 function build(status: ProjectHeader['status'] = 'ACTIVE') {
@@ -38,6 +38,13 @@ describe('UpdateProject', () => {
     expect(audit[0]?.action).toBe('project.updated');
     expect(audit[0]?.after).toMatchObject({ name: 'i121', rejectionTarget: 0.2 });
     expect(audit[0]?.after).not.toHaveProperty('reviewDaysRev0');
+  });
+
+  it('changes the days after which the Excel is old, as the other settings', async () => {
+    const { useCase, audit } = build();
+    const out = (await useCase.execute('p1', { excelAgeWarningDays: 14 }, 'a')) as unknown as ProjectHeader;
+    expect(out.excelAgeWarningDays).toBe(14);
+    expect(audit[0]?.after).toMatchObject({ excelAgeWarningDays: 14 });
   });
 
   it('archives and unarchives with their own audit action', async () => {

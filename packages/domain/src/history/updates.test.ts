@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { row, unifiedSettings as settings } from '../__tests__/builders';
 import { evaluateRows } from '../evaluate/evaluate-rows';
 import type { SubmittalRowData } from '../submittal';
-import { latestFile, periodStart, updatesSince, type LoggedChange, type LoggedRow } from './updates';
+import { countUpdates, latestFile, periodStart, sumUpdates, updatesSince, type LoggedChange, type LoggedRow } from './updates';
 
 const TODAY = '2026-12-15';
 const SINCE = '2026-12-08T06:00:00.000Z';
@@ -99,5 +99,16 @@ describe('latestFile', () => {
     expect(latestFile([kept], null)).toEqual({ name: 'now.xlsx', readAt: OLD });
     expect(latestFile([gone, kept], { name: 'change.xlsx', readAt: OLD })).toEqual({ name: 'now.xlsx', readAt: IN_PERIOD });
     expect(latestFile([kept], { name: 'change.xlsx', readAt: IN_PERIOD })).toEqual({ name: 'change.xlsx', readAt: IN_PERIOD });
+  });
+});
+
+describe('countUpdates and sumUpdates', () => {
+  it('names every group, and adds projects up', () => {
+    const item = { id: 'a', submittalRef: 'a', rev: 0, title: null, subcontractor: null, before: null, after: null };
+    const one = countUpdates([{ id: 'NEW', items: [item, item] }, { id: 'APPROVED', items: [item] }]);
+    expect(one.listed).toBe(3);
+    expect(one.groups).toMatchObject({ NEW: 2, APPROVED: 1, REMOVED: 0 });
+    expect(sumUpdates([one, one])).toMatchObject({ listed: 6, groups: { NEW: 4, APPROVED: 2, OTHER: 0 } });
+    expect(sumUpdates([]).listed).toBe(0);
   });
 });

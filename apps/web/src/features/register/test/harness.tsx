@@ -160,6 +160,7 @@ export function sessionMethods(permissions: Permission[] = VIEWER, allowLogEdits
     listComments: () => Promise.resolve({ items: [], page: 1, pageSize: 50, total: 0, totalPages: 1 }),
     listAttachments: () => Promise.resolve({ items: [] }),
     listCorrections: () => Promise.resolve({ items: [], page: 1, pageSize: 100, total: 0, totalPages: 1 }),
+    listPortfolioCorrections: () => Promise.resolve({ items: [], page: 1, pageSize: 100, total: 0, totalPages: 1 }),
   };
 }
 
@@ -184,6 +185,7 @@ function mountRegister(overrides: Partial<ApiClient>, initialSearch: string): Ap
     ...projectMethods(),
     ...sessionMethods(),
     getFilterOptions: () => Promise.resolve(filterOptions),
+    getPortfolioFilterOptions: () => Promise.resolve(filterOptions),
     listSubmittals: () => Promise.resolve(pageOf([row(), approvedRow])),
     getSubmittal: (_p, id) => Promise.resolve(id === 's2' ? approvedRow : row()),
     listRevisions: () => Promise.resolve({ items: [row()] }),
@@ -202,8 +204,9 @@ function mountRegister(overrides: Partial<ApiClient>, initialSearch: string): Ap
   return client;
 }
 
-/** The correction conflicts page on a fake API. */
-export function renderConflicts(overrides: Partial<ApiClient> = {}): ApiClient {
+/** The Corrections page on a fake API, on project p1 unless the search says otherwise. */
+export function renderConflicts(overrides: Partial<ApiClient> = {}, search = 'project=p1'): ApiClient {
+  resetUrl(search);
   const client = mockClient({ ...projectMethods(), ...sessionMethods(TECHNICAL_MANAGER), ...overrides });
   render(
     <ApiProvider client={client}>

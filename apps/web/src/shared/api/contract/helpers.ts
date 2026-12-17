@@ -2,6 +2,7 @@ import type { LogType, SyncRun } from '@innovo/contracts';
 import { UNIFIED_AB_V1, UNIFIED_MS_V1, UNIFIED_SD_V1, writeWorkbook } from '@innovo/importer';
 import {
   abSyntheticRows,
+  SAMPLE_DASHBOARDS,
   buildUnifiedWorkbook,
   msSampleRows,
   sdSyntheticRows,
@@ -52,6 +53,8 @@ export interface WorkbookOptions {
   readonly reviewDays?: { readonly rev0: number; readonly resubmission: number };
   /** Changes the sample rows (a later Excel version of the same log). */
   readonly edit?: (rows: FixtureRow[]) => FixtureRow[];
+  /** Saves the totals Excel shows for the unchanged sample on the Dashboard sheet (ADR-0027). */
+  readonly dashboard?: boolean;
 }
 
 const FIXTURES = {
@@ -81,6 +84,7 @@ export function logFile(options: WorkbookOptions = {}): File {
       reviewDaysResubmission: days.resubmission,
     },
     rows: (options.edit ?? ((list) => list))(rows),
+    ...(options.dashboard === true ? { dashboard: SAMPLE_DASHBOARDS[logType] } : {}),
   });
   return new File([bytes as BlobPart], `${options.code ?? PROJECT_CODE}-${logType}.xlsx`, {
     type: XLSX_TYPE,

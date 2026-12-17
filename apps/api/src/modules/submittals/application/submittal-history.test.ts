@@ -26,6 +26,7 @@ describe('GetSubmittalHistory', () => {
         return Promise.resolve([change]);
       },
       listSince: () => Promise.resolve([]),
+      listSinceOf: () => Promise.resolve(new Map()),
       newest: () => Promise.resolve(null),
     };
     const revisions = { execute: () => Promise.resolve({ items }) } as unknown as GetRevisionHistory;

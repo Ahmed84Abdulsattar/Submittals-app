@@ -38,8 +38,6 @@ export interface WorldIds {
   readonly p2Attachment: string;
   readonly lesson: string;
   readonly issue: string;
-  readonly idea: string;
-  readonly ideaComment: string;
   /** A throw-away viewer the attacks may rename, reset or disable. */
   readonly targetUser: string;
   readonly userIds: Readonly<Record<RoleKey | 'outsider', string>>;
@@ -154,12 +152,10 @@ async function seed(server: Server, db: TestDatabase, admin: AttackClient): Prom
   const target = await makeUser(server, admin, 'VIEWER', [p1.id]);
   const lesson = await publishLesson(admin, { title: 'Lesson', date: '2026-10-01', description: 'd', recommendation: 'r' });
   const issue = idOf((await engineer.client.post('/issues', { type: 'CONCERN', title: 'Issue one' })).json);
-  const idea = idOf((await engineer.client.post('/ideas', { title: 'Idea one', description: 'd' })).json);
-  const ideaComment = idOf((await engineer.client.post(`/ideas/${idea}/comments`, { text: 'Comment one' })).json);
   const ids: WorldIds = {
     p1: p1.id, p1Code: p1.code, p2: p2.id, p2Code: p2.code, pending: pending.id,
     p1Submittal: o1.submittal, p2Submittal: o2.submittal, p1File: o1.file, p2File: o2.file, p1Run: o1.run, p2Run: o2.run,
-    p1Attachment: o1.attachment, p2Attachment: o2.attachment, lesson, issue, idea, ideaComment, targetUser: target.id,
+    p1Attachment: o1.attachment, p2Attachment: o2.attachment, lesson, issue, targetUser: target.id,
     userIds: { admin: idOf((await admin.get('/me')).json), tm: tm.id, engineer: engineer.id, viewer: viewer.id, outsider: outsider.id },
   };
   const memberships = [tm.id, engineer.id, viewer.id, target.id].map((userId) => ({ projectId: p1.id, userId }));

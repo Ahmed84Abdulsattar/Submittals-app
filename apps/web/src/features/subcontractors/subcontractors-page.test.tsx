@@ -71,10 +71,12 @@ describe('Subcontractors across projects (D42)', () => {
     expect(currentSearch().get('project')).toBeNull();
   });
 
-  it('keeps the blank subcontractor row as a row without a page', async () => {
+  it('opens the register on the rows that name no subcontractor, with the filters of the page', async () => {
+    resetUrl('logType=AB&discipline=ARC');
     renderPortfolio([entry(sub('(none)', '(none)', 4, null))]);
     fireEvent.click(await screen.findByText('(none)'));
-    expect(currentPath()).toBe('');
+    expect(currentPath()).toBe('/submittals');
+    expect(Object.fromEntries(currentSearch())).toEqual({ logType: 'AB', discipline: 'ARC', subcontractor: '(none)' });
   });
 
   it('switches to one project with the project picker', async () => {

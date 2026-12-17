@@ -14,12 +14,14 @@ import {
   EmailDomainNotAllowedError,
   EmailTakenError,
   LastAdminError,
+  OwnAccountError,
   UnknownProjectsError,
   UserNotFoundError,
   hasAllowedDomain,
   normaliseEmail,
   patchEndsSessions,
   patchRemovesAdmin,
+  patchShutsOutSelf,
 } from '../domain';
 import { ProjectMemberships } from './project-memberships';
 import {
@@ -101,8 +103,8 @@ export class CreateUserUseCase {
 }
 
 /**
- * PATCH /users/{id} (admin): name, role, status, projects. The last active admin cannot be disabled or demoted (the
- * admin rows are locked for the transaction, so two concurrent demotions cannot both succeed). A role or status
+ * PATCH /users/{id} (admin): name, role, status, projects. Administrators cannot disable or demote themselves, and the
+ * last active admin cannot be disabled or demoted at all (the admin rows are locked for the transaction, so two concurrent demotions cannot both succeed). A role or status
  * change ends the user's sessions.
  */
 @Injectable()
@@ -125,6 +127,8 @@ export class UpdateUserUseCase {
     return this.unitOfWork.run(async () => {
       const current = await this.users.findById(userId);
       if (current === null) throw new UserNotFoundError(userId);
+      const ownChange = patchShutsOutSelf(current, patch, actorId);
+      if (ownChange !== null) throw new OwnAccountError(ownChange);
       if (patchRemovesAdmin(current, patch)) {
         const admins = await this.users.lockActiveAdmins();
         if (!admins.some((id) => id !== userId)) throw new LastAdminError();

@@ -34,6 +34,7 @@ export function renderScreen(ui: ReactElement, overrides: Partial<ApiClient>, pe
   const client = mockClient({
     ...projectMethods(),
     getFilterOptions: () => Promise.resolve(filterOptions),
+    getPortfolioFilterOptions: () => Promise.resolve(filterOptions),
     getMe: () => Promise.resolve(meWith(permissions)),
     ...overrides,
   });

@@ -8,7 +8,7 @@ import type {
   SkippedRow,
 } from '@innovo/importer';
 import type { LogType } from '@innovo/contracts';
-import type { RowWarning } from '@innovo/domain';
+import type { DashboardValues, RowWarning } from '@innovo/domain';
 
 /**
  * What either importer (unified or legacy) hands over, in one shape, so the sync service has a single apply path.
@@ -33,6 +33,8 @@ export interface ParsedFile {
   readonly lists: ReferenceLists | null;
   /** When the file was last saved. */
   readonly fileLastSaved: string | null;
+  /** The totals saved on the file's Dashboard sheet (ADR-0027); null for an old-format file. */
+  readonly dashboard: DashboardValues | null;
   readonly normalisedStatuses: number;
   /** Legacy only: rows dropped as MEP. */
   readonly mepExcluded: number;

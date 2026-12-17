@@ -1,211 +1,35 @@
 /*
- * D43 ProjectMosaic, ProjectThumb and PhotoField (tokens in project-photo.css). The mosaic is one banner: content
- * column at the start over the deep ocean, a grid of project tiles at the end (a strip on top at 360 px). A spotlight
- * cross-fades between tiles and the lit tile drifts; hover or focus lights the pointed tile and pauses the cycle.
- * Reduced motion: static, every tile half lit, no drift (hover still changes the dim layer: a tint, not movement).
+ * ProjectCarousel (portfolio banner), ProjectThumb and PhotoField (tokens and the banner itself in project-photo.css).
  */
-.ui-mosaic {
-  display: grid;
-  grid-template-rows: 104px auto;
-  justify-content: stretch;
-}
-.ui-mosaic > .ui-photo-content {
-  grid-row: 2;
-  align-self: end;
-}
-.ui-mosaic-tiles {
-  position: relative;
-  grid-row: 1;
-  display: grid;
-  grid-template-columns: repeat(var(--mosaic-cols, 3), minmax(0, 1fr));
-  grid-auto-rows: minmax(0, 1fr);
-  gap: 2px;
-  min-block-size: 0;
-}
-/* Blend of the tiles into the content (bottom at 360, start side from 768). */
-.ui-mosaic-tiles::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  pointer-events: none;
-  background: linear-gradient(to top, var(--photo-deep) 0, transparent 28px);
-}
-@media (min-width: 768px) {
-  .ui-mosaic {
-    grid-template-rows: none;
-    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
-  }
-  .ui-mosaic > .ui-photo-content {
-    grid-row: 1;
-    grid-column: 1;
-  }
-  .ui-mosaic-tiles {
-    grid-row: 1;
-    grid-column: 2;
-  }
-  .ui-mosaic-tiles::after {
-    background: linear-gradient(to right, var(--photo-deep) 0, transparent 64px);
-  }
-}
 
-.ui-mosaic-tile {
-  position: relative;
-  isolation: isolate;
-  overflow: hidden;
-  display: block;
-  min-block-size: 0;
-  background: linear-gradient(160deg, var(--photo-deep) 0%, var(--photo-deep-end) 100%);
-  color: var(--photo-fg);
-  outline: none;
-}
-.ui-mosaic-tile .ui-photo-img {
-  transform: scale(1);
-  transition:
-    opacity var(--dur-photo-in) var(--ease-out-quart),
-    transform var(--dur-mosaic-fade) var(--ease-move);
-}
-.ui-mosaic-tile[data-lit] .ui-photo-img {
-  transform: scale(1.06);
-  transition:
-    opacity var(--dur-photo-in) var(--ease-out-quart),
-    transform var(--dur-mosaic-dwell) var(--ease-move);
-}
-/* Dim layer: unlit tiles sit back, the lit tile comes forward (cross-fade). */
-.ui-mosaic-tile::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  pointer-events: none;
-  background: var(--photo-tile-dim);
-  opacity: 1;
-  transition: opacity var(--dur-mosaic-fade) var(--ease-move);
-}
-.ui-mosaic-tile[data-lit]::before {
-  opacity: 0.2;
-}
-.ui-mosaic-tile:focus-visible {
-  z-index: 2;
-}
-.ui-mosaic-tile:focus-visible::after {
-  content: '';
-  position: absolute;
-  inset: 3px;
-  z-index: 2;
-  border: 2px solid var(--color-aqua);
-  border-radius: 6px;
-  pointer-events: none;
-}
-.ui-mosaic-rings {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  color: var(--photo-rings);
-}
-.ui-mosaic-rings > svg {
-  block-size: 140%;
-  inline-size: auto;
-}
-.ui-mosaic-code {
-  position: absolute;
-  z-index: 1;
-  inset-block-start: 8px;
-  inset-inline-start: 8px;
-  padding: 2px 8px;
-  border-radius: var(--radius-full);
-  background: var(--photo-tile-label);
-  color: var(--photo-fg);
-  font-size: var(--text-overline);
-  line-height: var(--text-overline--line-height);
-  font-weight: 600;
-  letter-spacing: 0.02em;
-}
-.ui-mosaic-more {
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  display: grid;
-  place-items: center;
-  font-size: var(--text-xl);
-  line-height: var(--text-xl--line-height);
-  font-weight: 600;
-}
-.ui-mosaic-toggle {
-  position: absolute;
-  z-index: 3;
-  inset-block-end: 8px;
-  inset-inline-end: 8px;
-  display: inline-grid;
-  place-items: center;
-  inline-size: 32px;
-  block-size: 32px;
-  border-radius: var(--radius-full);
-  border: 1px solid var(--photo-pill-edge);
-  background: var(--photo-tile-label);
-  color: var(--photo-fg);
-}
-.ui-mosaic-toggle:hover {
-  background: var(--photo-pill-accent);
-}
-.ui-mosaic-toggle:focus-visible {
-  outline: 2px solid var(--color-aqua);
-  outline-offset: 2px;
-}
-@media (prefers-reduced-motion: reduce) {
-  .ui-mosaic-tile .ui-photo-img,
-  .ui-mosaic-tile[data-lit] .ui-photo-img {
-    transform: none;
-    transition: opacity 150ms var(--ease-out-quart);
-  }
-  .ui-mosaic-tile::before {
-    opacity: 0.6;
-    transition-duration: 150ms;
-  }
-}
-
-/* ---- ProjectCarousel (Dec 2026): one project's photo at a time, the shown project as a link, step / pause controls ---- */
-.ui-carousel .ui-photo-img {
+/* ---- ProjectCarousel (Dec 2026): one project at a time, the whole banner opens it, arrows and dots choose another ---- */
+.ui-carousel .ui-photo-whole[data-loaded] {
   animation: ui-fade-in 600ms var(--ease-out-quart) backwards;
 }
-/* Narrow banners: the text starts under the buttons, so they never cover the month. */
-@container photo-banner (max-width: 599px) {
-  .ui-carousel .ui-photo-content {
-    padding-block-start: 72px;
-  }
-}
-/*
- * No photo on a wide banner: the link to the shown project sits at the end edge under the step buttons, not on a line
- * of its own, so the banner is three lines tall. Same element, same tab order.
- */
-@container photo-banner (min-width: 900px) {
-  .ui-carousel:not([data-photo]) .ui-photo-content {
-    position: static;
-    min-block-size: 136px;
-    justify-content: flex-end;
-  }
-  .ui-carousel:not([data-photo]) .ui-carousel-link {
-    position: absolute;
-    inset-block-end: 20px;
-    inset-inline-end: 16px;
-    max-inline-size: 40%;
-    margin: 0;
-  }
+.ui-carousel .ui-photo-content {
+  position: static;
 }
 .ui-carousel-link {
   display: inline-flex;
   flex-wrap: wrap;
   align-items: center;
+  align-self: start;
   gap: 4px 10px;
-  margin-block-start: 12px;
+  margin-block-start: 8px;
   padding: 6px 12px 6px 6px;
-  border-radius: var(--radius-full);
+  border-radius: 20px;
   border: 1px solid var(--photo-pill-edge);
   background: var(--photo-pill);
   color: var(--photo-fg);
   max-inline-size: 100%;
   text-decoration: none;
+}
+/* The photo opens the project too. */
+.ui-carousel-link::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
 }
 .ui-carousel-link:hover {
   background: var(--photo-pill-accent);
@@ -220,9 +44,7 @@
 .ui-carousel-name {
   min-inline-size: 0;
   font-weight: 600;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 .ui-carousel-open {
   display: inline-flex;
@@ -232,13 +54,12 @@
   font-size: 0.8125rem;
 }
 .ui-carousel-controls {
-  position: absolute;
-  z-index: 3;
-  inset-block-start: 16px;
-  inset-inline-end: 16px;
+  position: relative;
+  z-index: 2;
   display: flex;
   align-items: center;
-  gap: 6px;
+  align-self: start;
+  margin-inline-start: -8px;
   color: var(--photo-fg);
 }
 .ui-carousel-button {
@@ -246,29 +67,61 @@
   place-items: center;
   inline-size: 44px;
   block-size: 44px;
+  border: 0;
   border-radius: var(--radius-full);
-  border: 1px solid var(--photo-pill-edge);
-  background: var(--photo-tile-label);
+  background: transparent;
   color: var(--photo-fg);
   cursor: pointer;
 }
 .ui-carousel-button:hover {
   background: var(--photo-pill-accent);
 }
-.ui-carousel-button:focus-visible {
+/* An 8 px dot (24 px wide when current) in a 24 x 44 px target. */
+.ui-carousel-dot {
+  display: inline-grid;
+  place-items: center;
+  min-inline-size: 24px;
+  block-size: 44px;
+  padding: 0 8px;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.ui-carousel-dot::before {
+  content: '';
+  inline-size: 8px;
+  block-size: 8px;
+  border-radius: var(--radius-full);
+  background: var(--photo-fg);
+  opacity: 0.6;
+  transition: inline-size 200ms var(--ease-out-quart);
+}
+.ui-carousel-dot:hover::before {
+  opacity: 1;
+}
+.ui-carousel-dot[aria-current]::before {
+  inline-size: 24px;
+  background: var(--photo-accent);
+  opacity: 1;
+}
+.ui-carousel-button:focus-visible,
+.ui-carousel-dot:focus-visible {
   outline: 2px solid var(--color-aqua);
-  outline-offset: 2px;
+  outline-offset: -2px;
+  border-radius: var(--radius-full);
 }
 .ui-carousel-count {
-  min-inline-size: 3.5em;
+  min-inline-size: 4.5em;
   text-align: center;
   font-size: 0.8125rem;
   font-variant-numeric: tabular-nums;
-  text-shadow: 0 1px 2px #0008;
 }
 @media (prefers-reduced-motion: reduce) {
-  .ui-carousel .ui-photo-img {
+  .ui-carousel .ui-photo-whole[data-loaded] {
     animation-duration: 150ms;
+  }
+  .ui-carousel-dot::before {
+    transition: none;
   }
 }
 

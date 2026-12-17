@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { IssueListQuery, PortfolioSubmittalQuery, ProjectSummary, SubmittalPage } from '@innovo/contracts';
 import { IssuesPage } from '../issues-page';
 import { concern, fakeClient, page, renderWithApi } from '../test-utils';
+import { chooseOption, optionsOf } from '@/shared/test/choose-option';
 
 vi.mock('next/navigation', () => ({ usePathname: () => '/issues', useRouter: () => ({ push: vi.fn() }) }));
 
@@ -39,13 +40,15 @@ describe('the submittals an issue affects', () => {
     fireEvent.click(dialog.getByRole('button', { name: 'Find a submittal' }));
     const search = dialog.getByRole('searchbox', { name: 'Find a submittal' }) as HTMLInputElement;
     expect(search.disabled).toBe(true);
-    await dialog.findByRole('option', { name: 'i128 · Wasl' });
-    fireEvent.change(dialog.getByRole('combobox', { name: 'Project' }), { target: { value: 'p1' } });
+    const project = dialog.getByRole('combobox', { name: 'Project' });
+    await waitFor(() => expect((project as HTMLInputElement).disabled).toBe(false));
+    expect(optionsOf(project)).toContain('i128 · Wasl');
+    chooseOption(project, 'p1');
     fireEvent.change(search, { target: { value: 'sd-010' } });
     fireEvent.click(await dialog.findByRole('button', { name: 'Add SD-010' }));
     expect(listPortfolioSubmittals).toHaveBeenCalledWith({ logType: 'SD', projectIds: ['p1'], q: 'sd-010', pageSize: 8 });
     expect(dialog.getByRole('link', { name: 'Open SD-010 in the register' }).getAttribute('href')).toBe('/submittals?project=p1&logType=SD&open=f0');
-    expect((dialog.getByRole('checkbox', { name: 'i128 · Wasl' }) as HTMLInputElement).checked).toBe(true);
+    expect(within(dialog.getByRole('list', { name: 'Projects: chosen' })).getByText('i128 · Wasl')).toBeTruthy();
     expect(dialog.queryByRole('button', { name: 'Add SD-010' })).toBeNull();
     fireEvent.click(dialog.getByRole('button', { name: 'Save changes' }));
     await waitFor(() =>

@@ -14,9 +14,10 @@ export {
   IdentityError,
   InvalidCredentialsError,
   LastAdminError,
+  OwnAccountError,
   PasswordTooWeakError,
   UnknownProjectsError,
   UserNotFoundError,
 } from './errors';
 export { NOT_LOCKED, afterFailure, isLocked, replayFailures, type LockoutPolicy } from './lockout';
-export { patchEndsSessions, patchRemovesAdmin, type AccountPatch } from './session-effects';
+export { patchEndsSessions, patchRemovesAdmin, patchShutsOutSelf, type AccountPatch } from './session-effects';

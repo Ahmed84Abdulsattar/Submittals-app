@@ -62,7 +62,7 @@ async function updateMembers(
     status: activate ? 'ACTIVE' : project.status,
   };
   await ctx.db.saveProject(next);
-  return HttpResponse.json(toProject(await loadProjectData(ctx.db, next)));
+  return HttpResponse.json(toProject(await loadProjectData(ctx.db, next), ctx.today()));
 }
 
 /** POST /projects (admin): an ACTIVE project made by hand; its id is the code's slug, like a project made by an upload. */
@@ -93,7 +93,7 @@ const postProjects = (ctx: HandlerContext) =>
         lists: EMPTY_LISTS,
       };
       await ctx.db.saveProject(project);
-      return created(toProject(await loadProjectData(ctx.db, project)));
+      return created(toProject(await loadProjectData(ctx.db, project), ctx.today()));
     }),
   );
 
@@ -124,6 +124,20 @@ const getPortfolioProjects = (ctx: HandlerContext) =>
     }),
   );
 
+const getPortfolioFilterOptions = (ctx: HandlerContext) =>
+  http.get('*/api/portfolio/filter-options', ({ request }) =>
+    ctx.respond(async () => {
+      const user = await ctx.caller(request);
+      requirePermission(user, 'submittals:read');
+      const query = logTypeQueryFromParams(new URL(request.url).searchParams);
+      if (!query.success) throw new MockProblem('VALIDATION_FAILED', undefined, fieldProblems(query.error));
+      const visible = (await ctx.db.projects()).filter((p) => p.status === 'ACTIVE' && canSee(user, p));
+      const views = [];
+      for (const project of visible) views.push(...viewRows(await loadProjectData(ctx.db, project), ctx.today()));
+      return HttpResponse.json(filterOptionsOf(views, query.data.logType));
+    }),
+  );
+
 /** GET /admin/projects: every project with its files, rows to review and members (D34). */
 const getAdminProjects = (ctx: HandlerContext) =>
   http.get('*/api/admin/projects', ({ request }) =>
@@ -134,7 +148,7 @@ const getAdminProjects = (ctx: HandlerContext) =>
     }),
   );
 
-/** PATCH /projects/{id}: name, review days, rejection target, Active / Archived. PENDING only leaves through approve. */
+/** PATCH /projects/{id}: name, review days, rejection target, Excel age, Active / Archived. PENDING only leaves through approve. */
 const patchProject = (ctx: HandlerContext) =>
   http.patch('*/api/projects/:projectId', ({ request, params }) =>
     ctx.respond(async () => {
@@ -148,10 +162,11 @@ const patchProject = (ctx: HandlerContext) =>
         reviewDaysRev0: input.reviewDaysRev0 ?? project.reviewDaysRev0,
         reviewDaysResubmission: input.reviewDaysResubmission ?? project.reviewDaysResubmission,
         rejectionTarget: input.rejectionTarget ?? project.rejectionTarget,
+        excelAgeWarningDays: input.excelAgeWarningDays ?? project.excelAgeWarningDays,
         status: input.status ?? project.status,
       };
       await ctx.db.saveProject(next);
-      return HttpResponse.json(toProject(await loadProjectData(ctx.db, next)));
+      return HttpResponse.json(toProject(await loadProjectData(ctx.db, next), ctx.today()));
     }),
   );
 
@@ -159,7 +174,7 @@ const getProjectsByProjectId = (ctx: HandlerContext) =>
   http.get('*/api/projects/:projectId', ({ request, params }) =>
     ctx.respond(async () => {
       const { project } = await ctx.scope(request, param(params, 'projectId'), 'projects:read');
-      return HttpResponse.json(toProject(await loadProjectData(ctx.db, project)));
+      return HttpResponse.json(toProject(await loadProjectData(ctx.db, project), ctx.today()));
     }),
   );
 
@@ -250,6 +265,7 @@ export function projectHandlers(ctx: HandlerContext) {
     getProjects(ctx),
     postProjects(ctx),
     getPortfolioProjects(ctx),
+    getPortfolioFilterOptions(ctx),
     getAdminProjects(ctx),
     getProjectsByProjectId(ctx),
     patchProject(ctx),

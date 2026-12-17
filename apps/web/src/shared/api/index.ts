@@ -19,4 +19,5 @@ export { queryKeys } from './query-keys';
 export { ApiProvider, useApiClient } from './api-provider';
 export { SessionEndedToast } from './session-ended-toast';
 export { useHealth } from './use-health';
+export { useSingleMutation } from './use-single-mutation';
 export { useInvalidateProject } from './use-invalidate-project';

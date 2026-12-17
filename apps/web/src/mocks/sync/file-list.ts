@@ -7,6 +7,7 @@ import type {
 } from '@innovo/contracts';
 import { canSee } from '../auth';
 import type { HandlerContext } from '../context';
+import { dashboardCheckOf } from '../model/dashboard-check';
 import {
   ADMIN_REJECTED_REASON,
   historyOf,
@@ -74,6 +75,7 @@ export async function fileDetail(ctx: HandlerContext, t: FileTarget): Promise<Fi
     fileWarnings: run?.fileWarnings ?? [],
     skippedRows,
     history: historyOf(pf, file),
+    dashboardCheck: dashboardCheckOf(file),
     allowed: { undo: undo.allowed, reuse: reuse.allowed, delete: remove.allowed },
   };
 }
@@ -109,5 +111,8 @@ export async function importAttention(
     recentFiles: files.slice(0, 5),
     failedSyncs: failed.length,
     failedFiles: failed.slice(0, 5),
+    // No SharePoint in the mock, so no file can leave a watched folder.
+    missingLogs: 0,
+    missingFiles: [],
   };
 }

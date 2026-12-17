@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ApiClient } from '@/shared/api';
 import { project, projectMethods } from '@/shared/project/test-utils';
 import { meOf, renderWithSession } from '@/shared/session/test-utils';
+import { chooseOption, optionsOf } from '@/shared/test/choose-option';
 import { ProjectSettingsPage } from './project-settings-page';
 import { ProjectsPage } from './projects-page';
 
@@ -128,7 +129,7 @@ describe('Projects page', () => {
     expect(plain.querySelector('.ui-project-cover__code')?.textContent).toBe('i200');
   });
 
-  it('keeps the cards below 768 px, with a native select for the log', async () => {
+  it('keeps the cards below 768 px, with a dropdown for the log', async () => {
     vi.stubGlobal('matchMedia', (media: string) => ({
       matches: media.includes('max-width'),
       media,
@@ -137,7 +138,7 @@ describe('Projects page', () => {
     }));
     render(<ProjectsPage />);
     const list = await screen.findByRole('list', { name: 'All projects' });
-    expect(screen.queryByRole('radiogroup')).toBeNull();
+    expect(screen.queryByRole('radiogroup', { name: 'Log' })).toBeNull();
     expect(screen.getByRole('combobox', { name: 'Log' })).toBeTruthy();
     const card = within(list).getByRole('listitem');
     expect(within(card).getByRole('link', { name: 'Project i128' }).getAttribute('href')).toBe('/projects/i128/settings');
@@ -178,9 +179,13 @@ describe('Project page', () => {
     expect(screen.getByRole('button', { name: 'Upload a file for this project' })).toBeTruthy();
     expect(screen.getByText('files of p1')).toBeTruthy();
     expect(screen.getByText('review of p1')).toBeTruthy();
-    // D54: the status chip sits beside the title; members are listed without an inner box; number inputs capped.
+    // The daily work first, then what is set once.
+    const order = ['files of p1', 'review of p1', 'Project photo', 'Members'].map((name) => screen.getAllByText(name)[0] as HTMLElement);
+    for (const [i, part] of order.slice(1).entries()) {
+      expect((order[i] as HTMLElement).compareDocumentPosition(part) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    }
+    // D54: the status chip sits beside the title; number inputs capped.
     expect(within(screen.getByTestId('page-header-meta')).getByText('Active')).toBeTruthy();
-    expect((await screen.findByRole('group', { name: 'Who can see this project' })).querySelector('[data-variant="flat"]')).toBeTruthy();
     expect(screen.getByLabelText('Review days, first submission').className).toContain('max-w-40');
   });
 
@@ -191,6 +196,7 @@ describe('Project page', () => {
     fireEvent.change(name, { target: { value: '"Harbour Tower"' } });
     fireEvent.change(screen.getByLabelText('Review days, resubmission'), { target: { value: '9' } });
     fireEvent.change(screen.getByLabelText('Rejection target (%)'), { target: { value: '7' } });
+    fireEvent.change(screen.getByLabelText('Excel is old after (days)'), { target: { value: '14' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
     await waitFor(() =>
       expect(updateProject).toHaveBeenCalledWith('p1', {
@@ -198,6 +204,7 @@ describe('Project page', () => {
         reviewDaysRev0: 14,
         reviewDaysResubmission: 9,
         rejectionTarget: 0.07,
+        excelAgeWarningDays: 14,
       }),
     );
   });
@@ -252,8 +259,12 @@ describe('Project page', () => {
   it('picks the members from the users who are not administrators', async () => {
     const setProjectMembers = spy(project);
     renderSettings({ setProjectMembers });
-    fireEvent.click(await screen.findByRole('checkbox', { name: /Sara/ }));
-    expect(screen.queryByRole('checkbox', { name: /Amira/ })).toBeNull();
+    const field = await screen.findByRole('combobox', { name: 'Who can see this project' });
+    expect(screen.getByText('No members yet: only administrators see this project.')).toBeTruthy();
+    expect(optionsOf(field)).toEqual(['Sara (u2@innovogroup.com)', 'Omar (u3@innovogroup.com)']);
+    chooseOption(field, 'u3');
+    chooseOption(field, 'u2');
+    fireEvent.click(screen.getByRole('button', { name: 'Remove Omar (u3@innovogroup.com)' }));
     fireEvent.click(screen.getByRole('button', { name: 'Save members' }));
     await waitFor(() => expect(setProjectMembers).toHaveBeenCalledWith('p1', { userIds: ['u2'] }));
   });

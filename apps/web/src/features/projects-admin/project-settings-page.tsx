@@ -25,7 +25,7 @@ interface Props {
   upload: (label: string) => ReactNode;
 }
 
-/** `/projects/[code]/settings`: edit the project and its photo, change its status, pick its members, see its files and rows to review. */
+/** `/projects/[code]/settings`: edit the project, change its status, see its files and rows to review (daily work), then what is set once: its photo and members. */
 export function ProjectSettingsPage({ projectCode, files, review, upload }: Props) {
   const router = useRouter();
   const { can, isLoading: permissionsLoading } = usePermissions();
@@ -59,10 +59,10 @@ export function ProjectSettingsPage({ projectCode, files, review, upload }: Prop
       />
       <p className="-mt-3 text-sm text-fg-muted">{m.uploadHint}</p>
       <DetailsCard key={`${p.id}-${p.name}`} project={p} />
-      <PhotoCard project={p} readOnly={!can('projects:image')} />
-      <MembersCard key={p.memberIds.join(',')} project={p} readOnly={false} />
       {files(p.id, m.files.title)}
       {review(p.id)}
+      <PhotoCard project={p} readOnly={!can('projects:image')} />
+      <MembersCard key={p.memberIds.join(',')} project={p} readOnly={false} />
       {can('projects:delete') && <DeleteSection project={p} onDeleted={() => router.push('/projects')} />}
     </div>
   );

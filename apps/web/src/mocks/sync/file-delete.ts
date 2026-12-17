@@ -10,6 +10,7 @@ import {
   type FileTarget,
 } from './file-targets';
 import { applyUndo, planUndo, type UndoOk } from './file-undo';
+import { backText } from './old-format';
 
 /**
  * Delete of one file (D32): the file and its submittals go for good, with the app comments, corrections and attachments
@@ -93,12 +94,9 @@ export async function previewDelete(
     if (frozen !== null) return nothing('DELETE', frozen);
     const plan = await planUndo(ctx, t);
     if ('reason' in plan) return nothing('DELETE', plan.reason);
-    const { restored, affected } = plan.ok;
+    const { restored, oldFormat, affected } = plan.ok;
     const gone = await goneSubmittals(ctx, t, plan.ok);
-    const after =
-      restored === null
-        ? emptyLog(t)
-        : `The previous file ${restored.fileName} will be used again.`;
+    const after = restored === null ? emptyLog(t) : backText(t.file, restored, oldFormat);
     const dependents = await dependentsOf(ctx, t, gone, plan.ok);
     return deletePreview(affected, dependents, restored, ` ${after}`, true);
   }

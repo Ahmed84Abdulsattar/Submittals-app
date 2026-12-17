@@ -8,6 +8,7 @@ export {
 export {
   assertApprovable,
   assertStatusChange,
+  lastUpdateOf,
   summariseCounts,
   syncStateOf,
   type LatestCountRow,

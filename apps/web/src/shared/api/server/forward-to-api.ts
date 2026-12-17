@@ -104,6 +104,9 @@ export async function forwardToApi(request: Request, target: URL, fetcher: Fetch
       ...(hasBody ? { duplex: 'half' as const } : {}),
       redirect: 'manual',
       cache: 'no-store',
+      // Without this, fetch turns a 401 to a streamed body into a network error (it cannot send the body again), and a wrong
+      // password read "server not answering". The cookie travels as a plain header, so nothing is left out.
+      credentials: 'omit',
       signal: request.signal,
     });
     return new Response(NULL_BODY_STATUSES.has(upstream.status) ? null : upstream.body, {

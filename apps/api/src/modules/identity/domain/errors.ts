@@ -52,6 +52,20 @@ export class LastAdminError extends IdentityError {
   }
 }
 
+/** Administrators cannot disable or demote themselves: one click would shut them out. Another administrator can. */
+export class OwnAccountError extends IdentityError {
+  readonly code = 'OWN_ACCOUNT';
+
+  constructor(readonly change: 'status' | 'role') {
+    super(
+      change === 'status'
+        ? 'You cannot disable your own account. Ask another administrator.'
+        : 'You cannot change your own role. Ask another administrator.',
+    );
+    this.name = 'OwnAccountError';
+  }
+}
+
 export class UserNotFoundError extends IdentityError {
   readonly code = 'USER_NOT_FOUND';
 

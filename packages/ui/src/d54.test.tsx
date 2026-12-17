@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { CheckboxGroup } from './components/checkbox-group/checkbox-group';
 import { PageHeader } from './components/page-header/page-header';
 import { PhotoFacts } from './components/project-photo/photo-facts';
-import { CropPreview } from './components/project-photo/photo-previews';
+import { BannerPreview } from './components/project-photo/photo-previews';
 import { ProjectHero } from './components/project-photo/project-hero';
 import { ProgressChart } from './charts/progress-chart';
 
@@ -60,18 +60,18 @@ describe('CheckboxGroup flat variant', () => {
   });
 });
 
-describe('CropPreview caption action', () => {
+describe('BannerPreview caption action', () => {
   const crop = { url: '/p.jpg', focal: { x: 50, y: 50 }, code: 'i128', title: 'Tower Residences' };
 
   it('puts the caption and the action on one row', () => {
-    render(<CropPreview crop="desktop" {...crop} captionAction={<button type="button">Change photo</button>} />);
+    render(<BannerPreview {...crop} captionAction={<button type="button">Change photo</button>} />);
     const caption = screen.getByText('Dashboard banner').closest('figcaption') as HTMLElement;
     expect(caption).toHaveClass('ui-photo-caption-row');
     expect(within(caption).getByRole('button', { name: 'Change photo' })).toBeInTheDocument();
   });
 
   it('keeps the plain caption without an action', () => {
-    render(<CropPreview crop="phone" {...crop} caption="On a phone" />);
+    render(<BannerPreview {...crop} caption="On a phone" />);
     const caption = screen.getByText('On a phone').closest('figcaption') as HTMLElement;
     expect(caption).not.toHaveClass('ui-photo-caption-row');
   });

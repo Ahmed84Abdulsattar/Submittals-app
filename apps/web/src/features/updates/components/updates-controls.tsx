@@ -1,6 +1,6 @@
-import { UpdatePeriodSchema, type LogType, type UpdatePeriod } from '@innovo/contracts';
+import { type LogType, type UpdatePeriod } from '@innovo/contracts';
 import { SegmentedControl } from '@innovo/ui';
-import { ControlRow, type ProjectChoice } from '@/shared/filters';
+import { ControlRow, filterMessages, type ProjectChoice } from '@/shared/filters';
 import { updatesMessages as text } from '../messages';
 
 interface UpdatesControlsProps {
@@ -10,24 +10,26 @@ interface UpdatesControlsProps {
   logTypes: readonly LogType[];
   onLogType: (logType: LogType) => void;
   period: UpdatePeriod;
+  /** "Latest file" belongs to one project. */
+  periods: readonly UpdatePeriod[];
   onPeriod: (period: UpdatePeriod) => void;
 }
 
 /** Project, log and how far back, in the control row every page shares. */
-export function UpdatesControls({ choice, logType, logTypes, onLogType, period, onPeriod }: UpdatesControlsProps) {
+export function UpdatesControls({ choice, logType, logTypes, onLogType, period, periods, onPeriod }: UpdatesControlsProps) {
   return (
     <ControlRow
       label={text.controls}
-      project={{ options: choice.options, value: choice.projectId ?? '', isLoading: choice.isLoading, onChange: choice.select }}
+      project={{ options: choice.options, value: choice.projectId ?? '', isLoading: choice.isLoading, allLabel: filterMessages.allProjects, onChange: choice.select }}
       log={{ value: logType, options: logTypes, onChange: onLogType }}
     >
       <SegmentedControl
         label={text.period.label}
         showLabel
         fit="content"
-        options={UpdatePeriodSchema.options.map((p) => ({ value: p, label: text.period[p] }))}
+        options={periods.map((p) => ({ value: p, label: text.period[p] }))}
         value={period}
-        onValueChange={(value) => onPeriod(UpdatePeriodSchema.catch(period).parse(value))}
+        onValueChange={(value) => onPeriod(periods.find((p) => p === value) ?? period)}
       />
     </ControlRow>
   );

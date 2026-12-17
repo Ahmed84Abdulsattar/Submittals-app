@@ -48,7 +48,12 @@ test.describe('the viewer has read access only', () => {
   });
 
   test('no Approve, upload or Correct field actions', async ({ page }) => {
+    // Nothing to do on Import: no menu entry, and the address explains itself with the way to the dashboard.
+    await expect(page.getByRole('link', { name: 'Import', exact: true })).toHaveCount(0);
     await page.goto('/import');
+    await expect(page.getByText('Nothing to do here for you')).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Open the dashboard' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Upload Excel' })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Approve' })).toHaveCount(0);
     await page.goto('/submittals');
     await openRow(page, /.+/);

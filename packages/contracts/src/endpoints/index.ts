@@ -1,6 +1,5 @@
 import { AUTH_ENDPOINTS } from './auth';
 import { FILES_ENDPOINTS } from './files';
-import { IDEAS_ENDPOINTS } from './ideas';
 import { IMPORTS_ENDPOINTS } from './imports';
 import { INTEGRATIONS_ENDPOINTS } from './integrations';
 import { ISSUE_CATEGORIES_ENDPOINTS } from './issue-categories';
@@ -21,7 +20,6 @@ export type { Endpoint, EndpointAccess } from './types';
 export const ENDPOINTS: readonly Endpoint[] = [
   ...AUTH_ENDPOINTS,
   ...FILES_ENDPOINTS,
-  ...IDEAS_ENDPOINTS,
   ...IMPORTS_ENDPOINTS,
   ...INTEGRATIONS_ENDPOINTS,
   ...ISSUE_CATEGORIES_ENDPOINTS,

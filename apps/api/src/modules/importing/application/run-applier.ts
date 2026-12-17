@@ -12,6 +12,7 @@ import {
   type ApplyRowsResult,
   type FileRepository,
   type ImportSettings,
+  type OldFormatCounts,
   type ProjectRef,
   type ProjectsDirectory,
   type RunLock,
@@ -24,7 +25,10 @@ import { REVIEW_ROWS, type ReviewRowWrite, type ReviewRows, type StoredDecision 
 import { fileWriteOf, lastSavedOf, type RunContext } from './run-context';
 import { countsOf, holdsOf, skippedWrites, warningWrites, type CorrectionOutcome } from './run-records';
 
-type Plan = SyncPlan<StoredPlanRow>;
+/** What the file does to the stored rows, and the old-format data it meets (zero once the log uses the current template). */
+type Plan = SyncPlan<StoredPlanRow> & { readonly oldFormat: OldFormatCounts };
+
+const NO_OLD_FORMAT: OldFormatCounts = { rows: 0, submittals: 0 };
 
 /** The context of a run once the decisions on its review rows are known (accepted rows are already among the records). */
 interface DecidedContext extends RunContext {
@@ -110,13 +114,13 @@ export class RunApplier {
             source: parsed.source,
             sourceFileId: unified ? null : ctx.replacesFileId,
           });
-    const legacyLive = unified && project !== null ? await this.rows.countLiveLegacy(project.id, parsed.logType) : 0;
-    return planSync(previous, parsed, { thresholds: this.settings, legacyLive });
+    const oldFormat = unified && project !== null ? await this.rows.countLiveLegacy(project.id, parsed.logType) : NO_OLD_FORMAT;
+    return { ...planSync(previous, parsed, { thresholds: this.settings, legacyLive: oldFormat.rows }), oldFormat };
   }
 
   /** A dry run or a held run: reported, nothing applied. The project may not exist yet (dry run of an unknown code). */
   private async report(ctx: DecidedContext, project: ProjectRef | null, plan: Plan, status: RunStatus): Promise<RunWrite> {
-    const write = this.runWrite(ctx, project, status, countsOf(ctx.parsed, plan, 0), holdsOf(plan), null);
+    const write = this.runWrite(ctx, project, status, countsOf(ctx.parsed, plan, 0, plan.oldFormat), holdsOf(plan), null);
     if (project === null) return write;
     if (status === 'NEEDS_CONFIRMATION') {
       await this.runs.discardHeld(project.id, ctx.parsed.logType, ctx.parsed.source, ctx.runId, ctx.now);
@@ -149,7 +153,7 @@ export class RunApplier {
       retireLegacy: ctx.retireLegacy,
       at: ctx.now,
     });
-    const counts = countsOf(parsed, plan, result.conflicts.length, correctionsOf(result));
+    const counts = countsOf(parsed, plan, result.conflicts.length, plan.oldFormat, correctionsOf(result));
     const write = this.runWrite(ctx, project, appliedStatus(counts), counts, [], result);
     await this.runs.save(write);
     return { write, afterCommit: result.afterCommit };

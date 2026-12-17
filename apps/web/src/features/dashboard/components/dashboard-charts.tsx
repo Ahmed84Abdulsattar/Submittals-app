@@ -1,10 +1,10 @@
 import type { ReactNode } from 'react';
 import { cx, entranceStep } from '@innovo/ui';
 import type { KpiSummary } from '@innovo/contracts';
-import { BreakdownChart, MonthlyProgressChart } from '@/shared/kpi';
+import { MonthlyProgressChart } from '@/shared/kpi';
 import { dashboardMessages } from '../messages';
 import { ReviewTimesCard } from './review-times';
-import { CategoryChart, GroupChart, RejectionChart, StatusSplitChart } from './chart-cells';
+import { CategoryChart, DisciplineChart, GroupChart, LocationChart, RejectionChart, StatusSplitChart } from './chart-cells';
 
 const text = dashboardMessages.charts;
 
@@ -79,7 +79,7 @@ const discipline = (kpis: KpiSummary, span: Span, limit?: number): Slot | false 
   kpis.byDiscipline.length > 0 && {
     key: 'discipline',
     span,
-    node: <BreakdownChart title={text.disciplineTitle} description={text.disciplineDescription} category={text.disciplineCategory} bars={kpis.byDiscipline} limit={limit} />,
+    node: <DisciplineChart kpis={kpis} limit={limit} />,
   };
 
 const category = (kpis: KpiSummary, span: Span, limit: number): Slot | false =>
@@ -134,7 +134,7 @@ const location = (kpis: KpiSummary): Slot | false =>
   kpis.byLocation2.length > 0 && {
     key: 'location',
     span: 6,
-    node: <BreakdownChart title={text.locationTitle} description={text.locationDescription} category={text.locationCategory} bars={kpis.byLocation2} />,
+    node: <LocationChart kpis={kpis} />,
   };
 
 /**

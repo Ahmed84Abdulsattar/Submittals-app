@@ -2,13 +2,13 @@
 
 import { Button, Card, useToast } from '@innovo/ui';
 import type { MonthReport } from '@innovo/contracts';
-import { lastConfirmDayOf } from '@innovo/domain';
+import { lastConfirmDayOf, monthOf } from '@innovo/domain';
 import { formatDate, formatMonth } from '@/shared/kpi';
 import { monthEndMessages as m } from './messages';
 import { NoteFields } from './note-fields';
 import { Checklist, DraftFigures, IssueLines } from './report-parts';
 import { useConfirmMonth, useDraftText } from './use-month-report';
-import { isLate } from './waiting-list';
+import { isLate } from './waiting-months';
 
 type Draft = ReturnType<typeof useDraftText>;
 
@@ -63,7 +63,8 @@ function ConfirmBar({ month, warnings, pending, error, onConfirm }: ConfirmProps
 }
 
 /** What happens to this draft if nobody does anything. */
-function draftNote({ autoFreezeOn, logs }: MonthReport): string {
+function draftNote({ autoFreezeOn, logs, month }: MonthReport): string {
+  if (month > monthOf(new Date().toISOString().slice(0, 10))) return m.draft.future;
   if (logs.length === 0) return m.draft.noLogs;
   if (logs.every((l) => l.tiles === null)) return m.draft.running;
   if (autoFreezeOn === null) return m.draft.manual;
@@ -91,7 +92,7 @@ export function DraftPanel({ report, onClosed }: { report: MonthReport; onClosed
         </h2>
         <p className="text-sm text-fg-muted">{draftNote(report)}</p>
       </header>
-      {ended && <DraftFigures logs={logs} />}
+      {ended && <DraftFigures logs={logs} month={month} />}
       {ended && <Checklist items={checklist} />}
       <Card title={m.issues.heading} headingLevel={3} description={m.issues.description} lift={false}>
         <IssueLines issues={issues} none={m.issues.none} />

@@ -1,8 +1,8 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { SourceFileRef } from '@innovo/contracts';
 import type { LogType, RowSource } from '@innovo/domain';
-import { TransactionRunner, type Prisma } from '../../../database';
-import type { FileRepository, FileWrite, StoredFile } from '../application/ports';
+import { Prisma, TransactionRunner } from '../../../database';
+import type { FileRepository, FileWrite, SharePointItem, StoredFile } from '../application/ports';
 
 const isForeignKeyViolation = (error: unknown): boolean =>
   typeof error === 'object' && error !== null && 'code' in error && (error as { code: unknown }).code === 'P2003';
@@ -64,6 +64,7 @@ const columnsOf = (file: FileWrite, profileId: string | null) => ({
   status: file.status,
   lastSyncRunId: file.lastSyncRunId,
   replacesFileId: file.replacesFileId,
+  dashboardFigures: file.dashboardFigures === null ? Prisma.DbNull : { excel: { ...file.dashboardFigures.excel }, app: { ...file.dashboardFigures.app } },
   createdBy: file.createdBy,
 });
 
@@ -94,7 +95,7 @@ export class PrismaFileRepository implements FileRepository {
     return row.id;
   }
 
-  async setStatus(fileIds: readonly string[], status: 'SUPERSEDED' | 'REJECTED'): Promise<void> {
+  async setStatus(fileIds: readonly string[], status: 'ACTIVE' | 'SUPERSEDED' | 'REJECTED'): Promise<void> {
     await this.tx.current().sourceFile.updateMany({ where: { id: { in: [...fileIds] } }, data: { status } });
   }
 
@@ -124,6 +125,21 @@ export class PrismaFileRepository implements FileRepository {
       orderBy: { createdAt: 'desc' },
     });
     return row === null ? null : toStored(row);
+  }
+
+  async markGone(itemIds: readonly string[], at: Date): Promise<void> {
+    const where = { sharepointItemId: { in: [...itemIds] }, missingSince: null };
+    await this.tx.current().sourceFile.updateMany({ where, data: { missingSince: at } });
+  }
+
+  async markFound(itemId: string): Promise<void> {
+    const where = { sharepointItemId: itemId, missingSince: { not: null } };
+    await this.tx.current().sourceFile.updateMany({ where, data: { missingSince: null } });
+  }
+
+  async followItem(fileId: string, item: SharePointItem): Promise<void> {
+    const data = { sharepointItemId: item.itemId, eTag: item.eTag, path: item.path, missingSince: null };
+    await this.tx.current().sourceFile.update({ where: { id: fileId }, data });
   }
 
   async ofLog(projectId: string, logType: LogType): Promise<StoredFile[]> {

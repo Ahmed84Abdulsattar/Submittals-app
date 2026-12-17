@@ -1,6 +1,7 @@
 # ADR-0011: Transitional importer for the old project log formats
 - Status: Accepted (amended 2026-10-20, A1, A2; clarified 2026-10-20, C1; per-drawing parts of A1/C1 superseded by A2;
-  amended 2026-11-18, A3: legacy logs of any project, D23)
+  amended 2026-11-18, A3: legacy logs of any project, D23; amended 2026-12-16, A4: the switch shows its figures, asks
+  first and can be undone)
 - Date: 2026-10-20
 - Deciders: Product owner, Technical Department (answers to Q5, Q6), architect, data team
 
@@ -183,3 +184,22 @@ variants; saved profiles are deleted with the rest of the legacy importer when i
   - **Audit:** the creation is audited as `project.created`, with the actor and the full body.
   - **Owners:** the use case and controller belong to `projects` (be-core). The contract and endpoint entry belong to the
     API engineer, with the architect's approval.
+
+**A4 (2026-12-16): the switch shows its figures, asks first, and can be undone.**
+One click on Confirm of a held `LEGACY_SWITCH` file put a whole old-format log aside, while its card said "add 0, change 0,
+remove 0": the counts were those of the last *applied* run, and a held file has none. "The legacy rows are retired" was also a
+one-way step, so a wrong file could not be taken back.
+- **Figures.** A waiting file reports what confirming it would do, from its held run: the rows and submittals it brings and, for
+  a switch, the rows and submittals of the old-format log that are put aside. Submittals count the latest revisions, as on the
+  dashboard. Runs held before this amendment only know their rows; the app then says rows.
+- **Question.** Confirm asks first whenever data would leave (the old-format log, or rows of the file in use). It names the
+  project, the log and the file, and says what leaves, what comes and how to go back. A file that only adds or changes rows is
+  confirmed at once, as before. Deciding still needs `legacy:switch` (and `legacy:import` for an old-format run).
+- **Undo.** Undo import of the file that made the switch brings back the rows *that* switch put aside (marked by
+  `retired_by_sync_run_id`) and sets their files in use again, in one transaction with taking the new rows out; audited as
+  `legacy.restored` beside `import.undone`. Deleting that file does the same. "Use this file again" puts the old-format log aside
+  again (`legacy.switched`). While the old-format log is back, old-format uploads are accepted again, and the next
+  current-template file is held like the first one. No schema change.
+- **What undo does not bring back.** The project's name, client, consultant, review days and lists that the current-template file
+  set stay. Overdue days of the old-format rows are therefore calculated with the review days the project has now. The question
+  before confirming says that they stay; an administrator can correct them in the project's settings.

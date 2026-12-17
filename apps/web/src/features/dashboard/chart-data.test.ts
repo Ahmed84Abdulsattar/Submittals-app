@@ -31,6 +31,7 @@ describe('chart data', () => {
     expect(breakdownRows([bar])).toEqual([
       {
         label: 'Block A',
+        value: 'Block A',
         total: 40,
         approved: 0.625,
         rejected: 0.125,

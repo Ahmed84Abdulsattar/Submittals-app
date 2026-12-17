@@ -85,8 +85,18 @@ async function createUser(ctx: HandlerContext, request: Request): Promise<Create
   return { user: toUser(user, await ctx.db.projects()), temporaryPassword };
 }
 
+/** Administrators cannot disable or demote themselves (the API's OWN_ACCOUNT rule). */
+function ownAccount(path: 'status' | 'role'): MockProblem {
+  const message =
+    path === 'status'
+      ? 'You cannot disable your own account. Ask another administrator.'
+      : 'You cannot change your own role. Ask another administrator.';
+  return new MockProblem('CONFLICT', message, [{ path, message, code: 'OWN_ACCOUNT' }]);
+}
+
 async function updateUser(ctx: HandlerContext, request: Request, userId: string) {
-  requirePermission(await ctx.caller(request), 'users:manage');
+  const caller = await ctx.caller(request);
+  requirePermission(caller, 'users:manage');
   const input = await readBody(request, UpdateUserSchema);
   const users = await ctx.db.users();
   const current = users.find((u) => u.id === userId);
@@ -99,6 +109,7 @@ async function updateUser(ctx: HandlerContext, request: Request, userId: string)
   };
   const wasAdmin = current.role === 'ADMIN' && current.status === 'ACTIVE';
   const stillAdmin = next.role === 'ADMIN' && next.status === 'ACTIVE';
+  if (wasAdmin && !stillAdmin && caller.id === userId) throw ownAccount(input.status === 'DISABLED' ? 'status' : 'role');
   const otherAdmins = users.some(
     (u) => u.id !== userId && u.role === 'ADMIN' && u.status === 'ACTIVE',
   );

@@ -1,6 +1,7 @@
 export { CurrentProjectProvider, useCurrentProject } from './current-project';
 export type { CurrentProject } from './current-project';
 export { formatCount, formatPercent } from './format';
+export { differenceText, differencesOf, excelCheckText, formatExcelFigure } from './excel-check';
 export { categoryChartColor, categoryLabel, statusDescriptor, statusGroupOf } from './status';
 export type { ReviewBucket } from './status';
 export { useKpis } from './use-reporting';
@@ -9,4 +10,5 @@ export { ReportBoundary } from './report-boundary';
 export { ScreenHeader } from './screen-header';
 export { ImportLink } from './import-link';
 export { RebuildingNotice } from './rebuilding-notice';
+export { SubmittalRef } from './submittal-ref';
 export { NoProjectState } from './no-project-state';

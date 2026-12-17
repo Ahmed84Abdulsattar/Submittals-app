@@ -161,12 +161,25 @@ describe('user management', () => {
   it('never removes the last active admin, but allows it when another admin exists', async () => {
     const w = world();
     const only = w.users.add({ email: 'root@innovogroup.com', role: 'ADMIN' });
-    await expect(update(w).execute(only.id, { status: 'DISABLED' }, only.id)).rejects.toBeInstanceOf(LastAdminError);
-    await expect(update(w).execute(only.id, { role: 'VIEWER' }, only.id)).rejects.toBeInstanceOf(LastAdminError);
-    w.users.add({ email: 'second@innovogroup.com', role: 'ADMIN' });
-    const updated = await update(w).execute(only.id, { role: 'VIEWER' }, only.id);
+    // Another administrator, disabled or demoted a moment ago, whose request was already under way.
+    await expect(update(w).execute(only.id, { status: 'DISABLED' }, 'gone')).rejects.toBeInstanceOf(LastAdminError);
+    await expect(update(w).execute(only.id, { role: 'VIEWER' }, 'gone')).rejects.toBeInstanceOf(LastAdminError);
+    const second = w.users.add({ email: 'second@innovogroup.com', role: 'ADMIN' });
+    const updated = await update(w).execute(only.id, { role: 'VIEWER' }, second.id);
     expect(updated.role).toBe('VIEWER');
     expect(w.users.adminsLocked).toBeGreaterThan(0);
+  });
+
+  it('never lets administrators disable or demote themselves, also when there is another one', async () => {
+    const w = world();
+    const me = w.users.add({ email: 'root@innovogroup.com', role: 'ADMIN' });
+    w.users.add({ email: 'second@innovogroup.com', role: 'ADMIN' });
+    await expect(update(w).execute(me.id, { status: 'DISABLED' }, me.id)).rejects.toMatchObject({ code: 'OWN_ACCOUNT', change: 'status' });
+    await expect(update(w).execute(me.id, { role: 'ENGINEER' }, me.id)).rejects.toMatchObject({ code: 'OWN_ACCOUNT', change: 'role' });
+    expect(w.users.accounts.get(me.id)).toMatchObject({ role: 'ADMIN', status: 'ACTIVE' });
+    expect(w.sessions.revoked).toEqual([]);
+    const renamed = await update(w).execute(me.id, { name: 'New name', role: 'ADMIN', projectIds: [] }, me.id);
+    expect(renamed.name).toBe('New name');
   });
 
   it('ends the sessions of a user whose role or status changes, not for a rename', async () => {

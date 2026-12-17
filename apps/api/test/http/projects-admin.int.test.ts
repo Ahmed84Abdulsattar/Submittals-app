@@ -64,12 +64,14 @@ describe('admin Projects page (HTTP, PostgreSQL, D34)', () => {
   it('edits name (surrounding quotes trimmed), review days and target, audited once; a no-op is not audited', async () => {
     const project = await createProject(db.prisma, { status: 'ACTIVE' });
     const reply = await admin.patch(`/projects/${project.id}`, {
-      name: ' "Marina Tower" ', reviewDaysRev0: 21, reviewDaysResubmission: 7, rejectionTarget: 0.2,
+      name: ' "Marina Tower" ', reviewDaysRev0: 21, reviewDaysResubmission: 7, rejectionTarget: 0.2, excelAgeWarningDays: 14,
     });
     expect(reply.status).toBe(200);
     const body = ProjectSchema.parse(reply.body);
     expect(body).toMatchObject({ name: 'Marina Tower', reviewDaysRev0: 21, reviewDaysResubmission: 7 });
     expect(body.settings.rejectionTarget).toBe(0.2);
+    expect(body.settings.excelAgeWarningDays).toBe(14);
+    expect((await admin.patch(`/projects/${project.id}`, { excelAgeWarningDays: 0 })).body).toMatchObject({ code: 'VALIDATION_FAILED' });
     expect(await db.prisma.auditLog.count({ where: { action: 'project.updated', entityId: project.id } })).toBe(1);
 
     expect((await admin.patch(`/projects/${project.id}`, { name: 'Marina Tower' })).status).toBe(200);

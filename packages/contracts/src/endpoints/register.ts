@@ -3,10 +3,13 @@ import { DataChecksQuerySchema, DataChecksSchema, ProjectUpdatesSchema, UpdatesQ
 import { SubmittalHistorySchema } from '../submittal-history';
 import { RevisionHistorySchema, SubmittalPageSchema, SubmittalSchema } from '../submittal';
 import {
+  CorrectionFiltersSchema,
   CorrectionListQuerySchema,
   CorrectionPageSchema,
   CorrectionSchema,
   CreateCorrectionSchema,
+  PortfolioCorrectionFiltersSchema,
+  PortfolioCorrectionQuerySchema,
   ResolveCorrectionSchema,
   WithdrawCorrectionSchema,
 } from '../correction';
@@ -117,6 +120,33 @@ export const REGISTER_ENDPOINTS: readonly Endpoint[] = [
     access: 'submittals:read',
     query: CorrectionListQuerySchema,
     response: CorrectionPageSchema,
+  },
+  {
+    method: 'get',
+    path: `${P}/exports/corrections`,
+    tag: 'Corrections',
+    summary: 'Corrections of a project as .xlsx, with the filters of the list',
+    access: 'submittals:read',
+    query: CorrectionFiltersSchema,
+    file: true,
+  },
+  {
+    method: 'get',
+    path: '/portfolio/corrections',
+    tag: 'Corrections',
+    summary: 'Corrections across the visible active projects, newest first',
+    access: 'submittals:read',
+    query: PortfolioCorrectionQuerySchema,
+    response: CorrectionPageSchema,
+  },
+  {
+    method: 'get',
+    path: '/portfolio/exports/corrections',
+    tag: 'Corrections',
+    summary: 'Corrections across the visible active projects as .xlsx, with the filters of the list',
+    access: 'submittals:read',
+    query: PortfolioCorrectionFiltersSchema,
+    file: true,
   },
   {
     method: 'post',

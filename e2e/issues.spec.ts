@@ -1,19 +1,20 @@
 import type { Page } from '@playwright/test';
-import { expect, expectTableLoaded, loginAs, openRow, test } from './helpers';
+import { addToPick, expect, expectTableLoaded, loginAs, openRow, selectProject, test } from './helpers';
 
 test.setTimeout(90_000);
 test.use({ reducedMotion: 'reduce', viewport: { width: 1440, height: 900 } });
 
-/** Names of the seeded demo projects: none may appear on the company-wide Issues page itself (D46). */
+/** Names of the seeded demo projects, as the form of an issue offers them. */
 const SEED_PROJECT_NAMES = /Tower Residences|Marina Heights|Palm Court|Harbour Gate/;
 
-/** D46: no project picker, column or project name on the page; only the form of an issue names projects (ADR-0017 A1). */
-async function expectNoProjectControl(page: Page): Promise<void> {
-  const main = page.getByRole('main');
-  await expect(main.getByRole('combobox', { name: /project/i })).toHaveCount(0);
-  await expect(main.getByLabel('Project', { exact: true })).toHaveCount(0);
-  await expect(main.getByRole('columnheader', { name: /project/i })).toHaveCount(0);
-  await expect(main.getByText(SEED_PROJECT_NAMES)).toHaveCount(0);
+/** D46: everyone sees the issues of every project; the Project picker only narrows the list (ADR-0017 A1). */
+async function expectAllProjects(page: Page): Promise<void> {
+  await expect(page.getByRole('main').getByRole('combobox', { name: 'Project' })).toHaveAttribute('data-value', '');
+}
+
+/** The table fits its card (PageScroll marks one that does not). */
+async function expectNoSidewaysScroll(page: Page): Promise<void> {
+  await expect(page.locator('[data-wide="true"]')).toHaveCount(0);
 }
 
 test('an engineer creates an issue and edits another', async ({ page }) => {
@@ -49,30 +50,48 @@ test('an engineer creates an issue and edits another', async ({ page }) => {
   await expect(page.getByText('Issue saved').first()).toBeVisible();
 });
 
-test('issues are company-wide: no Project control on the page or the sheets; the form may name projects (D46, ADR-0017 A1)', async ({ page }) => {
+test('the list shows every project first and narrows to the issues that name one (D46, ADR-0017 A1)', async ({ page }) => {
   await loginAs(page, 'engineer');
   await page.goto('/issues', { waitUntil: 'networkidle' });
   await expect(page.getByRole('heading', { level: 1, name: 'Issues' })).toBeVisible();
   await expectTableLoaded(page);
-  await expectNoProjectControl(page);
+  await expectAllProjects(page);
 
   await page.getByRole('tab', { name: 'Impact log' }).click();
   await expectTableLoaded(page);
-  await expectNoProjectControl(page);
+  await expectAllProjects(page);
 
   // The form offers the projects the user can open, none chosen: naming one is optional.
   await page.getByRole('button', { name: 'New issue' }).click();
   const form = page.getByRole('dialog');
   await form.getByLabel('Title').fill('Delay on one project by e2e');
-  const project = form.getByRole('checkbox', { name: SEED_PROJECT_NAMES }).first();
-  await expect(project).not.toBeChecked();
-  await project.check();
+  await expect(form.getByText('No project named')).toBeVisible();
+  await addToPick(form, 'Projects', 'i128');
+  await expect(form.getByRole('list', { name: 'Projects: chosen' })).toContainText(SEED_PROJECT_NAMES);
   await form.getByRole('button', { name: /^(save|create)/i }).click();
   await expect(page.getByText('Issue created')).toBeVisible();
 
+  // The row carries the project's code; the list of another project does not have it.
   await page.getByRole('searchbox').fill('Delay on one project by e2e');
+  const row = page.getByRole('row').filter({ hasText: 'Delay on one project by e2e' });
+  await expect(row).toContainText('i128');
+  await selectProject(page, 'Marina Heights');
+  await expect(row).toHaveCount(0);
+  await selectProject(page, 'Tower Residences');
+  await expect(row).toBeVisible();
   const saved = await openRow(page, /Delay on one project by e2e/);
-  await expect(saved.getByRole('checkbox', { name: SEED_PROJECT_NAMES }).first()).toBeChecked();
+  await expect(saved.getByRole('list', { name: 'Projects: chosen' })).toContainText(SEED_PROJECT_NAMES);
+});
+
+test('both sheets fit a 1366 px laptop without scrolling sideways', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await loginAs(page, 'viewer');
+  await page.goto('/issues');
+  await expectTableLoaded(page);
+  await expectNoSidewaysScroll(page);
+  await page.getByRole('tab', { name: 'Impact log' }).click();
+  await expectTableLoaded(page);
+  await expectNoSidewaysScroll(page);
 });
 
 test('the impact log tab lists issues too', async ({ page }) => {
@@ -90,5 +109,4 @@ test('a viewer can read issues but not change them', async ({ page }) => {
   const drawer = await openRow(page, /.+/);
   await expect(drawer.getByText('You can view this issue but not change it.')).toBeVisible();
   await expect(drawer.getByRole('button', { name: 'Save changes' })).toHaveCount(0);
-  await expectNoProjectControl(page);
 });

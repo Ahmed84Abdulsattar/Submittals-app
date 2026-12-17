@@ -81,7 +81,7 @@ function ComparePill({ options, compare, onCompare }: Pick<ComparisonProps, 'com
             placeholder={text.none}
             options={options}
             value={compare ?? ''}
-            onChange={(e) => onCompare(e.target.value === '' ? null : e.target.value)}
+            onValueChange={(month) => onCompare(month === '' ? null : month)}
           />
         </div>
       )}

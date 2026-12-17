@@ -5,20 +5,19 @@ import { samplePhoto, sampleTiles } from '../../stories/photo-fixtures';
 import type { FocalPoint } from './focal';
 import { PhotoField, type PhotoFieldValue } from './photo-field';
 import { ProjectHero } from './project-hero';
-import { ProjectMosaic } from './project-mosaic';
+import { ProjectCarousel } from './project-carousel';
 import { ProjectThumb } from './project-thumb';
 
 /*
  * D43 project photo. Switch Theme in the toolbar for light and dark (the banner is dark in both; its frame shadow
  * follows the theme), the viewport to 360 px for the phone layout, and turn on "reduce motion" in the OS to see the
- * static mosaic and no Ken Burns.
+ * carousel stand still.
  */
 const meta = {
   title: 'D43/Project photo',
   component: ProjectHero,
   args: {
     photoUrl: samplePhoto('dusk'),
-    focal: { x: 50, y: 35 },
     code: 'i128',
     monthLabel: 'November 2026',
     title: 'Dubai Police Academy',
@@ -57,41 +56,14 @@ export const HeroAt360: Story = {
   ],
 };
 
-export const Mosaic: Story = {
-  render: () => (
-    <ProjectMosaic
-      tiles={sampleTiles}
-      monthLabel="November 2026"
-      title="Portfolio"
-      subtitle="6 active projects · Shop Drawings"
-    />
-  ),
+export const Carousel: Story = {
+  render: () => <ProjectCarousel slides={sampleTiles} monthLabel="November 2026" title="Portfolio" subtitle="Shop Drawings · 62 latest submittals · Times in UTC" />,
 };
 
-export const MosaicWithMore: Story = {
+export const CarouselAt360: Story = {
   render: () => (
-    <ProjectMosaic
-      tiles={[
-        ...sampleTiles,
-        ...sampleTiles.map((t) => ({ ...t, id: `${t.id}b`, code: `${t.code}b` })),
-      ]}
-      moreHref="#projects"
-      monthLabel="November 2026"
-      title="Portfolio"
-      subtitle="12 active projects · Shop Drawings"
-    />
-  ),
-};
-
-export const MosaicAt360: Story = {
-  render: () => (
-    <div style={{ maxInlineSize: 360 }}>
-      <ProjectMosaic
-        tiles={sampleTiles}
-        monthLabel="Nov 2026"
-        title="Portfolio"
-        subtitle="6 active projects"
-      />
+    <div style={{ inlineSize: 360 }}>
+      <ProjectCarousel slides={sampleTiles} title="Portfolio" />
     </div>
   ),
 };
@@ -103,7 +75,6 @@ export const Thumbnails: Story = {
         <li key={t.id} className="flex items-center gap-3 text-sm text-fg">
           <ProjectThumb
             photoUrl={t.photoUrl}
-            focal={t.focal}
             code={t.code}
             size={(['sm', 'md', 'lg'] as const)[i % 3]}
           />

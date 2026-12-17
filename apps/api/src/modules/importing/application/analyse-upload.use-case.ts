@@ -8,6 +8,7 @@ import { RegisterUpload } from '../../integrations/sharepoint';
 import { blockedReasonOf } from './analysis-block';
 import { soleActiveLegacy } from './legacy-replace';
 import { mappingRequiredView } from './legacy-detection-view';
+import { olderThanInUse } from './older-file';
 import type { ParsedFile } from './parse-file';
 import {
   FILE_REPOSITORY,
@@ -15,6 +16,7 @@ import {
   PENDING_UPLOADS,
   PROJECTS_DIRECTORY,
   PROJECT_VISIBILITY,
+  RUN_REPOSITORY,
   SYNC_ROWS,
   type Actor,
   type FileRepository,
@@ -23,6 +25,7 @@ import {
   type ProjectRef,
   type ProjectVisibility,
   type ProjectsDirectory,
+  type RunRepository,
   type SyncRows,
 } from './ports';
 import { WORKBOOK_READER, type WorkbookReader } from './workbook-jobs';
@@ -56,6 +59,7 @@ export class AnalyseUpload {
     @Inject(IMPORT_SETTINGS) private readonly settings: ImportSettings,
     @Inject(RegisterUpload) private readonly keep: RegisterUpload,
     @Inject(WORKBOOK_READER) private readonly reader: WorkbookReader,
+    @Inject(RUN_REPOSITORY) private readonly runs: RunRepository,
   ) {}
 
   async execute(actor: Actor, fileName: string, bytes: Uint8Array): Promise<UploadAnalysis> {
@@ -83,6 +87,7 @@ export class AnalyseUpload {
     const existing = await this.visibleProject(actor, code);
     const counts = await this.counts(existing, parsed);
     const blocked = await blockedReasonOf(this.files, existing, read.format, parsed.logType);
+    const older = await olderThanInUse(this.files, this.runs, existing, parsed);
     const { uploadId, expiresAt } = await this.keepUpload(actor, file, { projectId: existing?.id ?? null, logType: parsed.logType, format: read.format, projectName: read.name });
     return {
       outcome: 'READY',
@@ -102,6 +107,7 @@ export class AnalyseUpload {
       reviewRows: parsed.review.slice(0, ROWS_SHOWN).map((r) => ({ sheet: parsed.sheet, row: Math.max(1, r.row), ref: r.ref, fields: [...r.missing] })),
       canCommit: blocked === null && canCommit(actor, read.format, existing),
       ...(blocked === null ? {} : { blockedReason: blocked }),
+      ...(older === null ? {} : { olderThanInUse: older }),
     };
   }
 
@@ -145,7 +151,7 @@ export class AnalyseUpload {
       source: parsed.source,
       sourceFileId: unified ? null : await soleActiveLegacy(this.files, project.id, parsed.logType),
     });
-    const legacyLive = unified ? await this.rows.countLiveLegacy(project.id, parsed.logType) : 0;
+    const legacyLive = unified ? (await this.rows.countLiveLegacy(project.id, parsed.logType)).rows : 0;
     const plan = planSync(previous, parsed, { thresholds: this.settings, legacyLive });
     return { ...base, new: plan.added.length, changed: plan.changed.length, unchanged: plan.unchanged.length, removed: plan.removed.length };
   }

@@ -1,11 +1,12 @@
 'use client';
 
+import Link from 'next/link';
 import type { SyncRun } from '@innovo/contracts';
-import { Button, Icon, Spinner } from '@innovo/ui';
+import { Button, Icon, Spinner, linkClass } from '@innovo/ui';
 import { ProjectMembers } from './project-members';
 import { useSyncRun } from '../hooks/use-sync';
 import { flowMessages } from '../flow-messages';
-import { usePermissions } from '@/shared/session';
+import { useCan } from '@/shared/session';
 import { reachable, refusalOfRun, type FixTarget } from '../lib/refusal';
 import { refusalMessages } from '../refusal-messages';
 import { RefusalCard } from './refusal-card';
@@ -28,6 +29,26 @@ interface ImportDoneProps {
   canChangeProject: boolean;
 }
 
+/** Read, but held: who has to decide it, why, and for an administrator the way to the decision. */
+function Held({ run }: { run: SyncRun }) {
+  const isAdmin = useCan('sync:manage');
+  return (
+    <>
+      <p className="font-medium">{isAdmin ? m.held.admin : m.held.others}</p>
+      {run.holds.map((h) => (
+        <p key={h.code} className="text-fg-muted">
+          {h.message}
+        </p>
+      ))}
+      {isAdmin && (
+        <Link href={`/import/files/${encodeURIComponent(run.fileId)}`} className={linkClass}>
+          {m.held.open}
+        </Link>
+      )}
+    </>
+  );
+}
+
 function Outcome({ run, projectLabel }: { run: SyncRun; projectLabel: string }) {
   if (run.status === 'RUNNING') {
     return (
@@ -37,7 +58,7 @@ function Outcome({ run, projectLabel }: { run: SyncRun; projectLabel: string }) 
       </p>
     );
   }
-  if (run.status === 'NEEDS_CONFIRMATION') return <p>{m.held}</p>;
+  if (run.status === 'NEEDS_CONFIRMATION') return <Held run={run} />;
   // `counts.rows` is every row read (MEP and skipped rows included). A first file: the rows it brought. A new version of
   // a log already there: only what changed since the previous file (new, changed, removed), never the total.
   const { new: added, changed, unchanged, removed, mepExcluded, skipped, skippedByReason } = run.counts;
@@ -91,22 +112,23 @@ export function ImportDone({ accepted, projectLabel, onOpen, onAnother, onChange
   const projectId = accepted.projectId ?? '';
   const polled = useSyncRun(projectId, accepted.id);
   const run = polled.data ?? accepted;
-  const { can } = usePermissions();
+  const canManageUsers = useCan('users:manage');
+  const title = run.status === 'NEEDS_CONFIRMATION' ? m.held.title : m.title;
   const ok = run.status === 'SUCCEEDED' || run.status === 'SUCCEEDED_WITH_WARNINGS';
   const refusal = refusalOfRun(run);
   if (refusal) return <RefusalCard refusal={reachable(refusal, canChangeProject)} title={refusalMessages.importTitle} onAnother={onAnother} onChange={onChange} />;
   return (
-    <section aria-label={m.title} className="space-y-5">
+    <section aria-label={title} className="space-y-5">
       <div role="status" aria-live="polite" className="flex items-start gap-3">
         <span className="grid size-11 shrink-0 place-items-center rounded-full border border-hair bg-tint">
-          <Icon name="check" size={24} className={ok ? 'check-draw' : undefined} />
+          <Icon name={run.status === 'NEEDS_CONFIRMATION' ? 'history' : 'check'} size={24} className={ok ? 'check-draw' : undefined} />
         </span>
         <div className="min-w-0 space-y-1 text-sm">
-          <h3 className="text-[17px] font-semibold">{m.title}</h3>
+          <h3 className="text-[17px] font-semibold">{title}</h3>
           <Outcome run={run} projectLabel={projectLabel} />
         </div>
       </div>
-      {ok && run.createdProject && projectId !== '' && can('users:manage') && <ProjectMembers projectId={projectId} />}
+      {ok && run.createdProject && projectId !== '' && canManageUsers && <ProjectMembers projectId={projectId} />}
       <NextSteps projectId={projectId} ok={ok} onOpen={onOpen} onAnother={onAnother} />
     </section>
   );

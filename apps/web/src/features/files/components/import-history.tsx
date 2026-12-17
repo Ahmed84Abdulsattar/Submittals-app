@@ -1,5 +1,8 @@
+'use client';
+
 import type { ImportHistoryEntry } from '@innovo/contracts';
 import { formatDateTime } from '@innovo/ui';
+import { useFirstRows } from '@/shared/lists';
 import { detailMessages, filesMessages, outcomeNames, triggerNames } from '../messages';
 
 const m = detailMessages.history;
@@ -33,9 +36,10 @@ function Entry({ entry, last }: { entry: ImportHistoryEntry; last: boolean }) {
   );
 }
 
-/** Each time the file was read, newest first, as a vertical timeline (12 px nodes on a 1 px line). */
+/** Each time the file was read, newest first, as a vertical timeline (12 px nodes on a 1 px line): ten, then "Show all". */
 export function ImportHistory({ history }: { history: readonly ImportHistoryEntry[] }) {
   const entries = [...history].sort((a, b) => b.at.localeCompare(a.at));
+  const { shown, toggle } = useFirstRows(entries);
   return (
     <section aria-labelledby="file-history" className="space-y-3">
       <h2 id="file-history" className="text-[11px] font-semibold uppercase tracking-[0.06em] text-fg-muted">
@@ -44,11 +48,14 @@ export function ImportHistory({ history }: { history: readonly ImportHistoryEntr
       {entries.length === 0 ? (
         <p className="text-sm text-fg-muted">{detailMessages.historyEmpty}</p>
       ) : (
-        <ol aria-label={detailMessages.historyCaption}>
-          {entries.map((e, i) => (
-            <Entry key={e.runId} entry={e} last={i === entries.length - 1} />
-          ))}
-        </ol>
+        <>
+          <ol aria-label={detailMessages.historyCaption}>
+            {shown.map((e, i) => (
+              <Entry key={e.runId} entry={e} last={i === shown.length - 1} />
+            ))}
+          </ol>
+          {toggle}
+        </>
       )}
     </section>
   );

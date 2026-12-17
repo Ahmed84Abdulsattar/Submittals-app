@@ -40,6 +40,26 @@ describe('Needs your attention: the notices that used to come by e-mail (D62)', 
     expect(screen.queryByText('All clear')).toBeNull();
   });
 
+  it('leads to the rest when more files wait or failed than are listed', async () => {
+    const waitingFiles = ['w1', 'w2', 'w3', 'w4', 'w5'].map((id) => fileSummary({ id, fileName: `${id}.xlsx`, status: 'WAITING' }));
+    renderImport(ADMIN, {
+      getImportAttention: () => Promise.resolve(attention({ waitingSyncs: 12, waitingFiles, failedSyncs: 6, failedFiles: [refused] })),
+    });
+    const waiting = await screen.findByRole('region', { name: '12 files are waiting for you' });
+    expect(within(waiting).getByRole('link', { name: 'All 12 waiting files' }).getAttribute('href')).toBe('/import/files?status=WAITING');
+    // No number: the page it opens lists older refused files too.
+    const failed = screen.getByRole('region', { name: '6 logs could not be read' });
+    expect(within(failed).getByRole('link', { name: 'All refused files' }).getAttribute('href')).toBe('/import/files?status=REFUSED');
+  });
+
+  it('has no such link when every file is listed', async () => {
+    renderImport(ADMIN, {
+      getImportAttention: () => Promise.resolve(attention({ waitingSyncs: 1, waitingFiles: [fileSummary({ status: 'WAITING' })], failedSyncs: 1, failedFiles: [refused] })),
+    });
+    await screen.findByRole('region', { name: '1 file is waiting for you' });
+    expect(screen.queryByRole('link', { name: /waiting files|refused files/ })).toBeNull();
+  });
+
   it('lists the ended months not closed yet, each a link to Month-end on that project and month', async () => {
     const october: MonthAwaitingClose = { project: { id: 'p2', code: 'i125', name: 'Marina' }, month: '2026-10', logTypes: ['AB'], autoFreezeOn: null };
     renderImport(ADMIN, { listMonthsAwaitingClose: () => Promise.resolve({ items: [october, september] }) });

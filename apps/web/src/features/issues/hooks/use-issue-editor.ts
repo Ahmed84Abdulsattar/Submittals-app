@@ -67,6 +67,10 @@ export function useIssueEditor(issue: Issue, onSaved: () => void) {
     update.mutate({ issueId: issue.id, input: checked.patch }, { onSuccess, onError });
   };
 
-  const change = (key: DraftKey, value: string) => setDraft((d) => ({ ...d, [key]: value }));
+  const change = (key: DraftKey, value: string) => {
+    setDraft((d) => ({ ...d, [key]: value }));
+    // The message was about the text as it was: it goes once the field is edited.
+    setErrors((e) => ({ ...e, [key]: undefined }));
+  };
   return { draft, errors, notice, saving: update.isPending, change, save };
 }

@@ -40,6 +40,7 @@ const checks: Readonly<Record<DataCheckId, { title: string; fix: string }>> = {
 /** Wording of the Updates screen (ADR-0004). */
 export const updatesMessages = {
   title: 'Updates',
+  allProjects: 'All projects',
   noProjectTitle: 'No project to show',
   noProjectDescription: 'Updates appear here once a project has a log.',
   controls: 'Project, log and period',
@@ -55,21 +56,52 @@ export const updatesMessages = {
     emptyHint: 'Choose a longer period to see earlier changes.',
   },
   groups,
+  /** One line per project while no project is chosen. */
+  all: {
+    caption: 'What changed per project',
+    project: 'Project',
+    listed: 'All changes',
+    /** Short column names; the full ones head the lists of a project. */
+    columns: {
+      APPROVED: 'Approved',
+      REJECTED: 'Revise / rejected',
+      SUBMITTED: 'Sent',
+      NEWLY_OVERDUE: 'Became overdue',
+      NEW: 'New',
+      PLAN_MOVED: 'Plan changed',
+      OTHER: 'Other',
+      REMOVED: 'Removed',
+    } satisfies Record<UpdateGroupId, string>,
+    search: 'Find a project',
+    searchPlaceholder: 'Code or name',
+    noMatch: 'No project with a change matches the search.',
+    found: (n: number) => `${plural(n, 'project')} found`,
+    quiet: (codes: readonly string[]) => `No change in this period: ${codes.join(', ')}.`,
+    empty: 'Nothing changed in any project in this period.',
+  },
   fix: {
     tab: 'To fix in the Excel',
-    rows: (n: number) => `${plural(n, 'row has', 'rows have')} something to put right. Correct it in the Excel; the list gets shorter when the new file is read.`,
+    rows: (n: number, listed: number) =>
+      `${plural(n, 'row has', 'rows have')} something to put right${listed > n ? ' (a row can be in more than one list)' : ''}. Correct it in the Excel; the lists get shorter when the new file is read.`,
     empty: 'No mistakes found in this log.',
     emptyHint: 'Every row has the dates and codes it needs.',
   },
   checks,
-  heading: (title: string, n: number) => `${title} (${count(n)})`,
-  more: (shown: number, n: number) => `The first ${count(shown)} of ${count(n)} are shown.`,
+  kinds: { changed: 'Kind of change', fix: 'Kind of mistake' },
+  count,
+  search: {
+    label: 'Search this list',
+    placeholder: 'Ref., title or subcontractor',
+    found: (found: number, n: number) => `${count(found)} of ${count(n)} match`,
+    none: 'No row matches the search',
+    noneHint: 'Try another part of the reference, title or subcontractor.',
+  },
   columns: { reference: 'Submittal ref. no.', title: 'Title / description', subcontractor: 'Subcontractor', change: 'Change', excelRow: 'Excel row', file: 'File' },
   /** Read out between the old and the new status chip ("C, changed to, B"). */
   changedTo: 'changed to',
   overdueDays: (n: number) => `${plural(n, 'day')} overdue`,
-  rev: (n: number) => `Rev ${n}`,
   alike: {
+    kind: 'Names that may be the same',
     title: 'Subcontractor names that may be the same',
     intro: 'They count as two subcontractors now, in every log of the project. Use one spelling in the Excel, or let an administrator count them as one.',
     rows: (n: number) => plural(n, 'row'),

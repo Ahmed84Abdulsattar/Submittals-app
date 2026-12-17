@@ -107,7 +107,7 @@ export function DetectedFields({ analysis, draft, onChange, showErrors, openEdit
           label={m.changeLogType}
           value={draft.logType}
           options={logTypeChoices(analysis).map((value) => ({ value, label: m.logTypes[value] }))}
-          onChange={(ev) => onChange({ ...draft, logType: toLogType(analysis, ev.target.value, draft.logType) })}
+          onValueChange={(v) => onChange({ ...draft, logType: toLogType(analysis, v, draft.logType) })}
         />
       )}
       {(e.project || mustEdit) && (

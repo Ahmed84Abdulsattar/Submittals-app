@@ -1,7 +1,8 @@
 /*
  * D47 ProjectCover: the 16:9 photo at the top of a Projects card (tokens in project-photo.css, no new colour). The photo
  * is cover-cropped at the focal point (.ui-photo-img from project-photo.css); without one, the deep-ocean tile with the
- * brand rings and the code. A soft top fade keeps the status chip readable on a bright photo (the chip is solid anyway).
+ * brand rings and the code.
+ * Nothing lies over the photo but the solid status chip.
  */
 .ui-project-cover {
   position: relative;
@@ -36,13 +37,6 @@
   line-height: var(--text-2xl--line-height);
   font-weight: 600;
   letter-spacing: 0.01em;
-}
-.ui-project-cover[data-photo]::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background: linear-gradient(to bottom, var(--photo-fade-top) 0, transparent 40%);
 }
 .ui-project-cover__chips {
   position: absolute;

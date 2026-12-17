@@ -45,6 +45,10 @@ export function useIssueCreator(type: IssueType, onCreated: () => void) {
     };
     create.mutate(toCreate(type, draft), { onSuccess, onError });
   };
-  const change = (key: DraftKey, value: string) => setDraft((d) => ({ ...d, [key]: value }));
+  const change = (key: DraftKey, value: string) => {
+    setDraft((d) => ({ ...d, [key]: value }));
+    // The message was about the text as it was: it goes once the field is edited.
+    setErrors((e) => ({ ...e, [key]: undefined }));
+  };
   return { draft, errors, notice, saving: create.isPending, change, save };
 }

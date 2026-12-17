@@ -43,12 +43,19 @@ export function checkEdit(draft: UserDraft): DraftErrors {
   return draft.name.trim() === '' ? { name: m.form.nameRequired } : {};
 }
 
+/** Why the API refused to disable or demote an administrator (409), else undefined. */
+export function refusalOf(error: unknown): string | undefined {
+  if (!(error instanceof ApiError) || error.code !== 'CONFLICT') return undefined;
+  if (error.reason.code !== 'OWN_ACCOUNT') return m.statusChange.lastAdmin;
+  return error.problem?.errors?.[0]?.path === 'role' ? m.ownRole : m.disable.ownAccount;
+}
+
 /** The field (or form) message of a failed create / update, by the API's stable code. */
 export function saveFailure(error: unknown, domain: string): DraftErrors {
   if (error instanceof ApiError) {
     if (error.code === 'EMAIL_DOMAIN_NOT_ALLOWED') return { email: m.form.emailDomain(domain) };
     if (error.code === 'EMAIL_TAKEN') return { email: m.form.emailTaken };
-    if (error.code === 'CONFLICT') return { form: m.statusChange.lastAdmin };
+    if (error.code === 'CONFLICT') return { form: refusalOf(error) ?? m.form.saveFailed };
     const first = error.problem?.errors?.[0];
     if (error.code === 'VALIDATION_FAILED' && first) {
       const field = DRAFT_KEYS.find((key) => key === first.path.split('.')[0]) ?? 'form';

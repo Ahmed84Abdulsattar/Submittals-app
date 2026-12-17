@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ROLE_PERMISSIONS } from '@innovo/contracts';
 import { meOf, renderWithSession } from '../session/test-utils';
 import { AppShell } from './app-shell';
 import type { NavPreference } from './preferences';
@@ -13,7 +14,7 @@ vi.mock('next/navigation', () => ({
 }));
 
 const asViewer = { getMe: () => Promise.resolve(meOf('VIEWER')) };
-const asAdmin = { getMe: () => Promise.resolve(meOf('ADMIN')) };
+const asAdmin = { getMe: () => Promise.resolve(meOf('ADMIN', { permissions: [...ROLE_PERMISSIONS.ADMIN] })) };
 
 function setWide(wide: boolean) {
   window.matchMedia = ((query: string) => ({
@@ -53,7 +54,8 @@ describe('side panel', () => {
   it('lists the links in sections and marks the current route', () => {
     renderShell();
     const nav = within(rail()).getByRole('navigation', { name: 'Main' });
-    expect(nav.querySelectorAll('a')).toHaveLength(11);
+    // Every page but Import, where a viewer has nothing to do.
+    expect(nav.querySelectorAll('a')).toHaveLength(9);
     expect(within(nav).getByRole('link', { name: 'Register' }).getAttribute('aria-current')).toBe('page');
     expect(within(nav).getByRole('link', { name: 'Dashboard' }).getAttribute('aria-current')).toBeNull();
     expect(within(nav).getByText('Overview')).toBeTruthy();
@@ -75,7 +77,7 @@ describe('side panel', () => {
     await within(nav).findByRole('link', { name: 'Projects' });
     expect(['Overview', 'Submittals', 'Team', 'Manage'].map((name) => within(nav).getByRole('region', { name }))).toHaveLength(4);
     expect(within(nav).queryByRole('link', { name: 'Files' })).toBeNull();
-    expect(nav.querySelectorAll('a')).toHaveLength(14);
+    expect(nav.querySelectorAll('a')).toHaveLength(13);
   });
 
   it('keeps the project and the log in view when moving to another page', () => {

@@ -14,7 +14,6 @@ export const ROUTES = [
   { path: '/projects', name: 'projects' },
   { path: '/issues', name: 'issues' },
   { path: '/lessons', name: 'lessons' },
-  { path: '/ideas', name: 'ideas' },
   { path: '/packages', name: 'packages' },
   { path: '/subcontractors', name: 'subcontractors' },
   // D42: a subcontractor's page (seeded firm on the Shop Drawing logs of i128 and i125).

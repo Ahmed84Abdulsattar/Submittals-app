@@ -1,7 +1,11 @@
-import { Card, DataTable, EmptyState, formatRate, type Column } from '@innovo/ui';
+'use client';
+
+import { useState } from 'react';
+import { Card, DataTable, EmptyState, formatRate, type Column, type PaginationState, type SortState } from '@innovo/ui';
 import type { MonthEndSnapshot, SubcontractorKpis } from '@innovo/contracts';
 import { formatDate, formatDateTime, formatSavedAt } from '@/shared/kpi';
 import { formatCount, formatPercent } from '@/shared/project';
+import { sortSubcontractors } from '../lib/subcontractor-rows';
 import { progressMessages } from '../messages';
 
 const detail = progressMessages.detail;
@@ -40,25 +44,48 @@ export function ClosedFigures({ snapshot }: { snapshot: MonthEndSnapshot }) {
   );
 }
 
-const subNum = (read: (s: SubcontractorKpis) => number) => (s: SubcontractorKpis) => formatCount(read(s));
+type CountKey = 'total' | 'approved' | 'underReview' | 'reviseOrRejected' | 'overdue';
+
+/** The column id is the figure it shows: `sortSubcontractors` sorts on it. */
+const subCount = (id: CountKey): Column<SubcontractorKpis> => ({ id, header: sub[id], align: 'end', sortable: true, cell: (s) => formatCount(s[id]) });
 
 const subColumns: readonly Column<SubcontractorKpis>[] = [
-  { id: 'name', header: sub.name, cell: (s) => s.name, className: 'min-w-48' },
-  { id: 'total', header: sub.total, align: 'end', cell: subNum((s) => s.total) },
-  { id: 'approved', header: sub.approved, align: 'end', cell: subNum((s) => s.approved) },
-  { id: 'underReview', header: sub.underReview, align: 'end', cell: subNum((s) => s.underReview) },
-  { id: 'rejected', header: sub.reviseOrRejected, align: 'end', cell: subNum((s) => s.reviseOrRejected) },
-  { id: 'overdue', header: sub.overdue, align: 'end', cell: subNum((s) => s.overdue) },
-  { id: 'rate', header: sub.approvalRate, align: 'end', cell: (s) => formatRate(s.approvalRate) },
+  { id: 'name', header: sub.name, sortable: true, cell: (s) => s.name, className: 'min-w-48' },
+  subCount('total'),
+  subCount('approved'),
+  subCount('underReview'),
+  subCount('reviseOrRejected'),
+  subCount('overdue'),
+  { id: 'approvalRate', header: sub.approvalRate, align: 'end', sortable: true, cell: (s) => formatRate(s.approvalRate) },
 ];
 
+const SUBCONTRACTORS_PER_PAGE = 25;
+
+/** Sort and page of the frozen rows; a list that fits on one page has no paging bar. */
+function useSubcontractorRows(rows: readonly SubcontractorKpis[]) {
+  const [sort, setSort] = useState<SortState | null>(null);
+  const [wanted, setPage] = useState(1);
+  const page = Math.min(wanted, Math.max(1, Math.ceil(rows.length / SUBCONTRACTORS_PER_PAGE)));
+  const start = (page - 1) * SUBCONTRACTORS_PER_PAGE;
+  const pagination: PaginationState | undefined =
+    rows.length > SUBCONTRACTORS_PER_PAGE
+      ? { page, pageSize: SUBCONTRACTORS_PER_PAGE, total: rows.length, onPageChange: setPage }
+      : undefined;
+  const onSortChange = (next: SortState | null) => {
+    setSort(next);
+    setPage(1);
+  };
+  return { rows: sortSubcontractors(rows, sort).slice(start, start + SUBCONTRACTORS_PER_PAGE), sort, onSortChange, pagination };
+}
+
 export function ClosedSubcontractors({ rows }: { rows: readonly SubcontractorKpis[] }) {
+  const table = useSubcontractorRows(rows);
   return (
     <Card title={sub.heading} flush lift={false}>
       <DataTable
         caption={sub.caption}
         columns={subColumns}
-        rows={rows}
+        {...table}
         getRowId={(s) => s.key}
         empty={<EmptyState title={sub.empty} graphic={false} />}
       />

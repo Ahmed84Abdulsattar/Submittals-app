@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { IssueCategoryGroup, IssueListQuery } from '@innovo/contracts';
 import { IssuesPage } from './issues-page';
 import { concern, fakeClient, impact, page, renderWithApi } from './test-utils';
+import { chooseOption } from '@/shared/test/choose-option';
 
 vi.mock('next/navigation', () => ({ usePathname: () => '/issues', useRouter: () => ({ push: vi.fn() }) }));
 
@@ -40,7 +41,7 @@ describe('Impact log: issues by category (ADR-0023)', () => {
     const { listIssues, listIssueCategories } = open();
     toImpact();
     await screen.findByRole('img', { name: TITLE });
-    fireEvent.change(screen.getByRole('combobox', { name: 'Status' }), { target: { value: 'CLOSED' } });
+    chooseOption(screen.getByRole('combobox', { name: 'Status' }), 'CLOSED');
     await waitFor(() => expect(listIssues).toHaveBeenLastCalledWith(expect.objectContaining({ status: ['CLOSED'] })));
     expect(listIssueCategories).toHaveBeenCalledTimes(1);
   });

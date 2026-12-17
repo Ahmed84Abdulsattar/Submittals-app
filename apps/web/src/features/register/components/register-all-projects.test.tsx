@@ -4,7 +4,7 @@ import { LOG_TYPES, type Project } from '@innovo/contracts';
 import { logTypeLabel } from '@/shared/filters';
 import { projectMethods, summaryOf } from '@/shared/project/test-utils';
 import { currentSearch } from '../test/navigation-mock';
-import { approvedRow, msRow, pageOf, project, renderRegister, renderRegisterAll, row } from '../test/harness';
+import { TECHNICAL_MANAGER, approvedRow, msRow, pageOf, project, renderRegister, renderRegisterAll, row, sessionMethods } from '../test/harness';
 import { pickProject, chosenProject, projectPicker } from '@/shared/filters/test-pick-project';
 
 vi.mock('next/navigation', async () => (await import('../test/navigation-mock')).navigationMock);
@@ -167,5 +167,22 @@ describe('register first load (cold cache, no refresh)', () => {
     // A Materials-only project has no switch: its one log is stated as text (D53).
     expect(screen.getByRole('group', { name: 'Log' }).textContent).toContain('Materials');
     expect(listSubmittals).toHaveBeenLastCalledWith('p3', { logType: 'MS' });
+  });
+});
+
+describe('the link to the corrections', () => {
+  it('counts the conflicts of every project for the Technical Manager, and of the chosen one', async () => {
+    const answer = (total: number) => vi.fn().mockResolvedValue({ items: [], page: 1, pageSize: 1, total, totalPages: total });
+    const session = sessionMethods(TECHNICAL_MANAGER);
+    renderRegisterAll({ ...session, listPortfolioCorrections: answer(4) });
+    expect((await screen.findByRole('link', { name: 'Conflicts (4)' })).getAttribute('href')).toBe('/submittals/corrections');
+    cleanup();
+    renderRegister({ ...session, listCorrections: answer(1) });
+    expect((await screen.findByRole('link', { name: 'Conflicts (1)' })).getAttribute('href')).toBe('/submittals/corrections?project=p1');
+  });
+
+  it('is a plain link for who only reads', async () => {
+    renderRegisterAll();
+    expect(await screen.findByRole('link', { name: 'Corrections' })).toBeTruthy();
   });
 });

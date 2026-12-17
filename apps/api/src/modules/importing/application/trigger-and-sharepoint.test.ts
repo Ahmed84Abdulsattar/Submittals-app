@@ -67,6 +67,31 @@ describe('SyncSharePointFile: one SharePoint version', () => {
     expect([...w.runs.runs.values()].at(-1)?.counts.removed).toBe(6);
   });
 
+  it('notes when the file leaves its folder and clears the note when it is seen again', async () => {
+    const w = buildWorld();
+    w.sharepoint.set('item-1', msWorkbook('i200'));
+    await w.sharePointFile.execute(version('"e1"'));
+    const at = new Date('2026-10-20T08:00:00.000Z');
+    await w.files.markGone(['other', 'item-1'], at);
+    const summary = await w.attention.execute(ADMIN);
+    expect(summary.missingFiles).toMatchObject([{ projectCode: 'i200', logType: 'MS', missingSince: at.toISOString() }]);
+    expect(summary.allClear).toBe(false);
+    expect(summary.missingFiles[0]?.status).toBe('IN_USE');
+    // Put back from the recycle bin: the same item and version, so nothing is read again.
+    expect(await w.sharePointFile.execute(version('"e1"'))).toBe('already-read');
+    expect((await w.attention.execute(ADMIN)).missingFiles).toEqual([]);
+  });
+
+  it('follows the same file put back as a new item', async () => {
+    const w = buildWorld();
+    w.sharepoint.set('item-1', msWorkbook('i200'));
+    await w.sharePointFile.execute(version('"e1"'));
+    await w.files.markGone(['item-1'], new Date('2026-10-20T08:00:00.000Z'));
+    w.sharepoint.set('item-2', msWorkbook('i200'));
+    await w.sharePointFile.execute({ ...version('"n1"'), sourceFileRef: 'sp:item-2' });
+    expect([...w.files.files.values()]).toMatchObject([{ sharepointItemId: 'item-2', eTag: '"n1"', missingSince: null, status: 'ACTIVE' }]);
+  });
+
   it('retries a failed attempt: the failed version is not treated as read', async () => {
     const w = buildWorld();
     w.sharepoint.set('item-1', msWorkbook('i200'));

@@ -17,6 +17,13 @@ export interface QueryShape {
 
 type RawQuery = Record<string, unknown>;
 
+/** The values of one filter travel comma separated, so a comma inside a value ("Curtain Wall, Windows") is written as `%2C`. */
+const escapeComma = (value: string): string => value.replace(/%(?=2C|25)/gi, '%25').replaceAll(',', '%2C');
+const unescapeComma = (value: string): string => value.replace(/%2C/gi, ',').replace(/%25/g, '%');
+
+/** The text of a list parameter, for links that set one by hand. */
+export const listParam = (values: readonly string[]): string => values.map(escapeComma).join(',');
+
 /** Turns a validated query object into URL params. Undefined and empty values are left out. */
 export function queryToParams(query: object, shape: QueryShape): URLSearchParams {
   const params = new URLSearchParams();
@@ -26,7 +33,7 @@ export function queryToParams(query: object, shape: QueryShape): URLSearchParams
       const sort = value as { field: string; direction: 'asc' | 'desc' };
       params.set(key, `${sort.direction === 'desc' ? '-' : ''}${sort.field}`);
     } else if (Array.isArray(value)) {
-      if (value.length > 0) params.set(key, value.join(','));
+      if (value.length > 0) params.set(key, listParam(value.map(String)));
     } else {
       params.set(key, String(value));
     }
@@ -42,7 +49,7 @@ export function queryFromParams<S extends z.ZodType>(
 ): z.ZodSafeParseResult<z.output<S>> {
   const raw: RawQuery = {};
   for (const [key, value] of params.entries()) {
-    if (shape.listKeys.includes(key)) raw[key] = value.split(',').filter((part) => part !== '');
+    if (shape.listKeys.includes(key)) raw[key] = value.split(',').filter((part) => part !== '').map(unescapeComma);
     else if (key in raw) raw[key] = repeated(raw[key], value);
     else if (shape.numberKeys.includes(key)) raw[key] = Number(value);
     else if (key === shape.sortKey) raw[key] = parseSort(value);

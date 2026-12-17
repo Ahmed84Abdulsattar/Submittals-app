@@ -194,7 +194,7 @@ async function admin(page: Page, rec: Rec): Promise<void> {
   await card.getByRole('link').first().click();
   const photo = page.getByRole('region', { name: 'Project photo', exact: true });
   await expect(photo).toBeVisible({ timeout: 30_000 });
-  await expect(photo.locator('figure img.ui-photo-img').first()).toHaveAttribute('data-loaded', '', { timeout: 30_000 });
+  await expect(photo.locator('figure img.ui-photo-whole').first()).toHaveAttribute('data-loaded', '', { timeout: 30_000 });
   await rec.shot(page, { id: 'project-settings', group: 'Admin', title: 'Project settings', caption: 'Each project has its own settings, including the photo used on its dashboard. "Change photo" opens the photo editor.' }, null, { focus: photo });
   await page.evaluate(() => (document.activeElement instanceof HTMLElement ? document.activeElement.blur() : undefined));
   await page.keyboard.press('Control+k');

@@ -110,4 +110,12 @@ export const SNAPSHOTS_ENDPOINTS: readonly Endpoint[] = [
     query: LogTypeQuerySchema,
     file: true,
   },
+  {
+    method: 'get',
+    path: `${P}/snapshots/{month}/report.pdf`,
+    tag: 'Snapshots',
+    summary: 'Every closed log of the month in one .pdf, with the written report once',
+    access: 'snapshot:read',
+    file: true,
+  },
 ];

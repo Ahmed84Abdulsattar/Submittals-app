@@ -1,18 +1,13 @@
 /*
- * D43 project photo (requirement D43, docs/design/v2-direction.md section 13 colours, section 14 motion):
- * ProjectHero banner, ProjectMosaic (portfolio), ProjectThumb and the PhotoField previews.
- * No new colour: the banner is the Option A deep ocean of the side panel (#0a3440) and the dark canvas (#061113), the
- * accent is the brand aqua. The banner is dark in both themes (like the page hero); only its frame shadow follows the
- * theme (--glass-card-shadow). project-photo.contrast.test.ts composites every text colour over the fade on a
- * worst-case white photo. Keep values as 6 or 8 digit hex.
+ * D43 project photo (docs/design/v2-direction.md section 13 colours): ProjectHero banner, ProjectCarousel (portfolio),
+ * ProjectThumb and the PhotoField previews. No new colour: the banner is the Option A deep ocean of the side panel
+ * (#0a3440) and the dark canvas (#061113), the accent is the brand aqua; dark in both themes, only its frame shadow
+ * follows the theme. Product owner, 16 Dec 2026: the photo is shown whole and in its own colours, so the text sits
+ * beside it on the brand surface, never over it. Keep values as 6 or 8 digit hex (project-photo.contrast.test.ts).
  */
 @theme static {
-  /* Photo fade-in and the first-view Ken Burns settle (ambient, the only photo motion longer than 900 ms). */
+  /* Photo fade-in. */
   --dur-photo-in: 420ms;
-  --dur-kenburns: 1600ms;
-  /* Mosaic: the spotlight cross-fades between tiles; the lit tile drifts for one dwell (MOSAIC_DWELL_MS mirrors it). */
-  --dur-mosaic-fade: 1200ms;
-  --dur-mosaic-dwell: 6000ms;
   /* Code on a 28 / 36 px thumbnail fallback (decorative: the name is next to it). */
   --text-thumb-code: 0.625rem;
   --text-thumb-code--line-height: 0.75rem;
@@ -23,12 +18,6 @@
   --photo-deep-end: #061113;
   --photo-glow: #208aae73;
   --photo-rings: #9ef3ee2e;
-  /* Bottom-heavy fade (owner reference .25 / .55 / .92). --photo-fade-content is the alpha 200 px above the bottom
-     edge, where the content block starts: the AA check runs on it. */
-  --photo-fade-top: #0a344040;
-  --photo-fade-mid: #0a34408c;
-  --photo-fade-content: #0a3440e0;
-  --photo-fade-base: #0a3440eb;
   --photo-fg: #ffffff;
   --photo-fg-muted: #ffffffc7;
   --photo-accent: #9ef3ee;
@@ -37,20 +26,19 @@
   --photo-pill-edge: #ffffff3d;
   --photo-pill-accent: #25565f;
   --photo-pill-accent-edge: #9ef3ee59;
-  /* Mosaic tile: dim layer of an unlit tile, the code label, the start-side blend into the content column. */
-  --photo-tile-dim: #0a34408c;
+  /* The focal handle of the settings picker. */
   --photo-tile-label: #0a3440d9;
 }
 
-/* ---- Banner frame (ProjectHero and ProjectMosaic) ---- */
+/* ---- Banner frame (ProjectHero and ProjectCarousel) ---- */
 .ui-photo-banner {
   position: relative;
   isolation: isolate;
   overflow: hidden;
   display: flex;
   flex-direction: column;
-  justify-content: flex-end;
-  min-block-size: 240px;
+  justify-content: center;
+  min-block-size: 300px;
   border-radius: var(--radius-card);
   background-color: var(--photo-deep);
   color: var(--photo-fg);
@@ -58,19 +46,11 @@
   /* The content follows the banner's own width (so the settings preview at 1120 px looks like the dashboard). */
   container: photo-banner / inline-size;
 }
-/* A photo needs room to be seen; 260 px keeps the five tiles under it on a 1366 x 768 laptop (it was 340). */
+/* The opening of the page (product owner, 16 Dec 2026: larger): it grows with the window, the same with and without a photo. */
 @media (min-width: 640px) {
   .ui-photo-banner {
-    min-block-size: 260px;
+    min-block-size: clamp(340px, 46vh, 480px);
   }
-}
-/* No photo: nothing to look at, so the banner is only as tall as its text (about half), with tighter padding. */
-.ui-photo-banner:not([data-photo]):not(.ui-mosaic) {
-  min-block-size: 0;
-}
-.ui-photo-banner:not([data-photo]):not(.ui-mosaic) .ui-photo-content {
-  gap: 8px;
-  padding-block: 20px;
 }
 
 /* No photo (or still loading): deep ocean with a soft ocean glow and the brand rings at the end edge. */
@@ -84,6 +64,10 @@
     linear-gradient(160deg, var(--photo-deep) 0%, var(--photo-deep-end) 100%);
   color: var(--photo-rings);
 }
+/* With a photo the rings would show beside it. */
+.ui-photo-fallback:not([data-empty]) > svg {
+  display: none;
+}
 .ui-photo-fallback > svg {
   position: absolute;
   inset-block-start: 50%;
@@ -93,7 +77,7 @@
   block-size: 160%;
 }
 
-/* The photo: cover + focal object-position (the same crop as background-size: cover + background-position). */
+/* Cover-cropped at the focal point: only the small pictures (Projects cards, thumbnails), never the banner. */
 .ui-photo-img {
   position: absolute;
   inset: 0;
@@ -104,30 +88,28 @@
   opacity: 0;
   transition: opacity var(--dur-photo-in) var(--ease-out-quart);
 }
-.ui-photo-img[data-loaded] {
+/* The banner's photo, whole: above the text on phones, beside it from 700 px. The surface shows where it has another shape. */
+.ui-photo-whole {
+  position: absolute;
+  z-index: -1;
+  inset-block-start: 0;
+  inset-inline-end: 0;
+  inline-size: 100%;
+  block-size: var(--photo-strip);
+  object-fit: contain;
+  opacity: 0;
+  transition: opacity var(--dur-photo-in) var(--ease-out-quart);
+}
+.ui-photo-img[data-loaded],
+.ui-photo-whole[data-loaded] {
   opacity: 1;
 }
-.ui-photo-img[data-loaded][data-kenburns] {
-  animation: ui-kenburns var(--dur-kenburns) var(--ease-out-expo) both;
-}
-@keyframes ui-kenburns {
-  from {
-    transform: scale(1.04);
+@container photo-banner (min-width: 700px) {
+  .ui-photo-whole {
+    inline-size: 60%;
+    block-size: 100%;
+    object-position: right center;
   }
-}
-
-.ui-photo-fade {
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-  background: linear-gradient(
-    to top,
-    var(--photo-fade-base) 0,
-    var(--photo-fade-content) 200px,
-    var(--photo-fade-mid) 270px,
-    var(--photo-fade-top) 100%
-  );
 }
 
 .ui-photo-content {
@@ -142,6 +124,19 @@
   .ui-photo-content {
     padding: 28px 32px;
     gap: 12px;
+  }
+}
+/* Beside or under the photo. A carousel keeps this room for every slide, so the text never jumps. */
+.ui-photo-banner[data-photo] {
+  --photo-strip: 56.25cqi;
+}
+.ui-photo-banner[data-photo] > .ui-photo-content {
+  margin-block-start: var(--photo-strip);
+}
+@container photo-banner (min-width: 700px) {
+  .ui-photo-banner[data-photo] > .ui-photo-content {
+    margin-block-start: 0;
+    max-inline-size: 40%;
   }
 }
 .ui-photo-actions {
@@ -204,6 +199,12 @@
     line-height: var(--text-page--line-height);
   }
 }
+@container photo-banner (min-width: 900px) {
+  .ui-photo-title {
+    font-size: var(--text-4xl);
+    line-height: var(--text-4xl--line-height);
+  }
+}
 .ui-photo-title > span {
   display: block;
 }
@@ -253,6 +254,15 @@
   padding-inline-start: 0;
   border-inline-start: 0;
 }
+.ui-photo-fact--wide {
+  flex-basis: 100%;
+  grid-column: 1 / -1;
+  padding-inline-start: 0;
+  border-inline-start: 0;
+}
+.ui-photo-fact--wide .ui-photo-fact__value {
+  white-space: normal;
+}
 .ui-photo-fact__label {
   color: var(--photo-fg-muted);
   font-size: var(--text-overline);
@@ -266,6 +276,19 @@
   font-weight: 500;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+}
+/* Two per row beside a photo and in a narrow banner. */
+.ui-photo-banner[data-photo] .ui-photo-facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 16px;
+}
+.ui-photo-banner[data-photo] .ui-photo-fact {
+  padding-inline: 0;
+  border-inline-start: 0;
+}
+.ui-photo-banner[data-photo] .ui-photo-fact__value {
+  white-space: normal;
 }
 @container photo-banner (max-width: 599px) {
   .ui-photo-facts {
@@ -283,11 +306,9 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .ui-photo-img {
+  .ui-photo-img,
+  .ui-photo-whole {
     transition-duration: 150ms;
-  }
-  .ui-photo-img[data-loaded][data-kenburns] {
-    animation: none;
   }
 }
 @media (prefers-reduced-transparency: reduce) {

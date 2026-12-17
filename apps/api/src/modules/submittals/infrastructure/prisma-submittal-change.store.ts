@@ -57,6 +57,20 @@ export class PrismaSubmittalChangeStore implements SubmittalChangeStore {
     return rows.map(toChange);
   }
 
+  async listSinceOf(projectIds: readonly string[], logType: LogType, since: string): Promise<Map<string, StoredChange[]>> {
+    const rows = await this.tx.current().submittalChange.findMany({
+      where: { projectId: { in: [...projectIds] }, changedAt: { gte: new Date(since) }, submittal: { logType } },
+      orderBy: { changedAt: 'asc' },
+    });
+    const byProject = new Map<string, StoredChange[]>();
+    for (const row of rows) {
+      const list = byProject.get(row.projectId);
+      if (list === undefined) byProject.set(row.projectId, [toChange(row)]);
+      else list.push(toChange(row));
+    }
+    return byProject;
+  }
+
   async newest(projectId: string, logType: LogType): Promise<LatestFile | null> {
     const row = await this.tx.current().submittalChange.findFirst({
       where: { projectId, submittal: { logType } },

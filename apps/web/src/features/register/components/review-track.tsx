@@ -77,17 +77,30 @@ function ReviewSpan({ days, allowed, open }: { days: number; allowed: number; op
 }
 
 /**
+ * Why there is no review time to show, or null when there is one. A date can be missing or the wrong way round in the
+ * Excel itself: an answered submittal is then never called "not submitted", nor still counted "so far".
+ */
+export function missingTime(s: Submittal): string | null {
+  const answered = s.consultantCode !== null || s.dateReturned !== null;
+  if (s.dateSubmitted === null) return answered ? text.noDateSubmitted : text.notSubmitted(s.reviewPeriodDays);
+  if (s.dateReturned === null && answered) return text.noDateReturned;
+  if (s.daysUnderReview !== null) return null;
+  return s.dateReturned === null ? text.submittedLater : text.wrongOrder;
+}
+
+/**
  * Review track (v2-direction 14.3): Planned → Submitted → Due → Returned, then the review span against the project's
  * review days (Rev 0 or resubmission, `reviewPeriodDays`). Days come from the API (packages/domain), never computed here.
  */
 export function ReviewTrack({ submittal: s }: { submittal: Submittal }) {
+  const missing = missingTime(s);
   return (
     <section aria-label={text.label} className="flex flex-col gap-4">
       <Nodes submittal={s} />
-      {s.daysUnderReview !== null ? (
+      {missing === null && s.daysUnderReview !== null ? (
         <ReviewSpan days={s.daysUnderReview} allowed={s.reviewPeriodDays} open={s.dateReturned === null} />
       ) : (
-        <p className="m-0 text-xs text-fg-muted">{text.notSubmitted(s.reviewPeriodDays)}</p>
+        <p className="m-0 text-xs text-fg-muted">{missing}</p>
       )}
     </section>
   );

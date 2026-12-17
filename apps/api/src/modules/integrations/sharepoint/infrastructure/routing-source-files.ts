@@ -13,7 +13,7 @@ export class RoutingSourceFiles implements SourceFilesPort {
   ) {}
 
   pollChanges(token: string | null): Promise<ChangeSet> {
-    if (this.graph === null) return Promise.resolve({ files: [], deletedItemIds: [], nextToken: token ?? '' });
+    if (this.graph === null) return Promise.resolve({ files: [], goneItemIds: [], nextToken: token ?? '' });
     return this.graph.pollChanges(token);
   }
 

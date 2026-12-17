@@ -126,7 +126,8 @@ export function useRecloseMonth(projectId: string): UseMutationResult<unknown, E
 
 export interface ExportInput {
   month: string;
-  logType: LogType;
+  /** ALL: every closed log of the month, as one PDF. */
+  logType: LogType | 'ALL';
   format: SnapshotExportFormat;
 }
 
@@ -135,8 +136,9 @@ export function useExportMonth(projectId: string, projectCode: string): UseMutat
   const client = useApiClient();
   return useMutation({
     mutationFn: async ({ month, logType, format }: ExportInput) => {
-      const blob = await client.exportSnapshot(projectId, month, format, logType);
-      const file = exportFileName(projectCode, month, logType, format);
+      const all = logType === 'ALL';
+      const blob = await (all ? client.exportMonthReport(projectId, month) : client.exportSnapshot(projectId, month, format, logType));
+      const file = all ? `${projectCode}-${month}-all-logs.pdf` : exportFileName(projectCode, month, logType, format);
       downloadBlob(blob, file);
       return file;
     },

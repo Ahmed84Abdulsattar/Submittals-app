@@ -2,7 +2,7 @@ import { REVISION_STATES, STATUSES, type RevisionState, type Status } from '../c
 import { subcontractorKey } from '../rules/subcontractor-key';
 import { ratio } from '../ratio';
 import { listKey } from '../rules/classification';
-import { emptyTally, rejectionOf, tilesOf, toBar, type Tally } from './tally';
+import { emptyTally, overdueAgesOf, rejectionOf, tilesOf, toBar, type Tally } from './tally';
 import type {
   BreakdownBar,
   KpiSummary,
@@ -28,6 +28,7 @@ function summaryTally(k: KpiSummary): Tally {
   t.categories.OTHER = t.total - known - t.categories.NOT_SUBMITTED;
   t.statuses = { ...k.statusCounts };
   t.overdue = k.tiles.overdue.count;
+  t.overdueAges = t.overdueAges.map((zero, i) => k.overdueAges?.[i]?.count ?? zero);
   t.withConsultant = k.bases.withConsultant;
   t.lateVsPlan = k.tiles.lateVsPlan.count;
   t.clearCopyReminders = k.clearCopyReminders;
@@ -48,6 +49,7 @@ function addTallies(tallies: readonly Tally[]): Tally {
     }
     for (const s of STATUSES) sum.statuses[s] = (sum.statuses[s] ?? 0) + (t.statuses[s] ?? 0);
     sum.overdue += t.overdue;
+    sum.overdueAges = sum.overdueAges.map((n, i) => n + (t.overdueAges[i] ?? 0));
     sum.withConsultant += t.withConsultant;
     sum.lateVsPlan += t.lateVsPlan;
     sum.clearCopyReminders += t.clearCopyReminders;
@@ -119,6 +121,8 @@ export function mergeKpiSummaries(
   return {
     reportDate: list[0]?.reportDate ?? '',
     tiles,
+    // A sum over a month that does not have them would be too small.
+    ...(list.every((k) => k.overdueAges !== undefined) ? { overdueAges: overdueAgesOf(t) } : {}),
     bases: {
       total: t.total,
       withConsultant: t.withConsultant,

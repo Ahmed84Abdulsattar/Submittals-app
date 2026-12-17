@@ -12,7 +12,6 @@ import {
 } from './seed-data';
 import { syncUnifiedFile } from './sync/service';
 import { demoLessons } from './seed-lessons';
-import { seedIdeas } from './seed-ideas';
 import { loadUser } from './users';
 import { canvasAvailable } from './images/renditions';
 import { placeholderPhoto } from './images/placeholder';
@@ -131,7 +130,6 @@ export async function seedDemoData(ctx: HandlerContext): Promise<void> {
     await activate(ctx, project);
   }
   await seedLessons(ctx);
-  await seedIdeas(ctx);
   for (const project of DEMO_PROJECTS) await seedPhoto(ctx, project);
   const [first, , palm] = DEMO_PROJECTS;
   await seedIssues(ctx);

@@ -11,7 +11,6 @@ export const GO_TO_KEYS: Readonly<Record<string, string>> = {
   s: '/subcontractors',
   i: '/issues',
   l: '/lessons',
-  e: '/ideas',
   u: '/import',
   f: '/import/files',
   o: '/projects',

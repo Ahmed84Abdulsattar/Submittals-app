@@ -211,6 +211,10 @@ export abstract class ReportingHttp extends RegisterHttp implements ReportingApi
     );
   }
 
+  exportMonthReport(projectId: string, month: string): Promise<Blob> {
+    return this.transport.blob('GET', `${snapshotPath(projectId, month)}/report.pdf`);
+  }
+
   exportSnapshot(
     projectId: string,
     month: string,

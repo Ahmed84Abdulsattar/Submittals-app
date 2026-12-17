@@ -6,9 +6,10 @@ import { Button, Figure, Icon } from '@innovo/ui';
 import { flowMessages } from '../flow-messages';
 import { fileWarningLabels } from '../lib/code-labels';
 import { scanMessages } from '../scan-messages';
-import { blockedReason, checkDraft, importLabel, serverBlock, type Draft } from '../lib/analysis';
+import { blockedReason, checkDraft, importLabel, olderFile, serverBlock, type Draft } from '../lib/analysis';
 import type { FixTarget } from '../lib/refusal';
 import { DetectedFields } from './detected-fields';
+import { OlderFileNotice } from './older-file-notice';
 import { ReviewList, SkippedList } from './skipped-list';
 
 const m = flowMessages.summary;
@@ -122,7 +123,7 @@ function FileFacts({ analysis }: { analysis: AnalysisReady }) {
 }
 
 interface ActionsProps {
-  rows: number;
+  label: string;
   busy: boolean;
   disabled: boolean;
   onImport: () => void;
@@ -130,11 +131,11 @@ interface ActionsProps {
 }
 
 /** The one primary action and Cancel. */
-function Actions({ rows, busy, disabled, onImport, onCancel }: ActionsProps) {
+function Actions({ label, busy, disabled, onImport, onCancel }: ActionsProps) {
   return (
     <div className="flex flex-wrap gap-2">
       <Button loading={busy} disabled={disabled || busy} onClick={onImport}>
-        {importLabel(rows)}
+        {label}
       </Button>
       <Button variant="tertiary" icon="x" disabled={busy} onClick={onCancel}>
         {flowMessages.cancel}
@@ -172,6 +173,7 @@ export function AnalysisSummary({
   const [tried, setTried] = useState(false);
   const server = serverBlock(analysis, draft);
   const blocked = blockedReason(analysis, draft);
+  const older = blocked === null ? olderFile(analysis, draft) : null;
   const invalid = Object.keys(checkDraft(analysis, draft)).length > 0;
   const go = () => {
     setTried(true);
@@ -179,17 +181,12 @@ export function AnalysisSummary({
   };
   return (
     <section aria-label={m.title} className="space-y-4">
-      <DetectedFields
-        analysis={analysis}
-        draft={draft}
-        onChange={onDraft}
-        showErrors={tried}
-        openEditor={openEditor}
-      />
+      <DetectedFields analysis={analysis} draft={draft} onChange={onDraft} showErrors={tried} openEditor={openEditor} />
       <FileFacts analysis={analysis} />
+      {older !== null && <OlderFileNotice older={older} />}
       <Notices blocked={blocked} fromServer={server !== null} failed={failed} />
       <Actions
-        rows={analysis.counts.rows}
+        label={older === null ? importLabel(analysis.counts.rows) : flowMessages.older.use}
         busy={busy}
         disabled={blocked !== null}
         onImport={go}

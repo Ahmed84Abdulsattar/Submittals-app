@@ -122,9 +122,9 @@ describe('broken access control: every endpoint x role x project (A01)', () => {
   it('keeps list, portfolio, filter and query-parameter routes to the caller\'s projects', async () => {
     const p2 = world.ids.p2;
     const probes = [
-      '/projects', '/projects?logType=MS', '/portfolio/projects?logType=MS',
+      '/projects', '/projects?logType=MS', '/portfolio/projects?logType=MS', '/portfolio/filter-options?logType=MS', '/portfolio/updates?logType=MS',
       `/portfolio/kpis?logType=MS&projectIds=${p2}`, `/portfolio/submittals?logType=MS&projectIds=${p2}&pageSize=200`,
-      `/portfolio/exports/submittals?logType=MS&projectIds=${p2}`, `/portfolio/subcontractors?logType=MS&projectIds=${p2}`,
+      `/portfolio/exports/submittals?logType=MS&projectIds=${p2}`, `/portfolio/corrections?projectIds=${p2}`, `/portfolio/exports/corrections?projectIds=${p2}`, `/portfolio/subcontractors?logType=MS&projectIds=${p2}`,
       `/portfolio/subcontractors/${encodeURIComponent('secret-p2 subcon')}?logType=MS`, '/portfolio/snapshots/2026-09?logType=MS',
       `/mapping-profiles?projectId=${p2}`, `/projects/${world.ids.p1}/sync-runs?fileId=${world.ids.p2File}`,
       `/projects/${world.ids.p1}/row-warnings?syncRunId=${world.ids.p2Run}`, '/issues', '/lessons', '/me', '/app-config',

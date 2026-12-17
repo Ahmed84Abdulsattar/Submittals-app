@@ -1,4 +1,4 @@
-import type { LogType, RowWarning } from '@innovo/domain';
+import type { DashboardValues, LogType, RowWarning } from '@innovo/domain';
 import {
   customProfileId,
   importLegacyAuto,
@@ -39,6 +39,8 @@ export interface ParsedFile {
   readonly lists: ReferenceLists | null;
   /** When the file was last saved (from the workbook properties). */
   readonly fileLastSaved: string | null;
+  /** The totals saved on the file's Dashboard sheet (ADR-0027); null for an old-format file, which has no such sheet. */
+  readonly dashboard: DashboardValues | null;
   readonly normalisedStatuses: number;
   /** Legacy only: rows dropped as MEP. */
   readonly mepExcluded: number;
@@ -78,6 +80,7 @@ export function parseUnified(bytes: Uint8Array, options: UnifiedParseOptions): P
     rejection: result.rejection,
     lists: result.lists,
     fileLastSaved: result.fileLastSaved,
+    dashboard: result.dashboard,
     normalisedStatuses: result.summary.normalisedStatuses,
     mepExcluded: 0,
     projectName: result.project?.name ?? null,
@@ -109,7 +112,7 @@ export function parseLegacyMapping(bytes: Uint8Array, mapping: LegacyMapping, pr
 
 const EMPTY_LEGACY: ParsedFile = {
   source: 'LEGACY', logType: 'SD', profileId: null, templateVersion: null, sheet: '', project: null, records: [], skipped: [], review: [],
-  warnings: [], fileWarnings: [], rejection: null, lists: null, fileLastSaved: null, normalisedStatuses: 0, mepExcluded: 0, projectName: null,
+  warnings: [], fileWarnings: [], rejection: null, lists: null, fileLastSaved: null, dashboard: null, normalisedStatuses: 0, mepExcluded: 0, projectName: null,
 };
 
 /** Reads an old-format log with the legacy profile an admin chose (ADR-0011, docs/data/legacy-import-mapping.md). */
@@ -131,6 +134,7 @@ export function parseLegacy(bytes: Uint8Array, profileId: string, sourceFileId: 
     rejection: result.rejection,
     lists: null,
     fileLastSaved: null,
+    dashboard: null,
     normalisedStatuses: 0,
     mepExcluded: result.summary.mepExcluded,
     projectName: result.projectName,

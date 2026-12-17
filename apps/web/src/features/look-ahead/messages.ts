@@ -7,6 +7,8 @@ export const lookAheadMessages = {
     label: 'Already past their date',
     submit: (count: string) => `${count} late to submit`,
     back: (count: string) => `${count} overdue with the consultant`,
+    ages: 'How late the consultant is',
+    age: (from: number, to: number | null) => (to === null ? `${from} days or more` : `${from} to ${to} days`),
   },
   tabs: 'What is coming up',
   submit: {

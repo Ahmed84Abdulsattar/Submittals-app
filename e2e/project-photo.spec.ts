@@ -27,7 +27,7 @@ const portfolioBanner = (page: Page): Locator =>
 const shownProject = (page: Page): Locator => portfolioBanner(page).getByRole('link', { name: /Open project/ });
 
 /**
- * D50: Project settings show the photo read-only (a "Project photo" card with the banner crop) and one "Change photo" /
+ * D50: Project settings show the photo read-only (a "Project photo" card with the dashboard banner) and one "Change photo" /
  * "Add photo" button; the editor (upload, focal point, Remove) is a dialog, and nothing is sent until its Save.
  */
 async function openPhotoCard(page: Page, code: string): Promise<Locator> {
@@ -47,10 +47,10 @@ async function openEditor(page: Page, card: Locator, action: 'Change photo' | 'A
   return { dialog, field };
 }
 
-/** The card's desktop crop preview ("Dashboard banner") holds the saved photo, loaded; no editing control on the card. */
+/** The card's preview ("Dashboard banner") holds the saved photo, loaded; no editing control on the card. */
 async function expectPreview(card: Locator): Promise<void> {
   await expect(card.getByText('Dashboard banner').first()).toBeVisible({ timeout: 30_000 });
-  const img = card.locator('figure').first().locator('img.ui-photo-img');
+  const img = card.locator('figure').first().locator('img.ui-photo-whole');
   await expect(img).toHaveAttribute('src', /\/image/);
   await expect(img).toHaveAttribute('data-loaded', '', { timeout: 30_000 });
   await expect(card.getByRole('button', { name: 'Change photo', exact: true })).toBeVisible();
@@ -63,7 +63,9 @@ test('the portfolio banner shows one active project at a time, steps through all
   await page.goto('/', { waitUntil: 'networkidle' });
   const banner = portfolioBanner(page);
   await expect(banner).toBeVisible({ timeout: 30_000 });
-  await expect(banner.getByText(`1 / ${ACTIVE.length}`)).toBeVisible();
+  // One dot per project, and no play or pause button (product owner, 16 Dec 2026).
+  await expect(banner.getByRole('group', { name: 'Project photos' }).getByRole('button')).toHaveCount(ACTIVE.length + 2);
+  await expect(banner.getByRole('button', { name: /pause|play/i })).toHaveCount(0);
   const seen: string[] = [];
   for (let i = 0; i < ACTIVE.length; i++) {
     await expect(shownProject(page)).toHaveCount(1);
@@ -71,8 +73,8 @@ test('the portfolio banner shows one active project at a time, steps through all
     const p = ACTIVE.find((a) => text.startsWith(a.code));
     expect(p, text).toBeDefined();
     seen.push(p?.code ?? '');
-    // A project with a photo fills the banner with it; one without shows the brand surface (no img).
-    await expect(banner.locator('img.ui-photo-img')).toHaveCount(p?.photo ? 1 : 0, { timeout: 30_000 });
+    // A project with a photo shows it whole; one without shows the brand surface (no img).
+    await expect(banner.locator('img.ui-photo-whole')).toHaveCount(p?.photo ? 1 : 0, { timeout: 30_000 });
     await banner.getByRole('button', { name: 'Next project' }).click();
   }
   expect(seen.sort()).toEqual(ACTIVE.map((a) => a.code).sort());

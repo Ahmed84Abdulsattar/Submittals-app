@@ -34,7 +34,8 @@ export function recordsColumns({ projects, expanded, onToggleRevisions }: Record
       id: 'submittalRef',
       header: registerMessages.columns.reference,
       sortable: true,
-      width: '12rem',
+      width: '13.25rem',
+      wrap: true,
       cell: (r) => <RefCell submittal={r} expanded={expanded.has(r.id)} onToggleRevisions={onToggleRevisions} />,
     },
     {

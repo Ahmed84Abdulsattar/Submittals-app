@@ -1,7 +1,7 @@
 /**
  * D43 focal point of a project photo, in percent of the image: `{ x: 50, y: 50 }` is the centre. It is used as the
  * CSS `object-position` of a cover crop (the same meaning as `background-position` with `background-size: cover`),
- * so the banner, the mosaic tile, the thumbnail and the settings preview all crop alike.
+ * so the Projects card, the thumbnail and the settings preview all crop alike.
  */
 export interface FocalPoint {
   x: number;

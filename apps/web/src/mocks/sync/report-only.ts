@@ -44,7 +44,7 @@ export async function reportOnly(
       env,
       parsed: a.parsed,
       plan: a.plan,
-      rows: [],
+      rows: a.data.rows,
       corrections: [],
       retireLegacy: false,
     }),

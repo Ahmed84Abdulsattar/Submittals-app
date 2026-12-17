@@ -1,6 +1,6 @@
 export { ProjectSelect } from './project-select';
 export type { ProjectOption, ProjectSelectProps } from './project-select';
-export { ReportFilterBar } from './report-filter-bar';
+export { ReportFilterBar, noValues, valueOptions } from './report-filter-bar';
 export type { FilterField, ProjectPicker, ReportFilterBarProps } from './report-filter-bar';
 export {
   DEFAULT_LOG_TYPE,
@@ -17,7 +17,7 @@ export {
 export type { ReportFilterKey, ReportFilterPatch, ReportFilters } from './report-filters';
 export { filterMessages, logTypeLabel } from './messages';
 export { useFilterOptions } from './use-filter-options';
-export { useProjectChoice } from './use-project-choice';
+export { useProjectChoice, useProjectOrAll } from './use-project-choice';
 export type { ProjectChoice } from './use-project-choice';
 export { useProjectOptions } from './use-project-options';
 export { useProjectLogTypes } from './use-project-log-types';

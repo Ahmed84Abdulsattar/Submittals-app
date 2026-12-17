@@ -24,7 +24,7 @@ export function revisionFilter(value: string): RevisionState[] | undefined {
 }
 
 /** The toggles of the "Show" group, in display order, keyed by the filter they set. */
-export const TOGGLE_KEYS = ['overdue', 'lateVsPlan', 'includeRetired', 'includeRemoved'] as const;
+export const TOGGLE_KEYS = ['overdue', 'lateVsPlan', 'rejectedTwice', 'includeRetired', 'includeRemoved'] as const;
 export type ToggleKey = (typeof TOGGLE_KEYS)[number];
 
 export function activeToggles(filters: Pick<SubmittalFilters, ToggleKey>): ToggleKey[] {

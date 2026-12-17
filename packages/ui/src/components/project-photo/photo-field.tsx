@@ -5,7 +5,7 @@ import { Button } from '../button/button';
 import type { FocalPoint } from './focal';
 import { FocalPicker } from './focal-picker';
 import { PhotoDropZone, useFileDrop } from './photo-drop-zone';
-import { CropPreview } from './photo-previews';
+import { BannerPreview, CardPreview } from './photo-previews';
 import { PHOTO_TYPES, photoHint, validatePhotoFile, type PhotoRules } from './photo-validate';
 
 export interface PhotoFieldValue {
@@ -49,12 +49,11 @@ interface EditorProps extends PhotoFieldProps {
   locked: boolean;
 }
 
-/** Photo chosen: the dashboard crop, the phone crop and the whole photo with its focal handle. */
+/** Photo chosen: the dashboard banner (the whole photo), and the focal handle with the card it is for. */
 function PhotoEditor({ value, focal, setFocal, locked, onFocalChange, ...copy }: EditorProps) {
   const focalHint = useId();
-  const crop = {
+  const banner = {
     url: value.url,
-    focal,
     code: copy.code,
     title: copy.title,
     monthLabel: copy.monthLabel,
@@ -62,7 +61,7 @@ function PhotoEditor({ value, focal, setFocal, locked, onFocalChange, ...copy }:
   };
   return (
     <div className="ui-photo-previews grid gap-4">
-      <CropPreview crop="desktop" {...crop} captionAction={copy.captionAction} />
+      <BannerPreview {...banner} captionAction={copy.captionAction} />
       <div className="ui-photo-edit-row">
         <div className="min-w-0">
           <FocalPicker
@@ -74,10 +73,10 @@ function PhotoEditor({ value, focal, setFocal, locked, onFocalChange, ...copy }:
             describedBy={focalHint}
           />
           <p id={focalHint} className="m-0 mt-1.5 text-xs text-fg-muted">
-            Drag the dot, or focus it and use the arrow keys, to choose what stays in view.
+            The banner shows the whole photo. For the small pictures, drag the dot (or use the arrow keys) to choose what stays in view.
           </p>
         </div>
-        <CropPreview crop="phone" {...crop} />
+        <CardPreview url={value.url} focal={focal} code={copy.code} />
       </div>
     </div>
   );
@@ -239,7 +238,7 @@ function PhotoBody({ locked, hint, hintId, over, choose, ...props }: BodyProps) 
 }
 
 /**
- * D43 Project settings photo picker (admins only): drop zone + file button, the preview inside the real banner crops,
+ * D43 Project settings photo picker (admins only): drop zone + file button, the preview of the real banner,
  * a draggable (and arrow-key) focal point, Replace / Remove, the type and size hint, an error slot. Files are checked
  * for type and size before `onFileSelect`; the caller uploads. No spinner: `busy` disables and says "Uploading".
  */

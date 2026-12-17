@@ -1,7 +1,9 @@
 import { Inject, Injectable, type OnModuleInit } from '@nestjs/common';
 import { EVENT_BUS, type EventBus } from '../../../platform/events';
 import { JOB_QUEUE, JOB_REGISTRY, defineJob, type JobQueue, type JobRegistry } from '../../../platform/jobs';
-import { SourceFileChanged } from '../../integrations/sharepoint';
+import { CLOCK, type Clock } from '../../../platform/clock';
+import { SourceFileChanged, SourceFilesGone, type SourceFilesGonePayload } from '../../integrations/sharepoint';
+import { FILE_REPOSITORY, type FileRepository } from './ports';
 import { SyncSharePointFile, type SharePointVersion } from './sync-share-point-file.use-case';
 
 /**
@@ -9,6 +11,9 @@ import { SyncSharePointFile, type SharePointVersion } from './sync-share-point-f
  * serialisation is the advisory lock inside the sync transaction (the API and the worker are separate processes).
  */
 export const SyncFileJob = defineJob<SharePointVersion>('importing.sync-file', { concurrency: 'one-active' });
+
+/** Notes which files left their watched SharePoint folder (admins see them on the Import page); their data stays live. */
+export const MarkGoneFilesJob = defineJob<SourceFilesGonePayload>('importing.mark-gone-files');
 
 /**
  * `SourceFileChanged` (SharePoint poll) starts a durable job; the handler only enqueues (ADR-0014: work that must not be
@@ -21,11 +26,17 @@ export class SyncJobsRegistration implements OnModuleInit {
     @Inject(JOB_QUEUE) private readonly queue: JobQueue,
     @Inject(JOB_REGISTRY) private readonly registry: JobRegistry,
     @Inject(SyncSharePointFile) private readonly handler: SyncSharePointFile,
+    @Inject(FILE_REPOSITORY) private readonly files: FileRepository,
+    @Inject(CLOCK) private readonly clock: Clock,
   ) {}
 
   onModuleInit(): void {
     this.registry.handle(SyncFileJob, async (data) => {
       await this.handler.execute(data);
+    });
+    this.registry.handle(MarkGoneFilesJob, ({ itemIds }) => this.files.markGone(itemIds, this.clock.now()));
+    this.bus.subscribe(SourceFilesGone, async ({ payload }) => {
+      await this.queue.send(MarkGoneFilesJob, payload);
     });
     this.bus.subscribe(SourceFileChanged, async (event) => {
       const { payload } = event;

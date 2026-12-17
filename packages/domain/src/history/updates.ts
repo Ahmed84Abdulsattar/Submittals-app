@@ -153,3 +153,23 @@ export function updatesSince({ rows, changes, since, settings }: UpdatesInput): 
   }
   return [...groups].filter(([, items]) => items.length > 0).map(([id, items]) => ({ id, items }));
 }
+
+export interface UpdateCounts {
+  /** The groups added up: the number on the tab of the project's own page. */
+  readonly listed: number;
+  readonly groups: Readonly<Record<UpdateGroupId, number>>;
+}
+
+const perGroup = (of: (id: UpdateGroupId) => number) => Object.fromEntries(GROUPS.map((id) => [id, of(id)])) as Record<UpdateGroupId, number>;
+
+/** How many rows each group holds, the empty ones as 0: one line per project on the Updates page of every project. */
+export function countUpdates(groups: readonly UpdateGroup[]): UpdateCounts {
+  const counts = new Map(groups.map(({ id, items }) => [id, items.length]));
+  return { listed: groups.reduce((sum, g) => sum + g.items.length, 0), groups: perGroup((id) => counts.get(id) ?? 0) };
+}
+
+/** The numbers of several projects together. */
+export function sumUpdates(all: readonly UpdateCounts[]): UpdateCounts {
+  const sum = (of: (counts: UpdateCounts) => number) => all.reduce((total, counts) => total + of(counts), 0);
+  return { listed: sum((c) => c.listed), groups: perGroup((id) => sum((c) => c.groups[id])) };
+}

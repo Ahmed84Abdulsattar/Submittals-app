@@ -20,7 +20,14 @@ export const dashboardMessages = {
     reviewDaysValue: (rev0: number, resub: number) => `Rev 0 ${rev0} · Resub ${resub}`,
     target: 'Rejection target',
     saved: 'Excel saved · UTC',
+    uploaded: 'Excel uploaded · UTC',
     noFile: 'No file yet',
+    /** The Excel's own Dashboard sheet against the app (ADR-0027). */
+    excelCheck: 'Check against Excel',
+    /** The age of the Excel beside its saved time, so nobody has to count days. */
+    age: (days: number) => (days === 0 ? 'today' : days === 1 ? 'yesterday' : `${days} days ago`),
+    /** Read out (and shown as a tip) when the file is older than the project allows. */
+    ageOld: (limit: number) => `Older than the ${limit} ${limit === 1 ? 'day' : 'days'} set for this project`,
   },
   /** The photo banners (D43). */
   banner: {
@@ -31,6 +38,16 @@ export const dashboardMessages = {
     activeProjects: (n: number) => `${n.toLocaleString('en-GB')} active ${n === 1 ? 'project' : 'projects'}`,
     noActiveProjects: 'No active projects yet',
     openProject: 'Open project',
+  },
+  /** The line under the key figures: what the files changed in the last 7 days. */
+  recent: {
+    line: (what: string, projects: number) => `Last 7 days: ${what}, in ${projects === 1 ? '1 project' : `${projects} projects`}.`,
+    APPROVED: (n: number) => `${n.toLocaleString('en-GB')} approved`,
+    REJECTED: (n: number) => `${n.toLocaleString('en-GB')} to revise or rejected`,
+    SUBMITTED: (n: number) => `${n.toLocaleString('en-GB')} sent`,
+    NEWLY_OVERDUE: (n: number) => `${n.toLocaleString('en-GB')} became overdue`,
+    other: (n: number) => (n === 1 ? '1 change' : `${n.toLocaleString('en-GB')} changes`),
+    open: 'See the updates',
   },
   charts: {
     /** The three parts of the page, in the order people ask: the state now, where it differs, how it moves. */
@@ -91,11 +108,20 @@ export const dashboardMessages = {
     underReview: 'Under review',
     reviseOrRejected: 'Revise / rejected',
     overdue: 'Overdue',
-    lastSync: 'Last sync',
+    lastSync: 'Last update',
     never: 'Never',
     count: (value: string) => `${value} submittals`,
     countOf: (count: string, total: string) => `${count} of ${total}`,
-    /** Audit A14: projects with no rows in the log in view, as one muted line under the table. */
-    noRows: 'No submittals in this log:',
+    /** Audit A14: projects with no rows in the log in view, counted in one muted line under the table. */
+    noRows: (n: number) => (n === 1 ? '1 project has no rows in this log' : `${n} projects have no rows in this log`),
+    show: 'Show',
+    hide: 'Hide',
+    /** "Show all 100 projects". */
+    noun: 'projects',
+    search: 'Search projects',
+    searchPlaceholder: 'Code or name',
+    found: (n: number) => (n === 1 ? '1 project found' : `${n} projects found`),
+    noMatch: 'No project matches.',
+    noMatchWithRows: 'No project with rows in this log matches.',
   },
 } as const;

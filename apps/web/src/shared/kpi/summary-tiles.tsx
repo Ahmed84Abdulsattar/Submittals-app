@@ -4,8 +4,12 @@ import { categoryLabel, formatCount } from '../project';
 import { kpiMessages as text } from './messages';
 import { formatSavedAt } from './format';
 
-/** What a tile opens in the register: its status letters, the overdue or the late vs plan filter. Total opens the unfiltered register. */
+/** What a figure opens in the register: its status letters, a flag, or the value of a bar. Total opens the page's own filters. */
 export interface TileTarget {
+  discipline?: string[];
+  group?: string[];
+  category?: string[];
+  location2?: string[];
   status?: readonly string[];
   overdue?: boolean;
   lateVsPlan?: boolean;

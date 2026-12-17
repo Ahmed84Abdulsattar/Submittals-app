@@ -4,6 +4,7 @@ import { useState } from 'react';
 import type { SubcontractorMerge } from '@innovo/contracts';
 import { Button, Disclosure, Skeleton } from '@innovo/ui';
 import { formatDate } from '@/shared/kpi';
+import { useFirstRows } from '@/shared/lists';
 import { useCan } from '@/shared/session';
 import { useMerges } from '../../hooks/use-merges';
 import { mergeMessages as text } from '../../messages-merge';
@@ -29,7 +30,26 @@ function MergeRow({ merge, onUndo }: { merge: SubcontractorMerge; onUndo: () => 
   );
 }
 
-function MergeList({ onUndo }: { onUndo: (merge: SubcontractorMerge) => void }) {
+interface MergeListProps {
+  onUndo: (merge: SubcontractorMerge) => void;
+}
+
+/** Every merge in force: the first ten, then "Show all". */
+function Merges({ merges, onUndo }: MergeListProps & { merges: readonly SubcontractorMerge[] }) {
+  const { shown, toggle } = useFirstRows(merges);
+  return (
+    <>
+      <ul aria-label={text.list} className="m-0 list-none p-0">
+        {shown.map((merge) => (
+          <MergeRow key={merge.id} merge={merge} onUndo={() => onUndo(merge)} />
+        ))}
+      </ul>
+      {toggle}
+    </>
+  );
+}
+
+function MergeList({ onUndo }: MergeListProps) {
   const merges = useMerges(true);
   if (merges.isPending) {
     return (
@@ -49,13 +69,7 @@ function MergeList({ onUndo }: { onUndo: (merge: SubcontractorMerge) => void }) 
     );
   }
   if (merges.data.items.length === 0) return <p className="m-0 text-sm text-fg-muted">{text.none}</p>;
-  return (
-    <ul aria-label={text.list} className="m-0 list-none p-0">
-      {merges.data.items.map((merge) => (
-        <MergeRow key={merge.id} merge={merge} onUndo={() => onUndo(merge)} />
-      ))}
-    </ul>
-  );
+  return <Merges merges={merges.data.items} onUndo={onUndo} />;
 }
 
 /** Below the list of subcontractors, admins only, closed until it is needed: the merges in force, a new one, undo. */

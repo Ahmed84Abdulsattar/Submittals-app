@@ -4,13 +4,13 @@ import type {
   FileAction,
   FileListQuery,
   ReviewRowListQuery,
-  IdeaListQuery,
   IssueListQuery,
   IssueType,
   LessonListQuery,
   LogType,
   MappingProfileQuery,
   PortfolioFilters,
+  PortfolioCorrectionQuery,
   PortfolioSubmittalQuery,
   RowWarningListQuery,
   SnapshotQuery,
@@ -20,6 +20,7 @@ import type {
   SubmittalFilters,
   SubmittalListQuery,
   SyncRunListQuery,
+  PortfolioUpdatesQuery,
   UpdatesQuery,
 } from '@innovo/contracts';
 
@@ -104,16 +105,16 @@ export const queryKeys = {
   issuesAll: () => ['issues'] as const,
   lessons: (query: LessonListQuery = {}) => ['lessons', query] as const,
   lessonsAll: () => ['lessons'] as const,
-  ideas: (query: IdeaListQuery = {}) => ['ideas', 'list', query] as const,
-  ideaLists: () => ['ideas', 'list'] as const,
-  ideaComments: (ideaId: string) => ['ideas', 'comments', ideaId] as const,
 
   /** D62: under the portfolio prefix, so closing a month (a project invalidation) refreshes it too. */
   monthsAwaitingClose: () => ['portfolio', 'months-awaiting-close'] as const,
   portfolioProjects: (logType: LogType = 'SD') => ['portfolio', 'projects', logType] as const,
+  portfolioFilterOptions: (logType: LogType) => ['portfolio', 'filter-options', logType] as const,
+  portfolioUpdates: (query: PortfolioUpdatesQuery) => ['portfolio', 'updates', query] as const,
   portfolioKpis: (filters: PortfolioFilters) => ['portfolio', 'kpis', filters] as const,
   portfolioSubmittals: (query: PortfolioSubmittalQuery) =>
     ['portfolio', 'submittals', query] as const,
+  portfolioCorrections: (query: PortfolioCorrectionQuery) => ['portfolio', 'corrections', query] as const,
   portfolioSnapshot: (month: string, logType: LogType) =>
     ['portfolio', 'snapshot', month, logType] as const,
   /** D42 subcontractor pages (portfolio-wide: invalidated with `portfolioAll`). */

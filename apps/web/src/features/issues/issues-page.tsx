@@ -40,8 +40,8 @@ function IssueSheets({ selectedId, onOpen, onCreate }: IssueSheetsProps) {
 }
 
 /**
- * Issues screen: Area of concern and Impact log, managed in the app (no Excel source) and company-wide (D46): no
- * project picker, field or name. Add and edit in a drawer.
+ * Issues screen: Area of concern and Impact log, managed in the app (no Excel source). Everyone sees every issue (D46); the
+ * Project picker narrows a sheet to the issues that name that project (ADR-0017 A1). Add and edit in a drawer.
  */
 export function IssuesPage() {
   const [target, setTarget] = useState<DrawerTarget | null>(null);

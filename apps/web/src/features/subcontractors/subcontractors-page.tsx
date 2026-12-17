@@ -15,7 +15,7 @@ import {
   useProjectOptions,
   useReportFilters,
 } from '@/shared/filters';
-import { KpiLedger, ledgerOf } from '@/shared/kpi';
+import { KpiLedger, figureHref, ledgerOf } from '@/shared/kpi';
 import { Refreshing } from '@/shared/navigation';
 import { ReportBoundary, ScreenHeader, formatCount } from '@/shared/project';
 import { MergedNames } from './components/merge/merged-names';
@@ -23,7 +23,7 @@ import { SubcontractorsTable } from './components/subcontractors-table';
 import { useLeagueView, type LeagueView } from './hooks/use-league-view';
 import { useSubcontractorKpis } from './hooks/use-subcontractor-kpis';
 import { hasFilters, type LeagueRow } from './lib/list-view';
-import { NO_SUBCONTRACTOR_KEY, figureHref, profileHref } from './lib/register-link';
+import { rowHrefOf } from './lib/register-link';
 import { subcontractorsMessages as text } from './messages';
 
 /** The subcontractor is the row, so it is not a filter here. */
@@ -43,17 +43,14 @@ interface LeagueSectionProps {
   onClearFilters: () => void;
 }
 
-/** The ledger over the league table; a row opens the subcontractor's page, a ledger figure the register (one project). */
+/** The ledger over the league table; a row opens the subcontractor's page (the blank one the register), a ledger figure the register (one project). */
 function LeagueSection({ kpis, rows, projectId, filters, league, onClearFilters }: LeagueSectionProps) {
   const router = useRouter();
-  const open = (row: LeagueRow) => {
-    if (row.key !== NO_SUBCONTRACTOR_KEY) router.push(profileHref(row.key, filters, projectId));
-  };
   return (
     <>
       <KpiLedger
         ledger={ledgerOf(kpis)}
-        onOpen={projectId === null ? undefined : (target) => router.push(figureHref(projectId, filters, target))}
+        onOpen={(target) => router.push(figureHref(projectId, filters, target))}
       />
       <Reveal>
         <SubcontractorsTable
@@ -66,7 +63,7 @@ function LeagueSection({ kpis, rows, projectId, filters, league, onClearFilters 
             league.reset();
             onClearFilters();
           }}
-          onOpen={open}
+          onOpen={(row) => router.push(rowHrefOf(row.key, filters, projectId))}
         />
       </Reveal>
     </>

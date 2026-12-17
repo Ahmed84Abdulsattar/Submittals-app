@@ -1,11 +1,10 @@
 import {
   AttachmentListSchema,
   AttachmentSchema,
-  CorrectionPageSchema,
-  CorrectionSchema,
   DataChecksSchema,
   IssueCategoryListSchema,
   IssuePageSchema,
+  PortfolioUpdatesSchema,
   ProjectUpdatesSchema,
   LessonPageSchema,
   LessonSchema,
@@ -17,20 +16,18 @@ import {
   SubmittalHistorySchema,
   SubmittalPageSchema,
   SubmittalSchema,
-  correctionQueryToParams,
   dataChecksQueryToParams,
+  portfolioUpdatesQueryToParams,
   updatesQueryToParams,
   issueQueryToParams,
   submittalQueryToParams,
   type Attachment,
   type AttachmentList,
-  type Correction,
-  type CorrectionListQuery,
-  type CorrectionPage,
   type CreateComment,
-  type CreateCorrection,
   type DataChecks,
   type DataChecksQuery,
+  type PortfolioUpdates,
+  type PortfolioUpdatesQuery,
   type ProjectUpdates,
   type UpdatesQuery,
   type Issue,
@@ -49,7 +46,6 @@ import {
   type ReviewLesson,
   type UpdateLesson,
   type PortfolioSubmittalQuery,
-  type ResolveCorrection,
   type RevisionHistory,
   type Submittal,
   type SubmittalHistory,
@@ -58,17 +54,13 @@ import {
   type SubmittalFilters,
   type SubmittalListQuery,
   type SubmittalPage,
-  type WithdrawCorrection,
 } from '@innovo/contracts';
 import type { RegisterApi } from '../api-client';
 import { enc, projectPath, submittalPath } from './http-base';
-import { SyncHttp } from './sync-http';
-
-const correctionPath = (projectId: string, correctionId: string): string =>
-  `${projectPath(projectId)}/corrections/${enc(correctionId)}`;
+import { CorrectionsHttp } from './corrections-http';
 
 /** The register, corrections, comments, attachments, issues and lessons learned. */
-export abstract class RegisterHttp extends SyncHttp implements RegisterApi {
+export abstract class RegisterHttp extends CorrectionsHttp implements RegisterApi {
   listSubmittals(projectId: string, query: SubmittalListQuery): Promise<SubmittalPage> {
     return this.transport.json('GET', `${projectPath(projectId)}/submittals`, SubmittalPageSchema, {
       params: submittalQueryToParams(query),
@@ -101,6 +93,10 @@ export abstract class RegisterHttp extends SyncHttp implements RegisterApi {
     return this.transport.json('GET', `${projectPath(projectId)}/updates`, ProjectUpdatesSchema, { params: updatesQueryToParams(query) });
   }
 
+  getPortfolioUpdates(query: PortfolioUpdatesQuery): Promise<PortfolioUpdates> {
+    return this.transport.json('GET', '/portfolio/updates', PortfolioUpdatesSchema, { params: portfolioUpdatesQueryToParams(query) });
+  }
+
   getDataChecks(projectId: string, query: DataChecksQuery): Promise<DataChecks> {
     return this.transport.json('GET', `${projectPath(projectId)}/data-checks`, DataChecksSchema, { params: dataChecksQueryToParams(query) });
   }
@@ -113,70 +109,6 @@ export abstract class RegisterHttp extends SyncHttp implements RegisterApi {
 
   exportPortfolioSubmittals(filters: PortfolioFilters): Promise<Blob> {
     return this.transport.blob('GET', '/portfolio/exports/submittals', { params: submittalQueryToParams(filters) });
-  }
-
-  createCorrection(
-    projectId: string,
-    submittalId: string,
-    input: CreateCorrection,
-  ): Promise<Correction> {
-    return this.transport.json(
-      'POST',
-      `${submittalPath(projectId, submittalId)}/corrections`,
-      CorrectionSchema,
-      {
-        json: input,
-      },
-    );
-  }
-
-  listRowCorrections(projectId: string, submittalId: string): Promise<CorrectionPage> {
-    return this.transport.json(
-      'GET',
-      `${submittalPath(projectId, submittalId)}/corrections`,
-      CorrectionPageSchema,
-    );
-  }
-
-  listCorrections(projectId: string, query: CorrectionListQuery = {}): Promise<CorrectionPage> {
-    return this.transport.json(
-      'GET',
-      `${projectPath(projectId)}/corrections`,
-      CorrectionPageSchema,
-      {
-        params: correctionQueryToParams(query),
-      },
-    );
-  }
-
-  withdrawCorrection(
-    projectId: string,
-    correctionId: string,
-    input: WithdrawCorrection,
-  ): Promise<Correction> {
-    return this.transport.json(
-      'POST',
-      `${correctionPath(projectId, correctionId)}/withdraw`,
-      CorrectionSchema,
-      {
-        json: input,
-      },
-    );
-  }
-
-  resolveCorrection(
-    projectId: string,
-    correctionId: string,
-    input: ResolveCorrection,
-  ): Promise<Correction> {
-    return this.transport.json(
-      'POST',
-      `${correctionPath(projectId, correctionId)}/resolve`,
-      CorrectionSchema,
-      {
-        json: input,
-      },
-    );
   }
 
   listComments(projectId: string, submittalId: string): Promise<SubmittalCommentPage> {

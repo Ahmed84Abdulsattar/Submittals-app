@@ -2,6 +2,7 @@ import { useRouter } from 'next/navigation';
 import type { ProjectSummary, Submittal, SubmittalPage } from '@innovo/contracts';
 import { DataTable, EmptyState, type Column, type RowGroup } from '@innovo/ui';
 import type { ReportFilters } from '@/shared/filters';
+import { SubmittalRef } from '@/shared/project';
 import { formatDate } from '@/shared/kpi';
 import { PAGE_SIZE, dateOf, registerHref, titleOf, weekStart, type Step } from '../lib/look-ahead';
 import { lookAheadMessages as text } from '../messages';
@@ -38,12 +39,9 @@ function columnsOf(step: Step, projects: readonly ProjectSummary[], showProject:
       id: 'submittalRef',
       header: c.reference,
       width: '14rem',
+      wrap: true,
       stack: 'title',
-      cell: (r) => (
-        <span className="whitespace-nowrap font-semibold">
-          {r.submittalRef} <span className="font-normal text-fg-muted">Rev {r.rev}</span>
-        </span>
-      ),
+      cell: (r) => <SubmittalRef submittalRef={r.submittalRef} rev={r.rev} />,
     },
     { id: 'title', header: c.title, wrap: true, clamp: 2, cellTitle: (r) => titleOf(r) ?? undefined, cell: (r) => titleOf(r) ?? '–' },
     { id: 'subcontractor', header: c.subcontractor, width: '13rem', truncate: true, cellTitle: (r) => r.subcontractor ?? undefined, cell: (r) => r.subcontractor ?? <span className="text-fg-muted">{text.noSubcontractor}</span> },

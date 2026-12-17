@@ -196,10 +196,6 @@ model User {
   reviewedLessons Lesson[]             @relation("LessonReviewer")
   lessonChanges   Lesson[]             @relation("LessonChangeProposer")
   projectImages   ProjectImage[]
-  /// Ideas board (ADR-0021).
-  ideas           Idea[]
-  ideaComments    IdeaComment[]
-  ideaVotes       IdeaVote[]
   /// Subcontractor names this admin merged (ADR-0015 A2).
   mergedNames     SubcontractorAlias[]
 
@@ -446,6 +442,8 @@ model Project {
   status                 ProjectStatus @default(PENDING)
   /// Default 0.10 (D3); a fraction between 0 and 1.
   rejectionTarget        Decimal       @default(0.10) @map("rejection_target") @db.Decimal(5, 4)
+  /// Days after which the Excel of a log is shown as old (1..365, CHECK in the migration).
+  excelAgeWarningDays    Int           @default(7) @map("excel_age_warning_days")
   templateVersionId      String?       @map("template_version_id") @db.Uuid
   lastSyncedAt           DateTime?     @map("last_synced_at") @db.Timestamptz(3)
   approvedAt             DateTime?     @map("approved_at") @db.Timestamptz(3)
@@ -578,6 +576,10 @@ model SourceFile {
   replacesFileId   String?          @map("replaces_file_id") @db.Uuid
   /// Set when an admin undoes the import (D31): the Files list shows Undone vs Replaced.
   undoneAt         DateTime?        @map("undone_at") @db.Timestamptz(3)
+  /// When the SharePoint poll noticed that the item left its watched folder; null while it is there (its data stays live).
+  missingSince     DateTime?        @map("missing_since") @db.Timestamptz(3)
+  /// ADR-0027: totals saved on the Excel's Dashboard sheet and the app's own for the file, before corrections (unified files).
+  dashboardFigures Json?            @map("dashboard_figures")
   createdAt        DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt        DateTime         @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
   createdBy        String?          @map("created_by") @db.Uuid
@@ -1197,77 +1199,6 @@ model Lesson {
   @@index([changeStatus])
   @@index([searchText(ops: raw("gin_trgm_ops"))], type: Gin)
   @@map("lessons")
-}
-
-// ---------------------------------------------------------------------------------------------------------------------
-// Ideas board (ADR-0021): company-wide, managed in the app only
-// ---------------------------------------------------------------------------------------------------------------------
-
-enum IdeaStatus {
-  NEW
-  UNDER_REVIEW
-  ACCEPTED
-  DONE
-  REJECTED
-}
-
-/// One idea. Company-wide: no project. Comments and votes go with it (cascade).
-model Idea {
-  id          String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  /// At most 200 characters (CHECK in the migration).
-  title       String
-  /// At most 4000 characters (CHECK in the migration).
-  description String
-  /// Optional free short text, at most 60 characters (CHECK in the migration).
-  category    String?
-  status      IdeaStatus @default(NEW)
-  /// The reviewer's note on the last status change.
-  statusNote  String?    @map("status_note")
-  authorId    String     @map("author_id") @db.Uuid
-  createdAt   DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt   DateTime   @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
-  createdBy   String?    @map("created_by") @db.Uuid
-
-  author   User          @relation(fields: [authorId], references: [id], onDelete: Restrict)
-  comments IdeaComment[]
-  votes    IdeaVote[]
-
-  @@index([createdAt(sort: Desc), id])
-  @@index([status])
-  @@index([authorId])
-  @@index([title(ops: raw("gin_trgm_ops"))], type: Gin)
-  @@map("ideas")
-}
-
-/// A comment on an idea; a flat list, oldest first.
-model IdeaComment {
-  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  ideaId    String   @map("idea_id") @db.Uuid
-  authorId  String   @map("author_id") @db.Uuid
-  /// At most 2000 characters (CHECK in the migration).
-  text      String
-  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
-
-  idea   Idea @relation(fields: [ideaId], references: [id], onDelete: Cascade)
-  author User @relation(fields: [authorId], references: [id], onDelete: Restrict)
-
-  @@index([ideaId, createdAt, id])
-  @@index([authorId])
-  @@map("idea_comments")
-}
-
-/// One vote per user per idea (the primary key).
-model IdeaVote {
-  ideaId    String   @map("idea_id") @db.Uuid
-  userId    String   @map("user_id") @db.Uuid
-  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
-
-  idea Idea @relation(fields: [ideaId], references: [id], onDelete: Cascade)
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@id([ideaId, userId])
-  @@index([userId])
-  @@map("idea_votes")
 }
 
 /// A subcontractor name merged into another one by an admin (ADR-0015 A2). Company-wide; rows keep their Excel value.

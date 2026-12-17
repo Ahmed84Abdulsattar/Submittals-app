@@ -1,15 +1,11 @@
 import type { ReactNode } from 'react';
 import { cx } from '../../lib/cx';
-import { useOncePerSession } from '../../lib/use-once-per-session';
-import type { FocalPoint } from './focal';
 import { PhotoLayer } from './photo-layer';
 import { PhotoOverlay } from './photo-overlay';
 
 export interface ProjectHeroProps {
   /** The project's photo (served to signed-in users only), or null: deep ocean with the brand rings. */
   photoUrl: string | null;
-  /** Where the crop centres, percent of the image (default the centre). */
-  focal?: FocalPoint;
   /** Project Code (cell C4), e.g. "i128": shown in the glass pill as "PROJECT i128". */
   code: string;
   /** Accent pill, e.g. "November 2026". */
@@ -31,22 +27,19 @@ export interface ProjectHeroProps {
   eyebrow?: string;
   /** h1 on the project dashboard (default); 2 when the banner is not the page heading. */
   headingLevel?: 1 | 2;
-  /** Turn off the first-view Ken Burns settle (the settings preview, tests). */
-  kenBurns?: boolean;
   /** Mark code and title for View Transition morphs (default true; false in previews). */
   sharedNames?: boolean;
   className?: string;
 }
 
 /**
- * D43 photo banner of the project dashboard (Option A colours): 340 px from 1024, 300 from 640, 240 at 360; the photo
- * is cover-cropped at the focal point under a bottom-heavy deep-ocean fade, content at the bottom start (AA on any
- * photo: the fade is at least 88 % deep ocean under the content). The photo fades in when loaded; on the first view of
- * a session it also settles from 1.04 to 1. Reduced motion: a short fade only. No spinner.
+ * The photo banner of the project dashboard (D43; product owner, 16 Dec 2026): the text on the deep-ocean brand surface
+ * and, beside it (on phones above it), the project's whole photo in its own colours, never cropped, zoomed or darkened.
+ * 340 to 480 px with the height of the window. Without a photo the brand surface with the rings fills the banner. The
+ * photo fades in when loaded. No spinner.
  */
 export function ProjectHero({
   photoUrl,
-  focal,
   code,
   monthLabel,
   title,
@@ -56,18 +49,15 @@ export function ProjectHero({
   actions,
   eyebrow = 'Project',
   headingLevel = 1,
-  kenBurns = true,
   sharedNames = true,
   className,
 }: ProjectHeroProps) {
-  const firstView = useOncePerSession(`innovo.hero-photo.${code}`, kenBurns && Boolean(photoUrl));
   return (
     <header
       className={cx('ui-photo-banner ui-on-dark', className)}
       data-photo={photoUrl ? '' : undefined}
     >
-      <PhotoLayer url={photoUrl} focal={focal} kenBurns={firstView} />
-      <div aria-hidden="true" className="ui-photo-fade" />
+      <PhotoLayer url={photoUrl} />
       {actions && <div className="ui-photo-actions">{actions}</div>}
       <PhotoOverlay
         eyebrow={eyebrow}

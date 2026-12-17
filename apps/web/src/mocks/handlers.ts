@@ -1,11 +1,11 @@
 import { MockDb } from './db';
 import { createContext } from './context';
 import { collaborationHandlers } from './routes/collaboration';
+import { correctionListHandlers } from './routes/correction-lists';
 import { correctionHandlers } from './routes/corrections';
 import { devHandlers } from './routes/dev';
 import { exportHandlers } from './routes/exports';
 import { filesHandlers } from './routes/files';
-import { ideaHandlers } from './routes/ideas';
 import { subcontractorMergeHandlers } from './routes/subcontractor-merges';
 import { integrationHandlers } from './routes/integrations';
 import { issueHandlers } from './routes/issues';
@@ -55,6 +55,7 @@ export function createHandlers({
     ...submittalHandlers(ctx),
     ...updatesHandlers(ctx),
     ...correctionHandlers(ctx),
+    ...correctionListHandlers(ctx),
     ...collaborationHandlers(ctx),
     ...kpiHandlers(ctx),
     ...subcontractorMergeHandlers(ctx),
@@ -65,7 +66,6 @@ export function createHandlers({
     ...filesHandlers(ctx),
     ...issueHandlers(ctx),
     ...lessonHandlers(ctx),
-    ...ideaHandlers(ctx),
     ...exportHandlers(ctx),
   ];
 }

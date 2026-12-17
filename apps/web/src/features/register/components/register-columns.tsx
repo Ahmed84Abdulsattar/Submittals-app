@@ -30,8 +30,10 @@ function referenceColumn(options: RegisterColumnOptions): Column<Submittal> {
     header: text.reference,
     sortable: true,
     // Room for a 16-character Ref with its Rev tag on the same line, the stack tag "R1 · 2" included: the row is then
-    // one line tall. A longer Ref still wraps its tag under it instead of being cut. Widths are for the compact table.
+    // one line tall. A longer Ref (up to 50 characters) breaks over lines, its tag after it, and never runs into the next
+    // column. Widths are for the compact table.
     width: '13.25rem',
+    wrap: true,
     stack: 'title',
     cell: (r) => (
       <RefCell

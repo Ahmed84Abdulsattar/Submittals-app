@@ -5,6 +5,7 @@ import { resetUrl, navigationMock } from '@/shared/filters/test-navigation';
 import { renderScreen } from '@/shared/filters/test-utils';
 import type { ApiClient } from '@/shared/api';
 import { CloseOlder } from './close-older';
+import { chooseOption, chosenValue } from '@/shared/test/choose-option';
 
 vi.mock('next/navigation', () => navigationMock('/month-end'));
 beforeEach(() => resetUrl());
@@ -34,7 +35,7 @@ describe('closing old months together', () => {
     const dialog = await screen.findByRole('dialog');
     const listed = () => within(within(dialog).getByRole('region', { name: 'Months that will be closed' })).getAllByRole('listitem').map((l) => l.textContent);
     expect(listed()).toEqual(['June 2026Shop Drawings', 'July 2026Shop Drawings', 'August 2026Shop Drawings']);
-    fireEvent.change(within(dialog).getByLabelText('Up to and including'), { target: { value: '2026-07' } });
+    chooseOption(within(dialog).getByLabelText(/Up to and including/), '2026-07');
     expect(listed()).toHaveLength(2);
     fireEvent.click(within(dialog).getByRole('button', { name: 'Close 2 months' }));
     expect(closeBaseline).not.toHaveBeenCalled();
@@ -43,6 +44,15 @@ describe('closing old months together', () => {
     await waitFor(() => expect(closeBaseline).toHaveBeenCalledWith('p1', { upTo: '2026-07', reason: 'Before the app was used' }));
     expect(await screen.findByText('i128: 2 months closed')).toBeTruthy();
     expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('leaves the month that ended last out at first: its report can still be written', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-09-16T08:00:00Z') });
+    show();
+    open();
+    const dialog = await screen.findByRole('dialog');
+    expect(chosenValue(within(dialog).getByLabelText(/Up to and including/))).toBe('2026-07');
+    vi.useRealTimers();
   });
 
   it('is not offered when no project has several old months', () => {

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import {
+  IdListSchema,
   IdSchema,
   IsoDateTimeSchema,
   LongTextSchema,
@@ -32,6 +33,9 @@ export const CorrectionSchema = z.object({
   projectId: IdSchema,
   submittalId: IdSchema,
   rowIdentity: RowIdentitySchema,
+  /** Where the row sits in the Excel file in use (sheet name and row number); null when the row is gone. */
+  sheet: z.string().nullable(),
+  rowNumber: z.number().int().min(1).nullable(),
   field: z.string(),
   /** The Excel value when the correction was made (refreshed when the Technical Manager keeps a correction in conflict). */
   excelValue: CorrectionValueSchema,
@@ -79,24 +83,42 @@ export const ResolveCorrectionSchema = z.strictObject({
 
 export const CorrectionPageSchema = pageOf(CorrectionSchema);
 
-/** GET .../corrections (project audit trail); `?status=CONFLICT` is the Technical Manager's review list. */
-export const CorrectionListQuerySchema = z.strictObject({
+const correctionFilters = {
   status: z.array(CorrectionStatusSchema).max(MAX_FILTER_VALUES).optional(),
   logType: LogTypeSchema.optional(),
   field: z.string().max(60).optional(),
+};
+
+/** GET .../corrections (project audit trail); `?status=CONFLICT` is the Technical Manager's review list. */
+export const CorrectionListQuerySchema = z.strictObject({ ...correctionFilters, ...PageParamsSchema.shape });
+
+/** GET /portfolio/corrections: the same list across the active projects the caller may see; `projectIds` narrows. */
+export const PortfolioCorrectionQuerySchema = z.strictObject({
+  ...correctionFilters,
+  projectIds: IdListSchema.optional(),
   ...PageParamsSchema.shape,
 });
 
+/** The .xlsx exports hold every matching correction: the filters without paging. */
+export const CorrectionFiltersSchema = z.strictObject(correctionFilters);
+export const PortfolioCorrectionFiltersSchema = z.strictObject({ ...correctionFilters, projectIds: IdListSchema.optional() });
+
 const CORRECTION_SHAPE: QueryShape = {
-  listKeys: ['status'],
+  listKeys: ['status', 'projectIds'],
   numberKeys: ['page', 'pageSize'],
   sortKey: 'sort',
 };
 
-export const correctionQueryToParams = (q: CorrectionListQuery) =>
+export const correctionQueryToParams = (q: CorrectionListQuery | PortfolioCorrectionQuery) =>
   queryToParams(q, CORRECTION_SHAPE);
 export const correctionQueryFromParams = (p: URLSearchParams) =>
   queryFromParams(p, CORRECTION_SHAPE, CorrectionListQuerySchema);
+export const portfolioCorrectionQueryFromParams = (p: URLSearchParams) =>
+  queryFromParams(p, CORRECTION_SHAPE, PortfolioCorrectionQuerySchema);
+export const correctionFiltersFromParams = (p: URLSearchParams) =>
+  queryFromParams(p, CORRECTION_SHAPE, CorrectionFiltersSchema);
+export const portfolioCorrectionFiltersFromParams = (p: URLSearchParams) =>
+  queryFromParams(p, CORRECTION_SHAPE, PortfolioCorrectionFiltersSchema);
 
 export type CorrectionValue = z.infer<typeof CorrectionValueSchema>;
 export type CorrectionStatus = z.infer<typeof CorrectionStatusSchema>;
@@ -109,3 +131,6 @@ export type WithdrawCorrection = z.infer<typeof WithdrawCorrectionSchema>;
 export type ResolveCorrection = z.infer<typeof ResolveCorrectionSchema>;
 export type CorrectionPage = z.infer<typeof CorrectionPageSchema>;
 export type CorrectionListQuery = z.infer<typeof CorrectionListQuerySchema>;
+export type PortfolioCorrectionQuery = z.infer<typeof PortfolioCorrectionQuerySchema>;
+export type CorrectionFilters = z.infer<typeof CorrectionFiltersSchema>;
+export type PortfolioCorrectionFilters = z.infer<typeof PortfolioCorrectionFiltersSchema>;

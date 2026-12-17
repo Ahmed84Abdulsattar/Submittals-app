@@ -1,7 +1,8 @@
 import type { LogType, RowWarning, SyncCounts } from '@innovo/contracts';
-import type { RowWarning as DomainWarning } from '@innovo/domain';
+import { countLatest, type RowWarning as DomainWarning } from '@innovo/domain';
 import type { ImportedRecord } from '@innovo/importer';
 import { rowData, type StoredCorrection, type StoredRow } from '../stored';
+import { oldFormatIn } from './old-format';
 import type { ParsedFile } from './parsed-file';
 import type { SyncPlan } from './plan-file';
 import { reconcileAll, type ReconcileOutcome } from './reconcile';
@@ -80,6 +81,7 @@ function countsOf(
   conflicts: number,
 ): SyncCounts {
   const { parsed, plan } = input;
+  const old = parsed.source === 'UNIFIED' ? oldFormatIn(input.rows, parsed.logType) : null;
   const byReason: SyncCounts['skippedByReason'] = {};
   for (const s of parsed.skipped) byReason[s.reason] = (byReason[s.reason] ?? 0) + 1;
   return {
@@ -95,6 +97,8 @@ function countsOf(
     mepExcluded: parsed.mepExcluded,
     normalisedStatuses: parsed.normalisedStatuses,
     skippedByReason: byReason,
+    submittals: countLatest(parsed.records.map((r) => r.data)),
+    ...(old === null || old.rows === 0 ? {} : { oldFormatSubmittals: old.submittals }),
   };
 }
 

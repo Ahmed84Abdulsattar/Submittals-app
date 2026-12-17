@@ -5,9 +5,8 @@ import { useQuery } from '@tanstack/react-query';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { useEffect, useMemo, useSyncExternalStore } from 'react';
 import { queryKeys, useApiClient } from '../api';
-import { useCan } from '../session';
 import { ApiStatus } from './api-status';
-import { ADMIN_NAV_ITEMS, isNavItemActive, navLabel, NAV_ITEMS, NAV_SECTIONS, panelItems } from './nav-items';
+import { isNavItemActive, navLabel, NAV_SECTIONS, panelItems } from './nav-items';
 import {
   dashboardCodeOf,
   parseStoredScope,
@@ -18,6 +17,7 @@ import {
   type NavScope,
 } from './nav-scope';
 import { PanelLink } from './panel-link';
+import { useNavItems } from './use-nav-items';
 import { UserMenu } from './user-menu';
 
 const never = (): (() => void) => () => undefined;
@@ -46,8 +46,7 @@ function useNavScope(pathname: string): NavScope {
 }
 
 function SectionList({ pathname, scope }: { pathname: string; scope: NavScope }) {
-  const canManageUsers = useCan('users:manage');
-  const items = panelItems(canManageUsers ? [...NAV_ITEMS, ...ADMIN_NAV_ITEMS] : NAV_ITEMS);
+  const items = panelItems(useNavItems());
   return (
     <>
       {NAV_SECTIONS.map((section) => {
@@ -73,7 +72,7 @@ function SectionList({ pathname, scope }: { pathname: string; scope: NavScope })
 }
 
 /**
- * Sections and links, shared by the rail and the phone drawer. The admin pages appear only with the permission. The
+ * Sections and links, shared by the rail and the phone drawer. A page appears only for who can do something on it. The
  * links carry the project and log in view. No Suspense boundary here: it would hydrate after the shell, and a user
  * answer that arrived in between (the admin links) would no longer match the server's HTML. The root layout reads
  * cookies, so no page is prerendered without its URL.

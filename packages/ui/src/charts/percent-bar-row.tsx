@@ -78,6 +78,8 @@ export interface PercentRowProps {
   format: ValueFormatter;
   target?: ChartTarget;
   labels: PercentLabels;
+  /** Opens the rows behind the bar. */
+  onOpen?: () => void;
 }
 
 function Segment(props: {
@@ -131,6 +133,7 @@ interface TrackProps {
   target?: ChartTarget;
   active: string | null;
   onActive: (key: string | null) => void;
+  onOpen?: () => void;
 }
 
 /** Lens first (24 %), then the local hover (40 %). */
@@ -155,12 +158,13 @@ function BarTrack(p: TrackProps) {
     <button
       type="button"
       aria-label={summary(p.label, p.segments, p.total, p.format)}
+      onClick={p.onOpen}
       onMouseLeave={() => {
         p.onActive(null);
         lens?.hover(null);
       }}
       style={gridlines}
-      className="ui-focus relative flex min-h-6 w-full items-center py-0.5 shadow-[inset_-1px_0_0_var(--line)]"
+      className={cx('ui-focus relative flex min-h-6 w-full items-center py-0.5 shadow-[inset_-1px_0_0_var(--line)]', p.onOpen && 'cursor-pointer')}
     >
       <span style={delay} className="ui-wipe flex h-4 w-full gap-0.5 sm:h-5">
         {p.segments.map((s) => (
@@ -202,7 +206,7 @@ export function PercentRow(props: PercentRowProps) {
     <BarTip {...{ segments, format }} />
   );
   return (
-    <div role="listitem" className={cx(GRID[props.labels], 'py-0.5')}>
+    <div role="listitem" className={cx(GRID[props.labels], 'py-0.5', props.onOpen && 'rounded-sm hover:bg-hover')}>
       {/* D54: beside the bar a long name wraps to 2 lines (then ellipsis) instead of cutting at one, so long category
           names can sit beside their bars like the disciplines next to them (one label placement per row of cards). */}
       <span

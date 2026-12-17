@@ -17,7 +17,7 @@ function PageSizeSelect({ pageSize, sizes, onChange }: PageSizeProps) {
       label="Rows per page"
       hideLabel
       value={String(pageSize)}
-      onChange={(e) => onChange(Number(e.currentTarget.value))}
+      onValueChange={(size) => onChange(Number(size))}
       options={sizes.map((s) => ({ value: String(s), label: `${s} per page` }))}
     />
   );

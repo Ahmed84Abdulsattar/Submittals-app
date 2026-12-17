@@ -10,6 +10,7 @@ import {
 import { ApiError } from '@/shared/api';
 import { registerMessages } from '../messages';
 import type { FieldKind } from './fields';
+import { formatDate } from './labels';
 
 const text = registerMessages.correct;
 
@@ -56,6 +57,20 @@ export function checkResolution(
   const trimmed = note.trim();
   const parsed = ResolveCorrectionSchema.safeParse({ decision, ...(trimmed ? { reason: trimmed } : {}) });
   return parsed.success ? parsed.data : null;
+}
+
+/**
+ * The message at the value field when the API refuses the order of the two review dates, naming the other date as the
+ * row shows it; undefined for every other failure. The rule itself is in packages/domain (assertDatesInOrder).
+ */
+export function dateOrderMessage(
+  error: unknown,
+  field: string,
+  row: { dateSubmitted: string | null; dateReturned: string | null },
+): string | undefined {
+  if (!(error instanceof ApiError) || error.reason.code !== 'RETURNED_BEFORE_SUBMITTED') return undefined;
+  const say = text.returnedBeforeSubmitted;
+  return field === 'dateSubmitted' ? say.dateSubmitted(formatDate(row.dateReturned)) : say.dateReturned(formatDate(row.dateSubmitted));
 }
 
 /** What to tell the Technical Manager when a correction write fails (never raw server text). */

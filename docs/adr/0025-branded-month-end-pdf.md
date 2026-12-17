@@ -25,3 +25,7 @@ no internet (ADR-0002), so a headless browser is not an option.
 - Colours of neighbouring bar parts were checked for colour-blind readers; large parts also print their share.
 - A new section is a function in `sections.ts` or `charts.ts`. The PDF is not tagged for screen readers; the same figures are on
   the accessible Progress page.
+
+## Amendment A1 (2026-12-17): one PDF per project
+`GET /projects/{id}/snapshots/{month}/report.pdf` puts every closed log of the month in one file: each log starts on a page with its own
+head, and the written report with its issues comes once, at the end. Logs are never added up (D40). The PDF per log stays.

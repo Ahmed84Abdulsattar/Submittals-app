@@ -65,7 +65,7 @@ export function RefCell({ submittal: s, expanded, onToggleRevisions }: RefCellPr
   return (
     <span className="flex min-w-0 flex-col gap-1">
       <span className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
-        <span data-vt-ref={s.id} className="whitespace-nowrap font-semibold">
+        <span data-vt-ref={s.id} className="min-w-0 font-semibold wrap-anywhere">
           {s.submittalRef}
         </span>
         {hasStack(s) ? (

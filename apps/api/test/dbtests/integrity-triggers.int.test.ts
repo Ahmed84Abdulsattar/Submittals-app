@@ -125,7 +125,7 @@ describe('data integrity: every trigger and the append-only tables (D63)', () =>
   });
 
   it('guard triggers: a member cannot change project status / code, nor a user their own role, e-mail or status', async () => {
-    for (const sql of [`UPDATE projects SET status = 'ARCHIVED'`, `UPDATE projects SET code = 'i999'`, `UPDATE projects SET rejection_target = 0.5`]) {
+    for (const sql of [`UPDATE projects SET status = 'ARCHIVED'`, `UPDATE projects SET code = 'i999'`, `UPDATE projects SET rejection_target = 0.5`, `UPDATE projects SET excel_age_warning_days = 30`]) {
       expect(await codeOf('app', sql), sql).toBe('42501');
     }
     expect(await rowCount('app', `UPDATE projects SET name = 'Header from the file'`)).toBe(1);
@@ -142,7 +142,6 @@ describe('data integrity: every trigger and the append-only tables (D63)', () =>
       await c.query(`UPDATE users SET role = 'VIEWER', status = 'DISABLED' WHERE id = $1`, [ID.author]);
       expect(await principal()).toEqual({ role: 'VIEWER', active: false });
       await c.query('DELETE FROM lessons');
-      await c.query('DELETE FROM ideas');
       await c.query('DELETE FROM users WHERE id = $1', [ID.author]);
       expect(await principal()).toBeUndefined();
       await c.query('TRUNCATE users CASCADE');

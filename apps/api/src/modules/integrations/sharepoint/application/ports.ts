@@ -17,8 +17,11 @@ export interface RemoteFile {
 export interface ChangeSet {
   /** New or changed `.xlsx` files in the watched folders. */
   readonly files: readonly RemoteFile[];
-  /** Files deleted from the library since the last poll (informational: the data of a deleted file stays). */
-  readonly deletedItemIds: readonly string[];
+  /**
+   * Items that are no log in a watched folder any more: deleted, moved elsewhere or no longer an `.xlsx`. The library holds
+   * other files too, so most ids are unknown to the app. The data of a file that left stays live.
+   */
+  readonly goneItemIds: readonly string[];
   /** Store it and pass it to the next `pollChanges` (a Graph delta link). */
   readonly nextToken: string;
 }

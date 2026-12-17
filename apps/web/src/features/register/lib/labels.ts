@@ -28,11 +28,6 @@ export function formatValue(value: string | number | null): string {
   return value === null || value === '' ? '-' : String(value);
 }
 
-/** Options as they are: the values present in the project's data. */
-export function valueOptions(values: readonly string[] | undefined): SelectOption[] {
-  return (values ?? []).map((value) => ({ value, label: value }));
-}
-
 /** The status codes of the projects in view, once each (the first project's wording wins), as "Description (code)". */
 export function statusOptions(projects: readonly Project[]): SelectOption[] {
   const seen = new Map<string, string>();

@@ -1,5 +1,6 @@
 import type {
   Correction,
+  CorrectionFilters,
   CorrectionListQuery,
   CreateCorrection,
   ResolveCorrection,
@@ -7,6 +8,8 @@ import type {
 } from '@innovo/contracts';
 import {
   acceptExcel,
+  applyCorrections,
+  assertDatesInOrder,
   fieldValueOf,
   isInEffect,
   keepCorrection,
@@ -25,13 +28,16 @@ import {
 } from '../stored';
 import { paginate } from './filters';
 
-/** The correction as the API shows it. */
-export function toContractCorrection(c: StoredCorrection): Correction {
+/** The correction as the API shows it; `row` says where it sits in the Excel (nothing once the row left the file). */
+export function toContractCorrection(c: StoredCorrection, row: StoredRow | undefined): Correction {
+  const place = row === undefined || row.removedAt !== null ? null : row;
   return {
     id: c.id,
     projectId: c.projectId,
     submittalId: c.submittalId,
     rowIdentity: { logType: c.logType, submittalRef: c.submittalRef, rev: c.rev },
+    sheet: place?.sheet ?? null,
+    rowNumber: place === null ? null : Math.max(1, place.data.sourceRow ?? 1),
     field: c.field,
     excelValue: c.excelValue,
     correctedValue: c.correctedValue,
@@ -112,6 +118,8 @@ export async function createCorrection(
   if (same.some((c) => c.status === 'CONFLICT')) {
     throw conflict(`${checked.field} has an open correction conflict; resolve it first.`);
   }
+  const effective = applyCorrections(row.data, row.rowKey, all.map(toDomainCorrection)).row;
+  assertDatesInOrder(effective, checked.field, checked.value);
   const nowIso = ctx.nowIso();
   const replaced = same.map((c) => replacedBy(c, user, nowIso));
   const created = newCorrection(
@@ -125,7 +133,7 @@ export async function createCorrection(
     ...replaced,
     created,
   ]);
-  return toContractCorrection(created);
+  return toContractCorrection(created, row);
 }
 
 async function decide(
@@ -157,7 +165,8 @@ async function decide(
     'corrections',
     all.map((c) => (c.id === updated.id ? updated : c)),
   );
-  return toContractCorrection(updated);
+  const row = (await ctx.db.all(projectId, 'rows')).find((r) => r.id === updated.submittalId);
+  return toContractCorrection(updated, row);
 }
 
 /** POST .../corrections/{id}/withdraw: the Excel value is used again. */
@@ -186,10 +195,26 @@ export const resolve = (
     input.reason ?? null,
   );
 
-/** GET .../corrections: newest first, filters status / logType / field. */
-export function listCorrections(all: readonly StoredCorrection[], query: CorrectionListQuery) {
+/** The stored corrections of the projects, with the rows they are on. */
+export async function loadCorrections(ctx: HandlerContext, projectIds: readonly string[]): Promise<LoadedCorrections> {
+  const all: StoredCorrection[] = [];
+  const rows = new Map<string, StoredRow>();
+  for (const id of projectIds) {
+    all.push(...(await ctx.db.all(id, 'corrections')));
+    for (const row of await ctx.db.all(id, 'rows')) rows.set(row.id, row);
+  }
+  return { all, rows };
+}
+
+export interface LoadedCorrections {
+  readonly all: readonly StoredCorrection[];
+  readonly rows: ReadonlyMap<string, StoredRow>;
+}
+
+/** Newest first, filters status / logType / field (the lists and the exports). */
+export function matchingCorrections({ all, rows }: LoadedCorrections, query: CorrectionFilters): Correction[] {
   // Newest first; the clock can stand still (tests), so ties keep the reverse of the order they were stored in.
-  const rows = [...all]
+  return [...all]
     .reverse()
     .filter(
       (c) =>
@@ -197,7 +222,10 @@ export function listCorrections(all: readonly StoredCorrection[], query: Correct
     )
     .filter((c) => query.logType === undefined || c.logType === query.logType)
     .filter((c) => query.field === undefined || c.field === query.field)
-    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-  const page = paginate(rows, query.page, query.pageSize);
-  return { ...page, items: page.items.map(toContractCorrection) };
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+    .map((c) => toContractCorrection(c, rows.get(c.submittalId)));
 }
+
+/** GET .../corrections: one page of the matches. */
+export const listCorrections = (loaded: LoadedCorrections, query: CorrectionListQuery) =>
+  paginate(matchingCorrections(loaded, query), query.page, query.pageSize);

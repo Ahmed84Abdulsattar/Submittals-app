@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiProvider } from '../api';
 import { mockClient } from '../project/test-utils';
@@ -27,6 +27,14 @@ afterEach(() => {
   prefetch.mockReset();
   search = '';
   window.sessionStorage.clear();
+});
+
+describe('side panel entries', () => {
+  it('has no Import for a viewer, who can do nothing there', async () => {
+    render(panel());
+    await waitFor(() => expect(screen.getByRole('link', { name: 'Issues' })).toBeTruthy());
+    expect(screen.queryByRole('link', { name: 'Import' })).toBeNull();
+  });
 });
 
 describe('side panel links (D55: a project switch asks the server for nothing)', () => {

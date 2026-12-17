@@ -2,6 +2,7 @@ import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import type { AnalysisMappingRequired } from '@innovo/contracts';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ADMIN, chooseFile, openUpload, renderImport, run, spy } from './test-utils';
+import { chooseOption, chosenValue } from '@/shared/test/choose-option';
 
 const replace = vi.fn();
 vi.mock('next/navigation', () => ({ usePathname: () => '/import', useRouter: () => ({ replace, push: vi.fn() }) }));
@@ -44,7 +45,7 @@ describe('Match the columns', () => {
     await upload({ analyseUpload: spy(detected) });
     expect(await screen.findByText('Match the columns')).toBeTruthy();
     expect(screen.getByText('Sheet "Log", headers in row 4')).toBeTruthy();
-    expect((screen.getByLabelText(/Submittal Ref. No./) as HTMLSelectElement).value).toBe('Ref');
+    expect(chosenValue(screen.getByLabelText(/Submittal Ref. No./))).toBe('Ref');
     expect(screen.getByText('Choose the column for this field.')).toBeTruthy();
     expect((await importButton()).hasAttribute('disabled')).toBe(true);
   });
@@ -54,7 +55,7 @@ describe('Match the columns', () => {
     await screen.findByText('Match the columns');
     expect(screen.getByText('S-002')).toBeTruthy();
     expect(screen.queryByText('B')).toBeNull();
-    fireEvent.change(screen.getByLabelText(/Consultant code/), { target: { value: 'Code' } });
+    chooseOption(screen.getByLabelText(/Consultant code/), 'Code');
     expect(screen.getByText('B')).toBeTruthy();
   });
 
@@ -62,7 +63,7 @@ describe('Match the columns', () => {
     const commitImport = spy(run({ source: 'LEGACY' }));
     await upload({ analyseUpload: spy(detected), commitImport });
     await screen.findByText('Match the columns');
-    fireEvent.change(screen.getByLabelText(/Consultant code/), { target: { value: 'Code' } });
+    chooseOption(screen.getByLabelText(/Consultant code/), 'Code');
     fireEvent.change(screen.getByLabelText('Project Code'), { target: { value: 'i121' } });
     fireEvent.change(screen.getByLabelText('Project name'), { target: { value: 'Harbour' } });
     fireEvent.click(await importButton());
@@ -82,7 +83,7 @@ describe('Match the columns', () => {
     const commitImport = spy(run());
     await upload({ analyseUpload: spy(detected), commitImport });
     await screen.findByText('Match the columns');
-    fireEvent.change(screen.getByLabelText(/Consultant code/), { target: { value: 'Code' } });
+    chooseOption(screen.getByLabelText(/Consultant code/), 'Code');
     fireEvent.click(await importButton());
     expect(await screen.findByText('Enter the Project Code.')).toBeTruthy();
     expect(commitImport).not.toHaveBeenCalled();
@@ -91,7 +92,7 @@ describe('Match the columns', () => {
   it('refuses one header for two fields', async () => {
     await upload({ analyseUpload: spy(detected) });
     await screen.findByText('Match the columns');
-    fireEvent.change(screen.getByLabelText(/Consultant code/), { target: { value: 'Ref' } });
+    chooseOption(screen.getByLabelText(/Consultant code/), 'Ref');
     expect(screen.getAllByText('This column is used for another field.').length).toBe(2);
     expect((await importButton()).hasAttribute('disabled')).toBe(true);
   });
@@ -104,7 +105,7 @@ describe('Match the columns', () => {
     expect(screen.queryByLabelText('Project Code')).toBeNull();
     expect(screen.getByText('i121')).toBeTruthy();
     expect(screen.getByText('Existing project')).toBeTruthy();
-    fireEvent.change(screen.getByLabelText(/Consultant code/), { target: { value: 'Code' } });
+    chooseOption(screen.getByLabelText(/Consultant code/), 'Code');
     fireEvent.click(await importButton());
     await waitFor(() => expect(commitImport).toHaveBeenCalledTimes(1));
     expect(commitImport.mock.calls[0]?.[1]).toMatchObject({ projectCode: 'i121' });

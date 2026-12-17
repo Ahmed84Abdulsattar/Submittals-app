@@ -5,6 +5,7 @@ import {
 } from '@innovo/domain';
 import { z } from 'zod';
 import { IdListSchema, IdSchema, IsoDateTimeSchema, listOf } from './common';
+import { DashboardCheckSchema } from './dashboard-check';
 import { LogTypeSchema, StatusGroupSchema, StatusSchema } from './enums';
 import { FileStatusSchema } from './files';
 import { ProjectImageSchema } from './project-image';
@@ -36,6 +37,16 @@ export const ProjectSettingsSchema = z.object({
   statusCodes: z.array(StatusCodeDefinitionSchema),
   /** Target for the rejection rate (fraction 0..1, default 0.10); a setting of the app, not a template cell. */
   rejectionTarget: z.number().min(0).max(1),
+  /** The age (days) after which the Excel of a log is shown as old; a setting of the app, default 7. */
+  excelAgeWarningDays: z.number().int().min(1).max(365),
+});
+
+/** How long ago the Excel of a log was last saved, at the moment of the answer. */
+export const ExcelAgeSchema = z.object({
+  /** Whole calendar days; 0 = today. */
+  days: z.number().int().min(0),
+  /** More days than `settings.excelAgeWarningDays`: Overdue Days is as old as the file. */
+  old: z.boolean(),
 });
 
 /** The files a project is read from: the current unified file per log type plus any legacy files. */
@@ -60,6 +71,19 @@ export const ProjectSchema = z.object({
   reviewDaysResubmission: z.number().int().min(1),
   status: ProjectStatusSchema,
   sourceFiles: ProjectSourceFilesSchema,
+  /** Per log, the age of its current Excel; null without one and for an old-format log (its overdue is calculated today). */
+  excelAge: z.object({
+    SD: ExcelAgeSchema.nullable(),
+    MS: ExcelAgeSchema.nullable(),
+    AB: ExcelAgeSchema.nullable(),
+  }),
+  /** Per log, the Dashboard sheet of its current Excel against the app's figures before corrections; null when not compared. */
+  dashboardCheck: z.object({
+    SD: DashboardCheckSchema.nullable(),
+    MS: DashboardCheckSchema.nullable(),
+    AB: DashboardCheckSchema.nullable(),
+  }),
+  /** When a log of the project was last read into the app: a SharePoint sync or a manual upload, old format included. */
   lastSyncedAt: IsoDateTimeSchema.nullable(),
   /** Users who can see the project (assigned when an admin approves it). */
   memberIds: z.array(IdSchema),
@@ -78,6 +102,7 @@ export const ProjectSummarySchema = z.object({
   name: z.string(),
   client: z.string().nullable(),
   status: ProjectStatusSchema,
+  /** When a log of the project was last read into the app: a SharePoint sync or a manual upload, old format included. */
   lastSyncedAt: IsoDateTimeSchema.nullable(),
   syncStatus: ProjectSyncStatusSchema,
   /** The log the figures below are of. */
@@ -166,6 +191,7 @@ export const UpdateProjectSchema = z
     reviewDaysRev0: z.number().int().min(1).max(365).optional(),
     reviewDaysResubmission: z.number().int().min(1).max(365).optional(),
     rejectionTarget: z.number().min(0).max(1).optional(),
+    excelAgeWarningDays: z.number().int().min(1).max(365).optional(),
     status: z.enum(['ACTIVE', 'ARCHIVED']).optional(),
   })
   .refine((v) => Object.values(v).some((x) => x !== undefined), 'Send at least one field');
@@ -197,6 +223,7 @@ export const ProjectDeletePreviewSchema = z.object({
 export type ProjectStatus = z.infer<typeof ProjectStatusSchema>;
 export type ProjectSyncStatus = z.infer<typeof ProjectSyncStatusSchema>;
 export type StatusCodeDefinition = z.infer<typeof StatusCodeDefinitionSchema>;
+export type ExcelAge = z.infer<typeof ExcelAgeSchema>;
 export type ProjectSettings = z.infer<typeof ProjectSettingsSchema>;
 export type Project = z.infer<typeof ProjectSchema>;
 export type ProjectSummary = z.infer<typeof ProjectSummarySchema>;

@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { clickTwice } from '@/shared/api/test-click-twice';
 import { ADMIN, WRITER, draft, lesson, lessonPage as page, renderPage } from './test-utils';
 
 afterEach(cleanup);
@@ -89,8 +90,9 @@ describe('Lessons learned: writing', () => {
     fireEvent.change(within(dialog).getByLabelText(/^Title/), { target: { value: 'Pour slabs in the morning' } });
     fireEvent.change(within(dialog).getByLabelText(/^Description/), { target: { value: 'Afternoon pours cracked.' } });
     fireEvent.change(within(dialog).getByLabelText(/^Recommendation/), { target: { value: 'Pour before 11:00.' } });
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Save lesson' }));
-    await waitFor(() => expect(createLesson).toHaveBeenCalledTimes(1));
+    clickTwice(within(dialog).getByRole('button', { name: 'Save lesson' }));
+    expect(await screen.findByText('Lesson saved')).toBeTruthy();
+    expect(createLesson).toHaveBeenCalledTimes(1);
     expect(createLesson.mock.calls[0]?.[0]).toMatchObject({
       title: 'Pour slabs in the morning',
       description: 'Afternoon pours cracked.',

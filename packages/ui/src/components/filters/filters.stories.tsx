@@ -37,7 +37,7 @@ function Demo({ preset }: { preset: Record<string, string> }) {
           <Select
             label="Project"
             value={project}
-            onChange={(e) => setProject(e.target.value)}
+            onValueChange={setProject}
             options={projects}
           />
           <DatePicker label="From" value={from} onChange={setFrom} />
@@ -53,7 +53,7 @@ function Demo({ preset }: { preset: Record<string, string> }) {
             label="Discipline"
             placeholder="All"
             value={filters.Discipline ?? ''}
-            onChange={(e) => set('Discipline')(e.target.value)}
+            onValueChange={set('Discipline')}
             options={disciplines}
           />
           <Input

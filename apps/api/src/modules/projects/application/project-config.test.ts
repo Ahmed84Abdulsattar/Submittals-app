@@ -7,7 +7,7 @@ import type { ProjectHeader, ProjectRepository, ReferenceReader } from './ports'
 
 const header = (id: string, status: ProjectHeader['status'] = 'ACTIVE'): ProjectHeader => ({
   id, code: id.toUpperCase(), name: `Project ${id}`, client: null, consultant: null, mainContractor: null,
-  reviewDaysRev0: 14, reviewDaysResubmission: 7, status, rejectionTarget: 0.1, lastSyncedAt: null,
+  reviewDaysRev0: 14, reviewDaysResubmission: 7, status, rejectionTarget: 0.1, excelAgeWarningDays: 7, lastSyncedAt: null,
 });
 
 const listsFor = (id: string): ReferenceLists => ({

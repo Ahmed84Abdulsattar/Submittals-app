@@ -57,7 +57,7 @@ function DialogHeader({
   return (
     <header className="flex items-start justify-between gap-3 border-b border-row p-4 sm:px-6">
       <div className="min-w-0">
-        <h2 id={`${idBase}-title`} className="text-xl font-semibold">
+        <h2 id={`${idBase}-title`} className="text-xl font-semibold wrap-anywhere">
           {title}
         </h2>
         {description && (

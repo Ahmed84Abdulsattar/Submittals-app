@@ -31,7 +31,7 @@ export function PageHeader({ title, subtitle, meta, actions, className }: PageHe
     >
       <div className="min-w-0">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <h1 className="ui-page-title min-w-0 text-page font-semibold tracking-[-0.02em] text-fg">{title}</h1>
+          <h1 className="ui-page-title min-w-0 wrap-anywhere text-page font-semibold tracking-[-0.02em] text-fg">{title}</h1>
           {meta && (
             <div className="ui-page-header-meta flex shrink-0 items-center gap-2" data-testid="page-header-meta">
               {meta}

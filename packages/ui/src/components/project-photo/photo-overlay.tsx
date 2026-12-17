@@ -15,7 +15,7 @@ export interface PhotoOverlayProps {
   headingLevel?: 1 | 2;
   /** Mark the code and title for View Transition morphs (default true; off in previews, one per page). */
   sharedNames?: boolean;
-  /** Content after the subtitle (the mosaic has none; the settings preview passes nothing either). */
+  /** Content after the subtitle (facts, the project shown); the settings preview passes nothing. */
   children?: ReactNode;
 }
 

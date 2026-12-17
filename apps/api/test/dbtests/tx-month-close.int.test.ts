@@ -53,21 +53,26 @@ describe('transaction consistency: month close under concurrent writes (D63)', (
 
   it('a close while a re-import is half-written freezes the pre-import rows; the import then commits; the month stays frozen', async () => {
     const before = (await liveLatest()).map(key);
+    // What the month holds with nothing else running: the rows as at its last day.
+    const quiet = await admin.send('post', `/projects/${projectId}/snapshots/${MONTH}/close`, {});
+    expect(quiet.status, JSON.stringify(quiet.body)).toBe(201);
+    const v1 = await frozen(1);
     const [, closed] = await gate.interleave(
       SYNC_WRITES_ROW,
       () => importFile(admin, 'i820', msWorkbook('i820', secondVersionRows()), 'v2.xlsx'),
-      () => admin.send('post', `/projects/${projectId}/snapshots/${MONTH}/close`, {}),
+      () => admin.send('post', `/projects/${projectId}/snapshots/${MONTH}/reclose`, { reason: 'while a sync is writing' }),
     );
     expect(closed.status, JSON.stringify(closed.body)).toBe(201);
-    const v1 = await frozen(1);
-    expect(v1.rows.map(key).sort()).toEqual([...before].sort());
-    expect((v1.kpis as { tiles: { total: number } }).tiles.total).toBe(before.length);
+    const v2 = await frozen(2);
+    expect(v2.rows.map(key)).toEqual(v1.rows.map(key));
+    expect(v2.kpis).toEqual(v1.kpis);
+    expect((v2.kpis as { tiles: { total: number } }).tiles.total).toBe(v2.rows.length);
     // The import committed afterwards (new top revision of STR-0013, STR-0007 rev 2 gone) ...
     const after = (await liveLatest()).map(key);
     expect(after).toContain('iXXX-MS-STR-0013/3');
     expect(after).not.toEqual(before);
     // ... and the frozen month did not move.
-    expect((await frozen(1)).rows.map(key)).toEqual(v1.rows.map(key));
+    expect((await frozen(2)).rows.map(key)).toEqual(v1.rows.map(key));
   });
 
   it('stress: re-closes racing imports that flip between two versions; every frozen version agrees with itself', async () => {

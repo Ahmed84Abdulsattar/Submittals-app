@@ -1,5 +1,5 @@
 import { msSampleRows } from '../packages/importer/src/fixtures';
-import { expect, expectRegisterTotal, expectTableLoaded, importMsSample, kpiTile, loginAs, openFilters, openRegisterOf, test, uploadLog } from './helpers';
+import { chooseOption, optionsOf, expect, expectRegisterTotal, expectTableLoaded, importMsSample, kpiTile, loginAs, openFilters, openRegisterOf, test, uploadLog } from './helpers';
 import {
   CANONICAL_DISCIPLINES,
   countOfPattern,
@@ -81,9 +81,9 @@ test.describe('Material template sample (docs/data/fixtures/ms-sample-expected.j
     await page.getByLabel('Search', { exact: true }).fill('iXXX-MS');
     await expectRegisterTotal(page, k.total);
     await openFilters(page);
-    await page.getByLabel('Status', { exact: true }).selectOption('B');
+    await chooseOption(page.getByLabel('Status', { exact: true }), 'B');
     await expectRegisterTotal(page, 22);
-    await page.getByLabel('Status', { exact: true }).selectOption('NS');
+    await chooseOption(page.getByLabel('Status', { exact: true }), 'NS');
     await expectRegisterTotal(page, 6);
   });
 });
@@ -118,8 +118,8 @@ test('Synthetic shop drawing log: the register offers the canonical disciplines 
   await openRegisterOf(page, SD_PROJECT_NAME, 'SD');
   await expectRegisterTotal(page, SD_EXPECTED.kpis.total);
   await openFilters(page);
-  const discipline = page.getByLabel('Discipline', { exact: true });
-  const offered = (await discipline.locator('option').allInnerTexts()).map((t) => t.trim()).filter((t) => t !== 'All disciplines');
+  const discipline = page.getByRole('combobox', { name: 'Discipline', exact: true });
+  const offered = (await optionsOf(discipline)).filter((t) => t !== 'All disciplines');
   // Every value in the list is one of the 9 (variants and "?" never show), and every expected discipline is offered.
   for (const code of offered) {
     expect(canonical, code + ' is a canonical discipline').toContain(code);
@@ -128,7 +128,7 @@ test('Synthetic shop drawing log: the register offers the canonical disciplines 
   for (const code of Object.keys(expected)) expect(offered).toContain(code);
   // Picking a discipline narrows the register to its latest rows.
   for (const [code, count] of Object.entries(expected)) {
-    await discipline.selectOption(code);
+    await chooseOption(discipline, code);
     await expectRegisterTotal(page, count);
   }
 });

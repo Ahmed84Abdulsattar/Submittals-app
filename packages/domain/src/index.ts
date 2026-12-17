@@ -20,6 +20,7 @@ export {
   DomainError,
   FieldNotCorrectableError,
   InvalidCorrectionValueError,
+  ReturnedBeforeSubmittedError,
   InvalidDateError,
   MonthAlreadyClosedError,
   MonthNotClosedError,
@@ -111,6 +112,7 @@ export type {
   CountWithRate,
   KpiSummary,
   KpiTiles,
+  OverdueAgeCount,
   MonthlyProgress,
   MonthlyProgressPoint,
   Rate,
@@ -136,7 +138,7 @@ export {
   normaliseConsultantCode,
 } from './rules/consultant-code';
 export type { CodeNormalisation, StatusAliasTable } from './rules/consultant-code';
-export { refKeyOf, revisionStateOf, revisionStatesOf, statusOf } from './rules/revision';
+export { countLatest, refKeyOf, revisionStateOf, revisionStatesOf, statusOf } from './rules/revision';
 export {
   calculatedOverdueDays,
   clearCopyReminder,
@@ -158,6 +160,7 @@ export type { CombinedDrawings } from './legacy/combine-drawings';
 // Corrections (ADR-0012)
 export { applyCorrections, isInEffect } from './corrections/apply';
 export type { EffectiveRow } from './corrections/apply';
+export { assertDatesInOrder } from './corrections/date-order';
 export {
   acceptExcel,
   keepCorrection,
@@ -173,6 +176,8 @@ export {
 } from './corrections/values';
 
 // Evaluation, filters, KPIs, progress, snapshots
+export { matchesFlags, type RegisterFlags } from './rules/register-flags';
+export { OVERDUE_AGES, isOverdueWithin, type OverdueAge } from './rules/overdue-age';
 export { effectiveOverdueDays, evaluateRow, evaluateRows } from './evaluate/evaluate-rows';
 export { locationKey, matchesDateRange, matchesFilter } from './evaluate/filter';
 export { subcontractorKey } from './rules/subcontractor-key';
@@ -240,6 +245,7 @@ export type {
   MonthReadinessInput,
   MonthReportText,
 } from './snapshot/month-report';
+export { rowsAsAt } from './snapshot/as-at';
 export { buildMonthEndSnapshot, canCloseMonth, combineSnapshots, draftTiles } from './snapshot/build-snapshot';
 export type { CombinedSnapshots, MonthEndSnapshotInput } from './snapshot/build-snapshot';
 export {
@@ -282,9 +288,19 @@ export type { IssueStatus, IssueStatusAction } from './issue-status';
 export { groupIssuesByCategory } from './issue-categories';
 export type { IssueCategoryCount, IssueCategoryGroup } from './issue-categories';
 
-// Lessons learned and the ideas board: the app's own workflows
+// Lessons learned: the app's own workflow
 export * from './workflows';
 export * from './insights';
+
+// How current the figures are: age of the Excel, health of the SharePoint sync
+export { DEFAULT_EXCEL_AGE_WARNING_DAYS, LATE_POLL_INTERVALS, excelAgeOf, syncHealthOf } from './file-health';
+export type { ExcelAge, SyncHealth, SyncHealthInput } from './file-health';
+
+// The figures Excel saved on its Dashboard sheet beside the app's own (ADR-0027)
+export { DASHBOARD_FIGURES, NO_DASHBOARD_VALUES, compareWithDashboard, dashboardValuesOf } from './dashboard-check';
+export type {
+  DashboardCheck, DashboardComparison, DashboardFigure, DashboardFigures, DashboardResult, DashboardValues,
+} from './dashboard-check';
 
 // Attachments (security review M3): the bytes must really be the type of the extension (API and mock API)
 export { checkFileContent, isUtf8, zipPartNames } from './file-content';

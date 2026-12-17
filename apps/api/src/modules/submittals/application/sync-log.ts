@@ -13,6 +13,7 @@ import {
   UNIT_OF_WORK,
   type LogLock,
   type LogRowWriter,
+  type RetiredSet,
   type RowWrite,
   type SyncScope,
   type UnitOfWork,
@@ -181,6 +182,39 @@ export class RetireLegacyRows {
       const retired = await this.writer.retireLegacy(projectId, logType, syncRunId, this.clock.now());
       await this.refresher.forProject(projectId, logType);
       return retired;
+    });
+  }
+}
+
+/** What undoing the switch of a log would bring back: the old-format rows its newest switch retired (ADR-0011 A4). */
+@Injectable()
+export class LastRetiredLegacy {
+  constructor(@Inject(LOG_ROW_WRITER) private readonly writer: LogRowWriter) {}
+
+  execute(projectId: string, logType: LogType): Promise<RetiredSet | null> {
+    return this.writer.lastRetired(projectId, logType);
+  }
+}
+
+/**
+ * The switch to the current template is undone (ADR-0011 A4): exactly the rows that run retired are live again, with their
+ * corrections, comments and attachments (they never left the row). Takes the lock of the log, like every sync.
+ */
+@Injectable()
+export class RestoreLegacyRows {
+  constructor(
+    @Inject(UNIT_OF_WORK) private readonly uow: UnitOfWork,
+    @Inject(LOG_ROW_WRITER) private readonly writer: LogRowWriter,
+    @Inject(ReadModelRefresher) private readonly refresher: ReadModelRefresher,
+    @Inject(LOG_LOCK) private readonly lock: LogLock,
+  ) {}
+
+  execute(projectId: string, logType: LogType, syncRunId: string): Promise<number> {
+    return this.uow.run(async () => {
+      await this.lock.acquire(projectId, logType);
+      const restored = await this.writer.restoreRetired(projectId, logType, syncRunId);
+      await this.refresher.forProject(projectId, logType);
+      return restored;
     });
   }
 }

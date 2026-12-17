@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ProjectCarousel } from './project-carousel';
-import { MOSAIC_DWELL_MS } from './use-mosaic-cycle';
+import { SLIDE_DWELL_MS } from './use-slide-cycle';
 
 vi.mock('../../lib/motion', () => ({ canAnimate: () => true }));
 
@@ -19,21 +19,29 @@ const slides = [
 const shown = () => screen.getByRole('link', { name: /Open project/ }).getAttribute('href');
 
 describe('ProjectCarousel', () => {
-  it('shows one project at a time and moves on by itself until paused', () => {
+  it('shows one project at a time and moves on by itself, until one is chosen', () => {
     vi.useFakeTimers();
     render(<ProjectCarousel slides={slides} title="Portfolio" />);
     expect(screen.getByRole('heading', { level: 1, name: 'Portfolio' })).toBeTruthy();
     expect(screen.getAllByRole('link')).toHaveLength(1);
     expect(shown()).toBe('/projects/i121');
-    act(() => vi.advanceTimersByTime(MOSAIC_DWELL_MS));
+    act(() => vi.advanceTimersByTime(SLIDE_DWELL_MS));
     expect(shown()).toBe('/projects/i128');
-    fireEvent.click(screen.getByRole('button', { name: 'Pause project photos' }));
-    expect(screen.getByRole('button', { name: 'Pause project photos' }).getAttribute('aria-pressed')).toBe('true');
-    act(() => vi.advanceTimersByTime(MOSAIC_DWELL_MS * 3));
+    expect(screen.queryByRole('button', { name: /pause|play/i })).toBeNull();
+    // Hovering only holds it.
+    const banner = screen.getByRole('banner');
+    fireEvent.pointerEnter(banner);
+    act(() => vi.advanceTimersByTime(SLIDE_DWELL_MS * 3));
+    expect(shown()).toBe('/projects/i128');
+    fireEvent.pointerLeave(banner);
+    act(() => vi.advanceTimersByTime(SLIDE_DWELL_MS));
+    expect(shown()).toBe('/projects/i134');
+    fireEvent.click(screen.getByRole('button', { name: 'i128 Police Academy' }));
+    act(() => vi.advanceTimersByTime(SLIDE_DWELL_MS * 3));
     expect(shown()).toBe('/projects/i128');
   });
 
-  it('keeps one height while it steps on: full when any project has a photo, as low as its text when none has', () => {
+  it('says whether any project has a photo, whichever is shown', () => {
     const { container, unmount } = render(<ProjectCarousel slides={slides} title="Portfolio" />);
     const banner = container.firstElementChild as HTMLElement;
     expect(banner.hasAttribute('data-photo')).toBe(true);
@@ -49,9 +57,17 @@ describe('ProjectCarousel', () => {
     render(<ProjectCarousel slides={slides} title="Portfolio" />);
     fireEvent.click(screen.getByRole('button', { name: 'Previous project' }));
     expect(shown()).toBe('/projects/i134');
-    expect(screen.getByText('3 / 3')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'i134 PTB Modifications' }).getAttribute('aria-current')).toBe('true');
     fireEvent.click(screen.getByRole('button', { name: 'Next project' }));
     expect(shown()).toBe('/projects/i121');
+  });
+
+  it('counts the projects instead of a row of dots when there are many', () => {
+    const hundred = Array.from({ length: 100 }, (_, i) => ({ id: `p${i}`, code: `i${i}`, name: `Project ${i}`, href: `/projects/i${i}`, photoUrl: null }));
+    render(<ProjectCarousel slides={hundred} title="Portfolio" />);
+    expect(screen.getAllByRole('button')).toHaveLength(2);
+    fireEvent.click(screen.getByRole('button', { name: 'Next project' }));
+    expect(screen.getByText('2 / 100')).toBeTruthy();
   });
 
   it('has no controls for a single project', () => {

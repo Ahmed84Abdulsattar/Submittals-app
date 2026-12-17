@@ -1,12 +1,14 @@
 import type {
+  DashboardCheck as DashboardCheckDto,
   FileAction,
   FileActionPreview as FileActionPreviewDto,
   FileDetail,
   FileSummary,
   ImportHistoryEntry,
+  MissingFile,
   ReviewRow,
 } from '@innovo/contracts';
-import type { LogType } from '@innovo/domain';
+import type { DashboardCheck, LogType } from '@innovo/domain';
 import type { FileHistoryEntry } from '../application/file-catalog';
 import type { FileView } from '../application/file-view';
 import type { FileActionPreview } from '../application/preview-file-action.use-case';
@@ -34,8 +36,17 @@ export function summaryOf(v: FileView): FileSummary | null {
     rowsToReview: v.rowsToReview,
     refusedReason: v.refusedReason,
     ...(v.waitingRunId === null ? {} : { waitingRunId: v.waitingRunId }),
+    ...(v.waiting === null ? {} : { waiting: v.waiting }),
   };
 }
+
+/** A file in use that left its SharePoint folder (a file without a project is never in use). */
+export const missingFilesOf = (views: readonly FileView[]): MissingFile[] =>
+  views.flatMap((v) => {
+    const s = summaryOf(v);
+    if (s === null || v.missingSince === null) return [];
+    return [{ id: s.id, fileName: s.fileName, project: s.project, logType: s.logType, missingSince: v.missingSince }];
+  });
 
 export const summaries = (views: readonly FileView[]): FileSummary[] => views.flatMap((v) => summaryOf(v) ?? []);
 
@@ -66,6 +77,9 @@ export function historyOf(entries: readonly FileHistoryEntry[], undone: boolean)
   }));
 }
 
+const dashboardCheckOf = (check: DashboardCheck | null): DashboardCheckDto | null =>
+  check === null ? null : { result: check.result, figures: check.figures.map((f) => ({ ...f })) };
+
 export function detailOf(view: FileView, entries: readonly FileHistoryEntry[]): FileDetail | null {
   const summary = summaryOf(view);
   if (summary === null) return null;
@@ -77,6 +91,7 @@ export function detailOf(view: FileView, entries: readonly FileHistoryEntry[]): 
     fileWarnings: newest === undefined ? [] : [...newest.fileWarnings],
     skippedRows: newest?.counts.skipped ?? 0,
     history: historyOf(entries, view.status === 'UNDONE'),
+    dashboardCheck: dashboardCheckOf(view.dashboardCheck),
     allowed: { undo: view.canUndo, reuse: view.canUseAgain, delete: true },
   };
 }
@@ -112,15 +127,32 @@ export function reviewRowOf(row: ReviewRowView): ReviewRow | null {
 const noSubmittals = (project: string | null, log: LogType): string =>
   `Project ${project ?? ''} will have no ${LOG_NAME[log]} submittals until you upload a file.`;
 
+const submittalsOf = (n: number): string => `${n.toLocaleString('en-GB')} ${n === 1 ? 'submittal' : 'submittals'}`;
+
+/** ADR-0011 A4: the old-format log used again. The facts the leaving file set on the project are not kept anywhere, so they stay. */
+function oldFormatBack(p: FileActionPreview, old: NonNullable<FileActionPreview['oldFormat']>): string {
+  const more = old.files > 1 ? ` (and ${old.files - 1} more)` : '';
+  return `The old-format log ${p.previousFile?.fileName ?? ''}${more} will be used again, with its ${submittalsOf(old.submittals)}. The project's name, review days and lists stay as ${p.fileName} set them.`;
+}
+
+function backOf(p: FileActionPreview): string {
+  if (p.oldFormat !== null) return oldFormatBack(p, p.oldFormat);
+  return p.previousFile === null ? '' : `The previous file ${p.previousFile.fileName} will be used again.`;
+}
+
+function replacedOf(p: FileActionPreview): string {
+  if (p.oldFormat !== null) return ` The old-format log ${p.replacedFile?.fileName ?? ''} with its ${submittalsOf(p.oldFormat.submittals)} is put aside again (kept as history).`;
+  return p.replacedFile === null ? '' : ` ${p.replacedFile.fileName} will be kept as a replaced file.`;
+}
+
 /** The consequence sentence of the confirm dialog: exactly what will happen, never a silent empty dashboard. */
 export function consequenceOf(p: FileActionPreview): string {
   const sharePoint = p.followsSharePoint ? ' It is read again at the next sync while it stays in the SharePoint folder.' : '';
-  const back = p.previousFile === null ? '' : `The previous file ${p.previousFile.fileName} will be used again.`;
+  const back = backOf(p);
   const empty = p.logBecomesEmpty ? noSubmittals(p.projectCode, p.logType) : '';
   if (p.action === 'undo') return back !== '' ? back : empty !== '' ? empty : 'Nothing is in use for this log.';
   if (p.action === 'reuse') {
-    const replaced = p.replacedFile === null ? '' : ` ${p.replacedFile.fileName} will be kept as a replaced file.`;
-    return `${p.fileName} will be used for ${p.projectCode ?? 'the project'} ${LOG_NAME[p.logType]}.${replaced}`;
+    return `${p.fileName} will be used for ${p.projectCode ?? 'the project'} ${LOG_NAME[p.logType]}.${replacedOf(p)}`;
   }
   const gone = `${p.fileName} and its ${p.removes?.submittals ?? p.submittalsAffected} submittals will be deleted for good.`;
   return [gone, back, empty].filter((t) => t !== '').join(' ') + sharePoint;

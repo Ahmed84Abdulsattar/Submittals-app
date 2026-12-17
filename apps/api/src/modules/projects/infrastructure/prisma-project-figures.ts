@@ -45,6 +45,15 @@ export class PrismaProjectFigures implements ProjectFigures {
     return new Map(ids.map((id) => [id, LOG_TYPES.filter((lt) => present.has(`${id}:${lt}`))] as const));
   }
 
+  async oldFormatImportedAt(projectIds: readonly string[]): Promise<Map<string, Date>> {
+    const runs = await this.db.syncRun.groupBy({
+      by: ['projectId'],
+      where: { projectId: { in: onlyUuids(projectIds) }, source: 'LEGACY', dryRun: false, status: { in: ['SUCCEEDED', 'SUCCEEDED_WITH_WARNINGS'] } },
+      _max: { finishedAt: true },
+    });
+    return new Map(runs.flatMap((r) => (r.projectId === null || r._max.finishedAt === null ? [] : [[r.projectId, r._max.finishedAt] as const])));
+  }
+
   async syncStatusOf(projectIds: readonly string[]): Promise<Map<string, ProjectSyncStatus>> {
     const ids = onlyUuids(projectIds);
     const runs = await this.db.syncRun.findMany({

@@ -4,15 +4,35 @@ import { usePathname, useSearchParams } from 'next/navigation';
 import { useCallback, useSyncExternalStore } from 'react';
 import type { ProjectSummary } from '@innovo/contracts';
 import { hrefOf, replaceUrl } from '../navigation';
-import { PROJECT_PARAM, readProjectChoice, resolveProjectChoice, writeProjectChoice } from './project-choice-store';
+import { PROJECT_PARAM, readStoredProject, resolveProjectChoice, writeProjectChoice } from './project-choice-store';
+import { projectNamed } from './project-link';
 import { useProjectOptions, type ProjectOptions } from './use-project-options';
 
 const subscribe = (): (() => void) => () => undefined;
 
 export interface ProjectChoice extends ProjectOptions {
-  /** The chosen project: `?project=<id>`, else the one chosen earlier in this tab, else the first. Null while loading. */
+  /** The chosen project: `?project=<id>` (or its code, until the shell writes the id), else the one chosen earlier in this tab, else the first. Null while loading. */
   projectId: string | null;
   select: (projectId: string) => void;
+}
+
+/** The query string of the page, and a way to write another project into it (`''` takes it out). */
+function useProjectInUrl(): { search: string; select: (projectId: string) => void } {
+  const pathname = usePathname();
+  const search = useSearchParams().toString();
+  const select = useCallback(
+    (id: string) => {
+      const next = new URLSearchParams(search);
+      if (id === '') next.delete(PROJECT_PARAM);
+      else {
+        next.set(PROJECT_PARAM, id);
+        writeProjectChoice(id);
+      }
+      replaceUrl(hrefOf(pathname, next));
+    },
+    [pathname, search],
+  );
+  return { search, select };
 }
 
 /**
@@ -20,23 +40,19 @@ export interface ProjectChoice extends ProjectOptions {
  * tab has something to show for: without a choice of the user, the first of those opens.
  */
 export function useProjectChoice(prefer: (project: ProjectSummary) => boolean = () => true): ProjectChoice {
-  const pathname = usePathname();
-  const search = useSearchParams().toString();
-  const stored = useSyncExternalStore(subscribe, readProjectChoice, () => null);
+  const { search, select } = useProjectInUrl();
+  const stored = useSyncExternalStore(subscribe, readStoredProject, () => null);
   const list = useProjectOptions(false);
-  const wanted = new URLSearchParams(search).get(PROJECT_PARAM) ?? stored;
-  const byDefault = list.projects.find(prefer)?.id ?? null;
-  const ids = list.projects.map((p) => p.id);
-  const projectId = resolveProjectChoice(ids, wanted !== null && ids.includes(wanted) ? wanted : byDefault);
-
-  const select = useCallback(
-    (id: string) => {
-      const next = new URLSearchParams(search);
-      next.set(PROJECT_PARAM, id);
-      writeProjectChoice(id);
-      replaceUrl(hrefOf(pathname, next));
-    },
-    [pathname, search],
-  );
+  const named = projectNamed(list.projects, new URLSearchParams(search).get(PROJECT_PARAM) ?? '');
+  const chosen = named ?? list.projects.find((p) => p.id === stored) ?? list.projects.find(prefer);
+  const projectId = resolveProjectChoice(list.projects.map((p) => p.id), chosen?.id ?? null);
   return { ...list, projectId, select };
+}
+
+/** Project picker state for the pages that show every project until one is chosen (Updates): null and `''` mean all. */
+export function useProjectOrAll(): ProjectChoice {
+  const { search, select } = useProjectInUrl();
+  const list = useProjectOptions(false);
+  const named = projectNamed(list.projects, new URLSearchParams(search).get(PROJECT_PARAM) ?? '');
+  return { ...list, projectId: named?.id ?? null, select };
 }

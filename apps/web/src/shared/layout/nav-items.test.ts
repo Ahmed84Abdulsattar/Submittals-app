@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
-import { ADMIN_NAV_ITEMS, isNavItemActive, NAV_ITEMS, NAV_SECTIONS, panelItems } from './nav-items';
+import { ROLE_PERMISSIONS, type Role } from '@innovo/contracts';
+import { ADMIN_NAV_ITEMS, isNavItemActive, NAV_ITEMS, NAV_SECTIONS, panelItems, visibleNavItems } from './nav-items';
 
 describe('navigation', () => {
   it('keeps Month-end, Files, Users and Projects for administrators only', () => {
@@ -18,9 +19,16 @@ describe('navigation', () => {
       '/subcontractors',
       '/issues',
       '/lessons',
-      '/ideas',
       '/import',
     ]);
+  });
+
+  it('shows Import only to who can upload or manage files', () => {
+    const pages = (role: Role) => visibleNavItems((p) => ROLE_PERMISSIONS[role].includes(p)).map((item) => item.href);
+    expect(pages('VIEWER')).toEqual(NAV_ITEMS.map((item) => item.href).filter((href) => href !== '/import'));
+    expect(pages('ENGINEER')).toEqual(NAV_ITEMS.map((item) => item.href));
+    expect(pages('TECHNICAL_MANAGER')).toEqual(NAV_ITEMS.map((item) => item.href));
+    expect(pages('ADMIN')).toHaveLength(NAV_ITEMS.length + ADMIN_NAV_ITEMS.length);
   });
 
   it('groups the entries by what people do, and every entry has its group (ADR-0026)', () => {
@@ -29,7 +37,7 @@ describe('navigation', () => {
     for (const item of [...NAV_ITEMS, ...ADMIN_NAV_ITEMS]) expect(ids).toContain(item.section);
     const inSection = (id: string) => [...NAV_ITEMS, ...ADMIN_NAV_ITEMS].filter((i) => i.section === id).map((i) => i.href);
     expect(inSection('overview')).toEqual(['/', '/progress', '/month-end']);
-    expect(inSection('team')).toEqual(['/issues', '/lessons', '/ideas']);
+    expect(inSection('team')).toEqual(['/issues', '/lessons']);
   });
 
   it('gives Files no panel entry of its own: it is reached from Import, which stays highlighted', () => {

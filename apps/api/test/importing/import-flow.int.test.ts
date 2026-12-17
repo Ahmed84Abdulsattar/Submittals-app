@@ -1,4 +1,4 @@
-import { buildMsSampleWorkbook, buildUnifiedWorkbook, msSampleRows } from '@innovo/importer/fixtures';
+import { SAMPLE_DASHBOARDS, buildMsSampleWorkbook, buildUnifiedWorkbook, msSampleRows } from '@innovo/importer/fixtures';
 import { UNIFIED_MS_V1 } from '@innovo/importer';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { startTestDatabase, type TestDatabase } from '../db/test-database';
@@ -6,11 +6,12 @@ import { adminClient, type TestApp } from '../http/test-app';
 import { startImportingApp } from './app';
 import { UploadClient } from './uploads';
 
-const withCode = (code: string, rows = 51): Uint8Array =>
+const withCode = (code: string, rows = 51, dashboard?: (typeof SAMPLE_DASHBOARDS)['MS']): Uint8Array =>
   buildUnifiedWorkbook({
     profile: UNIFIED_MS_V1,
     header: { name: 'Flow Tower', code, client: 'C', consultant: 'K', mainContractor: 'M', reviewDaysRev0: 14, reviewDaysResubmission: 14 },
     rows: msSampleRows().slice(0, rows),
+    ...(dashboard === undefined ? {} : { dashboard }),
   });
 
 /** D30/D31 end to end: analyse (nothing written) -> commit (project created) -> undo -> delete, real HTTP and PostgreSQL. */
@@ -77,5 +78,31 @@ describe('one-step import (HTTP, PostgreSQL)', () => {
     const rejected = await db.prisma.sourceFile.findFirstOrThrow({ where: { projectId: project.id, status: 'REJECTED', fileName: 'wrong.xlsx' } });
     expect((await admin.send('delete', `/projects/${project.id}/source-files/${rejected.id}`)).status).toBe(204);
     expect(await db.prisma.sourceFile.count({ where: { id: rejected.id } })).toBe(0);
+  });
+
+  it('keeps the Excel Dashboard beside the app figures and says whether they agree (ADR-0027)', async () => {
+    const importOne = async (bytes: Uint8Array, name: string): Promise<string> => {
+      const analysis = await admin.upload('/imports/analyse', bytes, {}, name);
+      const body = { logType: 'MS', projectCode: 'i701', projectName: 'Check Tower' };
+      const run = await admin.send('post', `/imports/${String(analysis.body['uploadId'])}/commit`, body);
+      expect(run.status, JSON.stringify(run.body)).toBe(202);
+      return String(run.body['fileId']);
+    };
+    const checkOf = async (fileId: string) => (await admin.send('get', `/files/${fileId}`)).body['dashboardCheck'];
+    const projectCheck = async () => {
+      const project = await db.prisma.project.findFirstOrThrow({ where: { code: 'i701' } });
+      return (await admin.send('get', `/projects/${project.id}`)).body['dashboardCheck'];
+    };
+    const same = await importOne(withCode('i701', 51, SAMPLE_DASHBOARDS.MS), 'same.xlsx');
+    expect(await checkOf(same)).toMatchObject({ result: 'AGREES' });
+    expect(await projectCheck()).toMatchObject({ SD: null, MS: { result: 'AGREES' }, AB: null });
+
+    const other = await importOne(withCode('i701', 51, { ...SAMPLE_DASHBOARDS.MS, overdue: 5 }), 'other.xlsx');
+    const overdue = { figure: 'overdue', excel: 5, app: 2, agrees: false };
+    expect(await checkOf(other)).toMatchObject({ result: 'DIFFERS', figures: expect.arrayContaining([overdue]) });
+
+    const without = await importOne(withCode('i701', 50), 'without.xlsx');
+    expect(await checkOf(without)).toMatchObject({ result: 'NOT_SAVED' });
+    expect(await projectCheck()).toMatchObject({ MS: { result: 'NOT_SAVED' } });
   });
 });

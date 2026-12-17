@@ -9,9 +9,10 @@ import type {
   SyncRun,
   SyncRunListQuery,
 } from '@innovo/contracts';
-import type { LogType, RowSource, SubmittalRowData } from '@innovo/domain';
+import type { DashboardFigures, LogType, RowSource, SubmittalRowData } from '@innovo/domain';
 import type { AcceptedRecord, FileWarning, ProjectHeader, ReferenceLists } from '@innovo/importer';
 import type { FileOutcomeStatus, RunStatus } from '../domain/run-status';
+import type { Page, SharePointItem, Window } from './ports-support';
 import type { ReviewRowWrite } from './review-ports';
 
 /** Ports of `importing` (CONTRIBUTING.md section 4.1): use cases depend on these, infrastructure implements them. */
@@ -116,10 +117,26 @@ export interface FileRowCounts {
   readonly attachments: number;
 }
 
+export interface OldFormatCounts {
+  readonly rows: number;
+  readonly submittals: number;
+}
+
+export interface RetiredLegacy extends OldFormatCounts {
+  /** The run whose confirmation put them aside. */
+  readonly syncRunId: string;
+  readonly sourceFileIds: readonly string[];
+}
+
 /** What `importing` needs from `submittals`: the stored rows to compare with, and the write of a file (adapter). */
 export interface SyncRows {
   loadForPlan(scope: PlanScope): Promise<readonly StoredPlanRow[]>;
-  countLiveLegacy(projectId: string, logType: LogType): Promise<number>;
+  /** The old-format data the project + log runs on now: every revision (rows) and the latest ones (submittals). */
+  countLiveLegacy(projectId: string, logType: LogType): Promise<OldFormatCounts>;
+  /** The old-format rows the newest switch of the log put aside (ADR-0011 A4); null when there are none. */
+  lastRetiredLegacy(projectId: string, logType: LogType): Promise<RetiredLegacy | null>;
+  /** Undoes a switch: the rows that run put aside are live again, as they were; returns how many. */
+  restoreLegacy(projectId: string, logType: LogType, syncRunId: string): Promise<number>;
   apply(input: ApplyRowsInput): Promise<ApplyRowsResult>;
   /** D32: removes every row that points at a file for good (corrections and comments on them too); returns how many rows. */
   purgeFile(fileId: string): Promise<number>;
@@ -170,6 +187,8 @@ export interface FileWrite {
   readonly status: FileOutcomeStatus;
   readonly lastSyncRunId: string;
   readonly replacesFileId: string | null;
+  /** ADR-0027: the Excel's own totals and the app's for this file; null for an old-format or refused file. */
+  readonly dashboardFigures: DashboardFigures | null;
   readonly createdBy: string | null;
 }
 
@@ -218,21 +237,11 @@ export interface RunWrite {
   readonly review?: readonly ReviewRowWrite[];
 }
 
-export interface Page<T> {
-  readonly items: T[];
-  readonly total: number;
-}
-
-export interface Window {
-  readonly skip: number;
-  readonly take: number;
-}
-
 /** Source files (importing owns the table). */
 export interface FileRepository {
   /** Insert or replace (by id). */
   save(file: FileWrite): Promise<void>;
-  setStatus(fileIds: readonly string[], status: 'SUPERSEDED' | 'REJECTED'): Promise<void>;
+  setStatus(fileIds: readonly string[], status: 'ACTIVE' | 'SUPERSEDED' | 'REJECTED'): Promise<void>;
   /** An admin undid the import of the file: REJECTED, with the time (Undone in the Files list). */
   markUndone(fileId: string, at: Date): Promise<void>;
   get(fileId: string): Promise<StoredFile | null>;
@@ -240,6 +249,12 @@ export interface FileRepository {
   findActiveBySha(source: RowSource, sha256: string): Promise<StoredFile | null>;
   /** A SharePoint file version already read (same item and eTag). */
   findSharePointVersion(itemId: string, eTag: string): Promise<StoredFile | null>;
+  /** The items left their watched folder (deleted, moved, renamed): noted once on every version read from them. */
+  markGone(itemIds: readonly string[], at: Date): Promise<void>;
+  /** The item is in its folder (again). */
+  markFound(itemId: string): Promise<void>;
+  /** The same bytes now sit in the folder as another item (a new copy): the stored file follows that one. */
+  followItem(fileId: string, item: SharePointItem): Promise<void>;
   /** Files of a project + log by status/source, e.g. the ACTIVE unified one, the legacy ones. */
   ofLog(projectId: string, logType: LogType): Promise<StoredFile[]>;
   /** Active unified files of the project (re-read by a manual sync); every log when `logType` is null. */

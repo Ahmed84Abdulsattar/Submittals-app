@@ -1,6 +1,6 @@
 import type { Submittal } from '@innovo/contracts';
-import { PROJECT_PARAM, buildReportParams, projectFilters, type ReportFilters } from '@/shared/filters';
-import type { TileTarget } from '@/shared/kpi';
+import { PROJECT_PARAM, buildReportParams, type ReportFilters } from '@/shared/filters';
+import { figureHref, type TileTarget } from '@/shared/kpi';
 
 /** The subcontractor directory never shows this key as a page: it collects the rows with a blank subcontractor. */
 export const NO_SUBCONTRACTOR_KEY = '(none)';
@@ -16,17 +16,10 @@ export function profileHref(key: string, filters: ReportFilters, projectId: stri
   return `/subcontractors/${encodeURIComponent(key)}${qs ? `?${qs}` : ''}`;
 }
 
-/**
- * The register opened on what a figure counts (its status letters or the overdue flag), with the page's filters: on one
- * project, or on all of them when `projectId` is null (the register shows every project without one, D49).
- */
-export function figureHref(projectId: string | null, filters: ReportFilters, target: TileTarget): string {
-  const start = new URLSearchParams(projectId === null ? {} : { [PROJECT_PARAM]: projectId });
-  const params = buildReportParams(start, projectFilters(filters));
-  if (target.status && target.status.length > 0) params.set('status', target.status.join(','));
-  if (target.overdue) params.set('overdue', 'true');
-  if (target.lateVsPlan) params.set('lateVsPlan', 'true');
-  return `/submittals?${params.toString()}`;
+/** Where a row of the list goes: the subcontractor's page; the rows that name nobody have none, so the register lists them. */
+export function rowHrefOf(key: string, filters: ReportFilters, projectId: string | null): string {
+  if (key !== NO_SUBCONTRACTOR_KEY) return profileHref(key, filters, projectId);
+  return figureHref(projectId, { ...filters, subcontractor: [NO_SUBCONTRACTOR_KEY] }, {});
 }
 
 /** One submittal in the register: its project, the list it was chosen from as filters, and its drawer open. */

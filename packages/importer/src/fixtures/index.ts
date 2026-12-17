@@ -6,6 +6,7 @@ export { buildMsSampleWorkbook, msSampleRows, MS_SAMPLE_REPORT_DATE, MS_SAMPLE_R
 export { AB_SYNTHETIC_REPORT_DATE, abSyntheticRows, buildAbSyntheticWorkbook } from './ab-synthetic';
 export type { AbWorkbookOptions } from './ab-synthetic';
 export { buildSdSyntheticWorkbook, sdSyntheticRows, SD_SYNTHETIC_CUSTOM_HEADER, SD_SYNTHETIC_REPORT_DATE } from './sd-synthetic';
+export { SAMPLE_DASHBOARDS } from './dashboards';
 export { asText, buildUnifiedWorkbook, TEMPLATE_SAMPLE_LISTS } from '../unified/write-workbook';
 export type { FixtureRow, FixtureValue, FixtureWorkbookSpec, TextCell } from '../unified/write-workbook';
 export { buildLegacyWorkbook } from './build-legacy';

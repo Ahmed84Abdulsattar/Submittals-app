@@ -54,6 +54,12 @@ export async function saveUndoSnapshot(ctx: HandlerContext, args: CommitArgs): P
 
 const notPossible = (detail: string) => new MockProblem('IMPORT_UNDO_NOT_POSSIBLE', detail);
 
+/** The file an undo goes back to: the current-template one, else the old-format log that was put aside. */
+function inUseBefore(before: UndoSnapshot, run: SyncRun): StoredFile | undefined {
+  const active = before.files.filter((f) => f.logType === run.logType && f.status === 'ACTIVE');
+  return active.find((f) => f.source === 'UNIFIED') ?? active.find((f) => f.source === 'LEGACY');
+}
+
 /** POST .../sync-runs/{runId}/undo (admin). */
 export async function undoImport(
   ctx: HandlerContext,
@@ -73,14 +79,18 @@ export async function undoImport(
   if (raw === null) throw notPossible('The data from before this import is no longer kept.');
   const before = JSON.parse(new TextDecoder().decode(raw)) as UndoSnapshot;
   const files = await ctx.db.all(project.id, 'files');
-  const known = new Set(before.files.map((f) => f.id));
+  // The undone file may be in the snapshot (it waited for a decision, or was used before): it ends as Undone.
+  const earlier = before.files.filter((f) => f.id !== run.fileId);
+  const known = new Set(earlier.map((f) => f.id));
   const kept = files
     .filter((f) => !known.has(f.id))
     .map((f): StoredFile => (f.id === run.fileId ? { ...f, status: 'SUPERSEDED' } : f));
-  await ctx.db.saveProject(before.project);
+  const restored = inUseBefore(before, run);
+  // ADR-0011 A4: when the old-format log comes back, the project's facts stay as the undone file set them.
+  if (restored?.source !== 'LEGACY') await ctx.db.saveProject(before.project);
   await ctx.db.save(project.id, 'rows', before.rows);
   await ctx.db.save(project.id, 'corrections', before.corrections);
-  await ctx.db.save(project.id, 'files', [...before.files, ...kept]);
+  await ctx.db.save(project.id, 'files', [...earlier, ...kept]);
   const undone: SyncRun = { ...run, status: 'DISCARDED', finishedAt: ctx.nowIso() };
   await ctx.db.save(
     project.id,
@@ -88,9 +98,6 @@ export async function undoImport(
     runs.map((r) => (r.id === runId ? undone : r)),
   );
   await ctx.db.deleteBlob(snapshotKey(runId));
-  const restored = before.files.find(
-    (f) => f.logType === run.logType && f.status === 'ACTIVE' && f.source === 'UNIFIED',
-  );
   return { run: undone, restoredFileId: restored?.id ?? null };
 }
 

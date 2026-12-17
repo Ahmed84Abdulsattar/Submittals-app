@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import type { SharePointStatus } from '@innovo/contracts';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ADMIN, ENGINEER, renderImport, sharePointOff, spy } from './test-utils';
+import { ADMIN, ENGINEER, attention, renderImport, sharePointOff, spy } from './test-utils';
 
 vi.mock('next/navigation', () => ({ usePathname: () => '/import', useRouter: () => ({ replace: vi.fn(), push: vi.fn() }) }));
 
@@ -17,6 +17,7 @@ const signedIn: SharePointStatus = {
   signIn: { state: 'SIGNED_IN', challenge: null },
   account: 'tm@innovogroup.com',
   lastPollAt: '2026-11-16T09:15:00.000Z',
+  health: 'OK',
   folders,
 };
 const challenge = {
@@ -30,6 +31,41 @@ const pending: SharePointStatus = {
   signIn: { state: 'PENDING', challenge },
   account: null,
 };
+
+describe('SharePoint in "Needs your attention"', () => {
+  const show = (status: Partial<SharePointStatus>, notices: Parameters<typeof attention>[0] = {}) =>
+    renderImport(ADMIN, {
+      getSharePointStatus: () => Promise.resolve({ ...signedIn, ...status }),
+      getImportAttention: () => Promise.resolve(attention(notices)),
+    });
+
+  it('is all clear while the sync runs', async () => {
+    show({});
+    expect(await screen.findByText('All clear')).toBeTruthy();
+  });
+
+  it('says since when SharePoint is not checked', async () => {
+    show({ health: 'LATE' });
+    expect(await screen.findByRole('region', { name: /^SharePoint not checked since 16 Nov 2026/ })).toBeTruthy();
+    expect(screen.queryByText('All clear')).toBeNull();
+  });
+
+  it('asks for a sign-in when it is not valid, and says when nothing was checked yet', async () => {
+    show({ health: 'SIGN_IN', signIn: { state: 'EXPIRED', challenge: null } });
+    expect(await screen.findByRole('region', { name: 'The sign-in to SharePoint is not valid' })).toBeTruthy();
+    cleanup();
+    show({ health: 'NEVER', lastPollAt: null });
+    expect(await screen.findByRole('region', { name: 'SharePoint has not been checked yet' })).toBeTruthy();
+  });
+
+  it('names the logs that left their folder, with a link to the file', async () => {
+    const file = { id: 'f7', fileName: 'i128 MS Log.xlsx', project: { id: 'p1', code: 'i128', name: 'Project i128' }, logType: 'MS' as const, missingSince: '2026-11-15T08:00:00.000Z' };
+    show({}, { missingLogs: 6, missingFiles: [file] });
+    expect(await screen.findByText('The log of i128 Materials is no longer in its folder')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'i128 MS Log.xlsx' }).getAttribute('href')).toBe('/import/files/f7');
+    expect(screen.getByText('and 5 more')).toBeTruthy();
+  });
+});
 
 describe('SharePoint connection panel', () => {
   it('is for administrators only', async () => {

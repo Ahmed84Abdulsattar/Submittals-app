@@ -31,7 +31,7 @@ the problem in **Notes** (screenshot + file name). One failed "must" line blocks
 | C2 | Approval rate. | Approved ÷ all latest rows including NS and E; same % as Excel (one decimal). | ☐ | |
 | C3 | Progress → the 12 months. | Submitted / approved per month equal the Dashboard monthly table (every revision counted); cumulative approval % matches. | ☐ | |
 | C4 | Register: search 3 Ref. Nos. that have resubmissions; open a row → Revisions. | Only the latest revision is in the list; every revision is in its history; Overdue Days equals the file, with the file's saved time. | ☐ | |
-| C5 | Click the Approved figure on the dashboard. | The register opens filtered to A + B with the same count. | ☐ | |
+| C5 | On the project page (or the dashboard with one project chosen), click the Approved figure. | The register opens on that project, filtered to A + B, with the same count. With All projects the figures are not links. | ☐ | |
 | C6 | Portfolio dashboard (All projects). | Totals equal the sum of the projects checked in C1. | ☐ | |
 | C7 | Register → All projects → Export to Excel; then one project → Export to Excel. | Both files open in Excel; row counts equal the register count; values as in the source logs. | ☐ | |
 

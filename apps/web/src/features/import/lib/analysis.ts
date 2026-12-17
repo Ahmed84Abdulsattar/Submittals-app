@@ -8,6 +8,7 @@ import {
   type CommitImport,
   type ImportMapping,
   type LogType,
+  type OlderThanInUse,
 } from '@innovo/contracts';
 import { flowMessages } from '../flow-messages';
 
@@ -78,6 +79,10 @@ export function serverBlock(a: Analysed, draft: Draft): AnalysisBlockedReason | 
   if (a.outcome !== 'READY' || a.blockedReason === undefined) return null;
   return codeChanged(a, draft) ? null : a.blockedReason;
 }
+
+/** The file in use that this upload is older than; a changed Project Code or log type makes it another log. */
+export const olderFile = (a: AnalysisReady, draft: Draft): OlderThanInUse | null =>
+  codeChanged(a, draft) || draft.logType !== a.logType ? null : (a.olderThanInUse ?? null);
 
 const sentence = (text: string): string =>
   /[.!?]$/.test(text.trim()) ? text.trim() : `${text.trim()}.`;

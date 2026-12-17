@@ -6,6 +6,7 @@ import { LOG_TYPES } from '@innovo/contracts';
 import { logTypeLabel } from '@/shared/filters';
 import { approvedRow, msRow, pageOf, project, renderRegister, row } from '../test/harness';
 import { chosenProject, pickProject } from '@/shared/filters/test-pick-project';
+import { chooseOption } from '@/shared/test/choose-option';
 
 const LOG_LABELS = LOG_TYPES.map(logTypeLabel);
 
@@ -48,8 +49,8 @@ describe('filters', () => {
     await ready();
     openPanel();
 
-    fireEvent.change(screen.getByLabelText('Subcontractor'), { target: { value: 'Acme Facades' } });
-    fireEvent.change(screen.getByLabelText('Category'), { target: { value: 'Doors' } });
+    chooseOption(screen.getByLabelText('Subcontractor'), 'Acme Facades');
+    chooseOption(screen.getByLabelText('Category'), 'Doors');
 
     await waitFor(() =>
       expect(lastQuery(listSubmittals)).toEqual({ logType: 'SD', subcontractor: ['Acme Facades'], category: ['Doors'] }),
@@ -74,7 +75,7 @@ describe('filters', () => {
     await ready();
     openPanel();
 
-    fireEvent.change(screen.getByLabelText('Revisions'), { target: { value: 'ALL' } });
+    chooseOption(screen.getByLabelText('Revisions'), 'ALL');
     fireEvent.click(screen.getByRole('checkbox', { name: 'Include legacy history' }));
 
     await waitFor(() =>
@@ -119,7 +120,7 @@ describe('filters', () => {
     renderRegister({ listSubmittals });
     await ready();
     openPanel();
-    fireEvent.change(screen.getByLabelText('Location 1'), { target: { value: 'Tower A' } });
+    chooseOption(screen.getByLabelText('Location 1'), 'Tower A');
     await waitFor(() => expect(lastQuery(listSubmittals)).toEqual({ logType: 'SD', location1: ['Tower A'] }));
   });
 

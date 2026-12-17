@@ -38,7 +38,8 @@ type RevisionFields = Pick<
   'logType' | 'submittalRef' | 'rev' | 'consultantCode' | 'retired'
 >;
 
-function groupKey(row: RevisionFields): string {
+/** Equal for the revisions that belong together: same log type and Ref. No., retired legacy rows among themselves. */
+export function revisionGroupOf(row: Pick<RevisionFields, 'logType' | 'submittalRef' | 'retired'>): string {
   return [row.logType, row.retired ? 'retired' : 'active', refKeyOf(row.submittalRef)].join('|');
 }
 
@@ -52,11 +53,15 @@ function groupKey(row: RevisionFields): string {
 export function revisionStatesOf(rows: readonly RevisionFields[]): RevisionState[] {
   const highest = new Map<string, number>();
   for (const row of rows) {
-    const key = groupKey(row);
+    const key = revisionGroupOf(row);
     highest.set(key, Math.max(highest.get(key) ?? Number.NEGATIVE_INFINITY, row.rev));
   }
-  return rows.map((row) => revisionStateOf(row, highest.get(groupKey(row)) ?? row.rev));
+  return rows.map((row) => revisionStateOf(row, highest.get(revisionGroupOf(row)) ?? row.rev));
 }
+
+/** How many submittals the rows hold, counted as every KPI counts them: the latest revision of each Ref. No. only. */
+export const countLatest = (rows: readonly RevisionFields[]): number =>
+  revisionStatesOf(rows).filter((state) => state === 'L').length;
 
 /** State of one row, given the highest Rev. of its Ref. No. */
 export function revisionStateOf(

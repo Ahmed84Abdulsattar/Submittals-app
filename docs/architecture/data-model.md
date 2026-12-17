@@ -55,9 +55,6 @@ erDiagram
   PROJECT |o--o{ ISSUE : "legacy link"
   PROJECT |o--o{ LESSON : "legacy link"
   USER ||--o{ LESSON : author
-  USER ||--o{ IDEA : author
-  IDEA ||--o{ IDEA_COMMENT : comments
-  IDEA ||--o{ IDEA_VOTE : "one per user"
 ```
 `AUDIT_LOG` (append-only, `project_id` / `actor_id` without foreign keys so entries survive a purge) and
 `INTEGRATION_STATE` (Graph delta links, the encrypted delegated refresh token) stand alone. `app_private.principals`
@@ -458,8 +455,7 @@ sequenceDiagram
 | `projects` | privileged or active member | privileged |
 | `project_members` | own rows, privileged | privileged |
 | reference lists, `mapping_profiles` | template lists: signed-in users; a project's own set: its members | privileged |
-| `issues`, `lessons`, `ideas`, `idea_comments` | every signed-in user | every signed-in user (permissions checked by the API) |
-| `idea_votes` | every signed-in user | INSERT and DELETE of your own vote; no UPDATE |
+| `issues`, `lessons` | every signed-in user | every signed-in user (permissions checked by the API) |
 | `subcontractor_aliases` | every signed-in user (their figures depend on it) | privileged: INSERT and DELETE, no UPDATE; a trigger keeps merges one step deep |
 | `users` | signed-in users and `AUTH` (find by e-mail) | own row; role, status and e-mail only by ADMIN / SYSTEM (trigger); `AUTH` only the lockout columns |
 | `sessions` | own rows, privileged (the guard uses `app_session_by_token_hash()`) | own rows |

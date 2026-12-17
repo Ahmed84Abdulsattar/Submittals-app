@@ -27,7 +27,7 @@ const SCOPED_PAGES: Readonly<Record<string, ScopedPage>> = {
   '/submittals': { param: 'project', allWithout: true },
   '/progress': { param: 'project', allWithout: false },
   '/packages': { param: 'project', allWithout: false },
-  '/updates': { param: 'project', allWithout: false },
+  '/updates': { param: 'project', allWithout: true },
 };
 
 const DEFAULT_LOG: LogType = 'SD';

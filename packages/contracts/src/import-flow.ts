@@ -97,6 +97,16 @@ export const WorkbookSheetSchema = z.object({
   used: z.boolean(),
 });
 
+/**
+ * The uploaded file was saved in Excel BEFORE the file now in use for the same project + log. Informational: the commit does
+ * not refuse it, the UI asks the person to choose the older file explicitly. Absent when a last-saved time is not known.
+ */
+export const OlderThanInUseSchema = z.object({
+  fileSavedAt: IsoDateTimeSchema,
+  inUseSavedAt: IsoDateTimeSchema,
+  inUseFileName: ShortTextSchema,
+});
+
 /** The file reads cleanly (possibly with warnings / skipped rows): check and commit. */
 export const AnalysisReadySchema = z.object({
   outcome: z.literal('READY'),
@@ -116,6 +126,8 @@ export const AnalysisReadySchema = z.object({
   canCommit: z.boolean(),
   /** Set: the import would be refused for the project's state (canCommit is then false). The summary shows it and disables Import. */
   blockedReason: AnalysisBlockedReasonSchema.optional(),
+  /** Set: an older version than the file in use (current-template files of an existing project). */
+  olderThanInUse: OlderThanInUseSchema.optional(),
 });
 
 /** An old-format file whose columns are not recognised: complete the mapping, then commit with `mapping`. */
@@ -206,6 +218,7 @@ export type AnalysisCounts = z.infer<typeof AnalysisCountsSchema>;
 export type AnalysisReady = z.infer<typeof AnalysisReadySchema>;
 export type WorkbookSheet = z.infer<typeof WorkbookSheetSchema>;
 export type AnalysisBlockedReason = z.infer<typeof AnalysisBlockedReasonSchema>;
+export type OlderThanInUse = z.infer<typeof OlderThanInUseSchema>;
 export type AnalysisMappingRequired = z.infer<typeof AnalysisMappingRequiredSchema>;
 export type AnalysisRefused = z.infer<typeof AnalysisRefusedSchema>;
 export type UploadAnalysis = z.infer<typeof UploadAnalysisSchema>;

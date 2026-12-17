@@ -20,7 +20,6 @@ export const ID = {
   run: '00000000-0000-4000-8000-000000000022',
   row: '00000000-0000-4000-8000-000000000023',
   snapshot: '00000000-0000-4000-8000-000000000024',
-  idea: '00000000-0000-4000-8000-000000000025',
 } as const;
 
 const WORLD_SQL = `
@@ -87,9 +86,6 @@ INSERT INTO lessons (project_id, author_id, title, date, description, recommenda
   change_title, change_date, change_description, change_recommendation, change_status, change_by, change_at)
   VALUES ('${ID.project}', '${ID.author}', 'Crane lead time', '2026-10-01', 'Late', 'Plan earlier', 'APPROVED', '${ID.user}', now(),
   'Crane lead time', '2026-10-01', 'Late', 'Plan much earlier', 'IN_REVIEW', '${ID.user}', now());
-INSERT INTO ideas (id, title, description, author_id) VALUES ('${ID.idea}', 'Shared crane plan', 'One plan', '${ID.author}');
-INSERT INTO idea_comments (idea_id, author_id, text) VALUES ('${ID.idea}', '${ID.user}', 'Good');
-INSERT INTO idea_votes (idea_id, user_id) VALUES ('${ID.idea}', '${ID.user}');
 INSERT INTO subcontractor_aliases (from_key, from_name, to_key, to_name, reason, created_by)
   VALUES ('gulfstl', 'Gulf Stl', 'gulfsteel', 'Gulf Steel', 'Same firm', '${ID.user}');
 `;

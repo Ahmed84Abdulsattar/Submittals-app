@@ -19,6 +19,7 @@ import { FILE_CATALOG } from './application/file-catalog';
 import { ListFiles } from './application/list-files.use-case';
 import { ListReviewRows } from './application/list-review-rows.use-case';
 import { PreviewFileAction } from './application/preview-file-action.use-case';
+import { OldFormatLog } from './application/old-format-log';
 import { PreviousFile } from './application/previous-file';
 import { FileRestorer } from './application/restore-file';
 import { REVIEW_ROWS } from './application/review-ports';
@@ -112,6 +113,7 @@ import { WorkbookThreadPool } from './infrastructure/workbook-thread-pool';
     UndoImport,
     FileRestorer,
     PreviousFile,
+    OldFormatLog,
     UndoFile,
     ReuseFile,
     DeleteFile,

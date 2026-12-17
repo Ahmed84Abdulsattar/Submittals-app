@@ -1,5 +1,5 @@
 import type { SyncCounts, SyncRun } from '@innovo/contracts';
-import type { LogType } from '@innovo/domain';
+import type { DashboardFigures, LogType } from '@innovo/domain';
 import type { RunStatus } from '../domain/run-status';
 import type { StoredFile } from './ports';
 
@@ -15,6 +15,8 @@ export interface FileLastRun {
   readonly status: RunStatus;
   readonly counts: SyncCounts;
   readonly rejectReason: SyncRun['rejectReason'];
+  /** Why the run waits for a decision (empty for a run that never waited). */
+  readonly holds: SyncRun['holds'];
   readonly startedAt: string;
   readonly finishedAt: string | null;
 }
@@ -27,6 +29,10 @@ export interface FileEntry {
   /** ISO: when the file first reached the app. */
   readonly uploadedAt: string;
   readonly undoneAt: string | null;
+  /** ISO: when the app noticed that the file left its watched SharePoint folder; null while it is there. */
+  readonly missingSince: string | null;
+  readonly projectArchived: boolean;
+  readonly dashboardFigures: DashboardFigures | null;
   readonly lastRun: FileLastRun | null;
 }
 

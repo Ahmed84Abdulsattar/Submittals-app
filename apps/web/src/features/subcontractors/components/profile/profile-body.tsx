@@ -5,10 +5,9 @@ import type { ReactNode } from 'react';
 import type { BreakdownBar, KpiSummary, PortfolioSubmittalQuery, SubcontractorProfile } from '@innovo/contracts';
 import { Reveal } from '@innovo/ui';
 import type { ReportFilters } from '@/shared/filters';
-import { BreakdownChart, KpiLedger, LedgerSkeleton, MonthlyProgressChart, ledgerOf } from '@/shared/kpi';
+import { BreakdownChart, KpiLedger, LedgerSkeleton, MonthlyProgressChart, figureHref, ledgerOf, type TileTarget } from '@/shared/kpi';
 import { Refreshing } from '@/shared/navigation';
 import { profileQuery, useScopeKpis, useSubcontractorProfile } from '../../hooks/use-subcontractor-profile';
-import { figureHref } from '../../lib/register-link';
 import { profileMessages as text } from '../../messages-profile';
 import { AttentionLists } from './attention-lists';
 import { PerformancePanel } from './performance-panel';
@@ -30,17 +29,31 @@ export interface ProfileBodyProps {
 const withRows = (bars: readonly BreakdownBar[]): BreakdownBar[] => bars.filter((bar) => bar.total > 0);
 
 /** Disciplines and categories they work in: only those with a submittal of theirs. */
-function Breakdowns({ kpis }: { kpis: KpiSummary }) {
+function Breakdowns({ kpis, onOpen }: { kpis: KpiSummary; onOpen: (target: TileTarget) => void }) {
   const t = text.breakdown;
   const disciplines = withRows(kpis.byDiscipline);
   const categories = withRows(kpis.byCategory);
   return (
     <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
       {disciplines.length > 0 && (
-        <BreakdownChart title={t.disciplineTitle} description={t.disciplineDescription} category={t.discipline} bars={disciplines} limit={8} />
+        <BreakdownChart
+          title={t.disciplineTitle}
+          description={t.disciplineDescription}
+          category={t.discipline}
+          bars={disciplines}
+          limit={8}
+          onOpen={(discipline) => onOpen({ discipline: [discipline] })}
+        />
       )}
       {categories.length > 0 && (
-        <BreakdownChart title={t.categoryTitle} description={t.categoryDescription} category={t.category} bars={categories} limit={8} />
+        <BreakdownChart
+          title={t.categoryTitle}
+          description={t.categoryDescription}
+          category={t.category}
+          bars={categories}
+          limit={8}
+          onOpen={(category) => onOpen({ category: [category] })}
+        />
       )}
     </div>
   );
@@ -82,11 +95,13 @@ function ScopeFigures({ profile, filters, focus }: Pick<ProfileBodyProps, 'profi
 
 /** Where their submittals are: the bars of the same scope, from the KPI answer the key figures already loaded. */
 function ScopeBreakdowns({ profile, filters, focus }: Pick<ProfileBodyProps, 'profile' | 'filters' | 'focus'>) {
+  const router = useRouter();
   const kpis = useScopeKpis(profile.key, filters, focus);
   if (!kpis.data) return null;
+  const named = { ...profileQuery(filters), subcontractor: [profile.name] };
   return (
     <Refreshing busy={kpis.isPlaceholderData}>
-      <Breakdowns kpis={kpis.data} />
+      <Breakdowns kpis={kpis.data} onOpen={(target) => router.push(figureHref(focus, named, target))} />
     </Refreshing>
   );
 }

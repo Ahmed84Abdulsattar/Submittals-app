@@ -7,6 +7,7 @@ import {
   PageParamsSchema,
   pageOf,
 } from './common';
+import { DashboardCheckSchema } from './dashboard-check';
 import { LogTypeSchema } from './enums';
 import { queryFromParams, queryToParams, type QueryShape } from './query-string';
 import { FileWarningSchema } from './sync';
@@ -37,6 +38,22 @@ export const FileCountsSchema = z.object({
   removed: z.number().int().min(0),
 });
 
+/**
+ * What confirming a WAITING file does, for the confirm dialog. Submittals are counted as on the dashboard (latest revisions
+ * only); null for a file that was held before they were kept, then only the rows (every revision) are known.
+ */
+export const WaitingFileInfoSchema = z.object({
+  /** Why it waits (one plain message per reason). */
+  holds: z.array(SyncHoldSchema),
+  /** Rows the file brings (every revision) and the submittals among them. */
+  rows: z.number().int().min(0),
+  submittals: z.number().int().min(0).nullable(),
+  /** The old-format data of this log that is put aside; null when the log already uses the current template. */
+  oldFormat: z
+    .object({ rows: z.number().int().min(0), submittals: z.number().int().min(0).nullable() })
+    .nullable(),
+});
+
 /** Row of the Files table. */
 export const FileSummarySchema = z.object({
   id: IdSchema,
@@ -52,6 +69,7 @@ export const FileSummarySchema = z.object({
   /** "Last saved" time of the Excel file. */
   lastModifiedAt: IsoDateTimeSchema,
   status: FileStatusSchema,
+  /** WAITING: what confirming it would do. Otherwise what its newest import did. */
   counts: FileCountsSchema,
   /** Rows of this file still waiting for an admin decision (decision PENDING). */
   rowsToReview: z.number().int().min(0),
@@ -59,6 +77,8 @@ export const FileSummarySchema = z.object({
   refusedReason: z.string().nullable(),
   /** Only for WAITING: the run to Confirm / Reject with the existing sync-run routes (the hub acts on it directly). */
   waitingRunId: IdSchema.optional(),
+  /** Only for WAITING: what confirming it does. */
+  waiting: WaitingFileInfoSchema.optional(),
 });
 
 export const FileActionSchema = z.enum(['UNDO', 'REUSE', 'DELETE']);
@@ -87,6 +107,8 @@ export const FileDetailSchema = FileSummarySchema.extend({
   /** Rows without a Submittal Ref. No. (always skipped, not reviewable). */
   skippedRows: z.number().int().min(0),
   history: z.array(ImportHistoryEntrySchema),
+  /** The file's own Dashboard sheet against the app; null for an old-format or refused file, or one imported before this check. */
+  dashboardCheck: DashboardCheckSchema.nullable(),
   /** Which actions are allowed now (a button is shown only when true). */
   allowed: z.object({ undo: z.boolean(), reuse: z.boolean(), delete: z.boolean() }),
 });
@@ -219,30 +241,12 @@ export const ReviewDecisionResultSchema = z.object({ updated: z.number().int().m
 
 // ---------------------------------------------------------------- Import hub (D35)
 
-/** GET /imports/attention. */
-export const ImportAttentionSchema = z.object({
-  /** SharePoint syncs waiting for Confirm / Reject. */
-  waitingSyncs: z.number().int().min(0),
-  /** The waiting files, newest first (at most 5). */
-  waitingFiles: z.array(FileSummarySchema).max(5),
-  /** Rows PENDING across every project. */
-  rowsToReview: z.number().int().min(0),
-  /** The last 5 files, newest first. */
-  recentFiles: z.array(FileSummarySchema).max(5),
-  /**
-   * Failed syncs (D62, shown in the app instead of an e-mail): logs whose newest file could not be read (REFUSED, not an
-   * admin's Reject). The last good data stays live; the count clears when a newer file of that log is in use.
-   */
-  failedSyncs: z.number().int().min(0),
-  /** Those files, newest first (at most 5), with `refusedReason`. */
-  failedFiles: z.array(FileSummarySchema).max(5),
-});
-
 export type FileStatus = z.infer<typeof FileStatusSchema>;
 export type FileOrigin = z.infer<typeof FileOriginSchema>;
 export type FileProject = z.infer<typeof FileProjectSchema>;
 export type FileUser = z.infer<typeof FileUserSchema>;
 export type FileCounts = z.infer<typeof FileCountsSchema>;
+export type WaitingFileInfo = z.infer<typeof WaitingFileInfoSchema>;
 export type FileSummary = z.infer<typeof FileSummarySchema>;
 export type FileAction = z.infer<typeof FileActionSchema>;
 export type ImportTrigger = z.infer<typeof ImportTriggerSchema>;
@@ -260,4 +264,3 @@ export type ReviewRowPage = z.infer<typeof ReviewRowPageSchema>;
 export type ReviewRowListQuery = z.infer<typeof ReviewRowListQuerySchema>;
 export type ReviewDecisionRequest = z.infer<typeof ReviewDecisionRequestSchema>;
 export type ReviewDecisionResult = z.infer<typeof ReviewDecisionResultSchema>;
-export type ImportAttention = z.infer<typeof ImportAttentionSchema>;

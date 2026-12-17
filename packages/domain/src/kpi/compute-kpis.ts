@@ -8,7 +8,7 @@ import type { SubmittalRowData } from '../submittal';
 import { byCategory, byDiscipline, byGroup, byLocation2, bySubcontractor } from './breakdowns';
 import { sharesOf, statusByCategory, statusByGroup } from './status-tables';
 import { mergeDisplaySettings } from './display-settings';
-import { isCounted, rejectionOf, tallyOf, tilesOf } from './tally';
+import { isCounted, overdueAgesOf, rejectionOf, tallyOf, tilesOf } from './tally';
 import type { KpiSummary } from './types';
 
 /** The rows of one project (effective values: corrections applied) with that project's settings. */
@@ -89,6 +89,7 @@ export function summariseKpis(
   return {
     reportDate: today,
     tiles,
+    overdueAges: overdueAgesOf(t),
     bases: {
       total: t.total,
       withConsultant: t.withConsultant,

@@ -89,13 +89,14 @@ describe('PhotoField', () => {
     expect(props.onFileSelect).toHaveBeenCalledWith(photo);
   });
 
-  it('with a photo shows both real crops, the focal handle, Replace and Remove', () => {
+  it('with a photo shows the banner with the whole photo, the card with the crop, the focal handle, Replace and Remove', () => {
     const { props, container } = setup({ value: { url: '/p.jpg', focal: { x: 40, y: 30 } } });
     expect(screen.getByText('Dashboard banner')).toBeInTheDocument();
-    expect(screen.getByText('Phone, 360 px')).toBeInTheDocument();
-    const crops = container.querySelectorAll('.ui-photo-frame img');
-    expect(crops).toHaveLength(2);
-    crops.forEach((img) => expect(img).toHaveStyle({ objectPosition: '40% 30%' }));
+    expect(screen.getByText('Projects page')).toBeInTheDocument();
+    const [banner, card, ...more] = container.querySelectorAll('.ui-photo-frame img');
+    expect(more).toHaveLength(0);
+    expect(banner).toHaveClass('ui-photo-whole');
+    expect(card).toHaveStyle({ objectPosition: '40% 30%' });
     expect(container.querySelector('.ui-photo-frame')).toHaveAttribute('aria-hidden', 'true');
     fireEvent.click(screen.getByRole('button', { name: 'Remove' }));
     expect(props.onRemove).toHaveBeenCalled();
@@ -110,7 +111,7 @@ describe('PhotoField', () => {
     fireEvent.keyDown(slider, { key: 'ArrowDown', shiftKey: true });
     expect(props.onFocalChange).not.toHaveBeenCalled();
     expect(slider).toHaveAttribute('aria-valuetext', '41% across, 40% down');
-    expect(container.querySelector('.ui-photo-frame img')).toHaveStyle({
+    expect(container.querySelector('.ui-project-cover img')).toHaveStyle({
       objectPosition: '41% 40%',
     });
     fireEvent.keyUp(slider, { key: 'ArrowDown' });

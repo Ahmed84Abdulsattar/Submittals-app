@@ -2,7 +2,6 @@ import type { ReactNode } from 'react';
 import { ProjectHero } from '@innovo/ui';
 import type { KpiSummary, LogType, Project, ProjectSummary } from '@innovo/contracts';
 import { formatMonth } from '@/shared/kpi';
-import { heroImage } from '../lib/hero-image';
 import { dashboardMessages } from '../messages';
 import { ProjectFacts } from './project-facts';
 
@@ -34,7 +33,7 @@ function subtitle(client: string | null, logName: string): ReactNode {
 }
 
 /**
- * The project dashboard header (D43): the project's photo banner (photo at its focal point, dark fade, code badge, month
+ * The project dashboard header (D43): the project's photo banner (the whole photo beside the text, code badge, month
  * chip, the project name as the page's h1, client and log as the subtitle; a brand-ring banner without a photo) with the
  * facts the page is judged by as its last line (audit D54: no separate fact strip). The log switch and filters stay in the toolbar under the ledger.
  */
@@ -43,7 +42,7 @@ export function ProjectBanner({ summary, project, logType, logName, kpis }: Proj
   return (
     <ProjectHero
       className="mb-4"
-      {...heroImage(project?.image ?? summary.image)}
+      photoUrl={(project?.image ?? summary.image)?.url ?? null}
       code={summary.code}
       monthLabel={month ? formatMonth(month) : undefined}
       title={summary.name}

@@ -34,8 +34,8 @@ export function describeFiles(clients: Clients): void {
 
   describe('files', () => {
     it('lists every file with who uploaded it, newest first', async () => {
-      await importFile(logFile({ code: CODE }));
-      await importFile(logFile({ code: CODE, edit: withGap }));
+      await importFile(logFile({ code: CODE, dashboard: true }));
+      await importFile(logFile({ code: CODE, edit: withGap, dashboard: true }));
       projectId = (await admin.listProjects()).items.find((p) => p.code === CODE)?.id ?? '';
       const items = await filesOf();
       expect(items).toHaveLength(2);
@@ -72,6 +72,17 @@ export function describeFiles(clients: Clients): void {
       expect(detail.allowed).toEqual({ undo: true, reuse: false, delete: true });
       expect((await admin.getFile(first.id)).allowed).toMatchObject({ undo: false, reuse: true });
       await expectProblem(admin.getFile('no-such-file'), 404, 'NOT_FOUND');
+    });
+
+    it('compares each file with its own Excel Dashboard; a row held for review is counted by Excel only', async () => {
+      expect((await admin.getFile(first.id)).dashboardCheck?.result).toBe('AGREES');
+      const check = (await admin.getFile(second.id)).dashboardCheck;
+      expect(check?.result).toBe('DIFFERS');
+      const totals = { figure: 'total', excel: 40, app: 39, agrees: false };
+      expect(check?.figures.find((f) => f.figure === 'total')).toEqual(totals);
+      // Everyone who sees the project sees the check of the file in use.
+      const { dashboardCheck } = await admin.getProject(projectId);
+      expect(dashboardCheck).toEqual({ SD: null, MS: check, AB: null });
     });
 
     it('says what undo would do before it does it', async () => {
@@ -211,9 +222,12 @@ export function describeFiles(clients: Clients): void {
         name: '  Files Renamed  ',
         reviewDaysRev0: 10,
         rejectionTarget: 0.2,
+        excelAgeWarningDays: 14,
       });
       expect(updated).toMatchObject({ name: 'Files Renamed', reviewDaysRev0: 10 });
       expect(updated.settings.rejectionTarget).toBeCloseTo(0.2);
+      expect(updated.settings.excelAgeWarningDays).toBe(14);
+      await expectProblem(admin.updateProject(projectId, { excelAgeWarningDays: 0 }), 400, 'VALIDATION_FAILED');
       expect((await admin.updateProject(projectId, { status: 'ARCHIVED' })).status).toBe(
         'ARCHIVED',
       );

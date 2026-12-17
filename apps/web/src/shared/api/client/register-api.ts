@@ -2,6 +2,7 @@ import type {
   Attachment,
   AttachmentList,
   Correction,
+  CorrectionFilters,
   CorrectionListQuery,
   CorrectionPage,
   CreateComment,
@@ -21,8 +22,12 @@ import type {
   LessonPage,
   ProposeLessonChange,
   ReviewLesson,
+  PortfolioCorrectionFilters,
+  PortfolioCorrectionQuery,
   PortfolioFilters,
   PortfolioSubmittalQuery,
+  PortfolioUpdates,
+  PortfolioUpdatesQuery,
   ProjectUpdates,
   ResolveCorrection,
   RevisionHistory,
@@ -50,6 +55,8 @@ export interface RegisterApi {
   getSubmittalHistory(projectId: string, submittalId: string): Promise<SubmittalHistory>;
   /** What the Excel files changed in one log: since the latest file that changed it, or in the last 7 or 30 days. */
   getUpdates(projectId: string, query: UpdatesQuery): Promise<ProjectUpdates>;
+  /** How much changed in one log in the last 7 or 30 days, per active project. */
+  getPortfolioUpdates(query: PortfolioUpdatesQuery): Promise<PortfolioUpdates>;
   /** The mistakes to put right in the Excel of one log, and subcontractor names that look like one another. */
   getDataChecks(projectId: string, query: DataChecksQuery): Promise<DataChecks>;
   /** The register of one log type (with the given filters) as an .xlsx file. */
@@ -66,6 +73,11 @@ export interface RegisterApi {
   listRowCorrections(projectId: string, submittalId: string): Promise<CorrectionPage>;
   /** Project audit trail; `status: ['CONFLICT']` is the review list. */
   listCorrections(projectId: string, query?: CorrectionListQuery): Promise<CorrectionPage>;
+  /** The same list across the active projects the caller may see. */
+  listPortfolioCorrections(query?: PortfolioCorrectionQuery): Promise<CorrectionPage>;
+  /** Every match (no paging) as one .xlsx sheet, the project code first. */
+  exportCorrections(projectId: string, filters: CorrectionFilters): Promise<Blob>;
+  exportPortfolioCorrections(filters: PortfolioCorrectionFilters): Promise<Blob>;
   withdrawCorrection(
     projectId: string,
     correctionId: string,

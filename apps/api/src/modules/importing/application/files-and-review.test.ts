@@ -1,5 +1,5 @@
 import { UNIFIED_MS_V1 } from '@innovo/importer';
-import { buildUnifiedWorkbook, msSampleRows } from '@innovo/importer/fixtures';
+import { SAMPLE_DASHBOARDS, buildUnifiedWorkbook, msSampleRows } from '@innovo/importer/fixtures';
 import { describe, expect, it } from 'vitest';
 import { ADMIN, ENGINEER, buildWorld, type World } from './importing.fixture';
 import { msWorkbook, upload } from './workbooks.fixture';
@@ -7,11 +7,11 @@ import { msWorkbook, upload } from './workbooks.fixture';
 const HEADER = { name: 'Sample Project', code: 'x', client: 'C', consultant: 'C', mainContractor: 'C', reviewDaysRev0: 14, reviewDaysResubmission: 14 };
 
 /** The Material sample where row 5 has neither a Planned Submission Date nor a Date Submitted (D33), plus an optional remark. */
-function withMissingDate(code: string, remarks?: string): Uint8Array {
+function withMissingDate(code: string, remarks?: string, extra: { dashboard?: (typeof SAMPLE_DASHBOARDS)['MS'] } = {}): Uint8Array {
   const rows = msSampleRows().map((row, i) =>
     i === 4 ? { ...row, fields: { ...row.fields, plannedSubmissionDate: null, dateSubmitted: null, ...(remarks === undefined ? {} : { remarks }) } } : row,
   );
-  return buildUnifiedWorkbook({ profile: UNIFIED_MS_V1, header: { ...HEADER, code }, rows });
+  return buildUnifiedWorkbook({ profile: UNIFIED_MS_V1, header: { ...HEADER, code }, rows, ...extra });
 }
 
 async function importFile(w: World, bytes: Uint8Array, code: string, name: string) {
@@ -68,6 +68,29 @@ describe('rows held for review (D33)', () => {
     const third = await importFile(w, withMissingDate('i601', 'edited remark'), 'i601', 'c.xlsx');
     expect(w.rows.live(p.id, 'UNIFIED')).toBe(50);
     expect(w.reviews.rows.filter((r) => r.fileId === third.fileId)).toMatchObject([{ decision: 'PENDING' }]);
+  });
+});
+
+describe('the Excel Dashboard against the app (ADR-0027)', () => {
+  // Without its dates row 5 has only its code (B, approved): Excel counts it, the app holds it for review.
+  it('differs while a row waits for review, names the figures, and agrees once the row is accepted', async () => {
+    const w = buildWorld();
+    w.projects.add('i610');
+    const run = await importFile(w, withMissingDate('i610', undefined, { dashboard: SAMPLE_DASHBOARDS.MS }), 'i610', 'a.xlsx');
+    const check = async () => (await w.listFiles.detail(ADMIN, run.fileId)).file.dashboardCheck;
+    const before = await check();
+    expect(before?.result).toBe('DIFFERS');
+    expect(before?.figures.find((f) => f.figure === 'total')).toEqual({ figure: 'total', excel: 40, app: 39, agrees: false });
+
+    await w.decideReview.execute(ADMIN, run.fileId, { ids: null, decision: 'ACCEPTED' });
+    expect((await check())?.result).toBe('AGREES');
+  });
+
+  it('says not saved for a workbook without the sheet', async () => {
+    const w = buildWorld();
+    w.projects.add('i611');
+    const run = await importFile(w, withMissingDate('i611'), 'i611', 'a.xlsx');
+    expect((await w.listFiles.detail(ADMIN, run.fileId)).file.dashboardCheck?.result).toBe('NOT_SAVED');
   });
 });
 

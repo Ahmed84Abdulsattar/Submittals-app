@@ -1,4 +1,4 @@
-import { DataChecksSchema, ProjectUpdatesSchema } from '@innovo/contracts';
+import { DataChecksSchema, PortfolioUpdatesSchema, ProjectUpdatesSchema } from '@innovo/contracts';
 import type { SubmittalRowData } from '@innovo/domain';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { SubmittalLog } from '../../src/modules/submittals';
@@ -53,8 +53,43 @@ describe('updates and data checks (HTTP, PostgreSQL)', () => {
     expect(checks.lookAlikes).toEqual([]);
   });
 
+  it('counts what changed per project as the project itself does', async () => {
+    const all = async (period: string) =>
+      PortfolioUpdatesSchema.parse((await viewer.get(`/portfolio/updates?logType=SD&period=${period}`)).body);
+    const own = ProjectUpdatesSchema.parse(await read('updates?logType=SD&period=WEEK'));
+    const week = await all('WEEK');
+    const line = week.projects.find((p) => p.projectId === h.projectId);
+    expect(line?.listed).toBe(3);
+    expect(line?.groups).toMatchObject(Object.fromEntries(own.groups.map((g) => [g.id, g.count])));
+    expect(week.total.listed).toBe(week.projects.reduce((sum, p) => sum + p.listed, 0));
+    expect((await viewer.get('/portfolio/updates?logType=SD&period=LATEST')).status).toBe(400);
+  });
+
+  it('pages through every counted row of one group and searches it, with references of 50 characters', async () => {
+    const ref = (n: number) => `INN-I128-SUB-STR-B2-PODIUM-LEVEL-03-DRAWING-${String(n).padStart(6, '0')}`;
+    const many = Array.from({ length: 130 }, (_, i) => row(ref(i + 1), { logType: 'MS', consultantCode: 'B', dateReturned: null }));
+    await log.applySync({ projectId: h.projectId, logType: 'MS', source: 'UNIFIED', sourceFileId: h.fileId, syncRunId: crypto.randomUUID(), records: many });
+    const page = async (path: string) => ProjectUpdatesSchema.parse(await read(`updates?logType=MS&group=NEW&${path}`)).groups.find((g) => g.id === 'NEW');
+    const refs: string[] = [];
+    for (let n = 1; n <= 6; n++) {
+      const group = await page(`page=${n}`);
+      expect([group?.count, group?.found]).toEqual([130, 130]);
+      refs.push(...(group?.items.map((i) => i.submittalRef) ?? []));
+    }
+    expect(refs).toHaveLength(130);
+    expect(new Set(refs).size).toBe(130);
+    expect(await page('page=7')).toMatchObject({ count: 130, found: 130, items: [] });
+    expect(await page('q=drawing-000130')).toMatchObject({ count: 130, found: 1, items: [{ submittalRef: ref(130) }] });
+
+    const checks = DataChecksSchema.parse(await read('data-checks?logType=MS&group=CODE_WITHOUT_RETURN_DATE&page=6'));
+    expect(checks.groups.find((g) => g.id === 'CODE_WITHOUT_RETURN_DATE')).toMatchObject({ count: 130, found: 130 });
+    expect(checks.groups.find((g) => g.id === 'CODE_WITHOUT_RETURN_DATE')?.items).toHaveLength(5);
+  });
+
   it('refuses another query and a project that is not there', async () => {
     expect((await viewer.get(`/projects/${h.projectId}/updates?period=YEAR`)).status).toBe(400);
+    expect((await viewer.get(`/projects/${h.projectId}/updates?group=NEW&page=0`)).status).toBe(400);
+    expect((await viewer.get(`/projects/${h.projectId}/data-checks?group=COPY`)).status).toBe(400);
     expect((await viewer.get(`/projects/${crypto.randomUUID()}/data-checks`)).status).toBe(404);
   });
 });

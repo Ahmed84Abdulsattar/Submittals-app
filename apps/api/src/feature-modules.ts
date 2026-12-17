@@ -1,5 +1,4 @@
 import { FilesModule } from './modules/files';
-import { IdeasModule } from './modules/ideas';
 import { IdentityModule } from './modules/identity';
 import { ImportingModule } from './modules/importing';
 import { SharePointModule } from './modules/integrations/sharepoint';
@@ -23,7 +22,6 @@ export const FEATURE_MODULES = [
   FilesModule,
   IssuesModule,
   LessonsModule,
-  IdeasModule,
   ReportingModule,
   ImportingModule,
   SharePointModule,

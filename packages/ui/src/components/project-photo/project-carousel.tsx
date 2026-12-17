@@ -1,14 +1,24 @@
-import type { ReactNode } from 'react';
-import { Icon, type IconName } from '../../icons/icon';
+import type { AnchorHTMLAttributes, ComponentType, ReactNode } from 'react';
+import { Icon } from '../../icons/icon';
 import { cx } from '../../lib/cx';
-import type { MosaicLinkComponent, ProjectMosaicTile } from './project-mosaic';
 import { PhotoLayer } from './photo-layer';
 import { PhotoOverlay } from './photo-overlay';
-import { useMosaicCycle } from './use-mosaic-cycle';
+import { useSlideCycle } from './use-slide-cycle';
+
+export interface ProjectSlide {
+  id: string;
+  code: string;
+  name: string;
+  href: string;
+  photoUrl: string | null;
+}
+
+/** Router link (next/link) for the project shown; a plain anchor by default. */
+export type SlideLinkComponent = ComponentType<AnchorHTMLAttributes<HTMLAnchorElement> & { href: string }>;
 
 export interface ProjectCarouselProps {
   /** The projects shown one at a time (photo, or the brand rings when a project has none). */
-  slides: readonly ProjectMosaicTile[];
+  slides: readonly ProjectSlide[];
   /** Glass pill word (default "All projects"). */
   eyebrow?: string;
   monthLabel?: string;
@@ -16,53 +26,63 @@ export interface ProjectCarouselProps {
   title: string;
   /** "3 active projects · Shop Drawings · …" (may hold `<strong>` emphasis). */
   subtitle?: ReactNode;
-  linkComponent?: MosaicLinkComponent;
+  linkComponent?: SlideLinkComponent;
   /** "Open project" link text after the project's code and name. */
   openLabel?: string;
   headingLevel?: 1 | 2;
   className?: string;
 }
 
-const Anchor: MosaicLinkComponent = ({ children, ...rest }) => <a {...rest}>{children}</a>;
+const Anchor: SlideLinkComponent = ({ children, ...rest }) => <a {...rest}>{children}</a>;
 
-interface ControlProps {
-  icon: IconName;
-  label: string;
-  onClick: () => void;
-  pressed?: boolean;
+/** Up to this many projects each has its dot; more are counted ("12 / 100"). */
+const MAX_DOTS = 8;
+
+interface StepsProps {
+  slides: readonly ProjectSlide[];
+  current: number;
+  show: (index: number) => void;
 }
 
-function Control({ icon, label, onClick, pressed }: ControlProps) {
+function Step({ back, onClick }: { back?: boolean; onClick: () => void }) {
   return (
-    <button type="button" className="ui-carousel-button ui-press" aria-label={label} aria-pressed={pressed} onClick={onClick}>
-      <Icon name={icon} size={16} />
+    <button type="button" className="ui-carousel-button ui-press" aria-label={back ? 'Previous project' : 'Next project'} onClick={onClick}>
+      <Icon name={back ? 'chevron-left' : 'chevron-right'} size={16} />
     </button>
   );
 }
 
+function Steps({ slides, current, show }: StepsProps) {
+  return (
+    <div role="group" aria-label="Project photos" className="ui-carousel-controls">
+      <Step back onClick={() => show(current - 1)} />
+      {slides.length <= MAX_DOTS ? (
+        slides.map((s, i) => (
+          <button key={s.id} type="button" className="ui-carousel-dot" aria-label={`${s.code} ${s.name}`} aria-current={i === current || undefined} onClick={() => show(i)} />
+        ))
+      ) : (
+        <span className="ui-carousel-count">
+          {current + 1} / {slides.length}
+        </span>
+      )}
+      <Step onClick={() => show(current + 1)} />
+    </div>
+  );
+}
+
 /**
- * The portfolio banner (owner request, Dec 2026): ONE active project's photo fills the banner at a time and the banner
- * moves on to the next project every 6 s, cross-fading. Under the page heading it names the project shown, as a link
- * to its dashboard. A pause button (WCAG 2.2.2, first in tab order) and previous / next buttons sit at the end; hover or focus holds the
- * current project, as does a hidden tab; reduced motion never advances by itself. The project shown is not announced
- * on every change (no live region): a screen reader user steps with the buttons.
+ * The portfolio banner (product owner, Dec 2026): ONE active project at a time, its whole photo in its own colours at
+ * the end of the banner and the text on the brand surface beside it, so nothing covers or darkens the picture. It moves
+ * on by itself every 6 s; hover or focus holds it, and the arrows or dots choose a project (it then stays there). The
+ * whole banner opens the project shown. The change is not announced: a screen reader user steps with the buttons.
  */
 export function ProjectCarousel(props: ProjectCarouselProps) {
   const { slides, linkComponent: Link = Anchor, openLabel = 'Open project', className } = props;
-  const cycle = useMosaicCycle(slides.length);
-  const index = cycle.current;
-  const slide = slides[index];
+  const { current, show, hold } = useSlideCycle(slides.length);
+  const slide = slides[current];
   return (
-    <header
-      className={cx('ui-photo-banner ui-carousel ui-on-dark', className)}
-      // Without any photo the banner is only as tall as its text. One photo among the projects keeps the full height
-      // for all of them: the page under the banner must not move every time the banner steps on.
-      data-photo={slides.some((s) => s.photoUrl) ? '' : undefined}
-      {...cycle.hold}
-    >
-      <div aria-hidden="true" className="ui-photo-fallback" />
-      {slide && <PhotoLayer key={slide.id} url={slide.photoUrl} focal={slide.focal} />}
-      <div aria-hidden="true" className="ui-photo-fade" />
+    <header className={cx('ui-photo-banner ui-carousel ui-on-dark', className)} data-photo={slides.some((s) => s.photoUrl) ? '' : undefined} {...hold}>
+      {slide && <PhotoLayer key={slide.id} url={slide.photoUrl} />}
       <PhotoOverlay eyebrow={props.eyebrow ?? 'All projects'} monthLabel={props.monthLabel} title={props.title} subtitle={props.subtitle} headingLevel={props.headingLevel}>
         {slide && (
           <Link href={slide.href} className="ui-carousel-link ui-focus" data-carousel-slide={slide.code}>
@@ -74,17 +94,8 @@ export function ProjectCarousel(props: ProjectCarouselProps) {
             </span>
           </Link>
         )}
+        {slides.length > 1 && <Steps {...{ slides, current, show }} />}
       </PhotoOverlay>
-      {slides.length > 1 && (
-        <div role="group" aria-label="Project photos" className="ui-carousel-controls">
-          {cycle.canPlay && <Control icon={cycle.userPaused ? 'play' : 'pause'} label="Pause project photos" pressed={cycle.userPaused} onClick={cycle.togglePaused} />}
-          <Control icon="chevron-left" label="Previous project" onClick={() => cycle.go(-1)} />
-          <span className="ui-carousel-count">
-            {index + 1} / {slides.length}
-          </span>
-          <Control icon="chevron-right" label="Next project" onClick={() => cycle.go(1)} />
-        </div>
-      )}
     </header>
   );
 }

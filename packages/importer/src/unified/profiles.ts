@@ -1,4 +1,4 @@
-import { fieldsFromTable, PROJECT_CELLS_V1, type MappingProfile } from './profile';
+import { DASHBOARD_V1, fieldsFromTable, PROJECT_CELLS_V1, type MappingProfile } from './profile';
 
 /** `unified-sd` v1: sheet "SD Log", 29 columns A-AC (docs/data/import-mapping.md section 4.1). */
 export const UNIFIED_SD_V1: MappingProfile = {
@@ -9,6 +9,7 @@ export const UNIFIED_SD_V1: MappingProfile = {
   headerRow: 9,
   firstDataRow: 10,
   projectCells: PROJECT_CELLS_V1,
+  dashboard: DASHBOARD_V1,
   fields: fieldsFromTable([
     ['sn', 'SN', 'ignored', 'text', false, 'sr no, s/n, sl#, submission no'],
     ['submittalRef', 'Submittal Ref. No.', 'input', 'text', true,
@@ -61,6 +62,7 @@ export const UNIFIED_MS_V1: MappingProfile = {
   headerRow: 9,
   firstDataRow: 10,
   projectCells: PROJECT_CELLS_V1,
+  dashboard: DASHBOARD_V1,
   fields: fieldsFromTable([
     ['sn', 'SN', 'ignored', 'text', false, 'sr no, sn'],
     ['submittalRef', 'Submittal Ref. No.', 'input', 'text', true,

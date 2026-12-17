@@ -33,13 +33,22 @@ test('legacy upload, then the first unified file is held (LEGACY_SWITCH) until t
 
   // The first unified Shop Drawing file of the same project is held: the legacy rows will be retired.
   const dialog = await uploadLog(page, sdUnifiedFileFor('i121'));
+  await expect(dialog.getByRole('region', { name: 'File read, not used yet' })).toBeVisible();
   await dialog.getByRole('button', { name: 'Close' }).first().click();
   await expect(dialog).toHaveCount(0);
   // The Import hub lists the waiting file under "Needs your attention".
   await page.goto('/import', { waitUntil: 'networkidle' });
   const attention = page.getByRole('region', { name: 'Needs your attention' });
   await expect(attention.getByText('1 file is waiting for you')).toBeVisible({ timeout: 30_000 });
+  await expect(attention.getByText(/puts the old-format log aside \(\d+ submittals?\)/)).toBeVisible();
   await attention.getByRole('button', { name: /^Confirm / }).click();
+  // Nothing changes before the administrator has read what happens to which log.
+  const question = page.getByRole('dialog', { name: 'Use this file?' });
+  await expect(question.getByText(/^i121 · /)).toBeVisible();
+  await expect(question.getByText('Shop Drawings', { exact: true })).toBeVisible();
+  await expect(question.getByText(/stay as history and no longer count/)).toBeVisible();
+  await question.getByRole('button', { name: 'Confirm and use this file' }).click();
+  await expect(question).toHaveCount(0);
   // The waiting file is gone; the old-format file's rows to review (D33) can still be listed, so not "All clear".
   await expect(attention.getByText('1 file is waiting for you')).toHaveCount(0, { timeout: 30_000 });
 });
@@ -49,6 +58,8 @@ test('only an admin can confirm a LEGACY_SWITCH hold', async ({ page }) => {
   await page.goto('/import', { waitUntil: 'networkidle' });
   await expect(page.getByRole('region', { name: 'Upload an old-format log (legacy)' })).toHaveCount(0);
   await expect(page.getByRole('region', { name: 'Needs your attention' })).toHaveCount(0);
+  // An engineer has the upload button and one line on what it is for.
+  await expect(page.getByRole('button', { name: 'Upload Excel' })).toBeVisible();
 });
 
 test('the Import hub shows its cards (SharePoint as one line when sync is off) and none of the old sections', async ({ page }) => {

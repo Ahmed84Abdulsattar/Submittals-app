@@ -160,12 +160,17 @@ describe('identity (HTTP, PostgreSQL)', () => {
     expect((await testApp.client().login(`rev@${DOMAIN}`, temporaryPassword)).body).toMatchObject({ code: 'INVALID_CREDENTIALS' });
   });
 
-  it('keeps at least one active admin', async () => {
+  it('keeps at least one active admin, and no admin disables or demotes themselves', async () => {
     const list = UserListSchema.parse((await admin.get('/users')).body);
     const only = list.items.find((u) => u.role === 'ADMIN');
-    expect((await admin.patch(`/users/${only?.id}`, { status: 'DISABLED' })).body).toMatchObject({ code: 'CONFLICT' });
-    expect((await admin.patch(`/users/${only?.id}`, { role: 'VIEWER' })).status).toBe(409);
     const second = await createUser(`second@${DOMAIN}`, 'ADMIN');
+    // Also with a second administrator: nobody shuts themselves out with one click.
+    const disabled = await admin.patch(`/users/${only?.id}`, { status: 'DISABLED' });
+    expect(disabled.status).toBe(409);
+    expect(disabled.body).toMatchObject({ code: 'CONFLICT', errors: [{ path: 'status', code: 'OWN_ACCOUNT' }] });
+    const demoted = await admin.patch(`/users/${only?.id}`, { role: 'VIEWER' });
+    expect(demoted.body).toMatchObject({ code: 'CONFLICT', errors: [{ path: 'role', code: 'OWN_ACCOUNT' }] });
+    expect((await admin.patch(`/users/${only?.id}`, { name: 'Renamed Admin', role: 'ADMIN' })).status).toBe(200);
     expect((await admin.patch(`/users/${second.user.id}`, { status: 'DISABLED' })).status).toBe(200);
   });
 

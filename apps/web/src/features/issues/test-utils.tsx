@@ -5,10 +5,11 @@ import { ToastProvider } from '@innovo/ui';
 import { ApiProvider, type ApiClient } from '@/shared/api';
 import { meOf } from '@/shared/session/test-utils';
 
-/** A client with only the methods a test needs (issues are company-wide, so no project calls); calling any other method is a test bug and throws. */
+/** A client with only the methods a test needs (no projects unless the test names some); calling any other method is a test bug and throws. */
 export function fakeClient(methods: Partial<ApiClient>): ApiClient {
   const base: Partial<ApiClient> = {
     getMe: () => Promise.resolve(meOf('ENGINEER', { permissions: ['issues:read', 'issues:write'] })),
+    listProjects: () => Promise.resolve({ items: [] }),
     listIssueCategories: (type) => Promise.resolve({ type, items: [] }),
     ...methods,
   };

@@ -4,6 +4,7 @@ import { registerMessages } from '../messages';
 import { ALL_REVISIONS, type FilterPatch, TOGGLE_KEYS, revisionSelectValue } from './filters';
 
 const labels = registerMessages.toolbar;
+const OVERDUE_AGE = 'overdueAge';
 
 const revisionText: Record<string, string> = {
   S: labels.revisionSuperseded,
@@ -14,6 +15,7 @@ const revisionText: Record<string, string> = {
 const toggleLabels: Record<(typeof TOGGLE_KEYS)[number], string> = {
   overdue: labels.overdue,
   lateVsPlan: labels.lateVsPlan,
+  rejectedTwice: labels.rejectedTwice,
   includeRetired: labels.includeRetired,
   includeRemoved: labels.includeRemoved,
 };
@@ -39,6 +41,9 @@ export function registerChips(
     if (value) chips.push({ id: key, label: labels[key], value });
   }
   if (query.lookAhead) chips.push({ id: 'lookAhead', label: labels.show, value: labels.lookAhead[query.lookAhead] });
+  if (query.overdueMin !== undefined || query.overdueMax !== undefined) {
+    chips.push({ id: OVERDUE_AGE, label: labels.show, value: labels.overdueAge(query.overdueMin ?? 1, query.overdueMax) });
+  }
   for (const key of TOGGLE_KEYS) {
     if (query[key] === true) chips.push({ id: key, label: labels.show, value: toggleLabels[key] });
   }
@@ -47,6 +52,7 @@ export function registerChips(
 
 /** The patch that clears one register chip. */
 export function removeRegisterChip(id: string): FilterPatch {
+  if (id === OVERDUE_AGE) return { overdueMin: undefined, overdueMax: undefined };
   return { [id]: undefined } as FilterPatch;
 }
 

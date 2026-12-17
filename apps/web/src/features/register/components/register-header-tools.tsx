@@ -1,9 +1,10 @@
 import type { Project } from '@innovo/contracts';
+import { PROJECT_PARAM } from '@/shared/filters';
 import { Button, useToast, linkClass } from '@innovo/ui';
 import { formatCount } from '@/shared/project';
 import Link from 'next/link';
 import { useRegisterAccess } from '../hooks/use-access';
-import { useCorrectionConflicts } from '../hooks/use-corrections';
+import { useCorrectionList } from '../hooks/use-corrections';
 import { useExport, type ExportScope } from '../hooks/use-export';
 import type { RegisterScope } from '../hooks/use-register-scope';
 import type { RegisterState } from '../hooks/use-register-state';
@@ -25,15 +26,19 @@ function RegisterTotal({ projectId, query }: { projectId: string | null; query: 
   );
 }
 
-/** Link to the conflict list; only the Technical Manager sees it. */
-function ConflictsLink({ projectId }: { projectId: string }) {
+/** Only the count is needed: the smallest page. */
+const CONFLICT_COUNT = { status: ['CONFLICT' as const], pageSize: 1 };
+
+/** Link to the Corrections page of the project in view or of all: "Conflicts (n)" for the Technical Manager, who decides them. */
+function CorrectionsLink({ projectId }: { projectId: string | null }) {
   const access = useRegisterAccess();
-  const allowed = access.has('submittal:correct');
-  const { data } = useCorrectionConflicts(projectId, allowed, 1);
-  if (!allowed) return null;
+  const decides = access.has('submittal:correct');
+  const { data } = useCorrectionList(projectId, CONFLICT_COUNT, decides);
+  if (!access.ready) return null;
+  const query = projectId === null ? '' : `?${new URLSearchParams({ [PROJECT_PARAM]: projectId }).toString()}`;
   return (
-    <Link href="/submittals/corrections" className={linkClass}>
-      {registerMessages.conflictsLink(data?.total ?? 0)}
+    <Link href={`/submittals/corrections${query}`} className={linkClass}>
+      {decides ? registerMessages.conflictsLink(data?.total ?? 0) : registerMessages.correctionsLink}
     </Link>
   );
 }
@@ -82,12 +87,12 @@ export function RegisterExport({ project, allProjects, query }: RegisterExportPr
   );
 }
 
-/** Row count (the stable e2e hook) and, for the Technical Manager, the chosen project's conflicts link: the title row end. */
+/** Row count (the stable e2e hook) and the link to the corrections of the project in view, or of all: the title row end. */
 export function RegisterHeaderTools({ scope, state }: RegisterHeaderToolsProps) {
   return (
     <div className="flex w-full flex-wrap items-center justify-between gap-x-4 gap-y-2 sm:w-auto sm:justify-end">
       <RegisterTotal projectId={scope.projectId} query={state.query} />
-      {scope.projectId !== null && <ConflictsLink projectId={scope.projectId} />}
+      <CorrectionsLink projectId={scope.projectId} />
     </div>
   );
 }

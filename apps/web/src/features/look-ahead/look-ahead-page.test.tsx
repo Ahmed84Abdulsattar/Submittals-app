@@ -76,6 +76,15 @@ describe('Look-ahead', () => {
     expect(hrefs).toEqual(['/submittals?lateVsPlan=true', '/submittals?overdue=true']);
   });
 
+  it('splits the overdue rows by how late they are; each opens its rows, an empty one is no link', async () => {
+    const overdueAges = [{ from: 1, to: 7, count: 8 }, { from: 8, to: 14, count: 3 }, { from: 15, to: 30, count: 0 }, { from: 31, to: null, count: 1 }];
+    renderScreen(<LookAheadPage />, { ...methods(), getPortfolioKpis: () => Promise.resolve({ ...kpis, overdueAges }) });
+    const ages = await screen.findByRole('list', { name: 'How late the consultant is' });
+    expect(within(ages).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['81 to 7 days', '38 to 14 days', '015 to 30 days', '131 days or more']);
+    const hrefs = within(ages).getAllByRole('link').map((a) => a.getAttribute('href'));
+    expect(hrefs).toEqual(['/submittals?overdueMin=1&overdueMax=7', '/submittals?overdueMin=8&overdueMax=14', '/submittals?overdueMin=31']);
+  });
+
   it('heads the due dates that passed after the Excel was saved with their own group, above the weeks', async () => {
     const before = row('SD-7', { dueDate: '2026-10-12' });
     // The KPI answer of the page is of 20 Oct 2026: a row due on that day has not passed.

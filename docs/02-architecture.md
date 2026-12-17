@@ -82,7 +82,6 @@ flowchart LR
   FI["files<br/>attachments, stored files,<br/>StoragePort"]
   IS["issues<br/>concerns, impact log<br/>(company-wide)"]
   LE["lessons<br/>lessons learned<br/>(company-wide)"]
-  ID_B["ideas<br/>ideas board: votes,<br/>comments (company-wide)"]
   RE["reporting<br/>KPIs, progress,<br/>month-end snapshots, exports"]
   IM["importing<br/>source files, sync runs, holds,<br/>mapping profiles, legacy path"]
   SPI["integrations/sharepoint<br/>SourceFilesPort:<br/>Graph and upload adapters"]
@@ -116,7 +115,7 @@ flowchart LR
   ID -. "every module may use identity" .- SU
 ```
 
-**Enforced** by `apps/api/arch-rules.cjs` (`ALLOWED`, ADR-0014); updated 2026-11-17 (B1, B2: `lessons`), 2026-11-19 (`project-admin`), 2026-11-23 (`projects` → `files`: the project photo bytes, D43, ADR-0016), 2026-12-15 (`ideas`, ADR-0021; `issues` → `submittals`, ADR-0017 A2). A solid arrow
+**Enforced** by `apps/api/arch-rules.cjs` (`ALLOWED`, ADR-0014); updated 2026-11-17 (B1, B2: `lessons`), 2026-11-19 (`project-admin`), 2026-11-23 (`projects` → `files`: the project photo bytes, D43, ADR-0016), 2026-12-15 (`issues` → `submittals`, ADR-0017 A2). A solid arrow
 A → B = A imports B's `index.ts`. A dashed event arrow A -.-> B = B subscribes to A's event, so **B imports A's `index.ts`**
 (the publisher owns the event definition). Every module may also import `identity`.
 
@@ -129,7 +128,6 @@ A → B = A imports B's `index.ts`. A dashed event arrow A -.-> B = B subscribes
 | submittals | projects, files, identity |
 | issues | submittals, identity (company-wide, D46 / ADR-0017) |
 | lessons | identity (company-wide, D46 / ADR-0017) |
-| ideas | identity (company-wide, ADR-0021) |
 | integrations/sharepoint | files, identity |
 | importing | submittals, projects, integrations/sharepoint, files, identity |
 | reporting | submittals, projects, subcontractors, importing, issues, identity |
@@ -144,7 +142,6 @@ A → B = A imports B's `index.ts`. A dashed event arrow A -.-> B = B subscribes
 | files | attachments (app-only), uploaded log files, signed upload/download URLs | `createUploadUrl()` |
 | issues | area-of-concern, impact log, **managed in the app** (no Excel import, Q10), **company-wide** (D46, ADR-0017); an issue may name one or more projects (ADR-0017 A1) and the submittals it affects (A2); open and closed issues per category of a sheet (ADR-0023) | `ProjectIssues.namingProject(projectId)` |
 | lessons | lessons learned (product owner D17), **company-wide** — no project link (D46, ADR-0017); title, date, description, recommendation, author; management review (ADR-0022): everyone except viewers writes (`lessons:write`), admins approve (`lessons:approve`), everyone with `projects:read` reads the approved ones | (HTTP only) |
-| ideas | the Ideas board (ADR-0021), **company-wide** — title, description, category, status with a note, flat comments, one vote per user; everyone except viewers writes (`ideas:write`), admins set the status (`ideas:review`), everyone with `projects:read` reads | (HTTP only) |
 | reporting | KPI and monthly-progress read models (calculation delegated to `@innovo/domain`, the single source of truth), portfolio + project scope, frozen month-end snapshots and the written month-end report with its automatic draft and freeze (ADR-0010, A4), exports (Excel, and the branded PDF drawn in `infrastructure/pdf`, ADR-0025) | `getKpis(scope, filters, asOf)` |
 | importing | source files, sync runs (sync log), row warnings, rejected files, held runs, mapping profiles (unified + legacy); runs the pipeline of §6 and the transitional legacy path (§6, ADR-0011) | `syncFile(sourceFileRef)`, `importLegacyFile(...)`, `listSyncRuns()` |
 | integrations/sharepoint | `SourceFilesPort` and its two adapters (Microsoft Graph, manual upload), watched folders, delta tokens, Graph credentials; polling job | `SourceFilesPort`, `registerUpload(file)` |
@@ -212,6 +209,7 @@ apps/api/src/
 | Event | Publisher | Subscribers (planned) |
 |---|---|---|
 | `integrations/sharepoint.SourceFileChanged` | integrations/sharepoint | importing (starts a sync job) |
+| `integrations/sharepoint.SourceFilesGone` | integrations/sharepoint | importing (notes that the files left their folder; their data stays live) |
 | `importing.LogSynced` | importing | reporting (refresh read models) |
 | `importing.SyncFailed`, `importing.SyncHeld` | importing | none (D62: failed and held syncs are read from the sync runs by `GET /imports/attention`) |
 | `submittals.CorrectionApplied` | submittals | reporting |
@@ -227,6 +225,7 @@ apps/api/src/
 |---|---|---|---|---|
 | `integrations/sharepoint.poll` | integrations/sharepoint | cron every `SHAREPOINT_POLL_MINUTES` (only when `SHAREPOINT_ENABLED=true`), or admin "poll now"; no retry | one waiting, one active | Graph delta of the SD, MS and AB folders, eTag compare → `SourceFileChanged` per new file version |
 | `importing.sync-file` | importing | sent by the `SourceFileChanged` handler (SharePoint and manual upload) | one active per source file (key) | the pipeline of §6: download → importer → domain → upsert → `LogSynced` / `SyncFailed` / `SyncHeld` |
+| `importing.mark-gone-files` | importing | sent by the `SourceFilesGone` handler | any | sets `source_files.missing_since`; a file seen again clears it (Import, "Needs your attention") |
 | `reporting.month-end` | reporting | cron every six hours (idempotent) | one waiting, one active | drafts the month that ended for every active project; freezes drafts nobody confirmed within five days (ADR-0010 A4) |
 
 - **SharePoint admin endpoints** (integrations/sharepoint, ADR-0008; permission `users:manage` = admin role; not in the web
@@ -634,7 +633,7 @@ apps/web/
   src/
     app/                  # routes only: layout.tsx (fonts, providers, shell) + one page.tsx per screen
     features/<name>/      # auth, dashboard (portfolio + project), register, progress, packages, subcontractors, import, files,
-                          #   issues, lessons, ideas, projects-admin, users
+                          #   issues, lessons, projects-admin, users
       index.ts            #   the feature's public entry; routes import only this
     shared/
       api/                # ApiClient, HttpApiClient, createApiClient, ApiProvider, errors, hooks — ONLY fetch site

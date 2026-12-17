@@ -17,7 +17,7 @@ import { isUuid } from './uuid';
 import { userNames } from './user-names';
 
 const OPEN: CorrectionStatus[] = ['ACTIVE', 'CONFLICT'];
-const ROW_IDENTITY = { id: true, rowKey: true, logType: true, submittalRef: true, rev: true } as const;
+const ROW_IDENTITY = { id: true, rowKey: true, logType: true, submittalRef: true, rev: true, sheet: true, rowNumber: true, removedAt: true } as const;
 const OLDEST_FIRST: Prisma.CorrectionOrderByWithRelationInput[] = [{ createdAt: 'asc' }, { id: 'asc' }];
 
 interface LoadArgs {
@@ -28,7 +28,7 @@ interface LoadArgs {
 }
 
 type Loaded = DbCorrection & {
-  submittal: Pick<SubmittalRow, 'rowKey' | 'logType' | 'submittalRef' | 'rev'>;
+  submittal: Pick<SubmittalRow, 'rowKey' | 'logType' | 'submittalRef' | 'rev' | 'sheet' | 'rowNumber' | 'removedAt'>;
 };
 
 /** A stored JSON value as a field value: text and numbers as they are, anything else (null, JSON null) as blank. */
@@ -100,13 +100,14 @@ export class PrismaCorrectionRepository implements CorrectionRepository {
   }
 
   async list(
-    projectId: string,
+    projectIds: readonly string[],
     filter: CorrectionFilter,
-    window: { readonly skip: number; readonly take: number },
+    window?: { readonly skip: number; readonly take: number },
   ): Promise<{ items: CorrectionRecord[]; total: number }> {
-    if (filter.submittalId !== undefined && !isUuid(filter.submittalId)) return { items: [], total: 0 };
+    const ids = projectIds.filter(isUuid);
+    if (ids.length === 0 || (filter.submittalId !== undefined && !isUuid(filter.submittalId))) return { items: [], total: 0 };
     const where: Prisma.CorrectionWhereInput = {
-      projectId,
+      projectId: { in: ids },
       ...(filter.submittalId === undefined ? {} : { submittalId: filter.submittalId }),
       ...(filter.status === undefined || filter.status.length === 0 ? {} : { status: { in: [...filter.status] } }),
       ...(filter.field === undefined ? {} : { field: filter.field }),
@@ -114,7 +115,7 @@ export class PrismaCorrectionRepository implements CorrectionRepository {
     };
     const db = this.tx.current();
     const [rows, total] = await Promise.all([
-      this.loaded({ where, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], skip: window.skip, take: window.take }),
+      this.loaded({ where, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], ...(window && { skip: window.skip, take: window.take }) }),
       db.correction.count({ where }),
     ]);
     return { items: await this.records(rows), total };
@@ -182,6 +183,8 @@ export class PrismaCorrectionRepository implements CorrectionRepository {
       projectId: row.projectId,
       submittalId: row.submittalId,
       identity: { logType: row.submittal.logType, submittalRef: row.submittal.submittalRef, rev: row.submittal.rev },
+      sheet: row.submittal.removedAt === null ? row.submittal.sheet : null,
+      rowNumber: row.submittal.removedAt === null ? row.submittal.rowNumber : null,
       createdBy: ref(row.createdBy),
       resolutionReason: row.resolutionReason,
       resolvedBy: row.resolvedBy === null ? null : ref(row.resolvedBy),

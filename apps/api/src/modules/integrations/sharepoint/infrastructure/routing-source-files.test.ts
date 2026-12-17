@@ -4,7 +4,7 @@ import { InvalidSourceRefError, SharePointDisabledError, SourceFileUnavailableEr
 import { RoutingSourceFiles } from './routing-source-files';
 
 const graph: SourceFilesPort = {
-  pollChanges: () => Promise.resolve({ files: [], deletedItemIds: [], nextToken: 'next' }),
+  pollChanges: () => Promise.resolve({ files: [], goneItemIds: [], nextToken: 'next' }),
   download: (ref) => Promise.resolve(new TextEncoder().encode(`graph:${ref}`)),
   describe: () => Promise.resolve(null),
 };
@@ -24,7 +24,7 @@ describe('RoutingSourceFiles', () => {
 
   it('with SharePoint off: no changes, SharePoint references refused, uploads still work', async () => {
     const routing = new RoutingSourceFiles(null, uploads);
-    expect(await routing.pollChanges('t')).toEqual({ files: [], deletedItemIds: [], nextToken: 't' });
+    expect(await routing.pollChanges('t')).toEqual({ files: [], goneItemIds: [], nextToken: 't' });
     await expect(routing.download('sp:42')).rejects.toBeInstanceOf(SharePointDisabledError);
     expect(await routing.download('upload:known')).toEqual(new Uint8Array([1]));
   });

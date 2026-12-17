@@ -1,5 +1,7 @@
 import type { SkippedRow, SourceFileRef, SyncCounts, SyncHold, SyncRun } from '@innovo/contracts';
 import { IsoDateTimeSchema } from '@innovo/contracts';
+import type { DashboardFigures } from '@innovo/domain';
+import { dashboardFiguresOf } from '@innovo/importer';
 import { listsData, type StoredFile, type StoredProject } from '../stored';
 import type { ParsedFile } from './parsed-file';
 
@@ -31,6 +33,14 @@ export function hashBytes(bytes: Uint8Array): string {
 function savedAt(parsed: ParsedFile, nowIso: string): string {
   const candidate = parsed.fileLastSaved;
   return candidate !== null && IsoDateTimeSchema.safeParse(candidate).success ? candidate : nowIso;
+}
+
+/** ADR-0027, as the API: the file's own totals and the app's for the same rows, before corrections. */
+function dashboardOf(parsed: ParsedFile, nowIso: string): DashboardFigures | null {
+  const { dashboard, lists, rejection } = parsed;
+  if (dashboard === null || lists === null || rejection !== null) return null;
+  const rows = parsed.records.map((r) => r.data);
+  return dashboardFiguresOf({ excel: dashboard, rows, lists, today: nowIso.slice(0, 10) });
 }
 
 export interface FileInput {
@@ -69,6 +79,7 @@ export function makeFile(parsed: ParsedFile, input: FileInput): StoredFile {
     replacesFileId: input.replacesFileId ?? null,
     uploadedBy: input.uploadedBy ?? null,
     uploadedAt: input.uploadedAt ?? input.nowIso,
+    dashboardFigures: dashboardOf(parsed, input.nowIso),
   };
 }
 

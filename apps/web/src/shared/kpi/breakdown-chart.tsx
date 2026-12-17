@@ -1,11 +1,9 @@
 import { PercentBarChart, type ChartRow, type ChartSeries, type ChartTable } from '@innovo/ui';
 import type { BreakdownBar } from '@innovo/contracts';
+import { displayLabel } from './display-label';
 import { kpiMessages } from './messages';
 
 const text = kpiMessages.buckets;
-
-/** The API labels rows without a value "?": show them as "Unassigned" (always last in the charts). */
-export const displayLabel = (label: string): string => (label.trim() === '?' ? text.unassigned : label);
 
 /**
  * Series of the 100 % stacked bars: every KPI bucket, so the bars total 100 %. Letters-only (A·B, C·D, UR, NS, E·TR) in
@@ -26,6 +24,7 @@ export function breakdownSeries(): ChartSeries[] {
 export function breakdownRows(bars: readonly BreakdownBar[]): ChartRow[] {
   return bars.map((b) => ({
     label: displayLabel(b.label),
+    value: b.label,
     total: b.total,
     approved: b.approved.rate,
     rejected: b.reviseOrRejected.rate,
@@ -40,6 +39,10 @@ export function breakdownRows(bars: readonly BreakdownBar[]): ChartRow[] {
   }));
 }
 
+/** What a click on a bar does; a bar without submittals opens nothing. */
+export const openBar = (onOpen: (value: string) => void) => (row: ChartRow) =>
+  Number(row.total) > 0 ? () => onOpen(String(row.value)) : undefined;
+
 interface BreakdownProps {
   title: string;
   description: string;
@@ -51,10 +54,12 @@ interface BreakdownProps {
   limit?: number;
   /** Counts to show under "Show as table" in place of the shares of the bars. */
   table?: ChartTable;
+  /** Makes the bars clickable: the value of the bar (as the filter of the register knows it). */
+  onOpen?: (value: string) => void;
 }
 
 /** 100 % bars per discipline, category or location: the dashboards and the subcontractor page draw them the same way. */
-export function BreakdownChart({ title, description, category, bars, ordinal, limit, table }: BreakdownProps) {
+export function BreakdownChart({ title, description, category, bars, ordinal, limit, table, onOpen }: BreakdownProps) {
   return (
     <PercentBarChart
       className="h-full"
@@ -66,6 +71,7 @@ export function BreakdownChart({ title, description, category, bars, ordinal, li
       sort={ordinal ? 'given' : 'total'}
       limit={limit}
       table={table}
+      openRow={onOpen && openBar(onOpen)}
     />
   );
 }

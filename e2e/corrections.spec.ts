@@ -20,7 +20,7 @@ test('only the Technical Manager can correct a field, with a required reason', a
 
   const form = page.getByRole('dialog', { name: 'Correct field' });
   await expect(form).toBeVisible();
-  await form.getByLabel('Field').selectOption({ label: 'Remarks' }).catch(() => undefined);
+  await expect(form.getByLabel('Field')).toHaveValue('Remarks');
   await form.getByLabel('New value').fill('Corrected by the e2e suite');
 
   // Reason too short (min 10 characters): refused with a field error, nothing saved.
@@ -59,10 +59,30 @@ test('the conflict list shows the seeded Excel-changed correction and the TM dec
   await page.getByRole('dialog').getByRole('button', { name: 'Confirm' }).click();
   await expect(page.getByRole('heading', { name: 'No open conflicts' })).toBeVisible({ timeout: 15_000 });
   await expect(page.getByRole('button', { name: /^Keep correction: / })).toHaveCount(0, { timeout: 15_000 });
+
+  // The kept correction is in force: listed with its Excel row, and in the export.
+  await page.getByRole('tab', { name: /^In force/ }).click();
+  await expect(page.getByText('Remarks column carried the reply of another submittal.').first()).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByText(/^MS Log, row \d+$/).first()).toBeVisible();
+  const download = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Export to Excel' }).click();
+  expect((await download).suggestedFilename()).toContain('corrections');
 });
 
 test('a viewer is kept out of the conflict review actions', async ({ page }) => {
   await loginAs(page, 'viewer');
   await page.goto('/submittals/corrections');
   await expect(page.getByRole('button', { name: /^(Keep correction|Accept Excel): / })).toHaveCount(0);
+});
+
+test('everyone who sees the project reads the corrections; the conflicts stay with the Technical Manager', async ({ page }) => {
+  await loginAs(page, 'engineer');
+  await page.goto('/submittals/corrections');
+  await expect(page.getByRole('tab', { name: /^In force/ })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('main').getByRole('combobox', { name: 'Project', exact: true })).toHaveAttribute('data-value', '');
+  await expect(page.getByRole('button', { name: /^Withdraw/ })).toHaveCount(0);
+  await expect(page.getByRole('tab', { name: /^Conflicts/ })).toHaveCount(0);
+  // A link to the conflicts says why they are closed to others.
+  await page.goto('/submittals/corrections?tab=conflicts');
+  await expect(page.getByText('Only the Technical Manager decides conflicts')).toBeVisible();
 });

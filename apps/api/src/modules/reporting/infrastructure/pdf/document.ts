@@ -25,9 +25,14 @@ export class PdfDocument {
     return this.pages.at(-1) ?? this.addPage();
   }
 
-  private addPage(): Canvas {
+  /** A page of its own for the next part, without the running title: the part draws its head there. */
+  startPart(): void {
+    this.addPage(false);
+  }
+
+  private addPage(titled = this.pages.length > 0): Canvas {
     const page = new Canvas(this.type);
-    if (this.pages.length > 0) {
+    if (titled) {
       page.text(this.running.title, PAGE.margin, 38, { size: 8.5, color: 'muted' });
       page.line(PAGE.margin, 46, CONTENT);
     }

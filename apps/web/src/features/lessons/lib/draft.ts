@@ -36,7 +36,8 @@ export function checkDraft(draft: LessonDraft): Checked {
   if (!parsed.success) {
     for (const problem of parsed.error.issues) {
       const key = String(problem.path[0]) as DraftKey;
-      errors[key] ??= problem.code === 'too_small' ? m.form.required(key) : problem.message;
+      const empty = problem.code === 'too_small' || key === 'date';
+      errors[key] ??= empty ? m.form.required(key) : problem.message;
     }
   }
   if (!parsed.success) return { ok: false, errors };

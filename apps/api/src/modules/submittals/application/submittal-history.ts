@@ -35,6 +35,8 @@ export interface SubmittalChangeStore {
   listOf(submittalIds: readonly string[], take: number): Promise<StoredChange[]>;
   /** Every change of one log recorded at or after `since`, oldest first. */
   listSince(projectId: string, logType: LogType, since: string): Promise<StoredChange[]>;
+  /** `listSince` of many projects in one read, by project id; a project without changes is not in it. */
+  listSinceOf(projectIds: readonly string[], logType: LogType, since: string): Promise<ReadonlyMap<string, StoredChange[]>>;
   /** The file of the newest change of one log; null when none was ever recorded. */
   newest(projectId: string, logType: LogType): Promise<LatestFile | null>;
 }

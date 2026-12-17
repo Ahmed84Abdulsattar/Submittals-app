@@ -153,6 +153,8 @@ export const KpiSummarySchema = z.object({
   /** The app's today (injectable server clock), or the last day of a closed month. */
   reportDate: IsoDateSchema,
   tiles: KpiTilesSchema,
+  /** The overdue rows by how many days they are overdue (`to` null = and more); they add up to the Overdue tile. Absent in months frozen before 17 Dec 2026. */
+  overdueAges: z.array(z.object({ from: count, to: count.nullable(), count })).optional(),
   bases: RateBasesSchema,
   /** = tiles.approved.rate; the template's own percentage. */
   approvalRate: RateSchema,

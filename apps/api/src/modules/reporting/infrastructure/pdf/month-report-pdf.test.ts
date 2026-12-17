@@ -16,7 +16,7 @@ async function closedMonth(): Promise<MonthReportDocument> {
   await world.exporter.execute({ projectId: 'i128', month: MONTH, format: 'pdf', logType: 'MS' });
   return must(world.printed[0]);
 }
-const draw = (report: MonthReportDocument) => readPdf(new BrandedMonthReportPdf().render(report));
+const draw = (report: MonthReportDocument) => readPdf(new BrandedMonthReportPdf().render([report]));
 
 describe('the printed month-end report', () => {
   it('shows the closed figures percent first, the charts, the subcontractors and page numbers', async () => {
@@ -64,6 +64,27 @@ describe('the printed month-end report', () => {
     expect(text).toContain('0 of 0');
     expect(text).not.toContain('NaN');
     expect(text.some((t) => t.endsWith('automatically'))).toBe(true);
+  });
+});
+
+describe('every log of a project in one file', () => {
+  it('starts each log on a page with its own head and writes the report of the month once, at the end', async () => {
+    const report = await closedMonth();
+    const written = {
+      version: 1, trigger: 'CLOSE', reason: null, checklist: [], frozenAt: '2026-10-02T08:00:00.000Z', frozenById: null,
+      text: { technicalIssues: 'Brackets late.', actionsTaken: '', impactNotes: '' }, issues: [],
+    } as const;
+    const other: MonthReportDocument = { ...report, snapshot: { ...report.snapshot, logType: 'SD' }, written };
+    const { pages } = readPdf(new BrandedMonthReportPdf().render([{ ...report, written }, other]));
+    const heads = pages.map((page, i) => (page.includes('Month-end report') ? i : -1)).filter((i) => i >= 0);
+    expect(heads).toHaveLength(2);
+    expect(heads[0]).toBe(0);
+    expect(pages[heads[1] ?? 0]).toContain('September 2026 · Shop Drawings');
+    // The band of the second head is not written over by the running title.
+    expect(pages[heads[1] ?? 0]?.some((t) => t.startsWith('Month-end report · '))).toBe(false);
+    expect(pages.flat().filter((t) => t === 'Written report')).toHaveLength(1);
+    expect(pages.findIndex((page) => page.includes('Written report'))).toBeGreaterThanOrEqual(heads[1] ?? 0);
+    expect(pages.flat()).toContain('Innovo Submittals · I128 · September 2026 · Materials, Shop Drawings');
   });
 });
 

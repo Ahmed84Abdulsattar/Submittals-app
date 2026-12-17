@@ -112,5 +112,7 @@ export interface ProjectsApi {
   getReferenceLists(projectId: string): Promise<ReferenceLists>;
   /** Distinct values of one log (D40). */
   getFilterOptions(projectId: string, logType: LogType): Promise<FilterOptions>;
+  /** The same across every active project the caller may see, in one request. */
+  getPortfolioFilterOptions(logType: LogType): Promise<FilterOptions>;
   listMappingProfiles(query?: MappingProfileQuery): Promise<MappingProfileList>;
 }

@@ -17,6 +17,7 @@ import {
   type FileTarget,
   type Plan,
 } from './file-targets';
+import { asideText, oldFormatIn, type OldFormatCounts } from './old-format';
 import type { ParsedFile } from './parsed-file';
 import { parseUnified } from './parse';
 import { planFile, type SyncPlan } from './plan-file';
@@ -30,6 +31,8 @@ export { findFile, type FileTarget } from './file-targets';
 // ------------------------------------------------------------------ use again
 
 interface ReadOk {
+  /** The old-format data in use now: this file puts it aside (again). */
+  readonly oldFormat: OldFormatCounts;
   readonly parsed: ParsedFile;
   readonly plan: SyncPlan;
   readonly bytes: Uint8Array;
@@ -51,7 +54,7 @@ async function readAgain(ctx: HandlerContext, t: FileTarget): Promise<Plan<ReadO
   const parsed = promote(read, await ctx.db.all(t.pf.project.id, 'reviewRows'));
   const rows = await ctx.db.all(t.pf.project.id, 'rows');
   const plan = planFile(parsed, unifiedRows(rows, file.logType), liveLegacy(rows, file.logType));
-  return { ok: { parsed, plan, bytes } };
+  return { ok: { parsed, plan, bytes, oldFormat: oldFormatIn(rows, file.logType) } };
 }
 
 interface ReuseOk extends ReadOk {
@@ -66,9 +69,11 @@ async function planReuse(ctx: HandlerContext, t: FileTarget): Promise<Plan<Reuse
   if (frozen !== null) return { reason: frozen };
   const read = await readAgain(ctx, t);
   if ('reason' in read) return read;
-  const current = t.pf.files.find(
-    (f) => f.logType === t.file.logType && f.status === 'ACTIVE' && f.source === 'UNIFIED',
-  );
+  const inUse = (source: StoredFile['source']) =>
+    t.pf.files.find(
+      (f) => f.logType === t.file.logType && f.status === 'ACTIVE' && f.source === source,
+    );
+  const current = inUse('UNIFIED') ?? inUse('LEGACY');
   return { ok: { ...read.ok, current } };
 }
 
@@ -77,7 +82,9 @@ function previewReuse(t: FileTarget, ok: ReuseOk): FileActionPreview {
   const replaced =
     ok.current === undefined
       ? ''
-      : ` The file ${ok.current.fileName}, in use now, will be replaced.`;
+      : ok.current.source === 'LEGACY'
+        ? asideText(ok.current, ok.oldFormat)
+        : ` The file ${ok.current.fileName}, in use now, will be replaced.`;
   return {
     action: 'REUSE',
     allowed: true,
@@ -104,7 +111,8 @@ async function applyRead(ctx: HandlerContext, t: FileTarget, ok: ReadOk): Promis
     trigger: 'MANUAL',
     origin: t.file.origin,
     createdProject: false,
-    retireLegacy: false,
+    // An undone switch left the old-format log in use: a current-template file puts it aside again (ADR-0011 A4).
+    retireLegacy: true,
     replacesFileId: t.file.replacesFileId ?? null,
     uploadedBy: t.file.uploadedBy ?? null,
   });

@@ -503,7 +503,7 @@ Contracts in `packages/contracts/src/user.ts`; `Me` gains `mustChangePassword`; 
 |---|---|---|
 | GET `/users` | `UserList` (`User` = `{ id, email, name, role, status ACTIVE\|DISABLED, mustChangePassword, projectIds }`, never a password or hash) | `users:manage`; 403 otherwise |
 | POST `/users` | `CreateUser { email, name, role, projectIds? }` -> 201 `{ user, temporaryPassword }` | `users:manage`; 400 `EMAIL_DOMAIN_NOT_ALLOWED` (must end with `@ALLOWED_EMAIL_DOMAIN`, default `innovogroup.com`, case-insensitive), 409 `EMAIL_TAKEN` (case-insensitive), 400 `VALIDATION_FAILED` |
-| PATCH `/users/{id}` | `UpdateUser { name?, role?, status?, projectIds? }` -> `User` | `users:manage`; 404; 409 `CONFLICT` for the last active admin (cannot be disabled or demoted) |
+| PATCH `/users/{id}` | `UpdateUser { name?, role?, status?, projectIds? }` -> `User` | `users:manage`; 404; 409 `CONFLICT` for the last active admin (cannot be disabled or demoted), and with `errors[0].code` `OWN_ACCOUNT` when admins disable or demote themselves |
 | POST `/users/{id}/reset-password` | -> `{ temporaryPassword }` (also unlocks, sets `mustChangePassword`) | `users:manage`; 404 |
 | POST `/auth/login` | `{ email, password }` -> `Me` | public; 401 `INVALID_CREDENTIALS` (unknown e-mail, wrong password and disabled account look the same), 423 `ACCOUNT_LOCKED` after 5 failures (`MAX_FAILED_LOGINS`) until an admin resets the password |
 | POST `/auth/logout` | -> 204 | any |

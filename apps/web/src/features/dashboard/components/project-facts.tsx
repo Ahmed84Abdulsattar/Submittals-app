@@ -1,15 +1,78 @@
 import { PhotoFacts, type PhotoFact } from '@innovo/ui';
-import type { LogType, Project } from '@innovo/contracts';
+import type { ExcelAge, LogType, Project } from '@innovo/contracts';
 import { formatSavedShort } from '@/shared/kpi';
-import { formatCount, formatPercent } from '@/shared/project';
+import { differenceText, differencesOf, excelCheckText, formatCount, formatPercent } from '@/shared/project';
 import { dashboardMessages } from '../messages';
 
 const text = dashboardMessages.titleBlock;
 
-/** "19 Oct 09:00" (the zone is in the label): when the current file of the log in view was saved; "No file yet" without one. */
-function savedTime(project: Project, logType: LogType): string {
+/** The old-format file the log runs on (the newest of the active ones): always uploaded by hand. */
+function oldFormatFile(project: Project, logType: LogType) {
+  return project.sourceFiles.legacy
+    .filter((f) => f.logType === logType && f.status === 'ACTIVE')
+    .sort((a, b) => b.lastModified.localeCompare(a.lastModified))[0];
+}
+
+/**
+ * "9 days ago" beside the saved time; on amber with a mark once the file is older than the project's number of days. The pill
+ * has its own background, so it reads on any photo, and says why for who cannot see the colour.
+ */
+function Age({ age, limit }: { age: ExcelAge; limit: number }) {
+  if (!age.old) return <span data-testid="excel-age"> · {text.age(age.days)}</span>;
+  return (
+    <span
+      data-testid="excel-age"
+      title={text.ageOld(limit)}
+      className="ms-1.5 inline-block rounded-sm border border-review bg-review-tint px-1.5 text-fg"
+    >
+      <span aria-hidden="true">! </span>
+      {text.age(age.days)}
+      <span className="sr-only">. {text.ageOld(limit)}</span>
+    </span>
+  );
+}
+
+/**
+ * "19 Oct 09:00" (the zone is in the label): when the current file of the log in view was saved. An old-format log keeps no
+ * saved time, so the fact says when it was uploaded; "No file yet" only for a log without any file.
+ */
+function savedFact(project: Project | undefined, logType: LogType): PhotoFact {
+  if (project === undefined) return { id: 'saved', label: text.saved, value: pending };
   const file = project.sourceFiles[logType];
-  return file ? formatSavedShort(file.lastModified) : text.noFile;
+  if (file) {
+    const age = project.excelAge[logType];
+    const value = (
+      <>
+        <span>{formatSavedShort(file.lastModified)}</span>
+        {age && <Age age={age} limit={project.settings.excelAgeWarningDays} />}
+      </>
+    );
+    return { id: 'saved', label: text.saved, value };
+  }
+  const old = oldFormatFile(project, logType);
+  if (old) return { id: 'saved', label: text.uploaded, value: formatSavedShort(old.lastModified) };
+  return { id: 'saved', label: text.saved, value: text.noFile };
+}
+
+/**
+ * "Agrees with the Excel Dashboard", or the figures that differ with both values, on amber (ADR-0027). No fact for a log that was
+ * not compared: without a file, in the old format, or imported before the check existed.
+ */
+function checkFact(project: Project | undefined, logType: LogType): PhotoFact[] {
+  const check = project?.dashboardCheck[logType] ?? null;
+  if (check === null) return [];
+  const result = excelCheckText.results[check.result];
+  const value =
+    check.result === 'DIFFERS' ? (
+      <span className="inline-block rounded-sm border border-review bg-review-tint px-1.5 text-fg">
+        <span aria-hidden="true">! </span>
+        <span className="sr-only">{result}. </span>
+        {differencesOf(check).map(differenceText).join(' · ')}
+      </span>
+    ) : (
+      result
+    );
+  return [{ id: 'excel-check', label: text.excelCheck, testId: 'excel-check', value, wide: true }];
 }
 
 interface ProjectFactsProps {
@@ -56,7 +119,8 @@ export function ProjectFacts({ project, logType, logName, total }: ProjectFactsP
       value: project ? text.reviewDaysValue(project.reviewDaysRev0, project.reviewDaysResubmission) : pending,
     },
     { id: 'target', label: text.target, value: project ? formatPercent(project.settings.rejectionTarget) : pending },
-    { id: 'saved', label: text.saved, value: project ? savedTime(project, logType) : pending },
+    savedFact(project, logType),
+    ...checkFact(project, logType),
   ];
   return <PhotoFacts label={text.label} facts={facts} />;
 }

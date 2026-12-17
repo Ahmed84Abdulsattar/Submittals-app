@@ -21,6 +21,12 @@ test('the packages of a log add up, and a package opens its submittals in the re
   await table.getByRole('link').first().click();
   await expect(page).toHaveURL(/\/submittals\?.*location1=/);
   await expectTableLoaded(page);
+
+  // Anywhere else on the row opens the same.
+  await page.goBack();
+  await expectTableLoaded(page);
+  await table.locator('tbody tr').first().getByRole('cell').nth(1).click();
+  await expect(page).toHaveURL(/\/submittals\?.*location1=/);
 });
 
 test('a project with only a Material log says that it has no packages', async ({ page }) => {

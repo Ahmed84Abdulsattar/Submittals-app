@@ -75,9 +75,6 @@ export const PERMISSIONS = [
   'attachments:write',
   'issues:read',
   'issues:write',
-  /** Ideas board (ADR-0021): post, comment and vote (everyone except viewers); review = set the status (admins). */
-  'ideas:write',
-  'ideas:review',
   'lessons:write',
   'lessons:approve',
   /** Merge two names of one subcontractor and undo it (ADR-0015 A2): changes the figures of every project (admins). */
@@ -149,7 +146,6 @@ const WORK_PERMISSIONS: readonly Permission[] = [
   'comments:write',
   'attachments:write',
   'issues:write',
-  'ideas:write',
   'sync:run',
 ];
 
@@ -172,7 +168,6 @@ export const ROLE_PERMISSIONS: Readonly<Record<Role, readonly Permission[]>> = {
     'sync:manage',
     'snapshot:close',
     'snapshot:reclose',
-    'ideas:review',
     'lessons:write',
     // ADR-0022: admins review lessons learned before they are published.
     'lessons:approve',

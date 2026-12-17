@@ -1,9 +1,9 @@
 'use client';
 
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { LOG_TYPES, type CreateSubcontractorMerge } from '@innovo/contracts';
 import type { ComboboxOption } from '@innovo/ui';
-import { ApiError, queryKeys, useApiClient, type ApiClient } from '@/shared/api';
+import { ApiError, queryKeys, useApiClient, useSingleMutation, type ApiClient } from '@/shared/api';
 import { NO_SUBCONTRACTOR_KEY } from '../lib/register-link';
 
 export function useMerges(enabled: boolean) {
@@ -36,13 +36,13 @@ function useRefreshAll() {
 export function useMergeNames() {
   const client = useApiClient();
   const refresh = useRefreshAll();
-  return useMutation({ mutationFn: (input: CreateSubcontractorMerge) => client.mergeSubcontractors(input), onSuccess: refresh });
+  return useSingleMutation({ mutationFn: (input: CreateSubcontractorMerge) => client.mergeSubcontractors(input), onSuccess: refresh });
 }
 
 export function useUndoMerge() {
   const client = useApiClient();
   const refresh = useRefreshAll();
-  return useMutation({
+  return useSingleMutation({
     mutationFn: ({ mergeId, reason }: { mergeId: string; reason: string }) => client.undoSubcontractorMerge(mergeId, reason),
     onSuccess: refresh,
   });

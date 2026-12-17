@@ -2,7 +2,7 @@ import type { RevisionState } from '../codes';
 import type { IsoDate } from '../dates';
 import { categoryOf, type ProjectSettings } from '../project';
 import { classificationOf, type ClassificationResult } from '../rules/classification';
-import { revisionStatesOf, statusOf } from '../rules/revision';
+import { revisionGroupOf, revisionStatesOf, statusOf } from '../rules/revision';
 import {
   calculatedOverdueDays,
   clearCopyReminder,
@@ -86,6 +86,7 @@ export function evaluateRow(
     lateVsPlan: kpiCategory === 'NOT_SUBMITTED' && delay !== null && delay > 0,
     nextStep: nextStepOf(status, { plannedSubmissionDate: row.plannedSubmissionDate, dueDate, overdue: overdueDays > 0 }, today),
     clearCopyReminder: clearCopyReminder(row, status, revisionState === 'L'),
+    rejections: kpiCategory === 'REJECTED' ? 1 : 0,
     warnings: classified.warnings.map((code) => warning(code, row, classified)),
   };
 }
@@ -101,5 +102,14 @@ export function evaluateRows(
 ): EvaluatedRow[] {
   const states = revisionStatesOf(rows);
   const identify = subcontractorIdentities(settings.subcontractorAliases);
-  return rows.map((row, i) => evaluateRow(row, states[i] ?? 'L', settings, today, identify));
+  return withRejections(rows.map((row, i) => evaluateRow(row, states[i] ?? 'L', settings, today, identify)));
+}
+
+/** Every revision knows how often its submittal was rejected, over all the revisions in the log. */
+function withRejections(rows: readonly EvaluatedRow[]): EvaluatedRow[] {
+  const counts = new Map<string, number>();
+  for (const e of rows) {
+    if (e.kpiCategory === 'REJECTED') counts.set(revisionGroupOf(e.row), (counts.get(revisionGroupOf(e.row)) ?? 0) + 1);
+  }
+  return counts.size === 0 ? [...rows] : rows.map((e) => ({ ...e, rejections: counts.get(revisionGroupOf(e.row)) ?? 0 }));
 }

@@ -3,6 +3,7 @@ import type { LogType, Submittal } from '@innovo/contracts';
 import {
   applyCorrections,
   evaluateRows,
+  rowsAsAt,
   type EvaluatedRow,
   type IsoDate,
   type ProjectSettings,
@@ -86,7 +87,8 @@ export function presentLatest(
 ): Submittal[] {
   const live = data.rows.filter((r) => !r.retired);
   const effective = live.map((r) => applyCorrections(r, r.rowKey, data.corrections).row);
-  return evaluateRows(effective, settings, asOf)
+  const past = rowsAsAt(effective, asOf).filter((row) => row !== null);
+  return evaluateRows(past, settings, asOf)
     .filter((e) => e.row.logType === logType && e.revisionState === 'L')
     .map((e, n) => toMaterial(projectId, e, n));
 }

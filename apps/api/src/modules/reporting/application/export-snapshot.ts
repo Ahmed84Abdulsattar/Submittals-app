@@ -7,18 +7,9 @@ import { changeSheet, reportSheets } from './export/report-sheets';
 import { type SheetData } from './export/register-sheets';
 import { snapshotSheets } from './export/snapshot-sheets';
 import { requireProject } from './load-project';
-import { changeSincePreviousMonth } from './month-change';
+import { MonthDocuments } from './month-documents';
 import { MonthReportPdf } from './month-report-pdf';
-import { BUSINESS_DAY, MONTH_REPORT_STORE, type BusinessDay, type MonthReportStore } from './month-report.ports';
-import {
-  PROJECT_DIRECTORY,
-  SNAPSHOT_STORE,
-  USER_DIRECTORY,
-  type ProjectDirectory,
-  type SnapshotStore,
-  type UserDirectory,
-} from './ports';
-import { presentSnapshots } from './snapshot-view';
+import { PROJECT_DIRECTORY, SNAPSHOT_STORE, type ProjectDirectory, type SnapshotStore } from './ports';
 
 export interface ExportSnapshotInput {
   readonly projectId: string;
@@ -52,30 +43,18 @@ export class ExportSnapshot {
   constructor(
     @Inject(PROJECT_DIRECTORY) private readonly projects: ProjectDirectory,
     @Inject(SNAPSHOT_STORE) private readonly store: SnapshotStore,
-    @Inject(USER_DIRECTORY) private readonly users: UserDirectory,
-    @Inject(MONTH_REPORT_STORE) private readonly reports: MonthReportStore,
+    @Inject(MonthDocuments) private readonly documents: MonthDocuments,
     @Inject(MonthReportPdf) private readonly pdf: MonthReportPdf,
-    @Inject(BUSINESS_DAY) private readonly day: BusinessDay,
   ) {}
 
   async execute(input: ExportSnapshotInput): Promise<ExportFile> {
     const project = await requireProject(this.projects, input.projectId);
-    const found = await this.store.find({
-      projectId: project.id,
-      logType: input.logType,
-      month: input.month,
-      ...(input.version === undefined ? {} : { version: input.version }),
-    });
-    if (found === null) throw new MonthNotClosedError(input.month, input.logType);
+    const document = await this.documents.find(project, input.month, input.logType, input.version);
+    if (document === null) throw new MonthNotClosedError(input.month, input.logType);
+    const { snapshot, change, written, closedOn } = document;
     const { disciplines } = project.settings;
-    const [snapshot] = await presentSnapshots(this.users, [found], disciplines);
-    if (snapshot === undefined) throw new MonthNotClosedError(input.month, input.logType);
-    const change = await changeSincePreviousMonth(this.store, { projectId: project.id, logType: input.logType, month: input.month, tiles: snapshot.kpis.tiles });
-    const written = (await this.reports.versions(project.id, input.month))[0] ?? null;
-    const closedOn = this.day.of(snapshot.closedAt);
     const base = `${project.code}-${input.month}`;
-    if (input.format === 'pdf')
-      return { bytes: this.pdf.render({ project, snapshot, closedOn, change, written }), contentType: 'application/pdf', fileName: `${base}.pdf` };
+    if (input.format === 'pdf') return { bytes: this.pdf.render([document]), contentType: 'application/pdf', fileName: `${base}.pdf` };
     const rows = await this.store.rows({ projectId: project.id, logType: snapshot.logType, month: input.month, version: snapshot.version }, { skip: 0, take: ALL_ROWS });
     const shown = (rows?.items ?? []).map((row) => withCurrentDiscipline(row, disciplines));
     const [summary, ...details] = snapshotSheets(snapshot, shown, closedOn);

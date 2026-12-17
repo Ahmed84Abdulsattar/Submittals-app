@@ -14,6 +14,9 @@ export const filterMessages = {
   logType: 'Log',
   /** The three logs, always viewed one at a time (D40, D41). */
   logTypes: { SD: 'Shop Drawings', MS: 'Materials', AB: 'As Built' },
+  /** In a filter that is off. */
+  noValues: 'None in this log',
+  loadingValues: 'Loading…',
   discipline: 'Discipline',
   allDisciplines: 'All disciplines',
   group: 'Group',

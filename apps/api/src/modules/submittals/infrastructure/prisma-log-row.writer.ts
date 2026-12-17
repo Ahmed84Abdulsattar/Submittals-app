@@ -1,7 +1,7 @@
 import type { LogType } from '@innovo/domain';
 import { Inject, Injectable } from '@nestjs/common';
 import { TransactionRunner, purgeFileCorrections, touchSubmittalRows, type TouchedRow } from '../../../database';
-import type { LogRowWriter, RowWrite, SyncScope } from '../application/ports';
+import type { LogRowWriter, RetiredSet, RowWrite, SyncScope } from '../application/ports';
 import type { StoredRow } from '../domain/row-model';
 import { ROW_OMIT, WITH_FILE, toColumns, toStoredRow } from './row-mapper';
 
@@ -80,6 +80,34 @@ export class PrismaLogRowWriter implements LogRowWriter {
     const result = await this.tx.current().submittalRow.updateMany({
       where: { projectId, logType, source: 'LEGACY', retiredAt: null, removedAt: null },
       data: { retiredAt: at, retiredBySyncRunId: syncRunId },
+    });
+    return result.count;
+  }
+
+  async lastRetired(projectId: string, logType: LogType): Promise<RetiredSet | null> {
+    const db = this.tx.current();
+    const retired = { projectId, logType, source: 'LEGACY', retiredAt: { not: null }, removedAt: null } as const;
+    const newest = await db.submittalRow.findFirst({ where: retired, orderBy: { retiredAt: 'desc' }, select: { retiredBySyncRunId: true } });
+    const syncRunId = newest?.retiredBySyncRunId ?? null;
+    if (syncRunId === null) return null;
+    const groups = await db.submittalRow.groupBy({
+      by: ['sourceFileId', 'revisionState'],
+      where: { ...retired, retiredBySyncRunId: syncRunId },
+      _count: { _all: true },
+    });
+    const total = (of: typeof groups): number => of.reduce((sum, g) => sum + g._count._all, 0);
+    return {
+      syncRunId,
+      rows: total(groups),
+      submittals: total(groups.filter((g) => g.revisionState === 'L')),
+      sourceFileIds: [...new Set(groups.map((g) => g.sourceFileId))],
+    };
+  }
+
+  async restoreRetired(projectId: string, logType: LogType, syncRunId: string): Promise<number> {
+    const result = await this.tx.current().submittalRow.updateMany({
+      where: { projectId, logType, source: 'LEGACY', retiredBySyncRunId: syncRunId },
+      data: { retiredAt: null, retiredBySyncRunId: null },
     });
     return result.count;
   }

@@ -3,6 +3,7 @@ import { CLOCK, type Clock } from '../../../platform/clock';
 import { plainStatusOf } from '../domain/file-status';
 import { FileNotDeletableError, ProjectArchivedError, NotPermittedError, SourceFileNotFoundError } from '../domain/errors';
 import { FILE_CATALOG, type FileCatalog } from './file-catalog';
+import { OldFormatLog } from './old-format-log';
 import { PreviousFile } from './previous-file';
 import {
   FILE_REPOSITORY,
@@ -24,7 +25,8 @@ import { RunEvents } from './run-events';
 /**
  * D32: an admin deletes an uploaded file, whatever its status: the file and its submittals go for good (the stored blob may
  * stay; the audit log stays). When the file is in use, the previous file is used again first (its submittals come back, the
- * ones shared by both keep their corrections and comments); with no previous file the log becomes empty. Audited.
+ * ones shared by both keep their corrections and comments); with no previous file the old-format log that was put aside is
+ * used again (ADR-0011 A4), else the log becomes empty. Audited.
  */
 @Injectable()
 export class DeleteFile {
@@ -39,6 +41,7 @@ export class DeleteFile {
     @Inject(PreviousFile) private readonly previousOf: PreviousFile,
     @Inject(IMPORT_AUDIT) private readonly audit: ImportAudit,
     @Inject(RunEvents) private readonly events: RunEvents,
+    @Inject(OldFormatLog) private readonly oldFormat: OldFormatLog,
   ) {}
 
   /** The older project route (D31): the file in use is refused here; only the new Files delete (D32) removes it. */
@@ -63,6 +66,8 @@ export class DeleteFile {
     if (inUse && project?.status === 'ARCHIVED') throw new ProjectArchivedError(project.code);
     const previous = inUse && project !== null ? await this.previousOf.of(file) : null;
     const bytes = previous === null ? null : await this.restorer.copyOf(previous);
+    const oldLog = inUse && previous === null ? await this.oldFormat.behind(file) : null;
+    const restoredFileId = previous?.id ?? oldLog?.files[0]?.id ?? null;
     const at = this.clock.now();
     const out = await this.uow.run(async () => {
       // The previous file comes back first: rows both files share move to it and so survive the purge below.
@@ -71,18 +76,19 @@ export class DeleteFile {
           ? null
           : await this.restorer.reapply({ actor, file: previous, project, bytes, at, replacesFileId: previous.source === 'LEGACY' ? file.id : null });
       const deleted = await this.rows.purgeFile(file.id);
+      if (oldLog !== null) await this.oldFormat.bringBack(oldLog, actor.userId);
       if (!(await this.files.deleteWithRuns(file.id))) throw new FileNotDeletableError('Something still depends on this file, so it was kept.');
       await this.audit.record({
         projectId: file.projectId ?? '',
         actorId: actor.userId,
         action: 'source-file.deleted',
         runId: file.id,
-        detail: { fileName: file.fileName, status: file.status, submittalsDeleted: deleted, restoredFileId: previous?.id ?? null },
+        detail: { fileName: file.fileName, status: file.status, submittalsDeleted: deleted, restoredFileId },
       });
       return { restored, deleted };
     });
     await out.restored?.afterCommit();
     if (out.restored !== null) await this.events.announce(out.restored.write);
-    return { restoredFileId: previous?.id ?? null, submittalsDeleted: out.deleted };
+    return { restoredFileId, submittalsDeleted: out.deleted };
   }
 }

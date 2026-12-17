@@ -5,13 +5,13 @@ import { usePathname, useRouter } from 'next/navigation';
 import type { LogType, ProjectSummary } from '@innovo/contracts';
 import { EmptyState, linkClass } from '@innovo/ui';
 import { ReportFilterBar, activeFilterCount, logTypeLabel, useProjectLogTypes, useReportFilters } from '@/shared/filters';
+import { figureHref } from '@/shared/kpi';
 import { pushUrl } from '@/shared/navigation';
 import { ReportBoundary } from '@/shared/project';
 import { DashboardLayout } from './components/dashboard-layout';
 import { ProjectBanner } from './components/project-banner';
 import { useProjectDashboard } from './hooks/use-project-dashboard';
 import { projectCodeOf, projectHref } from './lib/project-link';
-import { registerHref } from './lib/register-link';
 import { dashboardMessages as text } from './messages';
 
 function NotFound({ code }: { code: string }) {
@@ -73,7 +73,7 @@ export function ProjectDashboardPage({ projectCode: routeCode }: { projectCode: 
       )}
       {...{ kpis: data.kpis, isLoading: data.isLoading, refreshing: data.refreshing, error: data.error, onRetry: data.retry }}
       filtered={activeFilterCount(filters) > 0}
-      onOpenTile={(target) => router.push(registerHref(summary.id, filters, target))}
+      onOpenTile={(target) => router.push(figureHref(summary.id, filters, target))}
     />
   );
 }

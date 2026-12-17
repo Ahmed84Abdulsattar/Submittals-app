@@ -22,7 +22,7 @@ import {
 import { userRef } from '../auth';
 import type { HandlerContext } from '../context';
 import { rowData, toDomainCorrection, type StoredSnapshot, type StoredUser } from '../stored';
-import { filesById, isLive, presentSubmittal, viewRows } from './rows';
+import { filesById, presentSubmittal, viewRowsAsAt } from './rows';
 import { settingsOf, type ProjectData } from './project-data';
 
 /** Log types the project has data for (live rows or an active file). */
@@ -139,8 +139,8 @@ function freezeOne(req: CloseRequest, logType: LogType, version: number): Stored
   };
   const files = filesById(data.files);
   const reportDate: IsoDate = endOfMonth(month);
-  const rows = viewRows(data, reportDate)
-    .filter((v) => isLive(v) && v.effective.row.logType === logType && v.ev.revisionState === 'L')
+  const rows = viewRowsAsAt(data, reportDate)
+    .filter((v) => v.effective.row.logType === logType && v.ev.revisionState === 'L')
     .map((v) => presentSubmittal(v, settings, files));
   return {
     snapshot: contractSnapshot(domain, meta, data),

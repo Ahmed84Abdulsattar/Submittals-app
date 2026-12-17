@@ -20,7 +20,7 @@ reported that navigation "does not feel comfortable". A review with fresh pictur
 1. **Four groups by what people do** (`apps/web/src/shared/layout/nav-items.ts`):
    - **Overview**: Dashboard, Progress, Month-end (admins).
    - **Submittals**: Register, Look-ahead, Updates, Packages, Subcontractors.
-   - **Team**: Issues, Lessons learned, Ideas.
+   - **Team**: Issues, Lessons learned. (Ideas was removed on 16 Dec 2026, ADR-0021.)
    - **Manage**: Import, Users (admins), Projects (admins).
 2. **Files is reached from Import**, not from the panel: the hub's "All files" opens it, the Files page has a link back to
    Import, and Import stays highlighted on `/import/files…`. The URL, the command palette entry and `g f` are unchanged.
@@ -67,3 +67,13 @@ reported that navigation "does not feel comfortable". A review with fresh pictur
 - **Phone menu**: no empty head under the drawer title, 40 px rows and 8 px between groups.
 - **Figures fit a 1366 px laptop**: `DataTable density="compact"` (10 px between columns) on the Register and Packages;
   on the portfolio the Projects card takes the whole width and Consultant review time half of it.
+
+## Amendment (16 Dec 2026): links to a project
+- **A link names its project by id or by project code** (`?project=i128`, `?projectIds=i128`); a code is replaced by the id
+  in the address. The pages and their parameters are listed once, in `shared/filters/project-link.ts`.
+- **A project the user cannot see is said so.** The shell (`shared/layout/project-link-notice.tsx`) shows "This link is for
+  a project you do not have access to, or that no longer exists. Showing <project> instead." and corrects the address.
+  Pages that can show every project show all of them; Month-end shows the months waiting. The notice does not tell the two
+  cases apart and does not name the project. It is decided from the project list that is already loaded, so a choice
+  made in the app costs no request (D55).
+- The tab remembers the project of a link only once it is known to be one the user can see.

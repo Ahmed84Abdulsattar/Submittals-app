@@ -2,6 +2,7 @@ import type { Correction } from '@innovo/contracts';
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@/shared/api';
+import { clickTwice } from '@/shared/api/test-click-twice';
 import { TECHNICAL_MANAGER, VIEWER, renderRegister, row, sessionMethods } from '../test/harness';
 
 vi.mock('next/navigation', async () => (await import('../test/navigation-mock')).navigationMock);
@@ -23,6 +24,8 @@ const created: Correction = {
   projectId: 'p1',
   submittalId: 's1',
   rowIdentity: { logType: 'SD', submittalRef: 'SD-ARC-001', rev: 0 },
+  sheet: 'SD Log',
+  rowNumber: 12,
   field: 'title',
   excelValue: 'Door schedule',
   correctedValue: 'Door and frame schedule',
@@ -96,7 +99,7 @@ describe('correcting a field', () => {
 
     fireEvent.change(within(form).getByLabelText('New value'), { target: { value: 'Door and frame schedule' } });
     fireEvent.change(within(form).getByLabelText(/Reason/), { target: { value: LONG_REASON } });
-    fireEvent.click(within(form).getByRole('button', { name: 'Save correction' }));
+    clickTwice(within(form).getByRole('button', { name: 'Save correction' }));
 
     await waitFor(() =>
       expect(createCorrection).toHaveBeenCalledWith('p1', 's1', {
@@ -106,6 +109,7 @@ describe('correcting a field', () => {
       }),
     );
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Correct field' })).toBeNull());
+    expect(createCorrection).toHaveBeenCalledTimes(1);
   });
 
   it('sends a date as an ISO date', async () => {
@@ -124,6 +128,20 @@ describe('correcting a field', () => {
         reason: LONG_REASON,
       }),
     );
+  });
+
+  it('says at the field that a date returned cannot be before the date submitted', async () => {
+    const detail = 'The date returned (2026-08-01) cannot be before the date submitted (2026-09-01)';
+    const refused = { type: 'x', title: 'x', status: 400, code: 'VALIDATION_FAILED' as const, detail, errors: [{ path: '', message: detail, code: 'RETURNED_BEFORE_SUBMITTED' }] };
+    const createCorrection = vi.fn().mockRejectedValue(new ApiError(400, '/corrections', refused));
+    technicalManager({ createCorrection });
+    const form = await openForm('Correct field: Date returned');
+    fireEvent.change(within(form).getByLabelText('New value'), { target: { value: '2026-08-01' } });
+    fireEvent.change(within(form).getByLabelText(/Reason/), { target: { value: LONG_REASON } });
+    fireEvent.click(within(form).getByRole('button', { name: 'Save correction' }));
+    expect(await within(form).findByText('The date returned cannot be before the date submitted (1 Sep 2026).')).toBeTruthy();
+    expect(within(form).getByLabelText('New value').getAttribute('aria-invalid')).toBe('true');
+    expect(within(form).queryByText(/Try again/)).toBeNull();
   });
 
   it('rejects a number that is not a whole count', async () => {

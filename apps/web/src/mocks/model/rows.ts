@@ -11,6 +11,7 @@ import {
   evaluateRows,
   isInEffect,
   refKeyOf,
+  rowsAsAt,
   type EffectiveRow,
   type EvaluatedRow,
   type IsoDate,
@@ -44,8 +45,15 @@ function evaluateGroup(
   settings: ProjectSettings,
   today: IsoDate,
 ): RowView[] {
+  return viewsOf(rows, effectiveOf(rows, data), data, settings, today);
+}
+
+function effectiveOf(rows: StoredRow[], data: ProjectData): EffectiveRow[] {
   const domain = data.corrections.map(toDomainCorrection);
-  const effective = rows.map((r) => applyCorrections(r.data, r.rowKey, domain));
+  return rows.map((r) => applyCorrections(r.data, r.rowKey, domain));
+}
+
+function viewsOf(rows: StoredRow[], effective: EffectiveRow[], data: ProjectData, settings: ProjectSettings, today: IsoDate): RowView[] {
   const evaluated = evaluateRows(
     effective.map((e) => e.row),
     settings,
@@ -77,6 +85,20 @@ export function viewRows(data: ProjectData, today: IsoDate): RowView[] {
   return views
     .map((v) => ({ ...v, revisionCount: Math.max(1, counts.get(revisionKey(v.stored)) ?? 0) }))
     .sort((a, b) => (order.get(a.stored.id) ?? 0) - (order.get(b.stored.id) ?? 0));
+}
+
+/** The live rows as the log stood at the end of `day` (`rowsAsAt`): what a closed month keeps. */
+export function viewRowsAsAt(data: ProjectData, day: IsoDate): RowView[] {
+  const live = data.rows.filter((row) => groupOf(row) === 'active');
+  const effective = effectiveOf(live, data);
+  const past = rowsAsAt(effective.map((e) => e.row), day);
+  const present = live.flatMap((stored, i) => {
+    const [eff, row] = [effective[i], past[i]];
+    return eff === undefined || row === undefined || row === null ? [] : [{ stored, effective: { ...eff, row } }];
+  });
+  const counts = revisionCounts(data.rows);
+  return viewsOf(present.map((p) => p.stored), present.map((p) => p.effective), data, settingsOf(data.project), day)
+    .map((v) => ({ ...v, revisionCount: Math.max(1, counts.get(revisionKey(v.stored)) ?? 0) }));
 }
 
 const revisionKey = (row: StoredRow): string =>

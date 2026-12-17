@@ -2,23 +2,31 @@ import type { CSSProperties, ReactNode } from 'react';
 import { cx } from '../../lib/cx';
 import { useElementWidth } from '../../lib/use-element-width';
 import type { FocalPoint } from './focal';
+import { ProjectCover } from './project-cover';
 import { ProjectHero } from './project-hero';
 
-/** The two real crops the focal point is judged on: a desktop dashboard banner and a 360 px phone. */
-export const BANNER_CROPS = {
-  desktop: { width: 1120, height: 340 },
-  phone: { width: 360, height: 240 },
-} as const;
+/** The card of the Projects page: the one larger picture that is cropped, around the focal point. */
+export function CardPreview({ url, focal, code }: { url: string; focal: FocalPoint; code: string }) {
+  return (
+    <figure className="m-0">
+      <div className="ui-photo-frame" aria-hidden="true">
+        <ProjectCover photoUrl={url} focal={focal} code={code} />
+      </div>
+      <figcaption className="mt-1.5 text-xs text-fg-muted">Projects page</figcaption>
+    </figure>
+  );
+}
 
-export interface CropPreviewProps {
-  crop: keyof typeof BANNER_CROPS;
+/** The banner at its real size on a desktop dashboard. */
+export const BANNER_SIZE = { width: 1120, height: 340 } as const;
+
+export interface BannerPreviewProps {
   url: string;
-  focal: FocalPoint;
   code: string;
   title: string;
   monthLabel?: string;
   subtitle?: string;
-  /** Replaces the default caption ("Dashboard banner" / "Phone, 360 px"). */
+  /** Replaces the default caption ("Dashboard banner"). */
   caption?: string;
   /**
    * An action on the caption's row, at its inline end (e.g. "Change photo" on Project settings), so caption and
@@ -29,11 +37,11 @@ export interface CropPreviewProps {
 }
 
 /**
- * The actual ProjectHero at its real size (1120 x 340 or 360 x 240), scaled down to the width it has: what you see is
- * exactly the crop, fade and text placement the dashboard will show. Decorative copy: hidden from assistive tech.
+ * The actual ProjectHero at its real size (1120 x 340), scaled down to the width it has: what you see is what the
+ * dashboard will show. Decorative copy: hidden from assistive tech.
  */
-export function CropPreview({ crop, url, caption, captionAction, className, ...copy }: CropPreviewProps) {
-  const size = BANNER_CROPS[crop];
+export function BannerPreview({ url, caption = 'Dashboard banner', captionAction, className, ...copy }: BannerPreviewProps) {
+  const size = BANNER_SIZE;
   const [ref, width] = useElementWidth<HTMLDivElement>();
   const scale = width > 0 ? width / size.width : 1;
   const frame = { aspectRatio: `${size.width} / ${size.height}` } as CSSProperties;
@@ -50,7 +58,6 @@ export function CropPreview({ crop, url, caption, captionAction, className, ...c
             {...copy}
             photoUrl={url}
             headingLevel={2}
-            kenBurns={false}
             sharedNames={false}
             className="ui-photo-preview-hero"
           />
@@ -62,7 +69,7 @@ export function CropPreview({ crop, url, caption, captionAction, className, ...c
           captionAction != null && 'ui-photo-caption-row flex flex-wrap items-center justify-between gap-x-3 gap-y-2',
         )}
       >
-        <span className="min-w-0">{caption ?? (crop === 'desktop' ? 'Dashboard banner' : 'Phone, 360 px')}</span>
+        <span className="min-w-0">{caption}</span>
         {captionAction != null && <span className="flex shrink-0 items-center gap-2">{captionAction}</span>}
       </figcaption>
     </figure>

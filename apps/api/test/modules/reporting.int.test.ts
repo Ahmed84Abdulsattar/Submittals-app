@@ -17,6 +17,8 @@ import { EVENT_BUS } from '../../src/platform/events';
 import { CloseBaseline } from '../../src/modules/reporting/application/close-baseline';
 import { CloseMonth, ClosePortfolioMonth, RecloseMonth } from '../../src/modules/reporting/application/close-month';
 import { ExportSnapshot } from '../../src/modules/reporting/application/export-snapshot';
+import { ExportMonthReport } from '../../src/modules/reporting/application/export-month-report';
+import { MonthDocuments } from '../../src/modules/reporting/application/month-documents';
 import { MonthReportPdf } from '../../src/modules/reporting/application/month-report-pdf';
 import { BrandedMonthReportPdf } from '../../src/modules/reporting/infrastructure/pdf/month-report-pdf';
 import { GetPortfolioSnapshot } from '../../src/modules/reporting/application/get-portfolio-snapshot';
@@ -110,6 +112,8 @@ describe('reporting against real PostgreSQL', () => {
         RecloseMonth,
         ClosePortfolioMonth,
         GetPortfolioSnapshot,
+        MonthDocuments,
+        ExportMonthReport,
         ExportSnapshot,
         { provide: MonthReportPdf, useClass: BrandedMonthReportPdf },
       ],

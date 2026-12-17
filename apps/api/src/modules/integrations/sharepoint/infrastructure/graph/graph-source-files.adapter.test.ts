@@ -70,13 +70,24 @@ describe('GraphSourceFilesAdapter', () => {
     const { tenant, adapter } = setup();
     const start = (await adapter.pollChanges(null)).nextToken;
     for (let i = 0; i < 5; i += 1) tenant.put('SD', `p${i}.xlsx`, bytes(String(i)));
-    tenant.put('SD', '~$p0.xlsx', bytes('lock'));
-    tenant.put('SD', 'notes.docx', bytes('doc'));
+    const others = [tenant.put('SD', '~$p0.xlsx', bytes('lock')), tenant.put('SD', 'notes.docx', bytes('doc'))];
     const gone = tenant.put('MS', 'old.xlsx', bytes('old'));
     tenant.remove(gone);
     const changes = await adapter.pollChanges(start);
     expect(changes.files.map((f) => f.name).sort()).toEqual(['p0.xlsx', 'p1.xlsx', 'p2.xlsx', 'p3.xlsx', 'p4.xlsx']);
-    expect(changes.deletedItemIds).toEqual([gone]);
+    // Files that never were logs are named too; the app does not know their ids.
+    expect([...changes.goneItemIds].sort()).toEqual([...others, gone].sort());
+  });
+
+  it('reports a log that was moved out of its folder, and not one moved to another watched folder', async () => {
+    const { tenant, adapter } = setup();
+    const [a, b] = [tenant.put('SD', 'a.xlsx', bytes('a')), tenant.put('SD', 'b.xlsx', bytes('b'))];
+    const start = (await adapter.pollChanges(null)).nextToken;
+    tenant.move(a, null);
+    tenant.move(b, 'MS');
+    const changes = await adapter.pollChanges(start);
+    expect(changes.goneItemIds).toEqual([a]);
+    expect(changes.files.map((f) => [f.itemId, f.logType])).toEqual([[b, 'MS']]);
   });
 
   it('describes a file by reference: name, eTag, last-saved time; unknown or deleted gives null', async () => {

@@ -1,7 +1,8 @@
 import type { SyncCounts, SyncHold } from '@innovo/contracts';
 import type { PlannedHold, SyncPlan } from '@innovo/importer';
+import { countLatest } from '@innovo/domain';
 import type { ParsedFile } from './parse-file';
-import type { ApplyRowsResult, SkippedWrite, StoredPlanRow, WarningWrite } from './ports';
+import type { ApplyRowsResult, OldFormatCounts, SkippedWrite, StoredPlanRow, WarningWrite } from './ports';
 
 /** Builders for what a sync leaves behind: counts, holds, row warnings and skipped rows (contracts shapes). */
 
@@ -29,6 +30,7 @@ export function countsOf(
   parsed: ParsedFile,
   plan: SyncPlan<StoredPlanRow>,
   extraWarnings: number,
+  oldFormat: OldFormatCounts,
   corrections: CorrectionOutcome = NO_CORRECTIONS,
 ): SyncCounts {
   const skippedByReason: SyncCounts['skippedByReason'] = {};
@@ -46,6 +48,8 @@ export function countsOf(
     mepExcluded: parsed.mepExcluded,
     normalisedStatuses: parsed.normalisedStatuses,
     skippedByReason,
+    submittals: countLatest(parsed.records.map((r) => r.data)),
+    ...(oldFormat.rows === 0 ? {} : { oldFormatSubmittals: oldFormat.submittals }),
   };
 }
 

@@ -1,7 +1,8 @@
 import type { KpiCategory, Status } from '../codes';
 import type { EvaluatedRow } from '../evaluate/types';
 import { ratio } from '../ratio';
-import type { BreakdownBar, CountWithRate, KpiTiles, RejectionVsTarget } from './types';
+import { OVERDUE_AGES, isOverdueWithin } from '../rules/overdue-age';
+import type { BreakdownBar, CountWithRate, KpiTiles, OverdueAgeCount, RejectionVsTarget } from './types';
 
 /** Mutable counter over latest rows; turned into result shapes at the end. */
 export interface Tally {
@@ -9,6 +10,8 @@ export interface Tally {
   categories: Record<KpiCategory, number>;
   statuses: Partial<Record<Status, number>>;
   overdue: number;
+  /** The overdue rows per `OVERDUE_AGES`, in that order. */
+  overdueAges: number[];
   withConsultant: number;
   lateVsPlan: number;
   clearCopyReminders: number;
@@ -20,6 +23,7 @@ export function emptyTally(): Tally {
     categories: { APPROVED: 0, UNDER_REVIEW: 0, REJECTED: 0, NOT_SUBMITTED: 0, OTHER: 0 },
     statuses: {},
     overdue: 0,
+    overdueAges: OVERDUE_AGES.map(() => 0),
     withConsultant: 0,
     lateVsPlan: 0,
     clearCopyReminders: 0,
@@ -35,7 +39,10 @@ export function addRow(tally: Tally, e: EvaluatedRow): void {
   tally.categories[e.kpiCategory ?? 'OTHER'] += 1;
   if (e.status !== null) tally.statuses[e.status] = (tally.statuses[e.status] ?? 0) + 1;
   // Overdue is a share of the rows with the consultant: an Overdue Days value left on a returned row never counts.
-  if (e.overdue && e.withConsultant) tally.overdue += 1;
+  if (isOverdueWithin(e)) tally.overdue += 1;
+  OVERDUE_AGES.forEach((age, i) => {
+    if (isOverdueWithin(e, age)) tally.overdueAges[i] = (tally.overdueAges[i] ?? 0) + 1;
+  });
   if (e.withConsultant) tally.withConsultant += 1;
   if (e.lateVsPlan) tally.lateVsPlan += 1;
   if (e.clearCopyReminder) tally.clearCopyReminders += 1;
@@ -73,6 +80,9 @@ export function toBar(key: string, label: string, t: Tally): BreakdownBar {
     withConsultant: t.withConsultant,
   };
 }
+
+/** The overdue rows by how late they are; the counts add up to the Overdue tile. */
+export const overdueAgesOf = (t: Tally): OverdueAgeCount[] => OVERDUE_AGES.map((age, i) => ({ ...age, count: t.overdueAges[i] ?? 0 }));
 
 export function tilesOf(t: Tally): KpiTiles {
   return {

@@ -25,8 +25,6 @@ export const packagesMessages = {
     allPackages: 'All packages',
     /** Full text of a package link: what opens, and where. */
     open: (name: string) => `${name}: open in the register`,
-    /** The register separates several filter values with commas, so it cannot filter on one that contains a comma. */
-    comma: 'The register cannot filter on a Location 1 that contains a comma.',
     columns: {
       name: 'Package',
       total: 'Total',

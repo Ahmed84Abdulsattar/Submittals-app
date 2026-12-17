@@ -35,6 +35,10 @@ export const PALETTE_GROUPS: readonly CommandGroup[] = [
   { id: 'actions', label: m.groups.actions, showWhenEmpty: true },
 ];
 
+/** The sections, saying so when the files are only the newest of more (GET /files has no search). */
+export const paletteGroups = (newestFiles: number | null): readonly CommandGroup[] =>
+  newestFiles === null ? PALETTE_GROUPS : PALETTE_GROUPS.map((g) => (g.id === 'files' ? { ...g, label: m.groups.newestFiles(newestFiles) } : g));
+
 /** Where each item goes, or which shell action it runs. Kept beside the items (CommandItem has no href). */
 export type PaletteTarget = { href: string } | { action: PaletteAction };
 export type PaletteTargets = ReadonlyMap<string, PaletteTarget>;

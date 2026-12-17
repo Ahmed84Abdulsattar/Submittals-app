@@ -1,7 +1,5 @@
-import { forwardRef, type SelectHTMLAttributes } from 'react';
-import { Icon } from '../../icons/icon';
-import { cx } from '../../lib/cx';
-import { Field, controlClass, splitFieldProps, type FieldOwnProps } from '../field/field';
+import type { FieldOwnProps } from '../field/field';
+import { Combobox } from '../combobox/combobox';
 
 export interface SelectOption {
   value: string;
@@ -9,41 +7,43 @@ export interface SelectOption {
   disabled?: boolean;
 }
 
-export interface SelectProps
-  extends Omit<SelectHTMLAttributes<HTMLSelectElement>, 'size'>, FieldOwnProps {
+export interface SelectProps extends FieldOwnProps {
   options: readonly SelectOption[];
-  /** Label of the empty option (value ""). Omit to have no empty option. */
+  /** The chosen option's value; '' = the empty choice. */
+  value?: string;
+  onValueChange?: (value: string) => void;
+  /** Label of the empty choice (value ""), e.g. "All statuses". Omit to have no empty choice. */
   placeholder?: string;
+  /** Said in the field, which is then off, when there is nothing to choose from. */
+  emptyText?: string;
+  disabled?: boolean;
+  title?: string;
+  className?: string;
 }
 
-/** Native select (best on mobile, fully keyboard operable) with the shared control look. */
-export const Select = forwardRef<HTMLSelectElement, SelectProps>(function Select(props, ref) {
-  const { field, rest } = splitFieldProps(props);
-  const { options, placeholder, className, ...selectProps } = rest;
+/** From this many options on, typing filters the list. */
+const SEARCH_FROM = 9;
+const none = () => undefined;
+
+/**
+ * A field with a list to choose from. The list always has the same look: it opens under the field, shows about six rows
+ * and scrolls; a long one is searched by typing (product owner, 16 Dec 2026: the browser's own list opened over the
+ * field and filled the window). Without any option the field is off and says why.
+ */
+export function Select({ options, value = '', onValueChange = none, placeholder, emptyText = 'Nothing to choose', disabled, className, ...rest }: SelectProps) {
+  const empty = options.length === 0;
+  const choices = placeholder === undefined ? options : [{ value: '', label: placeholder }, ...options];
   return (
-    <Field {...field}>
-      {(control) => (
-        <div className="ui-nudge-host relative">
-          <select
-            ref={ref}
-            {...control}
-            {...selectProps}
-            className={cx(controlClass, 'appearance-none pe-10', className)}
-          >
-            {placeholder !== undefined && <option value="">{placeholder}</option>}
-            {options.map((o) => (
-              <option key={o.value} value={o.value} disabled={o.disabled}>
-                {o.label}
-              </option>
-            ))}
-          </select>
-          <Icon
-            name="chevron-down"
-            size={20}
-            className="ui-nudge-down pointer-events-none absolute inset-e-3 inset-y-0 my-auto text-fg-muted"
-          />
-        </div>
-      )}
-    </Field>
+    <Combobox
+      {...rest}
+      options={empty ? [] : choices}
+      value={value}
+      onChange={onValueChange}
+      placeholder={empty ? emptyText : placeholder}
+      searchable={options.length >= SEARCH_FROM}
+      icon="chevron-down"
+      disabled={disabled === true || empty}
+      inputClassName={className}
+    />
   );
-});
+}

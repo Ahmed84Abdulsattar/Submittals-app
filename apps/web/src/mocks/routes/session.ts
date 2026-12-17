@@ -8,7 +8,8 @@ import { allowedEmailDomain } from '../users';
 export async function appConfig(ctx: HandlerContext): Promise<AppConfig> {
   return {
     allowLogEdits: await ctx.allowLogEdits(),
-    sharepointConfigured: true,
+    // As the mock's SharePoint status says: off.
+    sharepointConfigured: false,
     allowedEmailDomain,
     correctableFields: {
       SD: [...CORRECTABLE_FIELDS.SD],

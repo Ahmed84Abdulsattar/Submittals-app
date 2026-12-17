@@ -19,7 +19,6 @@ import {
   type StoredProject,
   type StoredUser,
 } from './stored';
-import { StoredIdeaCommentSchema, StoredIdeaSchema, type StoredIdea, type StoredIdeaComment } from './stored-idea';
 
 /**
  * Bump when a stored shape changes incompatibly: the old keys are then simply never read again.
@@ -36,8 +35,6 @@ const SESSION_KEY = `${STORAGE_VERSION}:session`;
 const CONFIG_KEY = `${STORAGE_VERSION}:config`;
 const ISSUES_KEY = `${STORAGE_VERSION}:issues`;
 const LESSONS_KEY = `${STORAGE_VERSION}:lessons`;
-const IDEAS_KEY = `${STORAGE_VERSION}:ideas`;
-const IDEA_COMMENTS_KEY = `${STORAGE_VERSION}:idea-comments`;
 const SUBCONTRACTOR_MERGES_KEY = `${STORAGE_VERSION}:subcontractor-merges`;
 
 /** Closed-looking free text of issues stored before D57 (same list as the database migration). */
@@ -195,23 +192,6 @@ export class MockDb {
 
   saveLessons(lessons: Lesson[]): Promise<void> {
     return this.enqueue(() => this.store.set(LESSONS_KEY, lessons));
-  }
-
-  /** The company-wide Ideas board (ADR-0021): ideas with their voters, and the comments of all ideas. */
-  ideas(): Promise<StoredIdea[]> {
-    return this.validRows(IDEAS_KEY, StoredIdeaSchema, 'ideas');
-  }
-
-  saveIdeas(ideas: StoredIdea[]): Promise<void> {
-    return this.enqueue(() => this.store.set(IDEAS_KEY, ideas));
-  }
-
-  ideaComments(): Promise<StoredIdeaComment[]> {
-    return this.validRows(IDEA_COMMENTS_KEY, StoredIdeaCommentSchema, 'ideaComments');
-  }
-
-  saveIdeaComments(comments: StoredIdeaComment[]): Promise<void> {
-    return this.enqueue(() => this.store.set(IDEA_COMMENTS_KEY, comments));
   }
 
   /** Subcontractor names merged by hand (ADR-0015 A2), newest first. */

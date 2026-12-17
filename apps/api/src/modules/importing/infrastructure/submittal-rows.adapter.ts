@@ -1,8 +1,8 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type { LogType } from '@innovo/domain';
+import { countLatest, type LogType } from '@innovo/domain';
 import { TransactionRunner } from '../../../database';
 import { SubmittalLog, type FileRecord } from '../../submittals';
-import type { ApplyRowsInput, ApplyRowsResult, PlanScope, StoredPlanRow, SyncRows } from '../application/ports';
+import type { ApplyRowsInput, ApplyRowsResult, OldFormatCounts, PlanScope, RetiredLegacy, StoredPlanRow, SyncRows } from '../application/ports';
 
 const toFileRecord = (sheet: string) => (r: ApplyRowsInput['records'][number]): FileRecord => ({
   rowKey: r.rowKey,
@@ -31,9 +31,18 @@ export class SubmittalRowsAdapter implements SyncRows {
     return rows.map((r) => ({ rowKey: r.rowKey, data: r.data, removedAt: r.removedAt }));
   }
 
-  async countLiveLegacy(projectId: string, logType: LogType): Promise<number> {
+  async countLiveLegacy(projectId: string, logType: LogType): Promise<OldFormatCounts> {
     const rows = await this.log.loadRows({ projectId, logType, source: 'LEGACY', sourceFileId: undefined });
-    return rows.filter((r) => r.removedAt === null).length;
+    const live = rows.filter((r) => r.removedAt === null).map((r) => r.data);
+    return { rows: live.length, submittals: countLatest(live) };
+  }
+
+  lastRetiredLegacy(projectId: string, logType: LogType): Promise<RetiredLegacy | null> {
+    return this.log.lastRetiredLegacy(projectId, logType);
+  }
+
+  restoreLegacy(projectId: string, logType: LogType, syncRunId: string): Promise<number> {
+    return this.log.restoreLegacyRows(projectId, logType, syncRunId);
   }
 
   countFile(fileId: string) {

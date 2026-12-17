@@ -1,4 +1,6 @@
 import {
+  applyCorrections,
+  assertDatesInOrder,
   coerceFieldValue,
   fieldValueOf,
   isInEffect,
@@ -31,8 +33,8 @@ export interface CorrectionPlan {
 
 /**
  * A new Technical Manager correction (ADR-0012): validated (field correctable for the log type, reason given, value of
- * the right type), refused on a retired or removed row and while the field has a conflict to decide, and replacing an
- * earlier open correction of the same field. The Excel value it is made against is the stored (Excel) value.
+ * the right type, the two review dates in order), refused on a retired or removed row and while the field has a conflict
+ * to decide, and replacing an earlier open correction of the same field. The Excel value it is made against is the stored (Excel) value.
  */
 export function planCorrection(request: CorrectionRequest): CorrectionPlan {
   const { row } = request;
@@ -41,6 +43,7 @@ export function planCorrection(request: CorrectionRequest): CorrectionPlan {
   if (row.removedAt !== null) throw new RowNotCorrectableError('REMOVED');
   const same = request.inEffect.filter((c) => c.field === checked.field);
   if (same.some((c) => c.status === 'CONFLICT')) throw new CorrectionFieldInConflictError(checked.field);
+  assertDatesInOrder(applyCorrections(row.data, row.rowKey, request.inEffect).row, checked.field, checked.value);
   const created: Correction = {
     id: request.id,
     rowKey: row.rowKey,

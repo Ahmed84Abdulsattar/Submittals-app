@@ -190,11 +190,6 @@ export const DOMAIN_ERROR_PROBLEM: Readonly<Record<string, ProblemCode>> = {
   LESSON_REVIEW_STATE: 'CONFLICT',
   // ADR-0022: editing or submitting someone else's lesson, withdrawing someone else's proposed change.
   LESSON_NOT_YOURS: 'FORBIDDEN',
-  // ADR-0021: editing or deleting an idea that has left New (author), or that belongs to someone else.
-  IDEA_NOT_FOUND: 'NOT_FOUND',
-  IDEA_COMMENT_NOT_FOUND: 'NOT_FOUND',
-  IDEA_LOCKED: 'CONFLICT',
-  IDEA_NOT_YOURS: 'FORBIDDEN',
   // D57: e.g. Open -> Reopened (allowed: Open -> Closed, Closed -> Reopened, Reopened -> Closed).
   ISSUE_STATUS_TRANSITION_NOT_ALLOWED: 'ISSUE_STATUS_TRANSITION_NOT_ALLOWED',
   // SharePoint connection (ADR-0008): state conflicts the admin resolves; faults of the remote side or the server's setup are 500.

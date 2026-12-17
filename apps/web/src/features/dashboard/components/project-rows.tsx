@@ -1,133 +1,24 @@
-import Link from 'next/link';
+'use client';
+
 import { useRouter } from 'next/navigation';
-import { Card, DataTable, cx, formatRate, inlineLinkClass, statusColor, type Column } from '@innovo/ui';
-import type { CountWithRate, KpiSummary, LogType, ProjectSummary } from '@innovo/contracts';
-import { formatDateTime } from '@/shared/kpi';
-import { formatCount } from '@/shared/project';
+import { useState } from 'react';
+import { Card, DataTable, Input, ShowAll, type SortState } from '@innovo/ui';
+import type { KpiSummary, LogType, ProjectSummary } from '@innovo/contracts';
+import { matchesText } from '@/shared/search';
 import { projectHref } from '../lib/project-link';
+import { DEFAULT_SORT, nextSort, sortProjects, type ProjectRow } from '../lib/project-order';
 import { dashboardMessages } from '../messages';
+import { NoRowsLine } from './no-rows-line';
+import { projectColumns, type RowLinks } from './project-row-cells';
+import { StackedRows } from './project-rows-stacked';
 
 const text = dashboardMessages.projects;
 
-type ProjectRow = KpiSummary['byProject'][number];
-
-const meterColor = {
-  approved: statusColor.A.mark,
-  underReview: statusColor.UR.mark,
-  rejected: statusColor.C.mark,
-  overdue: 'var(--color-aqua)',
-} as const;
-
-/** Thin meter of an API rate (geometry only). */
-function Meter({ rate, color }: { rate: number | null; color: string }) {
-  if (rate === null) return null;
-  return (
-    <span aria-hidden="true" className="mt-1 block h-1 overflow-hidden rounded-full bg-fg/10">
-      <span className="block h-full rounded-full" style={{ inlineSize: `${Math.min(1, rate) * 100}%`, background: color }} />
-    </span>
-  );
-}
-
-/** The API's rate first, then "38 of 71" (count of the project's total) as secondary text, with a meter. */
-function RateCell({ figure, total, color }: { figure: CountWithRate; total?: number; color: string }) {
-  const secondary = total === undefined ? formatCount(figure.count) : text.countOf(formatCount(figure.count), formatCount(total));
-  return (
-    <span className="block min-w-16 tabular-nums">
-      {formatRate(figure.rate)}
-      <span className="block text-xs text-ink-muted">{secondary}</span>
-      <Meter rate={figure.rate} color={color} />
-    </span>
-  );
-}
-
-function figures(r: ProjectRow) {
-  return [
-    { id: 'approved', header: text.approved, figure: r.tiles.approved, total: r.tiles.total, color: meterColor.approved },
-    { id: 'underReview', header: text.underReview, figure: r.tiles.underReview, total: r.tiles.total, color: meterColor.underReview },
-    { id: 'rejected', header: text.reviseOrRejected, figure: r.tiles.reviseOrRejected, total: r.tiles.total, color: meterColor.rejected },
-    { id: 'overdue', header: text.overdue, figure: r.tiles.overdue, total: undefined, color: meterColor.overdue },
-  ] as const;
-}
-
-/** Per row: when the project last synced, and its dashboard on the log in view. */
-interface RowLinks {
-  syncOf: (projectId: string) => string | null;
-  hrefOf: (row: ProjectRow) => string;
-}
-
-function ProjectName({ row, links, asText }: { row: ProjectRow; links: RowLinks; asText?: boolean }) {
-  const synced = links.syncOf(row.projectId);
-  return (
-    <span className="block">
-      {asText ? (
-        <span className="font-medium">{row.name}</span>
-      ) : (
-        // Named by its visible text, the project name (WCAG 2.5.3: no "Open …" label that hides it).
-        <Link href={links.hrefOf(row)} className={cx(inlineLinkClass, 'font-medium')}>
-          {row.name}
-        </Link>
-      )}
-      <span className="block text-xs text-ink-muted">
-        {text.lastSync}: {synced ? formatDateTime(synced) : text.never}
-      </span>
-    </span>
-  );
-}
-
-const FIGURE_IDS = ['approved', 'underReview', 'rejected', 'overdue'] as const;
-
-/** One column per figure, built from the same `figures` list as the stacked phone view. */
-function figureColumn(index: number): Column<ProjectRow> {
-  const id = FIGURE_IDS[index] ?? 'approved';
-  return {
-    id,
-    header: text[id === 'rejected' ? 'reviseOrRejected' : id],
-    align: 'end',
-    cell: (r) => {
-      const f = figures(r)[index];
-      return f ? <RateCell figure={f.figure} total={f.total} color={f.color} /> : null;
-    },
-  };
-}
-
-function columns(links: RowLinks): readonly Column<ProjectRow>[] {
-  return [
-    { id: 'project', header: text.project, className: 'min-w-40', wrap: true, cell: (r) => <ProjectName row={r} links={links} /> },
-    { id: 'total', header: text.total, align: 'end', cell: (r) => formatCount(r.tiles.total) },
-    ...FIGURE_IDS.map((_, i) => figureColumn(i)),
-  ];
-}
-
-/** Phones (< 768 px, spec 4.3): one clickable card per project instead of a sideways-scrolling table. */
-function StackedRows({ rows, links }: { rows: KpiSummary['byProject']; links: RowLinks }) {
-  const router = useRouter();
-  return (
-    <ul aria-label={text.caption} className="flex flex-col gap-4 p-4 md:hidden">
-      {rows.map((r) => (
-        <li key={r.projectId}>
-          <Card interactive onClick={() => router.push(links.hrefOf(r))}>
-            <div className="space-y-3 text-start">
-              <div className="flex items-start justify-between gap-3 pe-6">
-                <ProjectName row={r} links={links} asText />
-                <span className="shrink-0 text-sm tabular-nums">{text.count(formatCount(r.tiles.total))}</span>
-              </div>
-              <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
-                {figures(r).map((f) => (
-                  <div key={f.id}>
-                    <dt className="text-xs text-ink-muted">{f.header}</dt>
-                    <dd>
-                      <RateCell figure={f.figure} total={f.total} color={f.color} />
-                    </dd>
-                  </div>
-                ))}
-              </dl>
-            </div>
-          </Card>
-        </li>
-      ))}
-    </ul>
-  );
-}
+/** Rows before "Show all": ten in the table, five cards on a phone (a card is as tall as four rows). */
+const FIRST_ROWS = 10;
+const FIRST_CARDS = 5;
+/** With more projects than this, the card can be searched. */
+const SEARCH_ABOVE = 10;
 
 interface ProjectRowsProps {
   rows: KpiSummary['byProject'];
@@ -136,50 +27,88 @@ interface ProjectRowsProps {
   logType: LogType;
 }
 
-/**
- * Audit A14: a project without rows in this log would be a row of "– 0 of 0" at full weight in four columns; it is
- * named once instead, in one muted line under the table, each name still opening its dashboard.
- */
-function NoRowsLine({ rows, links }: { rows: KpiSummary['byProject']; links: RowLinks }) {
-  if (rows.length === 0) return null;
+function SearchProjects({ value, onChange }: { value: string; onChange: (value: string) => void }) {
   return (
-    <p data-testid="projects-no-rows" className="m-0 border-t border-row px-4 py-3 text-caption text-fg-muted text-pretty sm:px-6">
-      {text.noRows}{' '}
-      {rows.map((r, i) => (
-        <span key={r.projectId}>
-          {i > 0 && ', '}
-          <Link href={links.hrefOf(r)} className={inlineLinkClass}>
-            {r.name}
-          </Link>
-        </span>
-      ))}
-    </p>
+    <Input
+      type="search"
+      icon="search"
+      label={text.search}
+      hideLabel
+      placeholder={text.searchPlaceholder}
+      wrapperClassName="w-64 max-w-full"
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+    />
   );
 }
 
-/** The portfolio table: one row per project with its summary figures (stacked blocks on phones). */
-export function ProjectRows({ rows, projects, logType }: ProjectRowsProps) {
+interface ListProps {
+  rows: readonly ProjectRow[];
+  links: RowLinks;
+  open: boolean;
+  onToggle: () => void;
+}
+
+/** "Show all 100 projects" under a shortened list; nothing when every row is already there. */
+function More({ rows, first, open, onToggle }: Pick<ListProps, 'rows' | 'open' | 'onToggle'> & { first: number }) {
+  if (rows.length <= first) return null;
+  return <ShowAll open={open} count={rows.length} noun={text.noun} onToggle={onToggle} />;
+}
+
+function Rows({ rows, links, open, onToggle, sort, onSort }: ListProps & { sort: SortState; onSort: (sort: SortState) => void }) {
   const router = useRouter();
+  const first = (n: number) => (open ? rows : rows.slice(0, n));
+  return (
+    <>
+      <div className="p-4 md:hidden">
+        <StackedRows rows={first(FIRST_CARDS)} links={links} />
+        <More {...{ rows, open, onToggle }} first={FIRST_CARDS} />
+      </div>
+      <div className="hidden md:block">
+        <DataTable
+          caption={text.caption}
+          columns={projectColumns(links)}
+          rows={first(FIRST_ROWS)}
+          getRowId={(r) => r.projectId}
+          onRowClick={(r) => router.push(links.hrefOf(r))}
+          sort={sort}
+          onSortChange={(asked) => onSort(nextSort(sort, asked))}
+          scroll="page"
+        />
+        <div className="px-4 pb-4 empty:hidden sm:px-6">
+          <More {...{ rows, open, onToggle }} first={FIRST_ROWS} />
+        </div>
+      </div>
+    </>
+  );
+}
+
+/**
+ * The portfolio table: one row per project with its summary figures (cards on phones), the most overdue first. It stays
+ * short with 100 projects: the first ones, then "Show all", a search, and one line for those without rows in this log.
+ */
+export function ProjectRows({ rows, projects, logType }: ProjectRowsProps) {
+  const [search, setSearch] = useState('');
+  const [sort, setSort] = useState<SortState>(DEFAULT_SORT);
+  const [open, setOpen] = useState(false);
   const links: RowLinks = {
     syncOf: (projectId) => projects.find((p) => p.id === projectId)?.lastSyncedAt ?? null,
     hrefOf: (row) => projectHref(row.code, logType),
   };
-  const withRows = rows.filter((r) => r.tiles.total > 0);
-  const empty = rows.filter((r) => r.tiles.total === 0);
+  const searchable = rows.length > SEARCH_ABOVE;
+  const query = searchable ? search.trim() : '';
+  const found = rows.filter((r) => matchesText(query, r.code, r.name));
+  const withRows = sortProjects(found.filter((r) => r.tiles.total > 0), sort);
+  const empty = found.filter((r) => r.tiles.total === 0);
   return (
-    <Card title={text.heading} headingLevel={3} flush>
-      <StackedRows rows={withRows} links={links} />
-      <div className="hidden md:block">
-        <DataTable
-          caption={text.caption}
-          columns={columns(links)}
-          rows={withRows}
-          getRowId={(r) => r.projectId}
-          onRowClick={(r) => router.push(links.hrefOf(r))}
-          maxHeightClass="max-h-80"
-        />
-      </div>
-      <NoRowsLine rows={empty} links={links} />
+    <Card title={text.heading} headingLevel={3} flush actions={searchable && <SearchProjects value={search} onChange={setSearch} />}>
+      <p role="status" className="sr-only">{query !== '' && text.found(found.length)}</p>
+      {query !== '' && withRows.length === 0 ? (
+        <p className="m-0 px-4 py-6 text-sm text-fg-muted sm:px-6">{empty.length === 0 ? text.noMatch : text.noMatchWithRows}</p>
+      ) : (
+        <Rows rows={withRows} links={links} open={open} onToggle={() => setOpen((v) => !v)} sort={sort} onSort={setSort} />
+      )}
+      <NoRowsLine rows={empty} hrefOf={links.hrefOf} searching={query !== ''} />
     </Card>
   );
 }

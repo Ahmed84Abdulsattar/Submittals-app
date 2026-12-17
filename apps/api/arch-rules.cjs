@@ -21,7 +21,6 @@ const ALLOWED = {
   submittals: ['projects', 'files', 'identity'],
   issues: ['projects', 'submittals', 'identity'], // ADR-0017 A2: the submittals an issue affects
   lessons: ['projects', 'identity'],
-  ideas: ['identity'],
   'integrations/sharepoint': ['files', 'identity'],
   importing: ['submittals', 'projects', 'integrations/sharepoint', 'files', 'identity'],
   reporting: ['submittals', 'projects', 'subcontractors', 'importing', 'issues', 'identity'],

@@ -86,8 +86,8 @@ function Finder({ startProject, linked, onAdd }: FinderProps) {
   return (
     <div className="flex flex-col gap-3 rounded-md bg-tint p-3">
       <div className="grid gap-3 sm:grid-cols-2">
-        <Select label={text.project} placeholder={text.chooseProject} value={projectId} onChange={(e) => setChosen(e.target.value)} options={projects.map((p) => ({ value: p.id, label: `${p.code} · ${p.name}` }))} />
-        <Select label={text.log} value={logType} onChange={(e) => setLogType(e.target.value as LogType)} options={LOG_TYPES.map((value) => ({ value, label: logTypeLabel(value) }))} />
+        <Select label={text.project} placeholder={text.chooseProject} value={projectId} onValueChange={setChosen} options={projects.map((p) => ({ value: p.id, label: `${p.code} · ${p.name}` }))} />
+        <Select label={text.log} value={logType} onValueChange={(v) => setLogType(v as LogType)} options={LOG_TYPES.map((value) => ({ value, label: logTypeLabel(value) }))} />
       </div>
       <Input
         type="search"

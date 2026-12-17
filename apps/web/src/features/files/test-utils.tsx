@@ -50,6 +50,7 @@ export const fileDetail = (overrides: Partial<FileDetail> = {}): FileDetail => (
       counts: { added: 3, changed: 2, removed: 1 },
     },
   ],
+  dashboardCheck: null,
   allowed: { undo: true, reuse: false, delete: true },
   ...overrides,
 });

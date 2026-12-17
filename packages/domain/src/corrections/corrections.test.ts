@@ -5,8 +5,10 @@ import {
   CorrectionStateError,
   FieldNotCorrectableError,
   InvalidCorrectionValueError,
+  ReturnedBeforeSubmittedError,
 } from '../errors';
 import { applyCorrections } from './apply';
+import { assertDatesInOrder } from './date-order';
 import { acceptExcel, keepCorrection, reconcileCorrections, withdrawCorrection } from './reconcile';
 import type { Correction } from './types';
 import { validateCorrection } from './values';
@@ -140,6 +142,41 @@ describe('Technical Manager decisions', () => {
       CorrectionStateError,
     );
     expect(() => keepCorrection(correction({}))).toThrow(CorrectionStateError);
+  });
+});
+
+describe('assertDatesInOrder', () => {
+  const answered = row({ dateSubmitted: '2026-09-10', dateReturned: '2026-09-20' });
+
+  it('refuses a date returned before the date submitted, whichever of the two is corrected', () => {
+    expect(() => assertDatesInOrder(answered, 'dateReturned', '2026-09-09')).toThrow(
+      ReturnedBeforeSubmittedError,
+    );
+    expect(() => assertDatesInOrder(answered, 'dateSubmitted', '2026-09-21')).toThrow(
+      ReturnedBeforeSubmittedError,
+    );
+  });
+
+  it('accepts the same day, a blank on either side and every other field', () => {
+    assertDatesInOrder(answered, 'dateReturned', '2026-09-10');
+    assertDatesInOrder(answered, 'dateSubmitted', null);
+    assertDatesInOrder(row({ dateSubmitted: null }), 'dateReturned', '2026-01-01');
+    assertDatesInOrder(answered, 'plannedSubmissionDate', '2027-01-01');
+  });
+
+  it('checks the effective dates, so a corrected date counts and not the Excel one under it', () => {
+    const submittedEarlier = correction({ field: 'dateSubmitted', correctedValue: '2026-09-01' });
+    const effective = applyCorrections(answered, KEY, [submittedEarlier]).row;
+    assertDatesInOrder(effective, 'dateReturned', '2026-09-05');
+    expect(() => assertDatesInOrder(answered, 'dateReturned', '2026-09-05')).toThrow(
+      ReturnedBeforeSubmittedError,
+    );
+  });
+
+  it('leaves a row alone that comes from the Excel the wrong way round', () => {
+    const wrong = row({ dateSubmitted: '2026-09-20', dateReturned: '2026-09-10' });
+    assertDatesInOrder(wrong, 'remarks', 'x');
+    assertDatesInOrder(wrong, 'dateSubmitted', '2026-09-08');
   });
 });
 

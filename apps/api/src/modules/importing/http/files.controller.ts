@@ -23,7 +23,7 @@ import { ListReviewRows } from '../application/list-review-rows.use-case';
 import { PreviewFileAction } from '../application/preview-file-action.use-case';
 import { ReuseFile } from '../application/reuse-file.use-case';
 import { UndoFile } from '../application/undo-file.use-case';
-import { detailOf, previewOf, reviewRowOf, summaries, summaryOf } from './files.presenter';
+import { detailOf, missingFilesOf, previewOf, reviewRowOf, summaries, summaryOf } from './files.presenter';
 import { ImportingErrorInterceptor } from './importing-error.interceptor';
 import { actorOf } from './request-actor';
 
@@ -148,6 +148,8 @@ export class FilesController {
       recentFiles: summaries(a.recentFiles).slice(0, 5),
       failedSyncs: a.failedFiles.length,
       failedFiles: summaries(a.failedFiles).slice(0, 5),
+      missingLogs: a.missingFiles.length,
+      missingFiles: missingFilesOf(a.missingFiles).slice(0, 5),
     };
   }
 

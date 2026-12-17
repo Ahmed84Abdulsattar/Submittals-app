@@ -6,6 +6,7 @@ import { renderScreen } from '@/shared/filters/test-utils';
 import { kpis } from '@/shared/project/test-utils';
 import { ProgressPage } from './progress-page';
 import { VIEWER, api, months, monthsList } from './test-utils';
+import { chooseOption } from '@/shared/test/choose-option';
 
 vi.mock('next/navigation', () => navigationMock('/progress'));
 
@@ -108,10 +109,21 @@ describe('Progress: a closed month', () => {
     await waitFor(() => expect(exportSnapshot).toHaveBeenCalledWith('p1', '2026-08', 'pdf', 'SD'));
   });
 
+  it('offers one PDF of every log, for a project with several', async () => {
+    const exportMonthReport = vi.fn(() => Promise.resolve(new Blob(['x'])));
+    URL.createObjectURL = vi.fn(() => 'blob:x');
+    URL.revokeObjectURL = vi.fn();
+    resetUrl('month=2026-08');
+    renderScreen(<ProgressPage />, { ...api(), exportMonthReport });
+    fireEvent.click(await screen.findByRole('button', { name: 'PDF of all logs' }));
+    await waitFor(() => expect(exportMonthReport).toHaveBeenCalledWith('p1', '2026-08'));
+    expect(await screen.findByText(/-2026-08-all-logs\.pdf downloaded/)).toBeTruthy();
+  });
+
   it('compares the month with another closed month, side by side', async () => {
     await openAugust();
     fireEvent.click(await screen.findByRole('button', { name: 'Compare month' }));
-    fireEvent.change(await screen.findByLabelText('Compare with'), { target: { value: '2026-07' } });
+    chooseOption(await screen.findByLabelText('Compare with'), '2026-07');
     const table = await screen.findByRole('table', { name: 'Month-to-month comparison' });
     expect(within(table).getByRole('columnheader', { name: 'August 2026' })).toBeTruthy();
     expect(within(table).getByRole('columnheader', { name: 'July 2026' })).toBeTruthy();
@@ -149,7 +161,7 @@ describe('Progress: close and re-close (admin only)', () => {
     fireEvent.change(within(dialog).getByLabelText(/Reason/), { target: { value: 'too short' } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Re-close month' }));
     expect(recloseMonth).not.toHaveBeenCalled();
-    expect(await within(dialog).findByText(/at least 10/i)).toBeTruthy();
+    expect(await within(dialog).findByText('Write at least 10 characters.')).toBeTruthy();
     fireEvent.change(within(dialog).getByLabelText(/Reason/), { target: { value: 'Consultant returned late files' } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Re-close month' }));
     await waitFor(() =>

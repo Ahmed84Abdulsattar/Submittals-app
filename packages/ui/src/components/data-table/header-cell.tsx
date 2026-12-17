@@ -32,7 +32,7 @@ function SortIcon({ direction }: { direction?: SortDirection }) {
       strokeLinejoin="round"
       aria-hidden="true"
       focusable="false"
-      className="ui-icon"
+      className="ui-icon shrink-0"
     >
       {arrow('M8 9l4-4 4 4', direction === 'asc')}
       {arrow('M8 15l4 4 4-4', direction === 'desc')}
@@ -68,7 +68,8 @@ export function HeaderCell<Row>({ column, sort, onSort, stickyTop }: HeaderCellP
       style={{ ...(stickyTop ? { top: stickyTop } : null), ...(column.width ? { width: column.width } : null) }}
       aria-sort={column.sortable ? (active ? ariaSort[active.direction] : 'none') : undefined}
       className={cx(
-        'sticky top-0 z-10 whitespace-nowrap ui-thead border-b border-head px-4 py-1.5 text-xs font-semibold uppercase tracking-[0.05em] text-fg-muted',
+        'sticky top-0 z-10 ui-thead border-b border-head px-4 py-1.5 text-xs font-semibold uppercase tracking-[0.05em] text-fg-muted',
+        column.wrapHeader ? 'whitespace-normal' : 'whitespace-nowrap',
         align,
         column.hideBelow && hideBelowClass[column.hideBelow],
         column.className,
@@ -78,7 +79,10 @@ export function HeaderCell<Row>({ column, sort, onSort, stickyTop }: HeaderCellP
         <button
           type="button"
           onClick={() => onSort(nextSort(column.id, sort))}
-          className="ui-focus ui-press -mx-2 inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-full px-3 uppercase tracking-[0.05em] hover:bg-tint hover:text-fg active:bg-tint-press"
+          className={cx(
+            alignClass[column.align ?? 'start'],
+            'ui-focus ui-press -mx-2 inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-full px-3 uppercase tracking-[0.05em] hover:bg-tint hover:text-fg active:bg-tint-press',
+          )}
         >
           {column.header}
           <SortIcon direction={active?.direction} />

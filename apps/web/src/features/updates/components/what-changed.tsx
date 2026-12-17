@@ -2,7 +2,9 @@ import { STATUS_CODES, type ProjectUpdates, type UpdateGroupId, type UpdateItem 
 import { EmptyState, StatusChip, type Column } from '@innovo/ui';
 import { formatDate, formatSavedAt } from '@/shared/kpi';
 import { updatesMessages as text } from '../messages';
-import { RowGroup, rowColumns } from './row-group';
+import { firstPageOf, placeIn, type GroupView } from '../hooks/use-group-view';
+import { GroupList, rowColumns } from './group-list';
+import { KindPicker } from './kind-picker';
 
 const DATED: readonly UpdateGroupId[] = ['SUBMITTED', 'PLAN_MOVED'];
 /** Groups whose name says everything: no Change column. */
@@ -44,29 +46,44 @@ function Change({ group, item }: { group: UpdateGroupId; item: UpdateItem }) {
 }
 
 function columnsOf(group: UpdateGroupId): Column<UpdateItem>[] {
-  const subcontractor: Column<UpdateItem> = { id: 'subcontractor', header: text.columns.subcontractor, width: '13rem', truncate: true, cellTitle: (r) => r.subcontractor ?? undefined, cell: (r) => r.subcontractor ?? '–' };
   const change: Column<UpdateItem> = { id: 'change', header: text.columns.change, width: '15rem', cell: (r) => <Change group={group} item={r} /> };
-  return [...rowColumns<UpdateItem>(), subcontractor, ...(PLAIN.includes(group) ? [] : [change])];
+  return [...rowColumns<UpdateItem>(), ...(PLAIN.includes(group) ? [] : [change])];
 }
 
-/** The rows the files touched, one list per kind of change; the first one is open. */
-export function WhatChanged({ data, projectId }: { data: ProjectUpdates; projectId: string }) {
+interface WhatChangedProps {
+  data: ProjectUpdates;
+  projectId: string;
+  view: GroupView<UpdateGroupId>;
+  onView: (view: GroupView<UpdateGroupId>) => void;
+  busy: boolean;
+}
+
+/** The kinds of change with their counts, and the rows of the chosen one. */
+export function WhatChanged({ data, projectId, view, onView, busy }: WhatChangedProps) {
   if (data.lastFile === null) return <EmptyState title={text.changed.emptyLog} description={text.changed.emptyLogHint} graphic={false} />;
+  const group = data.groups.find((g) => g.id === view.id) ?? data.groups[0];
   return (
-    <div className="space-y-4">
-      <p className="text-sm text-fg-muted">{text.changed.file(data.lastFile.name, formatSavedAt(data.lastFile.readAt))}</p>
-      {data.groups.length === 0 && <EmptyState title={text.changed.empty} description={text.changed.emptyHint} graphic={false} />}
-      {data.groups.map((group, i) => (
-        <RowGroup
-          key={`${data.logType}:${data.period}:${group.id}`}
-          title={text.groups[group.id]}
-          count={group.count}
-          rows={group.items}
-          columns={columnsOf(group.id)}
-          defaultOpen={i === 0}
-          {...{ projectId, logType: data.logType }}
-        />
-      ))}
+    <div className="space-y-5">
+      <p className="text-sm text-fg-muted wrap-anywhere">{text.changed.file(data.lastFile.name, formatSavedAt(data.lastFile.readAt))}</p>
+      {group === undefined ? (
+        <EmptyState title={text.changed.empty} description={text.changed.emptyHint} graphic={false} />
+      ) : (
+        <>
+          <KindPicker
+            label={text.kinds.changed}
+            kinds={data.groups.map(({ id, count }) => ({ id, count, label: text.groups[id] }))}
+            chosen={group.id}
+            onChoose={(id) => onView(firstPageOf(id))}
+          />
+          <GroupList
+            key={`${projectId}:${data.logType}:${data.period}:${group.id}`}
+            title={text.groups[group.id]}
+            columns={columnsOf(group.id)}
+            {...{ group, busy, projectId, logType: data.logType }}
+            {...placeIn(view, group.id, onView)}
+          />
+        </>
+      )}
     </div>
   );
 }

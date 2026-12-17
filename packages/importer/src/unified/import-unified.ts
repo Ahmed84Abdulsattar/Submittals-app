@@ -1,6 +1,7 @@
-import type { IsoDate, RowWarning } from '@innovo/domain';
+import { NO_DASHBOARD_VALUES, type DashboardValues, type IsoDate, type RowWarning } from '@innovo/domain';
 import { ImportLimitError } from '../limits';
 import { readWorkbook, type ReadWorkbook, type WorkbookInput } from '../sheet-reader';
+import { readDashboard } from './dashboard-sheet';
 import { checkHeaderRow, headerWarnings, selectProfile, sheetNamesOfProfile } from './file-checks';
 import { DEFAULT_DISCIPLINES, defaultDisciplineWarnings, unresolvedDefaults, type Disciplines } from './disciplines';
 import { BUILTIN_LISTS, readLists } from './lists';
@@ -59,6 +60,8 @@ export interface UnifiedImportResult {
   readonly customHeaders: readonly string[];
   /** When the file was last saved (shown next to Overdue Days, which is read as-is). */
   readonly fileLastSaved: string | null;
+  /** The totals Excel saved on its Dashboard sheet: only compared, never used as figures (ADR-0027). */
+  readonly dashboard: DashboardValues;
   readonly summary: ImportSummary;
 }
 
@@ -67,7 +70,7 @@ const EMPTY_SUMMARY: ImportSummary = { rowsRead: 0, rowsImported: 0, rowsSkipped
 function rejected(rejection: FileRejection, extra: Partial<UnifiedImportResult> = {}): UnifiedImportResult {
   return {
     profile: null, sheet: null, project: null, records: [], skipped: [], review: [], warnings: [], fileWarnings: [], rejection,
-    lists: BUILTIN_LISTS, customHeaders: [], fileLastSaved: null, summary: EMPTY_SUMMARY, ...extra,
+    lists: BUILTIN_LISTS, customHeaders: [], fileLastSaved: null, dashboard: NO_DASHBOARD_VALUES, summary: EMPTY_SUMMARY, ...extra,
   };
 }
 
@@ -89,7 +92,7 @@ function countByCode(warnings: readonly RowWarning[]): Record<string, number> {
 
 function open(input: WorkbookInput, profiles: readonly MappingProfile[]): ReadWorkbook | FileRejection {
   try {
-    return readWorkbook(input, [...profiles.flatMap(sheetNamesOfProfile), 'Lists']);
+    return readWorkbook(input, [...profiles.flatMap(sheetNamesOfProfile), ...profiles.map((p) => p.dashboard.sheet), 'Lists']);
   } catch (error) {
     if (error instanceof ImportLimitError) return limitRejection(error);
     return { code: 'FILE_UNREADABLE', message: 'The file could not be read' };
@@ -131,6 +134,7 @@ export function importUnified(input: WorkbookInput, options: UnifiedImportOption
   return {
     profile: info, sheet: selected.sheet, project, records: rows.records, skipped: rows.skipped, review: rows.review, warnings, fileWarnings, rejection: null, lists,
     customHeaders: header.match.custom.map((c) => c.header), fileLastSaved: workbook.lastSaved,
+    dashboard: readDashboard(workbook.grid(profile.dashboard.sheet), profile.dashboard),
     summary: {
       rowsRead: rows.records.length + rows.skipped.length + rows.review.length, rowsImported: rows.records.length,
       rowsSkipped: rows.skipped.length, rowsInReview: rows.review.length,

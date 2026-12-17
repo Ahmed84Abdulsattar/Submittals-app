@@ -28,6 +28,12 @@ export const SharePointDeviceCodeSchema = z.object({
   message: z.string(),
 });
 
+/**
+ * Whether the sync still runs: SIGN_IN = nobody is signed in, or the sign-in ended; LATE = the last check is older than
+ * three poll intervals; NEVER = not checked yet.
+ */
+export const SharePointHealthSchema = z.enum(['OK', 'SIGN_IN', 'LATE', 'NEVER']);
+
 export const SharePointWatchedFolderSchema = z.object({
   logType: LogTypeSchema,
   /** Folder path in the site's document library (SHAREPOINT_SD_FOLDER / _MS_FOLDER). */
@@ -48,6 +54,8 @@ export const SharePointStatusSchema = z.object({
   account: z.string().nullable(),
   /** When the watched folders were last polled, or null. */
   lastPollAt: IsoDateTimeSchema.nullable(),
+  /** Null when sync is off. Admins are warned on the Import page unless it is OK. */
+  health: SharePointHealthSchema.nullable(),
   folders: z.array(SharePointWatchedFolderSchema),
 });
 
@@ -61,5 +69,6 @@ export type SharePointAuthMode = z.infer<typeof SharePointAuthModeSchema>;
 export type SharePointSignInState = z.infer<typeof SharePointSignInStateSchema>;
 export type SharePointDeviceCode = z.infer<typeof SharePointDeviceCodeSchema>;
 export type SharePointWatchedFolder = z.infer<typeof SharePointWatchedFolderSchema>;
+export type SharePointHealth = z.infer<typeof SharePointHealthSchema>;
 export type SharePointStatus = z.infer<typeof SharePointStatusSchema>;
 export type SharePointPollResponse = z.infer<typeof SharePointPollResponseSchema>;

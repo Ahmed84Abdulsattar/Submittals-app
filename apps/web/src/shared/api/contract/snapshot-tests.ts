@@ -231,6 +231,8 @@ export function describeSnapshots(clients: Clients, target: ContractTarget, shar
       expect(await magic(xlsx)).toMatch(/^PK/);
       const pdf = await viewer.exportSnapshot(shared.projectId, MONTH, 'pdf', 'MS');
       expect(await magic(pdf)).toBe('%PDF');
+      expect(await magic(await viewer.exportMonthReport(shared.projectId, MONTH))).toBe('%PDF');
+      await expectProblem(viewer.exportMonthReport(shared.projectId, '2024-01'), 404, 'NOT_FOUND');
     });
   });
 }

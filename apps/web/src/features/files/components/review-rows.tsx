@@ -38,6 +38,13 @@ function useReviewState(fileId: string | undefined, projectId: string | undefine
   const [tab, setTab] = useState<ReviewDecision>('PENDING');
   const [page, setPage] = useState(1);
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
+  // Another project: its first page, nothing selected. Decisions that can still be undone stay (no remount).
+  const [listed, setListed] = useState(projectId);
+  if (listed !== projectId) {
+    setListed(projectId);
+    setPage(1);
+    setSelected(new Set());
+  }
   const rows = useReviewRows(fileId ?? null, {
     decision: [tab],
     page,

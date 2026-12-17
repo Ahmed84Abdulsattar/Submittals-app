@@ -299,7 +299,7 @@ describe('project creation (HTTP, PostgreSQL)', () => {
     expect(reply.status).toBe(201);
     const project = ProjectSchema.parse(reply.body);
     expect(project).toMatchObject({ code: 'Manual-01', status: 'ACTIVE', reviewDaysRev0: 14, reviewDaysResubmission: 14, memberIds: [] });
-    expect(project.settings.rejectionTarget).toBe(0.1);
+    expect(project).toMatchObject({ settings: { rejectionTarget: 0.1, excelAgeWarningDays: 7 }, excelAge: { SD: null, MS: null, AB: null } });
     const audit = await db.prisma.auditLog.findFirstOrThrow({ where: { action: 'project.created' } });
     expect(audit).toMatchObject({ projectId: project.id, entityId: project.id });
     expect((await admin.get('/projects')).body).toMatchObject({ items: [{ id: project.id }] });

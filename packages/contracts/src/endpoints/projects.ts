@@ -16,6 +16,7 @@ import { SubmittalPageSchema } from '../submittal';
 import { MonthEndSnapshotSchema, LogTypeQuerySchema, PortfolioSnapshotSchema } from '../snapshot';
 import { MappingProfileListSchema, MappingProfileQuerySchema } from '../mapping';
 import { FilterOptionsSchema, ReferenceListsSchema } from '../reference';
+import { PortfolioUpdatesQuerySchema, PortfolioUpdatesSchema } from '../updates';
 import type { Endpoint } from './types';
 
 const P = '/projects/{projectId}';
@@ -48,6 +49,26 @@ export const PROJECTS_ENDPOINTS: readonly Endpoint[] = [
     access: 'projects:read',
     query: LogTypeQuerySchema,
     response: ProjectListSchema,
+  },
+  {
+    method: 'get',
+    path: '/portfolio/filter-options',
+    tag: 'Portfolio',
+    summary: 'Filter options of one log type across the active projects',
+    access: 'submittals:read',
+    query: LogTypeQuerySchema,
+    response: FilterOptionsSchema,
+  },
+  {
+    method: 'get',
+    path: '/portfolio/updates',
+    tag: 'Portfolio',
+    summary: 'How much the Excel files changed in one log, per project',
+    access: 'submittals:read',
+    query: PortfolioUpdatesQuerySchema,
+    response: PortfolioUpdatesSchema,
+    // D68: the concurrency cap of the heavy portfolio routes (503 + Retry-After).
+    problems: ['SERVICE_BUSY'],
   },
   {
     method: 'get',

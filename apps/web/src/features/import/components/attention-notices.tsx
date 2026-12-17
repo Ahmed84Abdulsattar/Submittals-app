@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import type { FileSummary, MonthAwaitingClose } from '@innovo/contracts';
+import type { FileStatus, FileSummary, MonthAwaitingClose } from '@innovo/contracts';
 import { ErrorState, formatDateTime, inlineLinkClass, linkClass } from '@innovo/ui';
 import { formatMonth } from '@/shared/kpi';
 import { hubLogNames, hubMessages } from '../hub-messages';
@@ -25,6 +25,15 @@ function FailedFile({ file }: { file: FileSummary }) {
   );
 }
 
+/** The files with this status on the Files page: the rest of a list that shows only the newest five. */
+export function AllFilesLink({ status, children }: { status: FileStatus; children: string }) {
+  return (
+    <Link href={`/import/files?status=${status}`} className={linkClass}>
+      {children}
+    </Link>
+  );
+}
+
 /** D62 (no e-mail): the failed syncs an admin used to be told about by mail. */
 export function FailedSyncs({ count, files }: { count: number; files: readonly FileSummary[] }) {
   if (count === 0) return null;
@@ -37,6 +46,7 @@ export function FailedSyncs({ count, files }: { count: number; files: readonly F
           <FailedFile key={f.id} file={f} />
         ))}
       </ul>
+      {count > files.length && <AllFilesLink status="REFUSED">{m.failedAll}</AllFilesLink>}
     </section>
   );
 }

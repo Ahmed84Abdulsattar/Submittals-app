@@ -26,7 +26,7 @@ import {
 } from './ports';
 import { PROJECT_IMAGE_REPOSITORY, type ProjectImageRepository } from './project-image-ports';
 import { imageOf } from './project-image-presenter';
-import { ProjectAssembler } from './project-use-cases';
+import { ProjectAssembler } from './project-assembler';
 
 const NO_FILES: ProjectFilesOverview = { files: { SD: null, MS: null, AB: null }, rowsToReview: 0, lastImportAt: null };
 
@@ -86,13 +86,13 @@ function changesOf(header: ProjectHeader, input: UpdateProjectInput): ProjectPat
   const patch: Record<string, unknown> = {};
   const name = input.name === undefined ? undefined : stripSurroundingQuotes(input.name) || header.code;
   if (name !== undefined && name !== header.name) patch['name'] = name;
-  for (const key of ['reviewDaysRev0', 'reviewDaysResubmission', 'rejectionTarget', 'status'] as const) {
+  for (const key of ['reviewDaysRev0', 'reviewDaysResubmission', 'rejectionTarget', 'excelAgeWarningDays', 'status'] as const) {
     if (input[key] !== undefined && input[key] !== header[key]) patch[key] = input[key];
   }
   return patch as ProjectPatch;
 }
 
-/** PATCH /projects/{projectId} (admin): name, review days, rejection target, ACTIVE <-> ARCHIVED. Audited. */
+/** PATCH /projects/{projectId} (admin): name, review days, rejection target, Excel age, ACTIVE <-> ARCHIVED. Audited. */
 @Injectable()
 export class UpdateProject {
   constructor(

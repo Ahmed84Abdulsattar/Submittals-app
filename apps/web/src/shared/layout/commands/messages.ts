@@ -3,12 +3,15 @@ export const commandMessages = {
   title: 'Command palette',
   placeholder: 'Search pages, projects, submittals, files',
   empty: 'Nothing matches',
+  emptyNewest: (n: number) => `Nothing matches. Only the newest ${n} files are searched here; the Files page lists them all.`,
   searching: 'Searching submittals…',
   groups: {
     pages: 'Jump to',
     projects: 'Projects',
     submittals: 'Submittals',
     files: 'Files',
+    /** When there are more: the palette looks through the newest ones only. */
+    newestFiles: (n: number) => `Newest ${n} files`,
     actions: 'Actions',
   },
   actions: {

@@ -1,6 +1,7 @@
 import type { Issue, LogType } from '@innovo/contracts';
 import { UNIFIED_AB_V1, UNIFIED_MS_V1, UNIFIED_SD_V1 } from '@innovo/importer';
 import {
+  SAMPLE_DASHBOARDS,
   SD_SYNTHETIC_CUSTOM_HEADER,
   abSyntheticRows,
   buildUnifiedWorkbook,
@@ -105,12 +106,19 @@ const FILE_TITLES: Readonly<Record<LogType, string>> = {
   AB: 'As Built',
 };
 
+/** The totals on the Dashboard sheet are known for a complete sample log only; a cut or edited one has no such sheet. */
+function dashboardOf(project: DemoProject, logType: LogType) {
+  const cut = { SD: undefined, MS: project.msRows, AB: project.abRows }[logType];
+  return cut === undefined ? { dashboard: SAMPLE_DASHBOARDS[logType] } : {};
+}
+
 /** The project's log as an .xlsx; `edit` lets the seed and the tests change rows (a later Excel version). */
 export function demoWorkbook(
   project: DemoProject,
   logType: LogType,
-  edit: (rows: FixtureRow[]) => FixtureRow[] = (rows) => rows,
+  edit?: (rows: FixtureRow[]) => FixtureRow[],
 ): Uint8Array {
+  const rows = rowsFor(project, logType);
   return buildUnifiedWorkbook({
     profile: PROFILES[logType],
     header: {
@@ -122,7 +130,8 @@ export function demoWorkbook(
       reviewDaysRev0: project.reviewDays.rev0,
       reviewDaysResubmission: project.reviewDays.resubmission,
     },
-    rows: edit(rowsFor(project, logType)),
+    rows: edit === undefined ? rows : edit(rows),
+    ...(edit === undefined ? dashboardOf(project, logType) : {}),
     ...(logType === 'SD' ? { customHeaders: [SD_SYNTHETIC_CUSTOM_HEADER] } : {}),
     ...(project.disciplineSpellings === undefined
       ? {}

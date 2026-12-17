@@ -1,12 +1,12 @@
 import type { SourceFileRef } from '@innovo/contracts';
 import type { LogType, RowSource } from '@innovo/domain';
-import type { FileRepository, FileWrite, Page, RunRepository, RunWrite, StoredFile } from './ports';
+import type { FileRepository, FileWrite, Page, RunRepository, RunWrite, SharePointItem, StoredFile } from './ports';
 import { runView } from './run-context';
 
 export type Snapshot = () => () => void;
 
 /** A stored file: the write plus the statuses the repository can move it to. */
-export type FakeFile = Omit<FileWrite, 'status'> & { readonly status: StoredFile['status']; readonly undoneAt?: string | null };
+export type FakeFile = Omit<FileWrite, 'status'> & { readonly status: StoredFile['status']; readonly undoneAt?: string | null; readonly missingSince?: string | null };
 
 export class FakeFiles implements FileRepository {
   readonly files = new Map<string, FakeFile>();
@@ -15,7 +15,8 @@ export class FakeFiles implements FileRepository {
 
   save(file: FileWrite): Promise<void> {
     const before = this.files.get(file.id);
-    this.files.set(file.id, { ...file, undoneAt: file.status === 'ACTIVE' ? null : (before?.undoneAt ?? null) });
+    const undoneAt = file.status === 'ACTIVE' ? null : (before?.undoneAt ?? null);
+    this.files.set(file.id, { ...file, undoneAt, missingSince: before?.missingSince ?? null });
     return Promise.resolve();
   }
 
@@ -25,7 +26,7 @@ export class FakeFiles implements FileRepository {
     return Promise.resolve();
   }
 
-  setStatus(fileIds: readonly string[], status: 'SUPERSEDED' | 'REJECTED'): Promise<void> {
+  setStatus(fileIds: readonly string[], status: 'ACTIVE' | 'SUPERSEDED' | 'REJECTED'): Promise<void> {
     for (const id of fileIds) {
       const file = this.files.get(id);
       if (file !== undefined) this.files.set(id, { ...file, status });
@@ -48,6 +49,24 @@ export class FakeFiles implements FileRepository {
       (f) => f.sharepointItemId === itemId && f.eTag === eTag && this.runs.runs.get(f.lastSyncRunId)?.status !== 'FAILED',
     );
     return Promise.resolve(file === undefined ? null : toStored(file));
+  }
+
+  private patch(where: (f: FakeFile) => boolean, change: Partial<FakeFile>): Promise<void> {
+    for (const [id, f] of this.files) if (where(f)) this.files.set(id, { ...f, ...change });
+    return Promise.resolve();
+  }
+
+  markGone(itemIds: readonly string[], at: Date): Promise<void> {
+    const gone = (f: FakeFile): boolean => f.sharepointItemId !== null && itemIds.includes(f.sharepointItemId) && !f.missingSince;
+    return this.patch(gone, { missingSince: at.toISOString() });
+  }
+
+  markFound(itemId: string): Promise<void> {
+    return this.patch((f) => f.sharepointItemId === itemId, { missingSince: null });
+  }
+
+  followItem(fileId: string, item: SharePointItem): Promise<void> {
+    return this.patch((f) => f.id === fileId, { sharepointItemId: item.itemId, eTag: item.eTag, path: item.path, missingSince: null });
   }
 
   ofLog(projectId: string, logType: LogType): Promise<StoredFile[]> {

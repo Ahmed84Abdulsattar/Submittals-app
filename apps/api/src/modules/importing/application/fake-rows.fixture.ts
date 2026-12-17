@@ -1,4 +1,4 @@
-import type { LogType, RowSource, SubmittalRowData } from '@innovo/domain';
+import { countLatest, type LogType, type RowSource, type SubmittalRowData } from '@innovo/domain';
 import type { EventBus, EventDefinition } from '../../../platform/events';
 import type { JsonObject } from '../../../platform/json';
 import type { Snapshot } from './fake-repositories.fixture';
@@ -8,9 +8,11 @@ import type {
   ApplyRowsResult,
   ImportedProjectPatch,
   PlanScope,
+  OldFormatCounts,
   ProjectRef,
   ProjectVisibility,
   ProjectsDirectory,
+  RetiredLegacy,
   RunLock,
   StoredPlanRow,
   SyncRows,
@@ -85,8 +87,12 @@ interface StoredRowEntry {
   readonly projectId: string;
   readonly logType: LogType;
   readonly retired: boolean;
+  /** The run that retired the row (a switch to the current template). */
+  readonly retiredBy?: string | null;
   readonly missingFields: readonly string[];
 }
+
+const countsOf = (rows: readonly StoredRowEntry[]): OldFormatCounts => ({ rows: rows.length, submittals: countLatest(rows.map((r) => r.data)) });
 
 /** Rows of every project: upsert on the row key, soft removal in the scope, retirement of legacy rows. */
 export class FakeRows implements SyncRows {
@@ -117,8 +123,29 @@ export class FakeRows implements SyncRows {
     );
   }
 
-  countLiveLegacy(projectId: string, logType: LogType): Promise<number> {
-    return Promise.resolve([...this.rows.values()].filter((r) => r.projectId === projectId && r.logType === logType && r.source === 'LEGACY' && !r.retired && r.removedAt === null).length);
+  private legacy(projectId: string, logType: LogType): StoredRowEntry[] {
+    return [...this.rows.values()].filter((r) => r.projectId === projectId && r.logType === logType && r.source === 'LEGACY' && r.removedAt === null);
+  }
+
+  countLiveLegacy(projectId: string, logType: LogType): Promise<OldFormatCounts> {
+    return Promise.resolve(countsOf(this.legacy(projectId, logType).filter((r) => !r.retired)));
+  }
+
+  lastRetiredLegacy(projectId: string, logType: LogType): Promise<RetiredLegacy | null> {
+    const syncRunId = this.legacy(projectId, logType).findLast((r) => r.retired)?.retiredBy ?? null;
+    if (syncRunId === null) return Promise.resolve(null);
+    const rows = this.legacy(projectId, logType).filter((r) => r.retiredBy === syncRunId);
+    return Promise.resolve({ syncRunId, ...countsOf(rows), sourceFileIds: [...new Set(rows.map((r) => r.scopeFileId))] });
+  }
+
+  restoreLegacy(projectId: string, logType: LogType, syncRunId: string): Promise<number> {
+    let count = 0;
+    for (const [key, r] of this.rows) {
+      if (r.projectId !== projectId || r.logType !== logType || r.retiredBy !== syncRunId) continue;
+      this.rows.set(key, { ...r, retired: false, retiredBy: null });
+      count += 1;
+    }
+    return Promise.resolve(count);
   }
 
   apply(input: ApplyRowsInput): Promise<ApplyRowsResult> {
@@ -127,7 +154,7 @@ export class FakeRows implements SyncRows {
     const { projectId, logType, source } = input;
     if (source === 'LEGACY' && input.sourceFileId !== null) this.removeScope(projectId, logType, input.sourceFileId, []);
     let retired = 0;
-    if (input.retireLegacy) retired = this.retireLegacy(projectId, logType);
+    if (input.retireLegacy) retired = this.retireLegacy(projectId, logType, input.syncRunId);
     this.removeScope(projectId, logType, source === 'UNIFIED' ? '' : input.fileId, input.records.map((r) => r.rowKey), source);
     for (const record of input.records) {
       this.rows.set(this.keyOf(projectId, record.rowKey), {
@@ -177,11 +204,11 @@ export class FakeRows implements SyncRows {
     }
   }
 
-  private retireLegacy(projectId: string, logType: LogType): number {
+  private retireLegacy(projectId: string, logType: LogType, retiredBy: string): number {
     let count = 0;
     for (const [key, r] of this.rows) {
       if (r.projectId === projectId && r.logType === logType && r.source === 'LEGACY' && !r.retired && r.removedAt === null) {
-        this.rows.set(key, { ...r, retired: true });
+        this.rows.set(key, { ...r, retired: true, retiredBy });
         count += 1;
       }
     }

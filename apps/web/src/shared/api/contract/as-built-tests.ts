@@ -51,6 +51,9 @@ export function describeAsBuilt(clients: Clients): void {
       expect(ab.location2.length).toBeGreaterThan(0);
       expect(ab.subcontractors.length).toBeGreaterThan(0);
       expect((await admin.getFilterOptions(projectId, 'SD')).subcontractors).toEqual([]);
+      // Across the projects, in one request: at least what this project has.
+      const all = await admin.getPortfolioFilterOptions('AB');
+      expect(all.location2).toEqual(expect.arrayContaining(ab.location2));
       const row = (await admin.listProjects('AB')).items.find((p) => p.id === projectId);
       expect(row).toMatchObject({ logType: 'AB', logTypes: ['AB'] });
       expect(row?.total).toBeGreaterThan(0);

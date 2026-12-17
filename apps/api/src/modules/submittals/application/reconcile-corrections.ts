@@ -124,7 +124,7 @@ export class CorrectionReconciler {
     }
     await this.refreshOverrides(touchedRows);
     await this.audit.append(entries);
-    const { total } = await this.corrections.list(projectId, { status: ['CONFLICT'], logType }, { skip: 0, take: 1 });
+    const { total } = await this.corrections.list([projectId], { status: ['CONFLICT'], logType }, { skip: 0, take: 1 });
     return { resolved, raised, inConflict: total };
   }
 

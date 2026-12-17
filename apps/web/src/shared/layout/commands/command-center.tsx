@@ -2,8 +2,9 @@
 
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
 import { CommandPalette, useShortcut, type CommandItem, type CommandSelection } from '@innovo/ui';
-import { useCan, useLogout } from '../../session';
-import { ADMIN_NAV_ITEMS, NAV_ITEMS, navLabel } from '../nav-items';
+import { useLogout } from '../../session';
+import { navLabel } from '../nav-items';
+import { useNavItems } from '../use-nav-items';
 import { useNavigate } from '../route-transition';
 import { goToBindings, type GoToBinding } from './go-to';
 import { commandMessages as m } from './messages';
@@ -59,11 +60,10 @@ function usePaletteSelect(entries: ReturnType<typeof usePaletteEntries>, { close
   };
 }
 
-/** The `g` bindings for the pages this user sees (Users, Files and Projects for admins). */
+/** The `g` bindings for the pages this user sees. */
 function GoToShortcuts() {
   const navigate = useNavigate();
-  const admin = useCan('users:manage');
-  const bindings = goToBindings(admin ? [...NAV_ITEMS, ...ADMIN_NAV_ITEMS] : NAV_ITEMS);
+  const bindings = goToBindings(useNavItems());
   return bindings.map((b) => <GoToShortcut key={b.key} binding={b} go={(href) => void navigate(href)} />);
 }
 
@@ -88,7 +88,7 @@ function Palette({ open, setOpen, openSheet }: { open: boolean; setOpen: (open: 
       loading={entries.loading}
       label={m.title}
       placeholder={m.placeholder}
-      emptyText={m.empty}
+      emptyText={entries.emptyText}
       recentLabel={m.recent}
       loadingText={m.searching}
     />

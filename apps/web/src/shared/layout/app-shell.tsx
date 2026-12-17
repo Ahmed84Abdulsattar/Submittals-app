@@ -10,6 +10,7 @@ import { RouteTransitionProvider } from './route-transition';
 import { MockUnavailableBanner } from './mock-unavailable-banner';
 import { AuthGate, isBareRoute } from '../session';
 import { useNavState } from './nav-state';
+import { ProjectLinkNotice } from './project-link-notice';
 import type { NavPreference } from './preferences';
 import { SidePanel } from './side-panel';
 import { SkipLink } from './skip-link';
@@ -50,6 +51,7 @@ export function AppShell({ children, initialNav = 'expanded' }: AppShellProps) {
           {/* `ui-vt-page`: the one root named "page" in route transitions (v4 §14.4.3); panel and canvas stay live. */}
           <main id="main" tabIndex={-1} className="ui-vt-page mx-auto w-full max-w-[1440px] flex-1 px-4 py-6 outline-none sm:px-6">
             <AuthGate>
+              {!bare && <ProjectLinkNotice />}
               <PageEnter>{children}</PageEnter>
             </AuthGate>
           </main>

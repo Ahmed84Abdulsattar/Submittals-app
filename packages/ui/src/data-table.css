@@ -36,7 +36,8 @@
   transition: scale var(--dur-release) var(--ease-out-quart);
   pointer-events: none;
 }
-.ui-row:is(:hover, :focus-visible) > td:first-child::before {
+/* Only a row that opens something: the others keep the tint alone. */
+.ui-row.cursor-pointer:is(:hover, :focus-visible) > td:first-child::before {
   scale: 1 1;
 }
 

@@ -91,13 +91,12 @@ charts, seals, scans and tracks show their final state at once.
 | BarChart target cut | the two parts grow with the bar's recharts entry (700 ms first view) | — | parts separated by the 2 px surface gap |
 Reduced motion: palette, menu and selection bar fade in 150 ms (out 120 ms), the highlight jumps (opacity only).
 
-### D43 project photo (23 Nov): banner, mosaic, thumbnails
+### D43 project photo: banner, carousel, thumbnails (17 Dec 2026)
 Tokens in `packages/ui/src/project-photo.css` (`@theme static`); colours are Option A only (deep ocean `#0a3440`, dark
-canvas `#061113`, ocean, aqua, white; `project-photo.contrast.test.ts` fails on any other hex and checks AA over a white photo).
+canvas `#061113`, ocean, aqua, white; `project-photo.contrast.test.ts` fails on any other hex and checks AA on the brand surface).
 
 | Element | Motion | Reduced motion |
 |---|---|---|
 | Photo (`ProjectHero`, tiles, `ProjectThumb`) | brand surface first; the photo fades in on load, `--dur-photo-in` 420 ms quart; no spinner | 150 ms fade |
-| `ProjectHero` first view | Ken Burns settle 1.04 → 1, `--dur-kenburns` 1600 ms expo, once per session per project (`innovo.hero-photo.<code>`); previews (`kenBurns={false}`) do not use it up | none |
-| `ProjectMosaic` | spotlight cross-fades between tiles every `--dur-mosaic-dwell` 6 s (dim layer, `--dur-mosaic-fade` 1200 ms `--ease-move`); the lit photo drifts to scale 1.06 over the dwell. Hover / focus lights the pointed tile and pauses; also paused while the tab is hidden and by the pause button (WCAG 2.2.2) | static: no cycle, no drift, no pause button; hover still changes the dim layer |
-Ambient exceptions to the 900 ms rule: the Ken Burns settle and the mosaic fade / drift (decoration, never in the way of input).
+| `ProjectCarousel` | one project at a time, the next after 6 s (`SLIDE_DWELL_MS`), 600 ms fade; hover or focus holds it, choosing a project by hand stops it for the visit (WCAG 2.2.2); no play / pause button | stands still; arrows and dots work |
+The banner shows the photo whole and in its own colours (never cropped, zoomed or darkened); the text sits beside it on the brand surface.

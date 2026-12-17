@@ -74,7 +74,11 @@ function useLessonForm(target: FormTarget, onSaved: () => void) {
     const send = target.kind === 'edit' ? update : propose;
     send.mutate({ lessonId: target.lesson.id, input }, { onSuccess, onError });
   };
-  const change = (key: DraftKey, value: string) => setDraft((d) => ({ ...d, [key]: value }));
+  const change = (key: DraftKey, value: string) => {
+    setDraft((d) => ({ ...d, [key]: value }));
+    // The message was about the text as it was: it goes once the field is edited.
+    setErrors((e) => ({ ...e, [key]: undefined }));
+  };
   const saving = create.isPending || update.isPending || propose.isPending;
   return { draft, errors, failure, saving, change, save };
 }

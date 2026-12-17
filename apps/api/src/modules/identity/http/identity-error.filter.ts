@@ -10,6 +10,7 @@ import { ProblemException, toProblem } from '../../../common';
 import {
   EmailDomainNotAllowedError,
   IdentityError,
+  OwnAccountError,
   PasswordTooWeakError,
   UnknownProjectsError,
 } from '../domain';
@@ -21,6 +22,7 @@ const PROBLEM_OF: Readonly<Record<string, ProblemCode>> = {
   EMAIL_DOMAIN_NOT_ALLOWED: 'EMAIL_DOMAIN_NOT_ALLOWED',
   EMAIL_TAKEN: 'EMAIL_TAKEN',
   LAST_ADMIN: 'CONFLICT',
+  OWN_ACCOUNT: 'CONFLICT',
   USER_NOT_FOUND: 'NOT_FOUND',
   UNKNOWN_PROJECTS: 'VALIDATION_FAILED',
   PASSWORD_TOO_WEAK: 'PASSWORD_TOO_WEAK',
@@ -33,6 +35,7 @@ function fieldsOf(error: IdentityError): FieldProblem[] {
   if (error instanceof EmailDomainNotAllowedError) return field('email');
   if (error instanceof UnknownProjectsError) return field('projectIds');
   if (error instanceof PasswordTooWeakError) return field('newPassword');
+  if (error instanceof OwnAccountError) return field(error.change);
   return [];
 }
 

@@ -1,4 +1,5 @@
 import {
+  LOG_TYPES,
   filtersFromParams,
   logTypeQueryFromParams,
   portfolioFiltersFromParams,
@@ -25,7 +26,7 @@ import { loadProjectData, settingsOf } from '../model/project-data';
 import { filesById, presentSubmittal, viewRows } from '../model/rows';
 import { findSnapshot } from '../model/snapshots';
 import { MockProblem, fieldProblems, notFound } from '../problem';
-import type { StoredSnapshot } from '../stored';
+import type { StoredProject, StoredSnapshot } from '../stored';
 
 const XLSX_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 
@@ -119,25 +120,44 @@ const getProjectsByProjectIdSnapshotsByMonthExportXlsx = (ctx: HandlerContext) =
     }),
   );
 
+type Closed = { project: StoredProject; month: string; all: readonly StoredSnapshot[]; found: readonly StoredSnapshot[] };
+
+/** The demo PDF: plain lines with the figures of the logs, the written report of the month once at the end. */
+async function monthPdf(ctx: HandlerContext, { project, month, all, found }: Closed): Promise<Uint8Array> {
+  const report = await frozenReport(ctx, project.id, month);
+  return writePdf([
+    `${project.code} - ${project.name}`,
+    'Innovo - Submittals',
+    '',
+    ...found.flatMap(({ snapshot }) => {
+      const change = changeSincePreviousMonth(all, { logType: snapshot.logType, month, tiles: snapshot.kpis.tiles });
+      return [...summaryLines(snapshot), '', ...(change === null ? [] : changeLines(month, change))];
+    }),
+    ...(report === null ? [] : reportLines(report)),
+  ]);
+}
+
 const getProjectsByProjectIdSnapshotsByMonthExportPdf = (ctx: HandlerContext) =>
   http.get(`${base}/snapshots/:month/export.pdf`, ({ request, params }) =>
     ctx.respond(async () => {
       const { project } = await ctx.scope(request, param(params, 'projectId'), 'snapshot:read');
       const month = param(params, 'month');
       const all = await ctx.db.all(project.id, 'snapshots');
-      const found = snapshotToExport(all, month, request);
-      const report = await frozenReport(ctx, project.id, month);
-      const lines = [
-        `${project.code} - ${project.name}`,
-        'Innovo - Submittals',
-        '',
-        ...found.flatMap(({ snapshot }) => {
-          const change = changeSincePreviousMonth(all, { logType: snapshot.logType, month, tiles: snapshot.kpis.tiles });
-          return [...summaryLines(snapshot), '', ...(change === null ? [] : changeLines(month, change))];
-        }),
-        ...(report === null ? [] : reportLines(report)),
-      ];
-      return download(writePdf(lines), 'application/pdf', `${project.code}-${month}.pdf`);
+      const bytes = await monthPdf(ctx, { project, month, all, found: snapshotToExport(all, month, request) });
+      return download(bytes, 'application/pdf', `${project.code}-${month}.pdf`);
+    }),
+  );
+
+/** Every closed log of the month in one file. */
+const getProjectsByProjectIdSnapshotsByMonthReportPdf = (ctx: HandlerContext) =>
+  http.get(`${base}/snapshots/:month/report.pdf`, ({ request, params }) =>
+    ctx.respond(async () => {
+      const { project } = await ctx.scope(request, param(params, 'projectId'), 'snapshot:read');
+      const month = param(params, 'month');
+      const all = await ctx.db.all(project.id, 'snapshots');
+      const found = LOG_TYPES.map((logType) => findSnapshot(all, logType, month)).filter((s) => s !== null);
+      if (found.length === 0) throw notFound(`Closed snapshot of ${month}`);
+      return download(await monthPdf(ctx, { project, month, all, found }), 'application/pdf', `${project.code}-${month}-all-logs.pdf`);
     }),
   );
 
@@ -147,5 +167,6 @@ export function exportHandlers(ctx: HandlerContext) {
     getPortfolioExportsSubmittals(ctx),
     getProjectsByProjectIdSnapshotsByMonthExportXlsx(ctx),
     getProjectsByProjectIdSnapshotsByMonthExportPdf(ctx),
+    getProjectsByProjectIdSnapshotsByMonthReportPdf(ctx),
   ];
 }

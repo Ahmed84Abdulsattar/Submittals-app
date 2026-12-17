@@ -138,6 +138,17 @@ describe('submittals corrections (HTTP, PostgreSQL)', () => {
     expect((await row('SD-012')).remarks).toBe('excel text');
   });
 
+  it('refuses a correction that puts the date returned before the date submitted, whichever of the two it changes', async () => {
+    const early = await correct('SD-012', 'dateReturned', '2026-08-31');
+    expect(early.status).toBe(400);
+    expect(early.body).toMatchObject({ code: 'VALIDATION_FAILED', errors: [{ code: 'RETURNED_BEFORE_SUBMITTED' }] });
+    const returned = await created('SD-012', 'dateReturned', '2026-09-20');
+    expect((await correct('SD-012', 'dateSubmitted', '2026-09-21')).body).toMatchObject({ errors: [{ code: 'RETURNED_BEFORE_SUBMITTED' }] });
+    expect(await row('SD-012')).toMatchObject({ dateSubmitted: '2026-09-01', dateReturned: '2026-09-20' });
+    // Back to the Excel for the tests below.
+    expect((await tm.post(`${base()}/corrections/${returned.id}/withdraw`, { reason: 'Only to check the dates.' })).status).toBe(200);
+  });
+
   it('can correct Overdue Days, which Excel only gives as a value', async () => {
     await created('SD-011', 'overdueDays', 0);
     expect(await row('SD-011')).toMatchObject({ overdueDays: 0, overdueSource: 'EXCEL', correctedInApp: true });

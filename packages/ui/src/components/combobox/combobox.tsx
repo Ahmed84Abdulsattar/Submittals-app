@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, type CSSProperties, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { Icon } from '../../icons/icon';
+import { Icon, type IconName } from '../../icons/icon';
 import { cx } from '../../lib/cx';
 import { Field, controlClass, splitFieldProps, type FieldControlProps, type FieldOwnProps } from '../field/field';
 import type { ComboboxOption } from './rank-options';
@@ -20,6 +20,14 @@ export interface ComboboxProps extends FieldOwnProps {
   /** Decorative content inside the start of the input (e.g. the chosen project's photo); the input gets the padding. */
   leading?: ReactNode;
   disabled?: boolean;
+  /** Typing filters the list (default). False for short lists: the field only opens it. */
+  searchable?: boolean;
+  /** Shown in the open field of a searchable list until something is typed. */
+  searchHint?: string;
+  /** For picking several (MultiPick): the list stays open after a choice. `options` must then leave out what is chosen. */
+  keepOpen?: boolean;
+  /** The marker at the end of the field (default the magnifier). */
+  icon?: IconName;
   inputClassName?: string;
   title?: string;
 }
@@ -38,11 +46,18 @@ export function Combobox(props: ComboboxProps) {
 const defaultCount = (n: number) => `${n} ${n === 1 ? 'result' : 'results'}`;
 const withHint = (o: ComboboxOption) => (o.hint ? `${o.hint} · ${o.label}` : o.label);
 
+/** An open list with a search says so in the empty field (the chosen option keeps its tick); a short one is not typed in. */
+const typedText = (searchable: boolean, open: boolean, searchHint: string, placeholder: string | undefined) => ({
+  readOnly: !searchable,
+  'aria-autocomplete': searchable ? ('list' as const) : ('none' as const),
+  placeholder: open && searchable ? searchHint : placeholder,
+});
+
 function ComboControl(props: ControlProps) {
-  const { options, value, onChange, placeholder, noMatch = 'No match', countLabel = defaultCount, leading, disabled, inputClassName, title, label, control } = props;
+  const { options, value, onChange, placeholder, noMatch = 'No match', countLabel = defaultCount, leading, disabled, searchable = true, searchHint = 'Type to search', icon = 'search', keepOpen, inputClassName, title, label, control } = props;
   const input = useRef<HTMLInputElement>(null);
   const listId = useId();
-  const box = useCombobox({ options, value, onChange, input });
+  const box = useCombobox({ options, value, onChange, input, searchable, keepOpen });
   const chosen = options.find((o) => o.value === value);
   const current = () => Math.max(0, box.shown.findIndex((o) => o.value === value));
   return (
@@ -54,22 +69,22 @@ function ComboControl(props: ControlProps) {
         role="combobox"
         aria-expanded={box.open}
         aria-controls={listId}
-        aria-autocomplete="list"
         aria-activedescendant={box.open && box.shown[box.active] ? `${listId}-${box.active}` : undefined}
         data-value={value}
         autoComplete="off"
         spellCheck={false}
-        {...{ disabled, title, placeholder }}
-        value={box.query ?? (chosen ? withHint(chosen) : '')}
+        {...{ disabled, title }}
+        {...typedText(searchable, box.open, searchHint, placeholder)}
+        value={box.query ?? (chosen && !(box.open && searchable) ? withHint(chosen) : '')}
         onChange={(e) => box.type(e.target.value)}
-        onFocus={(e) => e.currentTarget.select()}
-        onClick={() => !box.open && box.openAt(current())}
+        onFocus={(e) => searchable && e.currentTarget.select()}
+        onClick={() => (box.open ? !searchable && box.close() : box.openAt(current()))}
         onBlur={box.close}
         onKeyDown={box.onKeyDown}
-        className={cx(controlClass, 'truncate pe-10', leading !== undefined && 'ps-11', inputClassName)}
+        className={cx(controlClass, 'truncate pe-10', !searchable && !disabled && 'cursor-pointer', leading !== undefined && 'ps-11', inputClassName)}
       />
       {leading}
-      <Icon name="search" size={18} className="pointer-events-none absolute inset-e-3 inset-y-0 my-auto text-fg-muted" />
+      <Icon name={icon} size={18} className="pointer-events-none absolute inset-e-3 inset-y-0 my-auto text-fg-muted" />
       {box.open && box.place && (
         <OptionList id={listId} label={label} place={box.place} options={box.shown} active={box.active} value={value} noMatch={noMatch} onHover={box.setActive} onChoose={box.choose} />
       )}
@@ -138,7 +153,9 @@ function OptionRow({ id, index, option: o, active, chosen, onHover, onChoose }: 
     >
       {o.hint && <span className="shrink-0 font-semibold tabular-nums">{o.hint}</span>}
       {o.hint && ' '}
-      <span className="min-w-0 flex-1 truncate">{o.label}</span>
+      <span className="line-clamp-2 min-w-0 flex-1 py-1.5 wrap-anywhere" title={o.label}>
+        {o.label}
+      </span>
       {chosen && <Icon name="check" size={16} className="shrink-0" />}
     </li>
   );

@@ -41,7 +41,7 @@ function FieldSelects({ detected, sheet, choices, onChange }: FieldSelectsProps)
           options={options}
           required={f.required}
           error={missing.has(f.field) ? m.missing : duplicates.has(f.field) ? m.duplicate : undefined}
-          onChange={(e) => onChange(f.field, e.target.value)}
+          onValueChange={(header) => onChange(f.field, header)}
         />
       ))}
     </div>
@@ -124,7 +124,7 @@ export function LegacyMapping({ detected, submitLabel, busy, failed, blockedReas
             label={m.sheet}
             value={s.sheet.name}
             options={detected.sheets.map((x) => ({ value: x.name, label: x.name }))}
-            onChange={(e) => s.pickSheet(e.target.value)}
+            onValueChange={s.pickSheet}
           />
         )}
         <p className="text-sm font-medium">{m.detected(s.sheet.name, s.sheet.headerRow)}</p>

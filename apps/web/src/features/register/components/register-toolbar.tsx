@@ -6,6 +6,8 @@ import {
   SearchField,
   filterMessages,
   isMaterialOnly,
+  noValues,
+  valueOptions,
   parseReportFilters,
   useFilterOptions,
   useProjectLogTypes,
@@ -15,7 +17,7 @@ import {
 } from '@/shared/filters';
 import type { RegisterScope } from '../hooks/use-register-scope';
 import { ALL_REVISIONS, type FilterPatch, activeToggles, pick, revisionFilter, revisionSelectValue, single, togglePatch } from '../lib/filters';
-import { statusOptions, valueOptions } from '../lib/labels';
+import { statusOptions } from '../lib/labels';
 import { NO_FILTERS } from '../lib/url-state';
 import { registerMessages } from '../messages';
 import { RegisterExport } from './register-header-tools';
@@ -39,6 +41,7 @@ const revisionOptions: readonly SelectOption[] = [
 const toggleOptions = [
   { value: 'overdue', label: labels.overdue },
   { value: 'lateVsPlan', label: labels.lateVsPlan },
+  { value: 'rejectedTwice', label: labels.rejectedTwice },
   { value: 'includeRetired', label: labels.includeRetired },
   { value: 'includeRemoved', label: labels.includeRemoved },
 ];
@@ -57,7 +60,8 @@ function LocationSelect(props: {
       placeholder={labels.allLocations}
       options={valueOptions(values)}
       value={single(query[name])}
-      onChange={(e) => onFilters({ [name]: pick(e.target.value) })}
+      emptyText={noValues(values)}
+      onValueChange={(v) => onFilters({ [name]: pick(v) })}
     />
   );
 }
@@ -72,14 +76,14 @@ function RegisterOnlyFilters({ query, scope, onFilters, options }: RegisterToolb
         placeholder={labels.allStatuses}
         options={statusOptions([...scope.projects.values()])}
         value={single(query.status)}
-        onChange={(e) => onFilters({ status: pick(e.target.value) })}
+        onValueChange={(v) => onFilters({ status: pick(v) })}
       />
       <Select
         label={labels.revisionState}
         placeholder={labels.revisionLatest}
         options={revisionOptions}
         value={revisionSelectValue(query.revisionState)}
-        onChange={(e) => onFilters({ revisionState: revisionFilter(e.target.value) })}
+        onValueChange={(v) => onFilters({ revisionState: revisionFilter(v) })}
       />
       {shopDrawings && (
         <>

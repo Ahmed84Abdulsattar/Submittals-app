@@ -5,7 +5,7 @@ import { AddComment, ListComments } from './application/comments';
 import { CreateCorrectionUseCase } from './application/create-correction';
 import { CorrectionDecisions } from './application/decide-correction';
 import { ExportPortfolioRegister, ExportRegister } from './application/export-register';
-import { ListCorrections, ListRowCorrections } from './application/list-corrections';
+import { ExportCorrections, ListCorrections, ListRowCorrections } from './application/list-corrections';
 import {
   AUDIT_TRAIL,
   COMMENT_REPOSITORY,
@@ -16,7 +16,7 @@ import {
   ROW_REPOSITORY,
   UNIT_OF_WORK,
 } from './application/ports';
-import { GetDataChecks, GetProjectUpdates } from './application/project-updates';
+import { GetDataChecks, GetPortfolioUpdates, GetProjectUpdates } from './application/project-updates';
 import { SubmittalLookup } from './application/submittal-lookup';
 import { SubmittalsProjectPurge } from './application/project-purge';
 import { ReadModelRefresher } from './application/read-model-refresher';
@@ -28,7 +28,8 @@ import { RowViewLoader } from './application/row-view-loader';
 import { GetFilterOptions, ListPortfolioSubmittals, SubmittalReports, SubmittalReportsService } from './application/portfolio-queries';
 import { GetSubmittalHistory, SUBMITTAL_CHANGE_STORE } from './application/submittal-history';
 import { SubmittalLog, SubmittalLogService } from './application/submittal-log';
-import { ApplySync, LoadLogRows, PurgeFileRows, CountFileRows, RetireLegacyRows } from './application/sync-log';
+import { ApplySync, CountFileRows, LastRetiredLegacy, LoadLogRows, PurgeFileRows, RestoreLegacyRows, RetireLegacyRows } from './application/sync-log';
+import { CorrectionListsController } from './http/correction-lists.controller';
 import { CorrectionsController } from './http/corrections.controller';
 import { PortfolioController } from './http/portfolio.controller';
 import { ExportsController } from './http/exports.controller';
@@ -57,7 +58,7 @@ import { ProjectSettingsAdapter } from './infrastructure/project-settings.adapte
  */
 @Module({
   imports: [ProjectsModule, FilesModule],
-  controllers: [UpdatesController, SubmittalsController, CorrectionsController, ExportsController, PortfolioController],
+  controllers: [UpdatesController, SubmittalsController, CorrectionsController, CorrectionListsController, ExportsController, PortfolioController],
   providers: [
     SubmittalsErrorInterceptor,
     RowViewLoader,
@@ -72,6 +73,7 @@ import { ProjectSettingsAdapter } from './infrastructure/project-settings.adapte
     GetRevisionHistory,
     GetSubmittalHistory,
     GetProjectUpdates,
+    GetPortfolioUpdates,
     GetDataChecks,
     ExportRegister,
     ExportPortfolioRegister,
@@ -80,6 +82,7 @@ import { ProjectSettingsAdapter } from './infrastructure/project-settings.adapte
     CreateCorrectionUseCase,
     CorrectionDecisions,
     ListCorrections,
+    ExportCorrections,
     ListRowCorrections,
     GetFilterOptions,
     ListPortfolioSubmittals,
@@ -88,6 +91,8 @@ import { ProjectSettingsAdapter } from './infrastructure/project-settings.adapte
     LoadLogRows,
     ApplySync,
     RetireLegacyRows,
+    LastRetiredLegacy,
+    RestoreLegacyRows,
     PurgeFileRows,
     CountFileRows,
     SubmittalLogService,

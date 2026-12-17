@@ -97,6 +97,58 @@ describe('legacy import and LEGACY_SWITCH (HTTP, PostgreSQL)', () => {
     expect(again.body).toMatchObject({ code: 'CONFLICT', errors: [{ code: 'LEGACY_UPLOAD_REFUSED' }] });
   });
 
+  /** A project on an old-format log, and its first current-template file, held. */
+  const heldSwitch = async () => {
+    const project = await createProject(db.prisma, { code: profile.project, templateVersionId: await seedTemplate(db.prisma) });
+    await admin.upload(`/projects/${project.id}/legacy-files`, legacyFile(), { logType: 'MS', profileId: profile.id });
+    const held = await admin.upload(`/projects/${project.id}/source-files/upload`, unifiedFile(project.code));
+    return { project, runId: String(held.body['id']), fileId: String(held.body['fileId']) };
+  };
+  const live = (projectId: string, source: 'LEGACY' | 'UNIFIED') =>
+    db.prisma.submittalRow.count({ where: { projectId, source, retiredAt: null, removedAt: null } });
+  const fileStates = async (projectId: string) =>
+    (await db.prisma.sourceFile.findMany({ where: { projectId }, orderBy: { createdAt: 'asc' } })).map((f) => `${f.source}:${f.status}`);
+
+  it('A4: a held switch tells the figures of both logs; undoing it brings back exactly the old-format log', async () => {
+    const { project, runId, fileId } = await heldSwitch();
+    const waiting = await admin.send('get', `/files/${fileId}`);
+    expect(waiting.body).toMatchObject({
+      status: 'WAITING',
+      counts: { added: 20, changed: 0, removed: 0 },
+      waiting: { rows: 20, oldFormat: { rows: 3, submittals: 2 }, holds: [{ code: 'LEGACY_SWITCH' }] },
+    });
+    const oldIds = (await db.prisma.submittalRow.findMany({ where: { projectId: project.id, source: 'LEGACY' }, orderBy: { id: 'asc' } })).map((r) => r.id);
+    await admin.send('post', `/projects/${project.id}/sync-runs/${runId}/confirm`);
+    expect([await live(project.id, 'LEGACY'), await live(project.id, 'UNIFIED')]).toEqual([0, 20]);
+
+    const preview = await admin.send('get', `/files/${fileId}/undo/preview`);
+    expect(preview.body).toMatchObject({ allowed: true, logBecomesEmpty: false });
+    const undone = await admin.send('post', `/files/${fileId}/undo`);
+    expect(undone.status, JSON.stringify(undone.body)).toBe(200);
+    expect([await live(project.id, 'LEGACY'), await live(project.id, 'UNIFIED')]).toEqual([3, 0]);
+    expect(await fileStates(project.id)).toEqual(['LEGACY:ACTIVE', 'UNIFIED:REJECTED']);
+    const back = await db.prisma.submittalRow.findMany({ where: { projectId: project.id, source: 'LEGACY', retiredAt: null }, orderBy: { id: 'asc' } });
+    expect(back.map((r) => r.id)).toEqual(oldIds);
+    expect(back.every((r) => r.retiredBySyncRunId === null)).toBe(true);
+    expect(await db.prisma.auditLog.count({ where: { projectId: project.id, action: 'legacy.restored' } })).toBe(1);
+
+    // Old-format uploads are open again, and the undone file can be used again.
+    expect((await admin.upload(`/projects/${project.id}/legacy-files`, legacyFile(), { logType: 'MS', profileId: profile.id })).status).toBe(202);
+    expect((await admin.send('post', `/files/${fileId}/reuse`)).status).toBe(200);
+    expect([await live(project.id, 'LEGACY'), await live(project.id, 'UNIFIED')]).toEqual([0, 20]);
+  });
+
+  it('A4: deleting the file that made the switch brings the old-format log back; its time is the project\'s last update', async () => {
+    const { project, runId, fileId } = await heldSwitch();
+    const listed = await admin.send('get', '/projects');
+    const row = (listed.body['items'] as { id: string; lastSyncedAt: string | null }[]).find((p) => p.id === project.id);
+    expect(row?.lastSyncedAt, 'uploaded by hand, never synced').not.toBeNull();
+    await admin.send('post', `/projects/${project.id}/sync-runs/${runId}/confirm`);
+    expect((await admin.send('delete', `/files/${fileId}`)).status).toBeLessThan(300);
+    expect([await live(project.id, 'LEGACY'), await live(project.id, 'UNIFIED')]).toEqual([3, 0]);
+    expect(await fileStates(project.id)).toEqual(['LEGACY:ACTIVE']);
+  });
+
   it('rejecting the switch keeps the legacy rows live; the profile is found by itself without an id; another project profile is a 422', async () => {
     const project = await createProject(db.prisma, { code: profile.project, templateVersionId: await seedTemplate(db.prisma) });
     await admin.upload(`/projects/${project.id}/legacy-files`, legacyFile(), { logType: 'MS', profileId: profile.id });

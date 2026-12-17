@@ -61,9 +61,11 @@ export const project: Project = {
   reviewDaysResubmission: 7,
   status: 'ACTIVE',
   sourceFiles: { SD: null, MS: null, AB: null, legacy: [] },
+  excelAge: { SD: null, MS: null, AB: null },
+  dashboardCheck: { SD: null, MS: null, AB: null },
   lastSyncedAt: null,
   memberIds: [],
-  settings: { statusCodes, rejectionTarget: 0.1 },
+  settings: { statusCodes, rejectionTarget: 0.1, excelAgeWarningDays: 7 },
   image: null,
 };
 

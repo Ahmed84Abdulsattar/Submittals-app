@@ -8,7 +8,7 @@ import type {
   ReviewLesson,
   UpdateLesson,
 } from '@innovo/contracts';
-import { queryKeys, useApiClient } from '@/shared/api';
+import { queryKeys, useApiClient, useSingleMutation } from '@/shared/api';
 
 /** Lessons learned are company-wide (D46): one list, not scoped by a project. */
 export function useLessons(query: LessonListQuery) {
@@ -41,7 +41,7 @@ function useRefreshLessons() {
 export function useCreateLesson() {
   const client = useApiClient();
   const refresh = useRefreshLessons();
-  return useMutation({
+  return useSingleMutation({
     mutationFn: (input: CreateLesson) => client.createLesson(input),
     onSettled: refresh,
   });
@@ -50,7 +50,7 @@ export function useCreateLesson() {
 export function useUpdateLesson() {
   const client = useApiClient();
   const refresh = useRefreshLessons();
-  return useMutation({
+  return useSingleMutation({
     mutationFn: ({ lessonId, input }: { lessonId: string; input: UpdateLesson }) =>
       client.updateLesson(lessonId, input),
     onSettled: refresh,
@@ -87,7 +87,7 @@ export function useReviewLesson() {
 export function useProposeChange() {
   const client = useApiClient();
   const refresh = useRefreshLessons();
-  return useMutation({
+  return useSingleMutation({
     mutationFn: ({ lessonId, input }: { lessonId: string; input: ProposeLessonChange }) => client.proposeLessonChange(lessonId, input),
     onSettled: refresh,
   });

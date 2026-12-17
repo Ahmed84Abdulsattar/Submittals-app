@@ -3,7 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { FixedClock } from '../../../platform/clock';
 import { InvalidProjectCodeError, ProjectCodeTakenError } from '../domain';
 import type { AuditEntry, NewProject, ProjectHeader, ProjectRepository } from './ports';
-import { CreateProject, type ProjectAssembler } from './project-use-cases';
+import type { ProjectAssembler } from './project-assembler';
+import { CreateProject } from './project-use-cases';
 
 class FakeProjects implements Partial<ProjectRepository> {
   readonly rows: ProjectHeader[] = [];
@@ -12,7 +13,7 @@ class FakeProjects implements Partial<ProjectRepository> {
     const row: ProjectHeader = {
       id: `p${this.rows.length + 1}`, code: p.code, name: p.name, client: null, consultant: null, mainContractor: null,
       reviewDaysRev0: p.reviewDaysRev0, reviewDaysResubmission: p.reviewDaysResubmission, status: 'ACTIVE',
-      rejectionTarget: p.rejectionTarget, lastSyncedAt: null,
+      rejectionTarget: p.rejectionTarget, excelAgeWarningDays: 7, lastSyncedAt: null,
     };
     void at;
     this.rows.push(row);

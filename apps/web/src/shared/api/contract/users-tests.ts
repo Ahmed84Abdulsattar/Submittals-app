@@ -29,6 +29,7 @@ export function describeUsers(clients: Clients, target: ContractTarget, shared: 
       expect(JSON.stringify(status)).not.toMatch(/token|secret/i);
       if (!status.enabled) {
         expect(status.auth).toBeNull();
+        expect(status.health).toBeNull();
         await expectProblem(admin.pollSharePoint(), 409, 'CONFLICT');
         await expectProblem(admin.startSharePointSignIn(), 409, 'CONFLICT');
       }
@@ -204,7 +205,7 @@ export function describeUsers(clients: Clients, target: ContractTarget, shared: 
       );
     });
 
-    it('never disables or demotes the last active admin', async () => {
+    it('never lets admins disable or demote themselves, so one active admin always stays (OWN_ACCOUNT)', async () => {
       const admins = (await admin.listUsers()).items.filter(
         (u) => u.role === 'ADMIN' && u.status === 'ACTIVE',
       );
@@ -214,8 +215,14 @@ export function describeUsers(clients: Clients, target: ContractTarget, shared: 
         admin.updateUser(only?.id ?? '', { status: 'DISABLED' }),
         409,
         'CONFLICT',
+        'OWN_ACCOUNT',
       );
-      await expectProblem(admin.updateUser(only?.id ?? '', { role: 'VIEWER' }), 409, 'CONFLICT');
+      await expectProblem(
+        admin.updateUser(only?.id ?? '', { role: 'VIEWER' }),
+        409,
+        'CONFLICT',
+        'OWN_ACCOUNT',
+      );
     });
   });
 }

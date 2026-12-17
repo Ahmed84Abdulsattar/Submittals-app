@@ -4,7 +4,9 @@ import { FixedClock, isoDateIn, type Clock } from '../../../platform/clock';
 import type { EventBus } from '../../../platform/events';
 import { CloseBaseline } from './close-baseline';
 import { CloseMonth, ClosePortfolioMonth, RecloseMonth } from './close-month';
+import { ExportMonthReport } from './export-month-report';
 import { ExportSnapshot } from './export-snapshot';
+import { MonthDocuments } from './month-documents';
 import { GetPortfolioKpis, GetProjectKpis } from './get-kpis';
 import { GetProjectPackages } from './get-packages';
 import { GetPortfolioSnapshot } from './get-portfolio-snapshot';
@@ -133,8 +135,8 @@ const day = { of: (instant: string) => isoDateIn(new Date(instant), 'Asia/Dubai'
 function memoryPdf() {
   const printed: MonthReportDocument[] = [];
   const pdf: MonthReportPdf = {
-    render: (report) => {
-      printed.push(report);
+    render: (logs) => {
+      printed.push(...logs);
       return new TextEncoder().encode('%PDF-');
     },
   };
@@ -153,6 +155,7 @@ function createUseCases(ports: ReturnType<typeof createPorts>, store: MemoryStor
     day,
   );
   const { printed, pdf } = memoryPdf();
+  const documents = new MonthDocuments(store, users, reports, day);
   const unitOfWork = { run: <T>(work: () => Promise<T>) => work() };
   const closer = new MonthCloser(reader, files, store, events, clock, freezer, reports, unitOfWork);
   const report = new GetMonthReport(directory, reader, files, store, reports, users, freezer, clock);
@@ -170,11 +173,8 @@ function createUseCases(ports: ReturnType<typeof createPorts>, store: MemoryStor
     versions: new ListSnapshotVersions(store, users),
     rowsPage: new ListSnapshotRows(store, directory),
     portfolioSnapshot: new GetPortfolioSnapshot(directory, store),
-    exporter: new ExportSnapshot(directory, store, users, reports, pdf, day),
-    ...{ printed, reports },
-    issues,
-    imports,
-    report,
+    ...{ exporter: new ExportSnapshot(directory, store, documents, pdf), reportExporter: new ExportMonthReport(directory, documents, pdf) },
+    ...{ printed, reports, issues, imports, report },
     saveReport: new SaveMonthReport(reports, report, freezer, unitOfWork, clock),
     monthEnd: new RunMonthEnd(awaitingClose, reports, directory, closer, clock),
     awaitingClose,

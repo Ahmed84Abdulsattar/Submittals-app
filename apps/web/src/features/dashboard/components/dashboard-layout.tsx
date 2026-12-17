@@ -6,6 +6,7 @@ import type { KpiSummary } from '@innovo/contracts';
 import { KpiLedger, LedgerSkeleton, ledgerOf, type TileTarget } from '@/shared/kpi';
 import { NoProjectState, ReportBoundary } from '@/shared/project';
 import { LENS_CHIP_ID, useLens } from '../hooks/use-lens';
+import { OpenRowsContext } from '../hooks/use-open-rows';
 import { dashboardMessages as text } from '../messages';
 import { DashboardCharts } from './dashboard-charts';
 import { DashboardSkeleton } from './dashboard-skeleton';
@@ -36,7 +37,9 @@ interface DashboardLayoutProps {
   filtered: boolean;
   /** Portfolio only: the projects table that leads the chart grid. */
   projectsPanel?: ReactNode;
-  /** Opens the register for a figure; omit when no single project is in scope (the register is per project). */
+  /** One line under the key figures. */
+  note?: ReactNode;
+  /** Opens the register on the rows behind a figure or a bar. */
   onOpenTile?: (target: TileTarget) => void;
 }
 
@@ -53,7 +56,9 @@ function keyItems(kpis: KpiSummary | undefined) {
 export function DashboardLayout(props: DashboardLayoutProps) {
   return (
     <StatusLensProvider>
-      <LayoutBody {...props} />
+      <OpenRowsContext value={props.onOpenTile}>
+        <LayoutBody {...props} />
+      </OpenRowsContext>
     </StatusLensProvider>
   );
 }
@@ -87,6 +92,7 @@ function LayoutBody(props: DashboardLayoutProps) {
           <KpiLedger ledger={ledgerOf(kpis)} lens={lens.lens} onLens={lens.hover} onPin={lens.pin} onOpen={onOpenTile} />
         </div>
       )}
+      {hasData && props.note}
       <div className={cx('mt-5', dim)}>
         <ReportBoundary isLoading={isLoading} error={error} onRetry={onRetry} skeleton={<DashboardSkeleton />}>
           {hasData ? <DashboardCharts kpis={kpis} projectsPanel={projectsPanel} /> : <NoData filtered={filtered} />}

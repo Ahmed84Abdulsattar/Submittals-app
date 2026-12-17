@@ -1,3 +1,4 @@
+import type { DashboardFigure, DashboardValues } from '@innovo/domain';
 import * as XLSX from 'xlsx';
 import { BUILTIN_LISTS } from './lists';
 import type { ReferenceLists } from './lists-types';
@@ -36,6 +37,8 @@ export interface FixtureWorkbookSpec {
   readonly lists?: ReferenceLists | null;
   /** Log sheet name; default the profile's canonical name (tests of the tolerant names use an alias). */
   readonly sheetName?: string;
+  /** The totals saved on the Dashboard sheet; without them the workbook has no such sheet. */
+  readonly dashboard?: DashboardValues;
 }
 
 const EXCEL_EPOCH_MS = Date.UTC(1899, 11, 30);
@@ -126,6 +129,23 @@ function listsSheet(lists: ReferenceLists): XLSX.WorkSheet {
   return XLSX.utils.aoa_to_sheet(grid);
 }
 
+/** The tiles of the template's Dashboard: column and label; the value is in the row under it. */
+const TILES: Readonly<Record<DashboardFigure, readonly [column: string, label: string]>> = {
+  total: ['A', 'Total Submittals'], approved: ['C', 'Approved (A + B)'], underReview: ['E', 'Under Review'],
+  reviseOrRejected: ['G', 'Revise / Rejected'], overdue: ['I', 'Overdue w/ Consultant'], approvalRate: ['M', 'Approval Rate'],
+};
+
+function dashboardSheet(values: DashboardValues): XLSX.WorkSheet {
+  const grid: (string | number | null)[][] = [];
+  (Object.keys(TILES) as DashboardFigure[]).forEach((figure) => {
+    const [column, label] = TILES[figure];
+    const value = values[figure];
+    put(grid, `${column}4`, label);
+    if (value !== null) put(grid, `${column}5`, value);
+  });
+  return XLSX.utils.aoa_to_sheet(grid);
+}
+
 /** The template's own Lists, including the sample location lists of the Shop Drawing template. */
 export const TEMPLATE_SAMPLE_LISTS: ReferenceLists = {
   ...BUILTIN_LISTS,
@@ -143,6 +163,7 @@ export const TEMPLATE_SAMPLE_LISTS: ReferenceLists = {
 /** Builds a unified-layout .xlsx in memory from a spec. Test and mock-seed data only: never reads or writes a file. */
 export function buildUnifiedWorkbook(spec: FixtureWorkbookSpec): Uint8Array {
   const wb = XLSX.utils.book_new();
+  if (spec.dashboard !== undefined) XLSX.utils.book_append_sheet(wb, dashboardSheet(spec.dashboard), spec.profile.dashboard.sheet);
   XLSX.utils.book_append_sheet(wb, logSheet(spec), spec.sheetName ?? spec.profile.sheet);
   const lists = spec.lists === undefined ? TEMPLATE_SAMPLE_LISTS : spec.lists;
   if (lists !== null) XLSX.utils.book_append_sheet(wb, listsSheet(lists), 'Lists');

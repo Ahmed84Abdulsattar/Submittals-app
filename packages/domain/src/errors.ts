@@ -122,6 +122,20 @@ export class CorrectionReasonRequiredError extends DomainError {
   }
 }
 
+/** A correction that would put the Date Returned before the Date Submitted; `field` is the date being corrected. HTTP 400. */
+export class ReturnedBeforeSubmittedError extends DomainError {
+  readonly code = 'RETURNED_BEFORE_SUBMITTED';
+
+  constructor(
+    readonly field: 'dateSubmitted' | 'dateReturned',
+    readonly dateSubmitted: string,
+    readonly dateReturned: string,
+  ) {
+    super(`The date returned (${dateReturned}) cannot be before the date submitted (${dateSubmitted})`);
+    this.name = 'ReturnedBeforeSubmittedError';
+  }
+}
+
 /** The corrected value does not fit the field (not an ISO date, whole number or consultant code). HTTP 400. */
 export class InvalidCorrectionValueError extends DomainError {
   readonly code = 'INVALID_CORRECTION_VALUE';

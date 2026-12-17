@@ -33,6 +33,7 @@ export function parsedFromLegacy(
     rejection: result.rejection,
     lists: null,
     fileLastSaved: null,
+    dashboard: null,
     normalisedStatuses: 0,
     mepExcluded: result.summary.mepExcluded,
   };

@@ -65,7 +65,7 @@ export const statusHints: Record<FileStatus, string> = {
   IN_USE: 'The dashboard and register read this file now.',
   REPLACED: 'A newer file for the same project and log is in use. This one is kept for history.',
   UNDONE: 'An administrator undid it, so its submittals were taken out.',
-  WAITING: 'A SharePoint file that needs an administrator to confirm or refuse it.',
+  WAITING: 'Read, but not used yet: an administrator has to confirm or refuse it.',
   REFUSED: 'The file could not be read.',
 };
 
@@ -111,11 +111,22 @@ export const detailMessages = {
   waiting: {
     title: 'This file is waiting for you',
     explain: 'It has not been used yet. Confirm to use it, or refuse it and keep the current data.',
-    confirm: 'Confirm',
-    reject: 'Refuse',
-    confirmed: 'File confirmed and in use',
-    rejected: 'File refused',
-    failed: 'The decision could not be saved. Please try again.',
+  },
+  /** The file's own Dashboard sheet against the app (ADR-0027). */
+  excelCheck: {
+    title: 'Check against the Excel Dashboard',
+    caption: 'Figures that differ, in Excel and in the app',
+    figure: 'Figure',
+    excel: 'Excel',
+    app: 'App',
+    notSaved: 'Not saved',
+    agreesHint: 'Total, approved, under review, revise / rejected, overdue and approval rate are the same, before corrections made in the app.',
+    differsHint: 'Compared before corrections made in the app. The app keeps its own figures; check the rows of the Excel.',
+    reviewHint: (n: number) =>
+      n === 1
+        ? '1 row of this file waits for review. Excel counts it; the app counts it once it is accepted.'
+        : `${n.toLocaleString('en-GB')} rows of this file wait for review. Excel counts them; the app counts them once they are accepted.`,
+    notSavedHint: 'The file has no saved totals to compare with. Open it in Excel, save it and import it again.',
   },
   warningsTitle: 'Notes about this file',
   historyTitle: 'Import history',
@@ -268,4 +279,5 @@ export const reviewMessages = {
   pageSubtitle:
     'Rows held back because something is missing are not counted until you accept them. Rows without a Submittal Ref. No. are always skipped.',
   allFiles: 'All files',
+  controls: 'Rows to review controls',
 } as const;

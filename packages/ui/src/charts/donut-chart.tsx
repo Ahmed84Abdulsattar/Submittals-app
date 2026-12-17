@@ -37,6 +37,8 @@ export interface DonutChartProps extends Pick<
    * otherwise (measured on the card, not the viewport); side or below force it; hidden removes it.
    */
   legend?: 'auto' | 'side' | 'below' | 'hidden';
+  /** Makes the figures of the list clickable: opens the rows of that slice. */
+  onOpen?: (slice: DonutSlice) => void;
 }
 
 const LAYOUT = {
@@ -63,15 +65,31 @@ const LONG_LIST = 6;
 const defaultShare: ValueFormatter = (f) => `${(f * 100).toFixed(1)}%`;
 const nameOf = (s: DonutSlice) => (s.code ? `${s.code} ${s.description ?? s.label}` : s.label);
 
+/** The share of a slice as a button; its hit area is the whole line of the list. */
+function OpenFigure({ name, figure, onOpen }: { name: string; figure: string; onOpen: () => void }) {
+  return (
+    <button
+      type="button"
+      aria-label={name}
+      onClick={onOpen}
+      className="ui-focus cursor-pointer whitespace-nowrap rounded-sm text-start font-semibold tabular-nums after:absolute after:inset-0 after:content-['']"
+    >
+      {figure}
+    </button>
+  );
+}
+
 function ListItem(props: {
   slice: DonutSlice;
   format: ValueFormatter;
   shareFormat: ValueFormatter;
+  onOpen?: (slice: DonutSlice) => void;
 }) {
-  const { slice: s, format, shareFormat } = props;
+  const { slice: s, format, shareFormat, onOpen } = props;
   const edge = chartEdge(s.color) ?? 'var(--line)';
   // A code with nothing in it stays in the list (the template lists every code), its figures in the muted zero ink.
   const zero = s.value === 0;
+  const figure = s.share === undefined ? format(s.value) : shareFormat(s.share);
   return (
     <>
       {s.code ? (
@@ -86,9 +104,11 @@ function ListItem(props: {
           {s.label}
         </span>
       )}
-      <span className={cx('whitespace-nowrap tabular-nums', zero ? 'text-fg-zero' : 'font-semibold')}>
-        {s.share === undefined ? format(s.value) : shareFormat(s.share)}
-      </span>
+      {onOpen && !zero ? (
+        <OpenFigure name={`${nameOf(s)}: ${s.share === undefined ? figure : `${figure}, ${format(s.value)}`}`} figure={figure} onOpen={() => onOpen(s)} />
+      ) : (
+        <span className={cx('whitespace-nowrap tabular-nums', zero ? 'text-fg-zero' : 'font-semibold')}>{figure}</span>
+      )}
       {s.share !== undefined && (
         <span className={cx('whitespace-nowrap text-caption tabular-nums', zero ? 'text-fg-zero' : 'text-fg-muted')}>
           {format(s.value)}
@@ -103,6 +123,7 @@ function SliceList(
     data: readonly DonutSlice[];
     format: ValueFormatter;
     shareFormat: ValueFormatter;
+    onOpen?: (slice: DonutSlice) => void;
   } & Hover,
 ) {
   const { data, active, onActive, ...fmt } = props;
@@ -117,7 +138,8 @@ function SliceList(
           data-zero={s.value === 0 || undefined}
           onPointerEnter={() => onActive(i)}
           className={cx(
-            'grid grid-cols-[auto_auto_1fr] items-center gap-x-2',
+            'relative grid grid-cols-[auto_auto_1fr] items-center gap-x-2',
+            props.onOpen && s.value > 0 && 'rounded-sm hover:bg-hover',
             active !== null && active !== i && 'opacity-60',
           )}
         >
@@ -167,6 +189,7 @@ export function DonutChart(props: DonutChartProps) {
     centre,
     hideList,
     legend = 'auto',
+    onOpen,
     ...frame
   } = props;
   const maskId = `donut-${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
@@ -175,9 +198,8 @@ export function DonutChart(props: DonutChartProps) {
   const shown = slice
     ? { value: valueFormatter(slice.value), caption: slice.code ?? slice.label }
     : centre;
-  const table = tableOfSlices(data, valueFormatter, shareFormatter);
   return (
-    <ChartContainer {...frame} plot="auto" skeleton="donut" table={table} empty={data.every((d) => d.value === 0)}>
+    <ChartContainer {...frame} plot="auto" skeleton="donut" table={tableOfSlices(data, valueFormatter, shareFormatter)} empty={data.every((d) => d.value === 0)}>
       <div className="@container">
         <div className={cx('flex items-center gap-4', LAYOUT[legend])}>
           <div className={cx('relative aspect-square w-full max-w-56', RING[legend])}>
@@ -191,6 +213,7 @@ export function DonutChart(props: DonutChartProps) {
               shareFormat={shareFormatter}
               active={active}
               onActive={setActive}
+              onOpen={onOpen}
             />
           )}
         </div>

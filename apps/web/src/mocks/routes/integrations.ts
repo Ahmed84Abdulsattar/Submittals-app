@@ -13,6 +13,7 @@ const status: SharePointStatus = {
   signIn: { state: 'NOT_REQUIRED', challenge: null },
   account: null,
   lastPollAt: null,
+  health: null,
   folders: [],
 };
 

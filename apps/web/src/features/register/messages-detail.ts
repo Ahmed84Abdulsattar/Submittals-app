@@ -55,6 +55,12 @@ export const detailMessages = {
     allowed: (days: number) => `${days} allowed`,
     over: (days: number) => `${days} over`,
     notSubmitted: (days: number) => `Not submitted yet · ${days} review days once submitted`,
+    /** An answered submittal whose dates do not say how long the review took. */
+    noDateSubmitted: 'The date submitted is missing, so the review time is not known.',
+    /** The template counts Days under review up to today while the date returned is blank. */
+    noDateReturned: 'The date returned is missing. Until it is filled in, the days under review count up to today.',
+    wrongOrder: 'The date returned is before the date submitted, so the review time is not known.',
+    submittedLater: 'The date submitted is still to come, so the review has not started.',
   },
   drawings: {
     heading: 'Drawings in this submittal',

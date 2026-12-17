@@ -17,6 +17,8 @@ interface RowMenuProps {
   /** Accessible name of the trigger, e.g. "Actions for Elena Engineer". */
   label: string;
   items: readonly RowMenuItem[];
+  /** Why an action is missing: the menu's last line, read out when the menu opens. */
+  note?: string | undefined;
 }
 
 interface Anchor {
@@ -84,12 +86,22 @@ interface MenuListProps {
   label: string;
   anchor: Anchor;
   items: readonly RowMenuItem[];
+  note: string | undefined;
   close: () => void;
   trigger: React.RefObject<HTMLButtonElement | null>;
 }
 
+/** Why an action is not offered; the menu is described by it, so a screen reader says it too. */
+function MenuNote({ id, children }: { id: string; children: string }) {
+  return (
+    <p id={id} className="mt-1 max-w-56 border-t border-row px-3 py-2 text-caption text-fg-muted">
+      {children}
+    </p>
+  );
+}
+
 /** The open menu: a fixed glass layer that scales in from the trigger; the first item takes focus. */
-function MenuList({ id, label, anchor, items, close, trigger }: MenuListProps) {
+function MenuList({ id, label, anchor, items, note, close, trigger }: MenuListProps) {
   const menu = useRef<HTMLDivElement>(null);
   useEffect(() => focusItem(menu.current, 'first'), []);
   return (
@@ -99,6 +111,7 @@ function MenuList({ id, label, anchor, items, close, trigger }: MenuListProps) {
       role="menu"
       tabIndex={-1}
       aria-label={label}
+      aria-describedby={note === undefined ? undefined : `${id}-note`}
       onKeyDown={(e) => menuKeys(menu.current, close, trigger.current)(e)}
       style={{ top: anchor.top, insetInlineEnd: anchor.end }}
       className="glass-overlay fixed z-50 flex min-w-48 origin-top-right flex-col rounded-2xl p-1.5 shadow-lg transition-[opacity,scale,translate] duration-180 ease-(--ease-out-quart) starting:opacity-0 motion-safe:starting:-translate-y-1 motion-safe:starting:scale-96"
@@ -121,12 +134,13 @@ function MenuList({ id, label, anchor, items, close, trigger }: MenuListProps) {
           {item.label}
         </button>
       ))}
+      {note !== undefined && <MenuNote id={`${id}-note`}>{note}</MenuNote>}
     </div>
   );
 }
 
 /** The row's one "…" menu (docs/design/v2-direction.md 14.3 Users): menu button pattern, arrows move, Esc closes. */
-export function RowMenu({ label, items }: RowMenuProps) {
+export function RowMenu({ label, items, note }: RowMenuProps) {
   const [anchor, setAnchor] = useState<Anchor | null>(null);
   const root = useRef<HTMLSpanElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -152,7 +166,7 @@ export function RowMenu({ label, items }: RowMenuProps) {
       </button>
       {/* In a portal: a glass ancestor (backdrop-filter) would otherwise become the fixed layer's containing block. */}
       {anchor &&
-        createPortal(<MenuList id={menuId} label={label} anchor={anchor} items={items} close={close} trigger={trigger} />, document.body)}
+        createPortal(<MenuList id={menuId} label={label} anchor={anchor} items={items} note={note} close={close} trigger={trigger} />, document.body)}
     </span>
   );
 }

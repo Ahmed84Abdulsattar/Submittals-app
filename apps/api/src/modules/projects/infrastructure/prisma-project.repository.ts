@@ -18,6 +18,7 @@ const toHeader = (row: ProjectRow): ProjectHeader => ({
   reviewDaysResubmission: row.reviewDaysResubmission,
   status: row.status,
   rejectionTarget: row.rejectionTarget.toNumber(),
+  excelAgeWarningDays: row.excelAgeWarningDays,
   lastSyncedAt: row.lastSyncedAt,
 });
 

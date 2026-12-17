@@ -17,6 +17,8 @@ export interface AttentionSummary {
   readonly recentFiles: readonly FileView[];
   /** Failed syncs (D62: shown here instead of an e-mail): the newest file of a log could not be read. Newest first. */
   readonly failedFiles: readonly FileView[];
+  /** Files in use that are no longer in their watched SharePoint folder, longest gone first. */
+  readonly missingFiles: readonly FileView[];
   readonly allClear: boolean;
 }
 
@@ -39,6 +41,16 @@ export function failedSyncEntries(entries: readonly FileEntry[]): FileEntry[] {
   return failed;
 }
 
+/**
+ * Files in use whose SharePoint item left its folder: the log will get no new version until somebody puts it back. A
+ * finished (archived) project may well have its folder emptied, so it is left out.
+ */
+export function missingEntries(entries: readonly FileEntry[]): FileEntry[] {
+  return entries
+    .filter((e) => e.file.status === 'ACTIVE' && e.missingSince !== null && !e.projectArchived)
+    .sort((a, b) => (a.missingSince ?? '').localeCompare(b.missingSince ?? ''));
+}
+
 @Injectable()
 export class GetAttentionSummary {
   constructor(
@@ -52,11 +64,12 @@ export class GetAttentionSummary {
     const entries = await this.catalog.list({});
     const views = entries.map((e) => viewOf(e, counts.get(e.file.id)));
     const failedFiles = failedSyncEntries(entries).map((e) => viewOf(e, counts.get(e.file.id)));
+    const missingFiles = missingEntries(entries).map((e) => viewOf(e, counts.get(e.file.id)));
     const waitingFiles = views.filter((v) => v.status === 'WAITING');
     // Rows of a replaced, undone or refused file no longer reach the dashboards, so they need no decision now.
     const filesWithRowsToReview = views.filter((v) => (v.status === 'IN_USE' || v.status === 'WAITING') && v.rowsToReview > 0);
     const rowsToReview = filesWithRowsToReview.reduce((sum, v) => sum + v.rowsToReview, 0);
-    const allClear = waitingFiles.length === 0 && rowsToReview === 0 && failedFiles.length === 0;
-    return { waitingFiles, filesWithRowsToReview, rowsToReview, recentFiles: views.slice(0, 5), failedFiles, allClear };
+    const allClear = waitingFiles.length === 0 && rowsToReview === 0 && failedFiles.length === 0 && missingFiles.length === 0;
+    return { waitingFiles, filesWithRowsToReview, rowsToReview, recentFiles: views.slice(0, 5), failedFiles, missingFiles, allClear };
   }
 }

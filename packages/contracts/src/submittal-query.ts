@@ -14,6 +14,8 @@ import { queryFromParams, queryToParams, type QueryShape } from './query-string'
 export const LookAheadSchema = z.enum(['SUBMIT_14', 'SUBMIT_28', 'RETURN_14', 'RETURN_28']);
 export type LookAhead = z.infer<typeof LookAheadSchema>;
 
+const OverdueDaysSchema = z.coerce.number().int().min(1).max(9999);
+
 export const SUBMITTAL_SORT_FIELDS = [
   'submittalRef',
   'rev',
@@ -55,8 +57,13 @@ const filterFields = {
   location3: z.array(z.string().min(1)).max(MAX_FILTER_VALUES).optional(),
   from: IsoDateSchema.optional(),
   to: IsoDateSchema.optional(),
-  /** Only rows whose Overdue Days is above zero. */
+  /** Only overdue rows, as the Overdue tile counts them: Overdue Days above zero and not returned yet. */
   overdue: z.stringbool().optional(),
+  /** Only overdue rows at least / at most this many days overdue. */
+  overdueMin: OverdueDaysSchema.optional(),
+  overdueMax: OverdueDaysSchema.optional(),
+  /** Only submittals rejected (C or D) in two or more revisions. */
+  rejectedTwice: z.stringbool().optional(),
   /** Only rows not submitted yet although their planned date has passed (what "Late vs plan" counts). */
   lateVsPlan: z.stringbool().optional(),
   /** Only rows planned for submission (SUBMIT) or due back from the consultant (RETURN) in the next 14 / 28 days. */
@@ -81,6 +88,8 @@ interface FilterRules {
   location3?: unknown;
   from?: string | undefined;
   to?: string | undefined;
+  overdueMin?: number | undefined;
+  overdueMax?: number | undefined;
 }
 
 /** Rules across filters; `path` names the offending parameter in the 400. */
@@ -97,6 +106,9 @@ function checkFilters(value: FilterRules, ctx: z.RefinementCtx): void {
   }
   if (value.from !== undefined && value.to !== undefined && value.from > value.to) {
     ctx.addIssue({ code: 'custom', path: ['to'], message: '"to" must not be before "from".' });
+  }
+  if (value.overdueMin !== undefined && value.overdueMax !== undefined && value.overdueMin > value.overdueMax) {
+    ctx.addIssue({ code: 'custom', path: ['overdueMax'], message: '"overdueMax" must not be below "overdueMin".' });
   }
 }
 
@@ -171,7 +183,7 @@ export const SUBMITTAL_QUERY_SHAPE: QueryShape = {
     'location3',
     'projectIds',
   ],
-  numberKeys: ['page', 'pageSize'],
+  numberKeys: ['page', 'pageSize', 'overdueMin', 'overdueMax'],
   sortKey: 'sort',
 };
 

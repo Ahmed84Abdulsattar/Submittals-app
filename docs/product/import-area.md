@@ -12,7 +12,7 @@ Statuses (with a one-line tooltip each):
 - **In use** — the dashboard and register read this file now. A file becomes In use when you click Import.
 - **Replaced** — a newer file for the same project and log is In use; kept for history.
 - **Undone** — an admin undid it; its submittals were taken out.
-- **Waiting for you** — a SharePoint sync that needs an admin decision (Confirm / Reject).
+- **Waiting for you** — read, but not used yet: it needs an admin decision (Confirm / Refuse).
 - **Refused** — the file could not be read (reason shown).
 Row click → **File detail** (`/import/files/[fileId]`): summary of what it did; the rows-to-review list; its import
 history (each time it was read, by whom, what changed) — this replaces the "Sync runs" table; actions.
@@ -23,6 +23,12 @@ Actions (admins, each with a confirm dialog that says exactly what will happen, 
 - **Use this file again** (Replaced / Undone): makes it In use again (its rows come back).
 - **Delete** (any status): removes the file **and its submittals** for good. If it is In use, the previous file is
   used again (or the log becomes empty — said in the dialog). History in the audit log stays.
+- **The first current-template file of a project on an old-format log** (ADR-0011 A4): Undo and Delete bring the old-format
+  log back; Use this file again puts it aside again. The dialog names the old file and its number of submittals.
+
+**Confirm** of a waiting file (Import page and the file's own page) asks first when data would leave: the old-format log,
+or rows of the file in use. The question names the project, the log and the file, and says what leaves, what comes and how
+to go back (16 Dec 2026).
 
 ## 2. Rows to review (D33)
 Only a row **without a Submittal Ref. No.** is always skipped (listed, not reviewable). Every other incomplete row
@@ -49,3 +55,17 @@ project". Pending is only for projects that arrive from SharePoint or a non-admi
 3. **SharePoint connection** (admins).
 "Sync runs", "Source files" and "Pending projects" sections are removed (their content lives in Files, File detail
 and Projects).
+
+## 5. Upload checks and who sees what (16 Dec 2026)
+- **An older file.** When an uploaded current-template file was last saved in Excel before the file in use for the same
+  project and log, the summary says so with both dates (and times, when both are on one day), and the button reads **Use the
+  older file** instead of Import. It is never blocked. Nothing is said for the same or a newer file, when either time is
+  unknown, for old-format logs (they carry no saved time) or for the SharePoint sync.
+- **A held file** is never called "Import finished": the result reads "File read, not used yet", with the reason. An admin
+  gets a link to check and confirm it; anybody else reads that an administrator has to confirm it before it counts.
+- **Who can upload but not manage files** (engineers, the Technical Manager) sees the upload button and one line on what it
+  is for. When the SharePoint sync is on, the line says that logs normally arrive by themselves and that uploading by hand is
+  only for when it is needed.
+- **Who can do neither** (viewers) has no Import entry in the side panel, the command palette or the shortcut list. The page
+  opened by its address says what it is for and links to the dashboard.
+- **Last update** (Projects table, project dashboard) counts a manual upload, old format included, not only a SharePoint sync.

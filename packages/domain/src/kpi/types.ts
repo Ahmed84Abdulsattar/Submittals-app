@@ -1,5 +1,6 @@
 import type { KpiCategory, RevisionState, Status } from '../codes';
 import type { IsoDate, IsoMonth } from '../dates';
+import type { OverdueAge } from '../rules/overdue-age';
 
 /**
  * KPI result shapes v2 (docs/05 §5, §10.9; docs/02 §5b). Rates are unrounded fractions 0..1; a rate with a zero base is
@@ -93,9 +94,16 @@ export interface StatusByCategoryRow extends StatusTableRow {
 }
 
 /** Everything the dashboards show (summary rule: % first, count second). */
+/** Overdue rows of one age (`OVERDUE_AGES`). */
+export interface OverdueAgeCount extends OverdueAge {
+  readonly count: number;
+}
+
 export interface KpiSummary {
   readonly reportDate: IsoDate;
   readonly tiles: KpiTiles;
+  /** Absent in months frozen before 17 Dec 2026. */
+  readonly overdueAges?: readonly OverdueAgeCount[] | undefined;
   readonly bases: RateBases;
   /** = tiles.approved.rate; the template's own percentage. */
   readonly approvalRate: Rate;

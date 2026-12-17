@@ -4,7 +4,7 @@ import { consequenceOf, plainMissing } from './files.presenter';
 
 const base: FileActionPreview = {
   action: 'undo', fileId: 'f1', fileName: 'two.xlsx', projectCode: 'i125', logType: 'MS', allowed: true, reason: null,
-  previousFile: null, replacedFile: null, logBecomesEmpty: false, submittalsAffected: 51, removes: null, removesSubmittals: false, followsSharePoint: false,
+  previousFile: null, replacedFile: null, oldFormat: null, logBecomesEmpty: false, submittalsAffected: 51, removes: null, removesSubmittals: false, followsSharePoint: false,
 };
 
 describe('consequence text of the file actions (D32)', () => {

@@ -1,7 +1,8 @@
 'use client';
 
+import Link from 'next/link';
 import { useEffect } from 'react';
-import { Button, ErrorState, PageHeader, Skeleton, formatTimeZone } from '@innovo/ui';
+import { Button, Card, ErrorState, PageHeader, Skeleton, formatTimeZone, linkClass } from '@innovo/ui';
 import { isMockMode } from '@/shared/api';
 import { useCurrentProject } from '@/shared/project';
 import { usePermissions } from '@/shared/session';
@@ -11,6 +12,7 @@ import { ImportDialog } from './components/import-dialog';
 import { RecentFilesCard } from './components/recent-files-card';
 import { ResetDemo } from './components/reset-demo';
 import { SharePointOffLine, SharePointPanel } from './components/sharepoint-panel';
+import { useFilesFromSharePoint } from './hooks/use-sharepoint';
 import { useUploadFlow } from './hooks/use-upload-flow';
 import { hubMessages as h } from './hub-messages';
 import { importMessages as m } from './messages';
@@ -24,6 +26,28 @@ function useUploadFromUrl(canUpload: boolean, setOpen: (open: boolean) => void):
     window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}${url.hash}`);
     setOpen(true);
   }, [canUpload, setOpen]);
+}
+
+/**
+ * The line under the title. A15: times in the cards carry no zone, so it names it once for admins, who see the timed
+ * cards. Who only uploads reads what the button is for; that files arrive from SharePoint is said only when they do.
+ */
+function useSubtitle(canUpload: boolean, isAdmin: boolean): string | undefined {
+  const fromSharePoint = useFilesFromSharePoint(canUpload && !isAdmin);
+  if (isAdmin) return [canUpload && h.note, `${formatTimeZone()}.`].filter(Boolean).join(' ');
+  if (!canUpload) return undefined;
+  return fromSharePoint ? h.byHand : h.note;
+}
+
+/** The page opened by its address by somebody who can neither upload nor manage files: what it is for, and the way on. */
+function NoAccess() {
+  return (
+    <Card title={h.noAccess.title} description={h.noAccess.description} lift={false}>
+      <Link href="/" className={linkClass}>
+        {h.noAccess.link}
+      </Link>
+    </Card>
+  );
 }
 
 /**
@@ -47,8 +71,8 @@ export function ImportPage() {
     </Button>
   );
 
-  // A15: times in the cards carry no zone; the subtitle names it once (admins see the timed cards).
-  const subtitle = [canUpload && h.note, isAdmin && `${formatTimeZone()}.`].filter(Boolean).join(' ') || undefined;
+  const subtitle = useSubtitle(canUpload, isAdmin);
+  const noAccess = !permissionsLoading && !canUpload && !isAdmin;
   return (
     <div className="space-y-6">
       <PageHeader title={h.pageTitle} subtitle={subtitle} actions={upload || undefined} />
@@ -62,6 +86,7 @@ export function ImportPage() {
           <RecentFilesCard />
         </div>
       )}
+      {noAccess && <NoAccess />}
       {!permissionsLoading && can('users:manage') && <SharePointPanel projectId={projectId ?? null} />}
       {projectId && isMockMode() && <ResetDemo projectId={projectId} />}
       {flow.open && (

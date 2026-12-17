@@ -35,6 +35,7 @@ export function parseUnified(input: WorkbookInput, options: UnifiedParseOptions)
     rejection: result.rejection,
     lists: result.lists,
     fileLastSaved: result.fileLastSaved,
+    dashboard: result.dashboard,
     normalisedStatuses: result.summary.normalisedStatuses,
     mepExcluded: 0,
   };

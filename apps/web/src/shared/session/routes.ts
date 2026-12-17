@@ -12,7 +12,6 @@ export const isAuthRoute = (pathname: string): boolean =>
  */
 export const APP_SECTIONS: readonly string[] = [
   'change-password',
-  'ideas',
   'import',
   'issues',
   'lessons',

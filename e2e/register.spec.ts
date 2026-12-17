@@ -1,5 +1,5 @@
 import type { Locator, Page } from '@playwright/test';
-import { expect, logRadio, expectRegisterTotal, expectTableLoaded, loginAs, openFilters, openRow, test, selectProject } from './helpers';
+import { chooseOption, expect, logRadio, expectRegisterTotal, expectTableLoaded, loginAs, openFilters, openRow, test, selectProject } from './helpers';
 
 test.setTimeout(90_000);
 test.use({ reducedMotion: 'reduce', viewport: { width: 1440, height: 900 } });
@@ -139,7 +139,7 @@ test.describe('register on the seeded demo projects', () => {
     await expect(page.getByTestId('register-total')).toHaveText(total);
 
     await openFilters(page);
-    await page.getByLabel('Status', { exact: true }).selectOption('A');
+    await chooseOption(page.getByLabel('Status', { exact: true }), 'A');
     await expect(page.getByTestId('register-total')).not.toHaveText(total);
   });
 

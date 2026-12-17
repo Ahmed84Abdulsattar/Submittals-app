@@ -66,8 +66,6 @@ session-only, 92 permission-guarded). Permissions per role come from `ROLE_PERMI
 | `sync:manage` (holds, files, undo, rows to review) | ✓ | – | – | – |
 | `legacy:import`, `legacy:switch` (ADR-0011) | ✓ | – | – | – |
 | `snapshot:close`, `snapshot:reclose` (ADR-0010) | ✓ | – | – | – |
-| `ideas:write` (post, comment, vote; ADR-0021) | ✓ | ✓ | ✓ | – |
-| `ideas:review` (status of an idea) | ✓ | – | – | – |
 | `lessons:write` (write, submit, propose a change; ADR-0022) | ✓ | ✓ | ✓ | – |
 | `lessons:approve` (approve or return) | ✓ | – | – | – |
 | `subcontractors:merge` (merge two subcontractor names, undo; ADR-0015 A2) | ✓ | – | – | – |

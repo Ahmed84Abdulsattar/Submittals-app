@@ -95,7 +95,7 @@ codes, disciplines, categories, material items, warning / skip / hold codes are 
 | Area | Tables |
 |---|---|
 | Identity (ADR-0013) | `users` (argon2id hash, lockout counters, `must_change_password`), `sessions` (token hash only), `login_attempts` |
-| Projects | `projects` (code C4, review days, `status` PENDING / ACTIVE, `rejection_target`), `project_members`, `location_values`, `project_images` (D43) |
+| Projects | `projects` (code C4, review days, `status` PENDING / ACTIVE, `rejection_target`, `excel_age_warning_days`), `project_members`, `location_values`, `project_images` (D43) |
 | Reference lists | `template_versions`, `reference_sets` (scope `TEMPLATE` or a project), `disciplines` (`is_fallback`), `discipline_variants` (D48), `category_groups`, `categories`, `material_items`, `status_codes` (code, description, next action, KPI bucket) |
 | Import | `mapping_profiles`, `source_files`, `sync_runs`, `sync_holds`, `row_warnings`, `skipped_rows` |
 | Log rows | `submittal_rows` (both log types) |
@@ -150,7 +150,8 @@ codes, disciplines, categories, material items, warning / skip / hold codes are 
    cascades with its file and sync run. An accepted row is stored in `submittal_rows` with `accepted_with_missing_data = true` and
    `missing_fields`. These two columns are not in `v_submittal_effective`; read them from the table.
 12. **Archived projects and undone files (D34, D31).** `ProjectStatus` has `ARCHIVED`; `source_files.undone_at` marks an import
-   undone by an admin (the Files list shows Undone vs Replaced).
+   undone by an admin (the Files list shows Undone vs Replaced). `source_files.missing_since` (20261222100000) marks a SharePoint file that left
+   its folder; `source_files.dashboard_figures` (20261222110000, ADR-0027) keeps the Excel's own totals beside the app's for a unified file.
 13. **Project photo (D43, migration 20261123100000).** `project_images` is 1:1 with `projects` (`project_id` UNIQUE, ON DELETE
    CASCADE): storage keys of two re-encoded WebP renditions (`banner_key`, `thumbnail_key`, never equal), shared `content_type`
    (CHECK `image/webp`), width / height / bytes per rendition (positive, at most 5 MB), focal point `focal_x` / `focal_y` (0..1,

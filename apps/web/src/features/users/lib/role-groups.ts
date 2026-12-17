@@ -41,9 +41,9 @@ export function initialsOf(name: string): string {
 
 export const MAX_PROJECT_CHIPS = 3;
 
-/** Project codes of a user, at most three, and how many more. Administrators see every project. */
-export function projectChips(user: User, names: ReadonlyMap<string, string>): { chips: string[]; more: number; all: boolean } {
-  if (user.role === 'ADMIN') return { chips: [], more: 0, all: true };
-  const codes = user.projectIds.map((id) => names.get(id) ?? id);
-  return { chips: codes.slice(0, MAX_PROJECT_CHIPS), more: Math.max(0, codes.length - MAX_PROJECT_CHIPS), all: false };
+/** Project codes of a user in order: at most three as chips, then the rest. Administrators see every project. */
+export function projectChips(user: User, names: ReadonlyMap<string, string>): { chips: string[]; more: string[]; all: boolean } {
+  if (user.role === 'ADMIN') return { chips: [], more: [], all: true };
+  const codes = user.projectIds.map((id) => names.get(id) ?? id).sort((a, b) => a.localeCompare(b, 'en', { numeric: true }));
+  return { chips: codes.slice(0, MAX_PROJECT_CHIPS), more: codes.slice(MAX_PROJECT_CHIPS), all: false };
 }

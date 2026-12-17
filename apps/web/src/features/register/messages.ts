@@ -96,6 +96,8 @@ export const registerMessages = {
     show: 'Show',
     overdue: 'Overdue only',
     lateVsPlan: 'Late vs plan only',
+    rejectedTwice: 'Rejected twice or more',
+    overdueAge: (from: number, to: number | undefined) => (to === undefined ? `${from} days overdue or more` : `${from} to ${to} days overdue`),
     lookAhead: {
       SUBMIT_14: 'Planned for the next 2 weeks',
       SUBMIT_28: 'Planned for the next 4 weeks',
@@ -120,7 +122,8 @@ export const registerMessages = {
     loadFailedTitle: 'Could not load the submittals',
     loadFailedMessage: 'Check your connection and try again.',
   },
-  conflictsLink: (count: number) => `Correction conflicts (${count})`,
+  conflictsLink: (count: number) => `Conflicts (${count})`,
+  correctionsLink: 'Corrections',
   ...detailMessages,
   ...correctionMessages,
 } as const;

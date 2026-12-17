@@ -11,6 +11,8 @@ export interface Column<Row> {
   /** Stable id; this is what onSortChange reports (map it to the API's sort field). */
   id: string;
   header: string;
+  /** The header may take two lines: for many narrow figure columns side by side. */
+  wrapHeader?: boolean;
   /** Rendered in the header cell instead of `header` (the select-all checkbox); `header` stays the column's name. */
   headerContent?: ReactNode;
   cell: (row: Row) => ReactNode;

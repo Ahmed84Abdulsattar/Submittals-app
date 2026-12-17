@@ -4,10 +4,10 @@ import type { KpiTiles, PortfolioSubmittalQuery, Submittal } from '@innovo/contr
 import { Button, Card, Skeleton, Tabs, linkClass } from '@innovo/ui';
 import Link from 'next/link';
 import type { ReportFilters } from '@/shared/filters';
-import { formatSavedShort, type TileTarget } from '@/shared/kpi';
+import { figureHref, formatSavedShort, type TileTarget } from '@/shared/kpi';
 import { Refreshing } from '@/shared/navigation';
 import { useShortList } from '../../hooks/use-subcontractor-profile';
-import { figureHref, rowHref } from '../../lib/register-link';
+import { rowHref } from '../../lib/register-link';
 import { profileMessages } from '../../messages-profile';
 
 const text = profileMessages.attention;

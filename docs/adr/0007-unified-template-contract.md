@@ -16,7 +16,7 @@ so a bad file must never silently corrupt the dashboard.
 3. **Extra columns are custom fields.** Unknown headers are stored per project as key/value custom fields and shown in the register.
 4. **Recalculate, never trust formulas — one exception.** L/S/X, Status, Due date, Days under review, Submission delay, Discipline, Group
    are recomputed in packages/domain. **Exception: Overdue Days is read from the Excel value as-is** (product owner decision,
-   20 Oct 2026: the Excel is the main source). The dashboard shows when the file was last saved so users know how current it is. Cached Excel values are only used in a test that compares app vs template dashboards.
+   20 Oct 2026: the Excel is the main source). The dashboard shows when the file was last saved so users know how current it is. Cached Excel values are only used in a test that compares app vs template dashboards, and (ADR-0027) to report at import whether the app agrees with the file's Dashboard.
 5. **Project identity** comes from cell C4 (Project Code); review days from I4/I5. Header cell positions are part of the profile.
 6. **Template version.** The profile has a version; v1 is detected by its header set (or a version cell, if added). New versions get a new profile, old ones keep working.
 7. **Idempotent upsert** keyed on (project, log type, Submittal Ref. No., Rev.). If the same Ref.+Rev. appears twice in a file, keep both (add Date Submitted / row order to the key) and raise a row warning. Rows that disappear from the file are marked removed (soft), not deleted.
