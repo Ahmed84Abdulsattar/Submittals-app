@@ -47,3 +47,13 @@ Excel now matches, conflict when Excel changed the field to something else). Sti
 **A3 (2026-10-20) — hold `LEGACY_SWITCH` (ADR-0011).** A fourth hold in the A1 list: the first unified sync of a project + log
 type that still has active legacy rows waits in `NEEDS_CONFIRMATION` and shows how many legacy rows will be retired. A
 user with `legacy:switch` (admin role, ADR-0011) confirms it (the legacy rows are retired as read-only history) or rejects it (the legacy data stays live).
+
+**A4 (2026-12-17) — nothing is lost, and projects come by themselves (D70).**
+- *Daily listing:* once in 24 hours the poll also announces every file in the watched folders. A version already read is skipped
+  without a download, so only a version whose reading was lost is read. Deleting a file or a project in the app while its Excel
+  stays in SharePoint therefore lasts a day at most: remove the Excel there first.
+- *Expired change link:* when Graph no longer accepts the stored delta link (410 or a `resync…` code), the same poll lists the
+  folders again and stores the new link. A file that left its folder in that time is not marked as missing.
+- *Projects:* a file with an unknown Project Code creates an ACTIVE project at once; a known code updates that project. The example
+  code or an empty cell creates nothing: the file is listed for the admins under "Needs your attention". The holds of A1 and A3 stay.
+- *Size:* a file above the import limit is refused without being downloaded.

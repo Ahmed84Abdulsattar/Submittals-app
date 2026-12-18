@@ -5,6 +5,7 @@ import { useQuery } from '@tanstack/react-query';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { useEffect, useMemo, useSyncExternalStore } from 'react';
 import { queryKeys, useApiClient } from '../api';
+import { useMe } from '../session';
 import { ApiStatus } from './api-status';
 import { isNavItemActive, navLabel, NAV_SECTIONS, panelItems } from './nav-items';
 import {
@@ -25,16 +26,18 @@ const never = (): (() => void) => () => undefined;
 /**
  * The project and log in view (ADR-0026): read from the page's URL, kept for the tab, so the panel's links open the
  * next page on the same project and log. A project dashboard names its project by code; the project list (already
- * loaded by that page) gives the id.
+ * loaded by that page) gives the id. Nobody signed in: nothing is asked, the sign-in page follows.
  */
 function useNavScope(pathname: string): NavScope {
   const search = useSearchParams().toString();
   const client = useApiClient();
+  const { me, unauthenticated } = useMe();
+  const signedIn = me !== undefined && !unauthenticated;
   const stored = useSyncExternalStore(never, readStoredScope, () => null);
   const list = useQuery({
     queryKey: queryKeys.projects(),
     queryFn: () => client.listProjects(),
-    enabled: dashboardCodeOf(pathname) !== null,
+    enabled: signedIn && dashboardCodeOf(pathname) !== null,
   });
   const projects = list.data?.items;
   const scope = useMemo(() => {
@@ -84,7 +87,7 @@ export function NavSections() {
 
 /**
  * Footer of the rail and drawer: the user menu (which holds the theme switch, change password and log out) and, under
- * it, the 11 px API / demo-mode note (the collapse toggle is built into the rail). The theme switch is not a row of its
+ * it, the 11 px API note (the collapse toggle is built into the rail). The theme switch is not a row of its
  * own: it is used once, and its row pushed the last pages of the list off a 768 px laptop (ADR-0026). No Search item
  * (D56): Ctrl/⌘ K opens the palette; phones get the bar's search button.
  */

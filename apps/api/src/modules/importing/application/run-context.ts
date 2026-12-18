@@ -87,12 +87,12 @@ function dashboardOf({ parsed, now }: RunContext): DashboardFigures | null {
   return dashboardFiguresOf({ excel: dashboard, rows: parsed.records.map((r) => r.data), lists, today: now.toISOString().slice(0, 10) });
 }
 
-/** The source file record of this version, with the status its run result gives it. */
-export function fileWriteOf(ctx: RunContext, project: ProjectRef, status: FileOutcomeStatus): FileWrite {
+/** The source file record of this version; `project` is null for a refused SharePoint file that names none. */
+export function fileWriteOf(ctx: RunContext, project: ProjectRef | null, status: FileOutcomeStatus): FileWrite {
   const { parsed, sharepoint } = ctx;
   return {
     id: ctx.fileId,
-    projectId: project.id,
+    projectId: project?.id ?? null,
     logType: parsed.logType,
     source: parsed.source,
     origin: ctx.origin,

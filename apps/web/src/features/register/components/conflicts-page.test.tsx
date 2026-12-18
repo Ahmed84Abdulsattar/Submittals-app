@@ -38,7 +38,7 @@ describe('correction conflicts', () => {
     const listCorrections = vi.fn().mockResolvedValue(page([conflict]));
     renderConflicts({ listCorrections });
     const table = await screen.findByRole('table', { name: 'Open correction conflicts' });
-    expect(within(table).getByRole('link', { name: 'Open SD-ARC-001 Rev 0 in the register' }).getAttribute('href')).toBe(
+    expect(within(table).getByRole('link', { name: /^SD-ARC-001\s*Rev 0, open in the register$/ }).getAttribute('href')).toBe(
       '/submittals?project=p1&logType=SD&open=s1',
     );
     expect(within(table).getByText('SD Log, row 12')).toBeTruthy();

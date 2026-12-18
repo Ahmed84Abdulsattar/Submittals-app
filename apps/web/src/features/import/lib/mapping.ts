@@ -25,7 +25,3 @@ export const toColumns = (choices: Choices): Record<string, string> =>
   Object.fromEntries(Object.entries(choices).filter(([, header]) => header !== ''));
 
 export const headerLabel = (h: DetectedHeader): string => `${h.letter}: ${h.header || '(empty)'}`;
-
-/** Letter of the column holding the header, for the summary. */
-export const letterOf = (sheet: DetectedSheet, header: string): string =>
-  sheet.headers.find((h) => h.header === header)?.letter ?? '';

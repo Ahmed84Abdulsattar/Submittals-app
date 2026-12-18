@@ -10,7 +10,6 @@ import type {
 import { ToastProvider } from '@innovo/ui';
 import { render } from '@testing-library/react';
 import { ApiProvider, type ApiClient } from '@/shared/api';
-import { CurrentProjectProvider } from '@/shared/project';
 import { project, mockClient, projectMethods } from '@/shared/project/test-utils';
 import { ConflictsPage } from '../components/conflicts-page';
 import { RegisterPage } from '../components/register-page';
@@ -194,11 +193,9 @@ function mountRegister(overrides: Partial<ApiClient>, initialSearch: string): Ap
   });
   render(
     <ApiProvider client={client}>
-      <CurrentProjectProvider>
-        <ToastProvider>
-          <RegisterPage />
-        </ToastProvider>
-      </CurrentProjectProvider>
+      <ToastProvider>
+        <RegisterPage />
+      </ToastProvider>
     </ApiProvider>,
   );
   return client;
@@ -210,11 +207,9 @@ export function renderConflicts(overrides: Partial<ApiClient> = {}, search = 'pr
   const client = mockClient({ ...projectMethods(), ...sessionMethods(TECHNICAL_MANAGER), ...overrides });
   render(
     <ApiProvider client={client}>
-      <CurrentProjectProvider>
-        <ToastProvider>
-          <ConflictsPage />
-        </ToastProvider>
-      </CurrentProjectProvider>
+      <ToastProvider>
+        <ConflictsPage />
+      </ToastProvider>
     </ApiProvider>,
   );
   return client;

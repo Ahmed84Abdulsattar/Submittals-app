@@ -1,4 +1,4 @@
-import { DEFAULT_LOG_TYPE, logTypeFromParams } from '@/shared/filters';
+import { DEFAULT_LOG_TYPE, logTypeFromParams, readParams } from '@/shared/filters';
 import {
   DEFAULT_PAGE_SIZE,
   submittalQueryFromParams,
@@ -42,7 +42,7 @@ export interface RegisterUrlState {
 }
 
 /**
- * Reads the register state; params it does not own (e.g. `project`) are ignored, bad values fall back to defaults.
+ * Reads the register state; params it does not own (e.g. `project`) are ignored, a bad value falls back to its default.
  * The register lists one log at a time (D40): `logType` always holds one log, Shop Drawings when the URL names none.
  */
 export function parseRegisterParams(params: URLSearchParams): RegisterUrlState {
@@ -55,8 +55,7 @@ export function parseRegisterParams(params: URLSearchParams): RegisterUrlState {
   own.set('logType', logType);
   // Location filters belong to the Shop Drawing template; with Materials the contract would refuse the whole URL.
   if (logType === 'MS') for (const key of ['location1', 'location2', 'location3']) own.delete(key);
-  const parsed = submittalQueryFromParams(own);
-  return { query: parsed.success ? parsed.data : { logType }, openId: params.get(OPEN_KEY) };
+  return { query: readParams(own, submittalQueryFromParams) ?? { logType }, openId: params.get(OPEN_KEY) };
 }
 
 /** Query keys that narrow the register (everything but the log, which picks the view, sort and paging). */

@@ -41,14 +41,8 @@ export const fontSizes = {
   '4xl': 40,
 } as const;
 
-/** v4 type sizes in px (tokens-type-v4.css): overline 11 caps, lead 17, ledger 64. */
-export const fontSizesV4 = { overline: 11, lead: 17, ledger: 64 } as const;
-
 /** Radius in px: tags 4, controls 8, overlays 12, cards and tiles 16, hero tray 24. */
 export const radii = { sm: 4, md: 8, lg: 12, xl: 16, '2xl': 24 } as const;
-
-/** v2.1 concentric radii in px: hero 28, card 20, hero tile 18, overlay 16, control 10. */
-export const glassRadii = { hero: 28, card: 20, tile: 18, overlay: 16, control: 10 } as const;
 
 /** Motion durations in ms and easings (docs/design/motion.md). */
 export const motion = {
@@ -148,6 +142,3 @@ export type StatusTone =
   | 'information'
   | 'terminated'
   | 'neutral';
-
-/** Series colours used by charts for the two submittal types. */
-export const seriesColors = { shopDrawings: colors.slate, material: colors.sky } as const;

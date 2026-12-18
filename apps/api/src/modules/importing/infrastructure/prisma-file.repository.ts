@@ -56,7 +56,7 @@ const columnsOf = (file: FileWrite, profileId: string | null) => ({
   path: file.path,
   fileName: file.fileName,
   lastModifiedAt: file.lastModifiedAt,
-  sizeBytes: BigInt(file.sizeBytes),
+  sizeBytes: file.sizeBytes === null ? null : BigInt(file.sizeBytes),
   contentSha256: file.sha256,
   storageKey: file.storageKey,
   templateVersion: file.templateVersion,
@@ -122,6 +122,15 @@ export class PrismaFileRepository implements FileRepository {
     const row = await this.tx.current().sourceFile.findFirst({
       include: WITH_PROFILE,
       where: { sharepointItemId: itemId, eTag, syncRuns: { none: { status: 'FAILED' } } },
+      orderBy: { createdAt: 'desc' },
+    });
+    return row === null ? null : toStored(row);
+  }
+
+  async newestOfItem(itemId: string): Promise<StoredFile | null> {
+    const row = await this.tx.current().sourceFile.findFirst({
+      include: WITH_PROFILE,
+      where: { sharepointItemId: itemId, projectId: { not: null } },
       orderBy: { createdAt: 'desc' },
     });
     return row === null ? null : toStored(row);

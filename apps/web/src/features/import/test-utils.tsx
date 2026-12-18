@@ -12,7 +12,6 @@ import type {
 } from '@innovo/contracts';
 import { ToastProvider } from '@innovo/ui';
 import { ApiProvider, type ApiClient } from '@/shared/api';
-import { CurrentProjectProvider } from '@/shared/project';
 import { mockClient, projectMethods } from '@/shared/project/test-utils';
 import { ImportPage } from './import-page';
 
@@ -93,8 +92,6 @@ export const sourceFile: SourceFileRef = {
   lastSyncRunId: 'r1',
 };
 
-const page = <T,>(items: T[]) => ({ items, page: 1, pageSize: 10, total: items.length, totalPages: 1 });
-
 /** The calls the import screen makes on load; tests override what they care about. */
 export function renderImport(permissions: readonly Permission[], overrides: Partial<ApiClient> = {}) {
   const client = mockClient({
@@ -105,19 +102,14 @@ export function renderImport(permissions: readonly Permission[], overrides: Part
     getImportAttention: () => Promise.resolve(attention()),
     listMonthsAwaitingClose: () => Promise.resolve({ items: [] }),
     listSourceFiles: () => Promise.resolve({ items: [sourceFile] }),
-    listSyncRuns: () => Promise.resolve(page([run()])),
     getSyncRun: () => Promise.resolve(run()),
-    listRowWarnings: () => Promise.resolve(page([])),
-    listSkippedRows: () => Promise.resolve(page([])),
     ...overrides,
   });
   render(
     <ApiProvider client={client}>
-      <CurrentProjectProvider>
-        <ToastProvider>
-          <ImportPage />
-        </ToastProvider>
-      </CurrentProjectProvider>
+      <ToastProvider>
+        <ImportPage />
+      </ToastProvider>
     </ApiProvider>,
   );
   return client;

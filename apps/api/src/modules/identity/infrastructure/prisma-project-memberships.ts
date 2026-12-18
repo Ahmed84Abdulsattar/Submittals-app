@@ -1,7 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { TransactionRunner, type DbClient } from '../../../database';
+import { TransactionRunner, type DbClient, isUuid, onlyUuids } from '../../../database';
 import { ProjectMemberships } from '../application';
-import { isUuid, onlyUuids } from './uuid';
 
 /**
  * `project_members` in PostgreSQL. Existence checks read `users.id` and `projects.id` only (identity never reads any

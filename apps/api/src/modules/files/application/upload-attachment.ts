@@ -9,7 +9,8 @@ import {
   AttachmentTooLargeError,
   AttachmentTypeNotAllowedError,
 } from '../domain/errors';
-import { contentTypeOf, isAllowedClientType, safeFileName } from '../domain/file-names';
+import { safeFileName } from '../../../platform/file-name';
+import { contentTypeOf, isAllowedClientType } from '../domain/file-names';
 import {
   ATTACHMENT_AUDIT,
   ATTACHMENT_REPOSITORY,

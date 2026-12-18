@@ -14,7 +14,7 @@ afterEach(() => {
   replace.mockReset();
 });
 
-const signedOut = { getMe: () => Promise.reject(unauthenticated()), demoAccounts: () => Promise.resolve([]) };
+const signedOut = { getMe: () => Promise.reject(unauthenticated()) };
 const fill = (label: string, value: string) => fireEvent.change(screen.getByLabelText(new RegExp(label)), { target: { value } });
 
 describe('Login v4 (split composition, the rings open the app)', () => {

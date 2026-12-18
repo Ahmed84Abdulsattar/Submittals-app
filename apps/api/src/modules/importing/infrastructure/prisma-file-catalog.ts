@@ -1,7 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { SyncCounts } from '@innovo/contracts';
 import type { DashboardFigures } from '@innovo/domain';
-import { TransactionRunner, type Prisma } from '../../../database';
+import { TransactionRunner, isUuid, type Prisma } from '../../../database';
 import type { FileCatalog, FileEntry, FileFilter, FileHistoryEntry, PersonRef } from '../application/file-catalog';
 import { WITH_HOLDS, toRunView } from './run-mappers';
 
@@ -19,8 +19,6 @@ async function people(tx: TransactionRunner, ids: readonly (string | null)[]): P
   const users = await tx.current().user.findMany({ where: { id: { in: unique } }, select: { id: true, name: true } });
   return new Map(users.map((u) => [u.id, { id: u.id, name: u.name }]));
 }
-
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const entryOf = (f: Row, names: Map<string, PersonRef>): FileEntry => {
   const run = f.syncRuns[0];
@@ -55,7 +53,7 @@ export class PrismaFileCatalog implements FileCatalog {
 
   async list(filter: FileFilter): Promise<FileEntry[]> {
     // Ids are UUIDs in the database: a filter that is not one cannot match a row and must not reach a uuid column.
-    const notUuid = (value: string | undefined): boolean => value !== undefined && !UUID.test(value);
+    const notUuid = (value: string | undefined): boolean => value !== undefined && !isUuid(value);
     if (notUuid(filter.projectId) || notUuid(filter.uploadedBy)) return [];
     const created = { ...(filter.from === undefined ? {} : { gte: filter.from }), ...(filter.to === undefined ? {} : { lte: filter.to }) };
     const rows = await this.tx.current().sourceFile.findMany({
@@ -74,7 +72,7 @@ export class PrismaFileCatalog implements FileCatalog {
   }
 
   async get(fileId: string): Promise<FileEntry | null> {
-    if (!UUID.test(fileId)) return null;
+    if (!isUuid(fileId)) return null;
     const row = await this.tx.current().sourceFile.findUnique({ where: { id: fileId }, include: INCLUDE });
     if (row === null) return null;
     return entryOf(row, await people(this.tx, [row.createdBy]));

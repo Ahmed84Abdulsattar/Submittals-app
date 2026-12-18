@@ -1,4 +1,4 @@
-import type { Project, Submittal } from '@innovo/contracts';
+import type { Submittal } from '@innovo/contracts';
 import type { Column } from '@innovo/ui';
 import { registerMessages } from '../messages';
 import {
@@ -9,7 +9,7 @@ import {
   subcontractorColumn,
   titleColumn,
 } from './column-sets';
-import { projectColumn } from './records/records-columns';
+import { projectColumn, type ProjectNames } from './records/records-columns';
 import { RefCell, StatusCell } from './ref-cell';
 
 const text = registerMessages.columns;
@@ -45,32 +45,27 @@ function referenceColumn(options: RegisterColumnOptions): Column<Submittal> {
   };
 }
 
-function statusColumn(projects: ReadonlyMap<string, Project>): Column<Submittal> {
-  return {
-    id: 'status',
-    header: text.status,
-    sortable: true,
-    width: '5.75rem',
-    cell: (r) => {
-      const project = projects.get(r.projectId);
-      return project ? <StatusCell project={project} submittal={r} /> : <span className="text-fg-muted">{r.status ?? '-'}</span>;
-    },
-  };
-}
+const statusColumn: Column<Submittal> = {
+  id: 'status',
+  header: text.status,
+  sortable: true,
+  width: '5.75rem',
+  cell: (r) => <StatusCell submittal={r} />,
+};
 
 /**
  * Register columns (docs/design/v2-direction.md 14.3): the project code with All projects (D49), then Ref (Rev
  * attached) · Status (+ time in state) · Title (free width) · Category · Disc. · Subcontractor · Submitted · Returned ·
  * Overdue, then the row chevron. Every other field of the row is in the drawer and the Excel export. Narrow tables move
- * Category and Subcontractor under the title. Status names come from each row's own project. The fixed columns are as
+ * Category and Subcontractor under the title. The fixed columns are as
  * narrow as their headers allow, so the title keeps about 200 px at 1280 px with All projects (it was cut to "3.01…").
  */
-export function registerColumns(projects: ReadonlyMap<string, Project>, options: RegisterColumnOptions): Column<Submittal>[] {
+export function registerColumns(names: ProjectNames, options: RegisterColumnOptions): Column<Submittal>[] {
   const wide = options.wide;
   return [
-    ...(options.allProjects ? [{ ...projectColumn(projects), width: '5.25rem' }] : []),
+    ...(options.allProjects ? [{ ...projectColumn(names), width: '5.25rem' }] : []),
     referenceColumn(options),
-    statusColumn(projects),
+    statusColumn,
     titleColumn(wide),
     ...(wide ? [categoryColumn] : []),
     disciplineColumn,

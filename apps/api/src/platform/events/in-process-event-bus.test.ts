@@ -66,6 +66,19 @@ describe('InProcessEventBus', () => {
     expect(failures).toEqual(['importing.FileSynced']);
   });
 
+  it('publishOrFail runs every handler, then passes the failure on, so the publisher can repeat the announcement', async () => {
+    const { bus, failures } = setup();
+    const after = vi.fn();
+    const broken = bus.subscribe(FileSynced, () => Promise.reject(new Error('queue down')));
+    bus.subscribe(FileSynced, after);
+
+    await expect(bus.publishOrFail(FileSynced, { fileId: 'f1', rows: 1 })).rejects.toThrow('queue down');
+    expect(after).toHaveBeenCalledTimes(1);
+    expect(failures).toEqual(['importing.FileSynced']);
+    broken();
+    await expect(bus.publishOrFail(FileSynced, { fileId: 'f1', rows: 1 })).resolves.toBeUndefined();
+  });
+
   it('waits for async handlers in subscription order', async () => {
     const { bus } = setup();
     const order: string[] = [];

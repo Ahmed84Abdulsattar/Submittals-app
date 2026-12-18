@@ -5,54 +5,7 @@ import { Canvas } from './components/canvas/canvas';
 import { RingsMark } from './components/canvas/rings-mark';
 import { FilterPanel } from './components/filters/filter-panel';
 import { FilterChips } from './components/filters/filter-parts';
-import { KpiHero } from './components/kpi-tile/kpi-hero';
 import { PageHeader } from './components/page-header/page-header';
-
-const columns = [
-  { label: 'Total', value: '126', split: [{ label: 'SD', value: 62 }, { label: 'MS', value: 64 }] },
-  {
-    label: 'Approved',
-    rate: 0.563,
-    count: 71,
-    base: 126,
-    meter: 'A' as const,
-    codes: [
-      { code: 'A', description: 'Approved' },
-      { code: 'B', description: 'Approved as noted' },
-    ],
-  },
-];
-
-describe('KpiHero', () => {
-  it('is one flat band with one column per tile, the chips inline, and a single caption under it', () => {
-    const { container } = render(
-      <KpiHero columns={columns} caption="Excel saved 19 Oct 2026, 09:00" />,
-    );
-    expect(container.querySelector('.ui-kpi-hero')).toHaveStyle({ '--kpi-cols': '2' });
-    expect(container.querySelectorAll('.ui-kpi-col')).toHaveLength(2);
-    expect(screen.getByRole('img', { name: 'A, Approved' })).toBeInTheDocument();
-    expect(screen.getByText('SD 62 · MS 64')).toBeInTheDocument();
-    expect(screen.getByText('71 of 126')).toBeInTheDocument();
-    expect(screen.getByText('Excel saved 19 Oct 2026, 09:00')).toBeInTheDocument();
-    expect(container.querySelectorAll('.ui-kpi-meter')).toHaveLength(1);
-  });
-
-  it('makes a clickable column a real button and a linked one an anchor', async () => {
-    const onClick = vi.fn();
-    render(
-      <KpiHero
-        columns={[
-          { label: 'Approved', rate: 0.5, onClick, testId: 'kpi-approved' },
-          { label: 'Overdue', rate: 0.2, href: '/register' },
-        ]}
-      />,
-    );
-    await userEvent.click(screen.getByRole('button', { name: /Approved/ }));
-    expect(onClick).toHaveBeenCalledTimes(1);
-    expect(screen.getByTestId('kpi-approved')).toBe(screen.getByRole('button', { name: /Approved/ }));
-    expect(screen.getByRole('link', { name: /Overdue/ })).toHaveAttribute('href', '/register');
-  });
-});
 
 describe('FilterPanel', () => {
   it('is inert and hidden when closed, and open with no stray tab stops when opened', () => {

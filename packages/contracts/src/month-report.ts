@@ -106,6 +106,5 @@ export type MonthFigure = z.infer<typeof MonthFigureSchema>;
 export type MonthChange = z.infer<typeof MonthChangeSchema>;
 export type MonthReportLog = z.infer<typeof MonthReportLogSchema>;
 export type MonthCheck = z.infer<typeof MonthCheckSchema>;
-export type MonthReportVersion = z.infer<typeof MonthReportVersionSchema>;
 export type MonthReport = z.infer<typeof MonthReportSchema>;
 export type SaveMonthReport = z.infer<typeof SaveMonthReportSchema>;

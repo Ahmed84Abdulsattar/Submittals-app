@@ -1,9 +1,7 @@
 name: Nightly
 
-# Slow browser suites that do not need to run on every push (playwright.compat.config.ts):
-# - a11y: axe WCAG 2.1 A + AA scans of every page and dialog, keyboard paths and text spacing (Chromium)
-# - compat: the core flows on Chromium, Firefox and WebKit (Safari engine: desktop, iPhone 390 px, iPad 768 px)
-# (docs/testing/quality/report.md §2). Run on demand from the Actions tab with "Run workflow".
+# The browser checks of ci.yml on the real app, with every page opened in Firefox and WebKit (Safari's engine) too.
+# Run on demand from the Actions tab with "Run workflow".
 on:
   schedule:
     - cron: '0 1 * * *' # 01:00 UTC every day
@@ -18,7 +16,7 @@ permissions:
 
 jobs:
   browsers:
-    name: Accessibility + cross-browser (demo mode)
+    name: Every page in Chromium, Firefox and WebKit
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -30,19 +28,12 @@ jobs:
           cache: pnpm
       - name: Install
         run: pnpm install --frozen-lockfile
-      # The suites run on the mock API: a demo build must be allowed explicitly (D58; the release image refuses it).
-      - name: Build (demo mode)
-        run: pnpm build
-        env:
-          ALLOW_DEMO_BUILD: "1"
       - name: Install Playwright browsers
         run: pnpm exec playwright install --with-deps chromium firefox webkit
-      - name: Accessibility and cross-browser tests
-        run: >-
-          pnpm exec playwright test -c playwright.compat.config.ts
-          --project=a11y --project=compat-chromium --project=compat-firefox
-          --project=compat-webkit --project=compat-iphone-390 --project=compat-tablet-768
-          --grep-invert @screenshots
+      - name: Browser checks
+        run: pnpm test:e2e
+        env:
+          E2E_ALL_BROWSERS: "1"
       - name: Upload Playwright report
         if: failure()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4

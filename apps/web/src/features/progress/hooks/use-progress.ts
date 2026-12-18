@@ -11,7 +11,8 @@ import {
   type SnapshotVersion,
 } from '@innovo/contracts';
 import { queryKeys, useApiClient, useInvalidateProject } from '@/shared/api';
-import { downloadBlob, exportFileName } from '../lib/download';
+import { downloadBlob } from '@/shared/download';
+import { exportFileName } from '../lib/export-file-name';
 
 export interface Loaded<T> {
   data: T | undefined;

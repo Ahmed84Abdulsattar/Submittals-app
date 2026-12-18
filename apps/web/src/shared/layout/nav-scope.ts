@@ -1,5 +1,6 @@
-import { LOG_TYPES, type LogType } from '@innovo/contracts';
+import type { LogType } from '@innovo/contracts';
 import { SCOPE_KEY } from '../filters/project-choice-store';
+import { DEFAULT_LOG_TYPE, isLogType, logTypeFromParams } from '../filters/report-filters';
 
 /**
  * What the user is looking at, carried from page to page by the side panel (ADR-0026): the project (null = every
@@ -30,19 +31,10 @@ const SCOPED_PAGES: Readonly<Record<string, ScopedPage>> = {
   '/updates': { param: 'project', allWithout: true },
 };
 
-const DEFAULT_LOG: LogType = 'SD';
-
-const isLogType = (value: unknown): value is LogType => (LOG_TYPES as readonly unknown[]).includes(value);
-
 /** The code of a project dashboard path `/projects/<code>`, else null. */
 export function dashboardCodeOf(pathname: string): string | null {
   const match = /^\/projects\/([^/]+)\/?$/.exec(pathname);
   return match?.[1] ? decodeURIComponent(match[1]) : null;
-}
-
-function logOf(params: URLSearchParams): LogType {
-  const values = params.getAll('logType').flatMap((value) => value.split(','));
-  return values.find(isLogType) ?? DEFAULT_LOG;
 }
 
 /**
@@ -56,12 +48,12 @@ export function scopeOfPage(
   idOfCode: (code: string) => string | undefined = () => undefined,
 ): NavScope {
   const code = dashboardCodeOf(pathname);
-  if (code !== null) return { projectId: idOfCode(code) ?? remembered.projectId, logType: logOf(params) };
+  if (code !== null) return { projectId: idOfCode(code) ?? remembered.projectId, logType: logTypeFromParams(params) };
   const page = SCOPED_PAGES[pathname];
   if (page === undefined) return remembered;
   const named = params.get(page.param)?.split(',')[0] || null;
   const projectId = named ?? (page.allWithout ? null : remembered.projectId);
-  return { projectId, logType: logOf(params) };
+  return { projectId, logType: logTypeFromParams(params) };
 }
 
 /** The link to a page, opened on the project and log in view. Pages without a scope keep their plain link. */
@@ -70,7 +62,7 @@ export function scopedHref(href: string, scope: NavScope): string {
   if (page === undefined) return href;
   const params = new URLSearchParams();
   if (scope.projectId !== null) params.set(page.param, scope.projectId);
-  if (scope.logType !== null && scope.logType !== DEFAULT_LOG) params.set('logType', scope.logType);
+  if (scope.logType !== null && scope.logType !== DEFAULT_LOG_TYPE) params.set('logType', scope.logType);
   const query = params.toString();
   return query ? `${href}?${query}` : href;
 }

@@ -3,8 +3,8 @@ import type { ProjectSummary, Submittal, SubmittalPage } from '@innovo/contracts
 import { DataTable, EmptyState, type Column, type RowGroup } from '@innovo/ui';
 import type { ReportFilters } from '@/shared/filters';
 import { SubmittalRef } from '@/shared/project';
-import { formatDate } from '@/shared/kpi';
-import { PAGE_SIZE, dateOf, registerHref, titleOf, weekStart, type Step } from '../lib/look-ahead';
+import { figureHref, formatDate } from '@/shared/kpi';
+import { PAGE_SIZE, dateOf, titleOf, weekStart, type Step } from '../lib/look-ahead';
 import { lookAheadMessages as text } from '../messages';
 
 interface StepTableProps {
@@ -60,12 +60,12 @@ export function StepTable({ step, data, projects, showProject, filters, reportDa
       rows={data.items}
       getRowId={(r) => r.id}
       groupBy={(r) => groupOf(step, r, reportDate)}
-      onRowClick={(r) => router.push(registerHref(r.projectId, filters, {}, r.id))}
+      onRowClick={(r) => router.push(figureHref(r.projectId, filters, {}, r.id))}
       layout="fixed"
       minTableWidth="56rem"
       scroll="page"
       stacked
-      pagination={data.totalPages > 1 ? { page: data.page, pageSize: PAGE_SIZE, total: data.total, onPageChange } : undefined}
+      pagination={{ page: data.page, pageSize: PAGE_SIZE, total: data.total, onPageChange }}
     />
   );
 }

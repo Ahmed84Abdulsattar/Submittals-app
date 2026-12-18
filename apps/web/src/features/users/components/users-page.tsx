@@ -3,10 +3,12 @@
 import { useMemo } from 'react';
 import type { ProjectSummary } from '@innovo/contracts';
 import { Button, EmptyState, ErrorState, Skeleton } from '@innovo/ui';
+import { useProjectOptions } from '@/shared/filters';
 import { ScreenHeader } from '@/shared/project';
 import { useCan, useMe } from '@/shared/session';
+import { useUsers } from '@/shared/users';
 import { useUserActions } from '../hooks/use-user-actions';
-import { useAppConfig, useProjectOptions, useUsers } from '../hooks/use-users';
+import { useAppConfig } from '../hooks/use-users';
 import { usersMessages as m } from '../messages';
 import { DisableUserDialog } from './disable-user-dialog';
 import { ResetPasswordDialog } from './reset-password-dialog';
@@ -19,29 +21,33 @@ import { busyMessageOf } from '@/shared/api';
 export function UsersPage() {
   const { isLoading: meLoading } = useMe();
   const allowed = useCan('users:manage');
-  const projects = useProjectOptions(allowed);
   const config = useAppConfig();
-  const actions = useUserActions();
   if (meLoading) return <Skeleton className="h-48 w-full" />;
   if (!allowed) {
     return <EmptyState title={m.noAccess.title} description={m.noAccess.message} />;
   }
+  return <Accounts domain={config.data?.allowedEmailDomain} />;
+}
+
+/**
+ * Only drawn for an administrator, so nobody else asks for the accounts or the projects to choose from. `domain` is
+ * undefined until the settings have loaded.
+ */
+function Accounts({ domain }: { domain: string | undefined }) {
+  const { projects } = useProjectOptions(false);
+  const actions = useUserActions();
   return (
     <div className="space-y-6">
       <ScreenHeader
         title={m.pageTitle}
         aside={
-          <Button icon="plus" onClick={actions.openCreate} disabled={config.data === undefined}>
+          <Button icon="plus" onClick={actions.openCreate} disabled={domain === undefined}>
             {m.createButton}
           </Button>
         }
       />
-      <UsersList actions={actions} projects={projects.data?.items ?? []} />
-      <Dialogs
-        actions={actions}
-        domain={config.data?.allowedEmailDomain ?? ''}
-        projects={projects.data?.items ?? []}
-      />
+      <UsersList actions={actions} projects={projects} />
+      <Dialogs actions={actions} domain={domain ?? ''} projects={projects} />
     </div>
   );
 }

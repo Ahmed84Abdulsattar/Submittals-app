@@ -209,12 +209,9 @@ export const UndoImportResultSchema = z.object({
   restoredFileId: IdSchema.nullable(),
 });
 
-export type UploadFormat = z.infer<typeof UploadFormatSchema>;
 export type AnalysisRefusalCode = z.infer<typeof AnalysisRefusalCodeSchema>;
-export type AnalysedProject = z.infer<typeof AnalysedProjectSchema>;
 export type AnalysisSkippedRow = z.infer<typeof AnalysisSkippedRowSchema>;
 export type AnalysisReviewRow = z.infer<typeof AnalysisReviewRowSchema>;
-export type AnalysisCounts = z.infer<typeof AnalysisCountsSchema>;
 export type AnalysisReady = z.infer<typeof AnalysisReadySchema>;
 export type WorkbookSheet = z.infer<typeof WorkbookSheetSchema>;
 export type AnalysisBlockedReason = z.infer<typeof AnalysisBlockedReasonSchema>;

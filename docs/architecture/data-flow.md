@@ -32,7 +32,7 @@ flowchart TB
     RUN["sync run + warnings + skipped rows;<br/>file ACTIVE, previous one SUPERSEDED"]
     LOCK --> UPS --> REC --> RM --> RUN
   end
-  KPI["4. After commit: LogSynced<br/>reporting runs refresh_kpi_views()"]
+  KPI["4. After commit: LogSynced<br/>(KPI counts and log version were written with the rows)"]
   REJ["file rejected<br/>(missing required column or Project Code)<br/>last good data stays live"]
   WAIT["run NEEDS_CONFIRMATION<br/>nothing applied, last good data stays live<br/>Import page: Needs your attention"]
   PREVIEW --> RULES

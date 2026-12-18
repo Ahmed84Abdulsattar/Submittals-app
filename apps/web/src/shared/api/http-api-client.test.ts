@@ -18,13 +18,6 @@ describe('HttpApiClient', () => {
     await expect(new HttpApiClient(BASE_URL).health()).resolves.toEqual({ status: 'ok' });
   });
 
-  it('waits for beforeRequest before calling the API', async () => {
-    server.use(http.get(`${BASE_URL}/health`, () => HttpResponse.json({ status: 'ok' })));
-    const beforeRequest = vi.fn(() => Promise.resolve());
-    await new HttpApiClient(BASE_URL, beforeRequest).health();
-    expect(beforeRequest).toHaveBeenCalledOnce();
-  });
-
   it('throws a typed ApiError on a non-2xx status', async () => {
     server.use(http.get(`${BASE_URL}/health`, () => new HttpResponse(null, { status: 503 })));
     await expect(new HttpApiClient(BASE_URL).health()).rejects.toMatchObject({
@@ -113,23 +106,7 @@ describe('HttpApiClient', () => {
     await expect(new HttpApiClient(BASE_URL).health()).rejects.toThrow();
   });
 
-  describe('demoAccounts', () => {
-    const account = { name: 'A', email: 'a@innovogroup.com', role: 'ADMIN', password: 'x' };
-
-    it('asks the mock for the demo logins outside production', async () => {
-      server.use(http.get(`${BASE_URL}/dev/demo-accounts`, () => HttpResponse.json([account])));
-      await expect(new HttpApiClient(BASE_URL).demoAccounts()).resolves.toEqual([account]);
-    });
-
-    it('answers an empty list without any request in a production build', async () => {
-      vi.stubEnv('NODE_ENV', 'production');
-      // An unhandled request would fail the test (onUnhandledFrame: 'error').
-      await expect(new HttpApiClient(BASE_URL).demoAccounts()).resolves.toEqual([]);
-      vi.unstubAllEnvs();
-    });
-  });
-
-  describe('live API session', () => {
+  describe('session', () => {
     it('sends credentials and echoes the CSRF cookie on writes only', async () => {
       const cookies = new Map<string, string>([['innovo_csrf', 'tok%2B1']]);
       vi.stubGlobal('document', {
@@ -175,7 +152,7 @@ describe('HttpApiClient', () => {
           return new HttpResponse(null, { status: 204 });
         }),
       );
-      await new HttpApiClient(BASE_URL, undefined, { 'x-csrf-token': 'explicit' }).logout();
+      await new HttpApiClient(BASE_URL, { 'x-csrf-token': 'explicit' }).logout();
       vi.unstubAllGlobals();
       expect(sent).toBe('explicit');
     });

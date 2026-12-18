@@ -210,7 +210,7 @@ apps/api/src/
 |---|---|---|
 | `integrations/sharepoint.SourceFileChanged` | integrations/sharepoint | importing (starts a sync job) |
 | `integrations/sharepoint.SourceFilesGone` | integrations/sharepoint | importing (notes that the files left their folder; their data stays live) |
-| `importing.LogSynced` | importing | reporting (refresh read models) |
+| `importing.LogSynced` | importing | none (the counts are written with the rows; ADR-0020) |
 | `importing.SyncFailed`, `importing.SyncHeld` | importing | none (D62: failed and held syncs are read from the sync runs by `GET /imports/attention`) |
 | `submittals.CorrectionApplied` | submittals | reporting |
 | `submittals.CorrectionConflictRaised` | submittals | none (the conflict review list shows them) |
@@ -226,6 +226,10 @@ apps/api/src/
 | `integrations/sharepoint.poll` | integrations/sharepoint | cron every `SHAREPOINT_POLL_MINUTES` (only when `SHAREPOINT_ENABLED=true`), or admin "poll now"; no retry | one waiting, one active | Graph delta of the SD, MS and AB folders, eTag compare → `SourceFileChanged` per new file version |
 | `importing.sync-file` | importing | sent by the `SourceFileChanged` handler (SharePoint and manual upload) | one active per source file (key) | the pipeline of §6: download → importer → domain → upsert → `LogSynced` / `SyncFailed` / `SyncHeld` |
 | `importing.mark-gone-files` | importing | sent by the `SourceFilesGone` handler | any | sets `source_files.missing_since`; a file seen again clears it (Import, "Needs your attention") |
+| `importing.sweep-uploads` | importing | cron every night | one waiting, one active | removes the stored bytes of uploads that were analysed but never imported, and of kept files no record names |
+| `importing.prune-run-details` | importing | cron every night | one waiting, one active | deletes the row warnings and skipped rows of files replaced or refused more than 30 days ago; the sync, its counts and the review decisions stay |
+| `identity.prune-sign-in-history` | identity | cron every night | one waiting, one active | deletes sessions that ended more than 30 days ago and sign-in attempts older than 90 days |
+| `submittals.reclassify-scan`, `submittals.reclassify-log` | submittals | cron every night | one active per log | finds and rewrites rows whose stored discipline is not canonical (D48, ADR-0017 A7); normally none |
 | `reporting.month-end` | reporting | cron every six hours (idempotent) | one waiting, one active | drafts the month that ended for every active project; freezes drafts nobody confirmed within five days (ADR-0010 A4) |
 
 - **SharePoint admin endpoints** (integrations/sharepoint, ADR-0008; permission `users:manage` = admin role; not in the web
@@ -359,7 +363,7 @@ Key decisions:
   approves it and assigns users (product owner D7); PROJECT also holds `rejectionTarget` (default 0.10, D3).
 
 ## 5b. Shared domain package (`packages/domain`, ADR-0005 as amended 2026-10-20)
-Pure TypeScript, no dependencies. Used by `packages/importer`, `packages/contracts` (types only), the mock API and, later, the
+Pure TypeScript, no dependencies. Used by `packages/importer`, `packages/contracts` (types only) and the
 backend modules. Content for the unified templates (implemented in step F2, 2026-11-04; the i128 rules are removed):
 - **Types:** `ProjectSettings` (review days Rev 0 / resubmission, status codes → KPI category, disciplines, categories + groups,
   material items, locations), `Project`, `LogType` (`SD | MS | AB`) with its template family `templateKindOf` (AB → SD; SD-only rules ask
@@ -383,7 +387,7 @@ backend modules. Content for the unified templates (implemented in step F2, 2026
 - **Rates** are `number | null`: a zero base gives `null` (shown as "–", docs/05 §10.9), also for the cumulative approval %.
 - **Inputs:** every rule receives the project settings and `today` (the report date) as parameters, so tests can pin
   2026-10-19 and project values are never constants (ESLint rule in the package).
-- **Seed data:** unified v1 default code lists and a sample project for the mock and tests only.
+- **Seed data:** unified v1 default code lists and a sample project for tests only.
 
 Definitions (docs/05 §5):
 - **KPIs count only latest rows (`L`)**: Total = L rows; Approved = A + B; Under review = UR; Revise / Rejected = C + D;
@@ -469,7 +473,7 @@ flowchart LR
    In the same transaction `submittals` **reconciles Technical Manager corrections** (ADR-0012): Excel now equals the
    correction → auto-resolved; Excel unchanged → still active; Excel changed the field to another value → **conflict** in the
    TM's review list (the correction stays effective until the TM keeps it or accepts Excel).
-7. **Refresh KPIs** (`LogSynced` event → `reporting` invalidates its read models) and **write a sync run** (file, eTag/version,
+7. **Count the log again** for the project list (same transaction) and **write a sync run** (file, eTag/version,
    template version, rows added/changed/removed, warnings, holds, corrections resolved / in conflict, errors). A failed or
    held run shows under the Import page's "Needs your attention" (D62, no e-mail); new conflicts appear in the Technical
    Manager's conflict review list.
@@ -551,7 +555,6 @@ derives this from the log rows and never runs its own workflow: no row or revisi
   (`GET /months/awaiting-close`, D62; no e-mail).
 - **Reading:** Progress and month-to-month comparisons read the newest version of each closed month; the current month is
   **"live"** and ended months not yet closed are **"not closed"** (both computed live). Exports (Excel via the importer's workbook export, PDF) are generated from the stored snapshot.
-- Demo mode: the mock API stores snapshots in IndexedDB with the same contract; the admin closes months from the Progress tab.
 
 ## 7. Cross-cutting
 | Concern | Approach |
@@ -565,7 +568,7 @@ derives this from the log rows and never runs its own workflow: no row or revisi
 | Log corrections | Excel is master (Q9). Only the Technical Manager (`submittal:correct`, not admin) corrects Input fields as audited overrides with a reason (ADR-0012); no row or revision creation. `ALLOW_LOG_EDITS` (default `true`) is a deployment kill switch: when `false` the API refuses correction writes with 403 `LOG_EDITS_DISABLED`; it is returned in `/app-config`, so the UI hides the controls. App-only comments and attachments are always allowed |
 | Images | Project photos (D43, ADR-0016) are decoded and re-encoded in the API process by **`sharp`** (libvips; prebuilt platform binaries installed by pnpm as optional `@img/sharp-*` packages, no build step, no network at runtime). Upload type from magic bytes only (JPEG / PNG / WebP), ≤ 5 MB, ≤ 50 MP (decompression-bomb guard); output is new WebP without metadata. The Linux image needs the binary of its libc (glibc `linux-x64` or musl `linuxmusl-x64`), installed when `pnpm install` runs inside the image build |
 | External systems | Microsoft Graph only inside `integrations/sharepoint/infrastructure` (CONTRIBUTING.md §2b); a closed on-prem server without outbound HTTPS runs with `SHAREPOINT_ENABLED=false` and manual upload |
-| Performance | Paginated register API (page size ≤ 200); the rows of one log are evaluated by `packages/domain` per request; materialized KPI views (read through `v_kpi_*`) feed the project-list figures and are refreshed after each sync; capacity guards on heavy portfolio reads and on the connection pool (503 `SERVICE_BUSY`, `architecture/security.md` §8); a version-stamped cache of evaluated log views is planned (ADR-0020) |
+| Performance | Paginated register API (page size ≤ 200); the rows of a log are evaluated by `packages/domain` once and kept in memory until the log, its settings or the day changes (ADR-0020); KPI counts per log (`v_kpi_latest`) feed the project-list figures and are written with the sync; capacity guards on heavy portfolio reads and on the connection pool (503 `SERVICE_BUSY`, `architecture/security.md` §8) |
 | i18n | English only (ADR-0004); UI strings in `apps/web/src/shared/i18n/messages.ts`; logical CSS properties still preferred |
 | Deployment | **Azure** (D58, ADR-0018): Container Apps `web` (external HTTPS, forwards `/api/*` to the api by name), `api` (internal ingress), `worker` (1 replica), Job `migrate`; PostgreSQL Flexible Server 16 (private access); Blob container `submittals`. Images `ghcr.io/<owner>/innovo-submittals-{api,web}` from `release.yml`, rolled out by `deploy-azure.yml` (OIDC, approval). Single-VM fallback: `docker-compose.prod.yml` + Caddy (ADR-0002). See `infra/azure/README.md`, `ops/runbook.md` |
 | Background jobs | pg-boss (queue in PostgreSQL, schema `JOBS_SCHEMA`, migrated by the migrate job) behind the `JobQueue` / `JobRegistry` ports (ADR-0014); the worker process (same image, `dist/worker.js`) consumes — SharePoint poll, log sync (one job per changed file, one at a time per file); no reminder jobs (D62: notices are shown in the app) |
@@ -605,11 +608,10 @@ and a test keeps both in sync, ADR-0014). Required: `DATABASE_URL`, `SESSION_SEC
 3. Move on-prem → Azure later: change env vars, run the storage copy script; no code changes.
 4. If needed: extract `reporting` (read-heavy) or `importing` (CPU-heavy) into separate services — boundaries already exist, events become a message bus.
 
-## 9. Frontend (apps/web) and demo mode
-The web app was built first, on a mock API with exactly the backend's contracts (ADR-0003); the mock remains as demo
-mode. `NEXT_PUBLIC_API_MODE` picks the API at build time: `mock` (default, demo) or `live` (the NestJS API).
+## 9. Frontend (apps/web)
+The web app has one API: the real one (ADR-0028). The browser calls its own origin, and the web server forwards `/api/*`.
 
-Source: `diagrams/8-frontend-first.mmd`.
+Source: `diagrams/8-frontend.mmd`.
 
 ```mermaid
 flowchart LR
@@ -617,19 +619,16 @@ flowchart LR
   F --> S["src/shared/api<br/>ApiClient, createApiClient()<br/>TanStack Query, the only fetch site"]
   F --> SH["src/shared/*<br/>layout, project, kpi, filters, i18n"]
   F --> UI["packages/ui"]
-  S -->|"NEXT_PUBLIC_API_MODE=mock: fetch /api/*"| M["src/mocks<br/>MSW service worker<br/>IndexedDB store"]
-  S -->|"NEXT_PUBLIC_API_MODE=live: fetch /api/*"| PXY["src/app/api/[...path]<br/>route handler"] --> API["apps/api"]
+  S -->|"fetch /api/*"| PXY["src/app/api/[...path]<br/>route handler"] --> API["apps/api"]
   S -. "Zod validation" .-> C["packages/contracts"]
-  M --> D["packages/domain"]
-  API --> D
+  API --> D["packages/domain"]
 ```
 
 Folder layout (CONTRIBUTING.md §3; boundaries enforced by ESLint + dependency-cruiser):
 ```
 apps/web/
-  public/                 # innovo-white.svg, mockServiceWorker.js (generated: pnpm --filter @innovo/web msw:init)
-  next.config.ts          # standalone output (Docker), transpilePackages, msw/browser server stub alias, devIndicators off
-  .env.example            # NEXT_PUBLIC_API_MODE
+  public/                 # innovo-white.svg, innovo-slate.svg
+  next.config.ts          # standalone output (Docker), transpilePackages, devIndicators off
   src/
     app/                  # routes only: layout.tsx (fonts, providers, shell) + one page.tsx per screen
     features/<name>/      # auth, dashboard (portfolio + project), register, progress, packages, subcontractors, import, files,
@@ -638,31 +637,15 @@ apps/web/
     shared/
       api/                # ApiClient, HttpApiClient, createApiClient, ApiProvider, errors, hooks — ONLY fetch site
       i18n/               # UI strings (English, ADR-0004)
-      layout/             # AppShell, TopBar, MainNav, SkipLink, PagePlaceholder
-      project/            # current project (CurrentProjectProvider / useCurrentProject), shared reporting hooks
-                          #   (useKpis, useSnapshots), number formatting, status labels/colours, ScreenHeader, ReportBoundary
+      layout/             # AppShell, navigation, SkipLink
+      project/            # the project choice (kept in the URL), number formatting, status labels/colours, ScreenHeader,
+                          #   ReportBoundary
       providers/          # AppProviders (all React providers)
       errors.ts           # MissingProviderError
-    mocks/                # MSW handlers + IndexedDB Store; imported only by shared/api (dynamic import, mock mode)
 ```
 
 `shared/project` is what several report screens need about "the project being viewed"; it may import `shared/api` and
 `packages/ui`, never a feature. Per-feature UI strings live in `features/<x>/messages.ts`, shared wording in `shared/i18n` (ADR-0004).
-
-Mock API store (`src/mocks`, demo mode only):
-- `Store` is a key-value port over IndexedDB (`idb-keyval`); `MockDb` is the repository on top. Every key carries a
-  `STORAGE_VERSION` prefix and the project id. Bump the version when a stored shape changes incompatibly: old keys are then
-  never read again (and "Reset demo data", shown in mock mode only, clears them).
-- No in-memory cache: every request re-reads IndexedDB, so several tabs see each other's writes. A per-project version counter
-  changes on every save; an import preview records it and confirm is refused when the data changed meanwhile.
-- Every stored row is validated with the contract schemas on read; invalid rows are dropped and counted, never crash a screen.
-- Handlers only assemble data: rules (KPIs, L/S/X and status, row matching) come from
-  `packages/domain`, per-project values from the stored project's settings, never from the project code.
-- Imported rows are matched on the ADR-0007 §7 key (project, log type, Ref. No., Rev.); the F4 `importKey` (ADR-0005 A1) is
-  replaced by it (ADR-0005 amendment A5).
-- SharePoint cannot be reached from the browser: in mock mode the unified files arrive by manual upload only, and the mock
-  records a sync run per upload so the sync status screen works. The mock reads `NEXT_PUBLIC_ALLOW_LOG_EDITS` (default `true`)
-  in place of the server flag, and also accepts legacy log uploads (ADR-0011).
 
 Rules specific to the web app:
 - Routes render one feature component; no logic, no data access.

@@ -18,7 +18,7 @@ const fill = (label: string, value: string) =>
   fireEvent.change(screen.getByLabelText(new RegExp(label)), { target: { value } });
 
 describe('LoginPage', () => {
-  const signedOut = { getMe: () => Promise.reject(unauthenticated()), demoAccounts: () => Promise.resolve([]) };
+  const signedOut = { getMe: () => Promise.reject(unauthenticated()) };
 
   it('sits in the Lightbox frame: logo, graphic and a heading beside the form', () => {
     renderWithSession(<LoginPage />, signedOut);

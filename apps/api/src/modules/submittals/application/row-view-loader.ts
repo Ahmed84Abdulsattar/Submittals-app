@@ -1,10 +1,12 @@
-import type { Correction, LogType, ProjectSettings } from '@innovo/domain';
+import type { Correction, LogType } from '@innovo/domain';
 import { Inject, Injectable } from '@nestjs/common';
 import { CLOCK, type Clock } from '../../../platform/clock';
 import { ProjectNotFoundError } from '../domain/errors';
-import { revisionCounter, type RevisionCounter } from '../domain/revision-count';
-import type { RowView, StoredRow } from '../domain/row-model';
+import { isInScope, type EvaluatedLog, type ReportRow } from '../domain/evaluated-log';
+import type { RevisionCounter } from '../domain/revision-count';
+import type { RowView } from '../domain/row-model';
 import { viewRows, viewRowsAsAt } from '../domain/row-views';
+import { EvaluatedLogs } from './evaluated-logs';
 import {
   CORRECTION_REPOSITORY,
   PROJECT_SETTINGS_READER,
@@ -18,16 +20,31 @@ import {
 
 export interface LoadedViews {
   readonly project: ProjectContext;
-  readonly views: RowView[];
+  readonly views: readonly RowView[];
+  /** D39: revisions per Ref. of the whole log, whatever scope the views were loaded with. */
+  readonly revisions: RevisionCounter;
 }
 
-/** Loads rows with their corrections in effect and evaluates them for today (the report date of the business time zone). */
+/** What `reporting` reads of a project: the Excel values and every correction. */
+export interface ReportData {
+  readonly rows: readonly ReportRow[];
+  readonly corrections: readonly Correction[];
+}
+
+const viewsOf = (logs: readonly EvaluatedLog[], scope: LoadScope): RowView[] =>
+  logs.flatMap((log) => log.views.filter((v) => isInScope(v.stored, scope)));
+
+const revisionsOf = (logs: readonly EvaluatedLog[]): RevisionCounter => (row) =>
+  logs.find((log) => log.logType === row.logType)?.revisions(row) ?? 1;
+
+/** Rows with their corrections in effect, evaluated for today (the report date of the business time zone). */
 @Injectable()
 export class RowViewLoader {
   constructor(
     @Inject(ROW_REPOSITORY) private readonly rows: RowRepository,
     @Inject(CORRECTION_REPOSITORY) private readonly corrections: CorrectionRepository,
     @Inject(PROJECT_SETTINGS_READER) private readonly projects: ProjectSettingsReader,
+    @Inject(EvaluatedLogs) private readonly logs: EvaluatedLogs,
     @Inject(CLOCK) private readonly clock: Clock,
   ) {}
 
@@ -37,90 +54,70 @@ export class RowViewLoader {
     return project;
   }
 
-  /** Whole project (all Refs complete), so revision states are right before any filter or page is applied. */
-  async forProject(projectId: string, scope: LoadScope, today?: string): Promise<LoadedViews> {
-    return this.load(projectId, scope, (...args) => viewRows(...args, today ?? this.clock.today()));
+  /** Whole logs (all Refs complete), so revision states are right before any filter or page is applied. */
+  async forProject(projectId: string, scope: LoadScope): Promise<LoadedViews> {
+    const { project, logs } = await this.logsOf(projectId, scope.logType);
+    return { project, views: viewsOf(logs, scope), revisions: revisionsOf(logs) };
   }
 
-  /** `forProject` as the log stood at the end of `day` (active rows only). */
-  async forProjectAsAt(projectId: string, scope: LoadScope, day: string): Promise<LoadedViews> {
-    return this.load(projectId, scope, (...args) => viewRowsAsAt(...args, day));
-  }
-
-  private async load(
-    projectId: string,
-    scope: LoadScope,
-    view: (rows: readonly StoredRow[], corrections: readonly Correction[], settings: ProjectSettings) => RowView[],
-  ): Promise<LoadedViews> {
-    // D52: settings, rows and corrections are read side by side; an unknown project still answers ProjectNotFound first.
-    const loads = Promise.all([this.rows.loadProjectRows(projectId, scope), this.corrections.inEffect(projectId)]);
-    void loads.catch(() => undefined);
-    const project = await this.project(projectId);
-    const [rows, records] = await loads;
-    return { project, views: view(rows, records.map((r) => r.correction), project.settings) };
+  /** The live rows of one log as it stood at the end of `day`. */
+  async forProjectAsAt(projectId: string, logType: LogType, day: string): Promise<LoadedViews> {
+    const { project, logs } = await this.logsOf(projectId, logType);
+    const views = logs.flatMap((log) =>
+      viewRowsAsAt(log.views.map((v) => v.stored), log.corrections, project.settings, day),
+    );
+    return { project, views, revisions: revisionsOf(logs) };
   }
 
   /**
-   * `forProject` of many projects (P1): settings, rows and corrections of ALL of them in three batched reads, not three
-   * per project. In the order of `projectIds`; an unknown project answers ProjectNotFound, as `forProject` does.
+   * `forProject` of many projects (P1): settings, versions and what is not cached in batched reads, not a few per
+   * project. In the order of `projectIds`; an unknown project answers ProjectNotFound, as `forProject` does.
    */
-  async forProjects(projectIds: readonly string[], scope: LoadScope, today?: string): Promise<LoadedViews[]> {
+  async forProjects(projectIds: readonly string[], scope: LoadScope): Promise<LoadedViews[]> {
     const ids = [...new Set(projectIds)];
     if (ids.length === 0) return [];
-    const [projects, rows, records] = await Promise.all([
-      this.projects.getMany(ids),
-      this.rows.loadProjectsRows(ids, scope),
-      this.corrections.inEffectOf(ids),
-    ]);
+    const [versions, projects] = await Promise.all([this.logs.versionsOf(ids), this.projects.getMany(ids)]);
     const byId = new Map(projects.map((p) => [p.id, p] as const));
-    const rowsOf = groupedBy(rows, (r) => r.projectId);
-    const correctionsOf = groupedBy(records, (r) => r.projectId);
-    const reportDate = today ?? this.clock.today();
-    return ids.map((id) => {
+    const unknown = ids.find((id) => !byId.has(id));
+    if (unknown !== undefined) throw new ProjectNotFoundError(unknown);
+    const logsOf = await this.logs.of(projects, versions, scope.logType);
+    return ids.flatMap((id) => {
       const project = byId.get(id);
-      if (project === undefined) throw new ProjectNotFoundError(id);
-      const corrections = (correctionsOf.get(id) ?? []).map((r) => r.correction);
-      return { project, views: viewRows(rowsOf.get(id) ?? [], corrections, project.settings, reportDate) };
+      const logs = logsOf.get(id) ?? [];
+      return project === undefined ? [] : [{ project, views: viewsOf(logs, scope), revisions: revisionsOf(logs) }];
     });
   }
 
-  /** D39: revisions per Ref. of the whole project (live, retired; not removed), whatever scope the views were loaded with. */
-  async revisionCounts(projectId: string): Promise<RevisionCounter> {
-    return revisionCounter(await this.rows.loadRevisionKeys(projectId));
+  /** The rows and corrections of projects as `reporting` reads them; a project that does not exist has none. */
+  async reportData(projectIds: readonly string[], logType?: LogType): Promise<ReadonlyMap<string, ReportData>> {
+    const ids = [...new Set(projectIds)];
+    if (ids.length === 0) return new Map();
+    const [versions, projects] = await Promise.all([this.logs.versionsOf(ids), this.projects.getMany(ids)]);
+    const logsOf = await this.logs.of(projects, versions, logType);
+    return new Map(
+      ids.map((id) => {
+        const logs = logsOf.get(id) ?? [];
+        return [id, { rows: logs.flatMap((l) => l.reportRows()), corrections: logs.flatMap((l) => l.corrections) }] as const;
+      }),
+    );
   }
 
-  /** `revisionCounts` of many projects in one read (P1). */
-  async revisionCountsOf(projectIds: readonly string[]): Promise<Map<string, RevisionCounter>> {
-    const keys = await this.rows.loadRevisionKeysOf([...new Set(projectIds)]);
-    return new Map([...keys].map(([id, k]) => [id, revisionCounter(k)] as const));
+  /** Every row (live, retired, removed) as the open transaction sees it, never from the cache: what a sync compares. */
+  async fresh(projectId: string, logType?: LogType): Promise<readonly RowView[]> {
+    return (await this.logs.fresh(await this.project(projectId), logType)).flatMap((log) => log.views);
   }
 
   /** Every revision of one Ref. (any state). */
-  async forRef(projectId: string, logType: LogType, submittalRef: string): Promise<LoadedViews> {
+  async forRef(projectId: string, logType: LogType, submittalRef: string): Promise<Omit<LoadedViews, 'revisions'>> {
     const project = await this.project(projectId);
     const rows = await this.rows.loadRefRows(projectId, logType, submittalRef);
-    const records = await this.corrections.inEffect(
-      projectId,
-      rows.map((r) => r.rowKey),
-    );
-    const views = viewRows(
-      rows,
-      records.map((r) => r.correction),
-      project.settings,
-      this.clock.today(),
-    );
+    const records = await this.corrections.inEffect(projectId, rows.map((r) => r.rowKey));
+    const views = viewRows(rows, records.map((r) => r.correction), project.settings, this.clock.today());
     return { project, views };
   }
-}
 
-/** Rows by a key, in their order. */
-function groupedBy<T>(items: readonly T[], keyOf: (item: T) => string): Map<string, T[]> {
-  const groups = new Map<string, T[]>();
-  for (const item of items) {
-    const key = keyOf(item);
-    const group = groups.get(key);
-    if (group === undefined) groups.set(key, [item]);
-    else group.push(item);
+  private async logsOf(projectId: string, logType?: LogType) {
+    const [versions, project] = await Promise.all([this.logs.versionsOf([projectId]), this.project(projectId)]);
+    return { project, logs: (await this.logs.of([project], versions, logType)).get(projectId) ?? [] };
   }
-  return groups;
 }

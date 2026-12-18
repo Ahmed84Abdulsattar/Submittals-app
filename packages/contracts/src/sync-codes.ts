@@ -88,5 +88,4 @@ export type RowWarningCode = z.infer<typeof RowWarningCodeSchema>;
 export type FileWarningCode = z.infer<typeof FileWarningCodeSchema>;
 export type FileRejectCode = z.infer<typeof FileRejectCodeSchema>;
 export type SkipReason = z.infer<typeof SkipReasonSchema>;
-export type HoldCode = z.infer<typeof HoldCodeSchema>;
 export type SyncHold = z.infer<typeof SyncHoldSchema>;

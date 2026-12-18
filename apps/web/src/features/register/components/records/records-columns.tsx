@@ -1,4 +1,4 @@
-import type { Project, Submittal } from '@innovo/contracts';
+import type { Submittal } from '@innovo/contracts';
 import type { Column } from '@innovo/ui';
 import { registerMessages } from '../../messages';
 import { disciplineColumn, overdueColumn, reviewDatesColumn, titleColumn } from '../column-sets';
@@ -6,20 +6,22 @@ import { RefCell, StatusCell } from '../ref-cell';
 
 const text = registerMessages.records;
 
+/** Code and name of the projects by id, from the project list. */
+export type ProjectNames = ReadonlyMap<string, { readonly code: string; readonly name: string }>;
+
 export interface RecordsColumnOptions {
-  projects: ReadonlyMap<string, Project>;
   expanded: ReadonlySet<string>;
   onToggleRevisions: (id: string) => void;
 }
 
 /** The project code (its name on hover): the Register's first column on All projects (D49). */
-export function projectColumn(projects: ReadonlyMap<string, Project>): Column<Submittal> {
+export function projectColumn(names: ProjectNames): Column<Submittal> {
   return {
     id: 'project',
     header: text.project,
     width: '6rem',
-    cellTitle: (r) => projects.get(r.projectId)?.name,
-    cell: (r) => <span className="ui-code-tag">{projects.get(r.projectId)?.code ?? '…'}</span>,
+    cellTitle: (r) => names.get(r.projectId)?.name,
+    cell: (r) => <span className="ui-code-tag">{names.get(r.projectId)?.code ?? '…'}</span>,
   };
 }
 
@@ -28,7 +30,7 @@ export function projectColumn(projects: ReadonlyMap<string, Project>): Column<Su
  * Returned and Overdue. The rows are grouped by project (a header row per project, like Files), so the project is not a
  * column; the subcontractor is the page, so it is not one either.
  */
-export function recordsColumns({ projects, expanded, onToggleRevisions }: RecordsColumnOptions): Column<Submittal>[] {
+export function recordsColumns({ expanded, onToggleRevisions }: RecordsColumnOptions): Column<Submittal>[] {
   return [
     {
       id: 'submittalRef',
@@ -43,10 +45,7 @@ export function recordsColumns({ projects, expanded, onToggleRevisions }: Record
       header: registerMessages.columns.status,
       sortable: true,
       width: '6.5rem',
-      cell: (r) => {
-        const project = projects.get(r.projectId);
-        return project ? <StatusCell project={project} submittal={r} /> : <span className="text-fg-muted">{r.status ?? '-'}</span>;
-      },
+      cell: (r) => <StatusCell submittal={r} />,
     },
     titleColumn(true),
     disciplineColumn,

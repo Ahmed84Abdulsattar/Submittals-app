@@ -1,15 +1,14 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { LOG_TYPES, type LogType, type ProjectSyncStatus } from '@innovo/contracts';
-import { TransactionRunner, kpiLatestCountsOfProjects, type DbClient } from '../../../database';
+import { TransactionRunner, kpiLatestCountsOfProjects, type DbClient, onlyUuids } from '../../../database';
 import type { ProjectFigures } from '../application';
 import { summariseCounts, syncStateOf, type ProjectCounts, type RunState } from '../domain';
-import { onlyUuids } from './uuid';
 
 /** Runs that do not describe the state of the data (see `syncStateOf`); left out of the query. */
 const IGNORED_RUNS: readonly RunState[] = ['DRY_RUN', 'DISCARDED', 'RUNNING'];
 
 /**
- * Figures of the project list: counts of latest rows from the KPI read model (`mv_kpi_latest`, counts only; the rate
+ * Figures of the project list: counts of latest rows from the KPI counts (`v_kpi_latest`, counts only; the rate
  * is computed in the domain) and the sync state from the newest finished run of each (log type, source).
  */
 @Injectable()
@@ -56,21 +55,16 @@ export class PrismaProjectFigures implements ProjectFigures {
 
   async syncStatusOf(projectIds: readonly string[]): Promise<Map<string, ProjectSyncStatus>> {
     const ids = onlyUuids(projectIds);
-    const runs = await this.db.syncRun.findMany({
-      where: { projectId: { in: ids }, dryRun: false, status: { notIn: [...IGNORED_RUNS] } },
-      select: { projectId: true, logType: true, source: true, status: true },
-      orderBy: [{ startedAt: 'desc' }, { id: 'desc' }],
-    });
-    const newest = new Map<string, Map<string, RunState>>();
-    for (const run of runs) {
-      if (run.projectId === null) continue;
-      const perProject = newest.get(run.projectId) ?? new Map<string, RunState>();
-      const key = `${run.logType}:${run.source}`;
-      if (!perProject.has(key)) perProject.set(key, run.status);
-      newest.set(run.projectId, perProject);
-    }
-    return new Map(
-      ids.map((id) => [id, syncStateOf([...(newest.get(id)?.values() ?? [])])] as const),
-    );
+    const newest = ids.length === 0 ? [] : await this.newestRuns(ids);
+    return new Map(ids.map((id) => [id, syncStateOf(newest.filter((r) => r.projectId === id).map((r) => r.status))] as const));
+  }
+
+  /** One run per (project, log type, source): PostgreSQL picks them, so the history of runs never leaves the database. */
+  private newestRuns(ids: readonly string[]): Promise<{ projectId: string; status: RunState }[]> {
+    return this.db.$queryRaw<{ projectId: string; status: RunState }[]>`
+      SELECT DISTINCT ON (project_id, log_type, source) project_id::text AS "projectId", status::text AS status
+      FROM sync_runs
+      WHERE project_id = ANY(${[...ids]}::uuid[]) AND dry_run = false AND NOT (status::text = ANY(${[...IGNORED_RUNS]}::text[]))
+      ORDER BY project_id, log_type, source, started_at DESC, id DESC`;
   }
 }

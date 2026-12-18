@@ -3,15 +3,13 @@
 import Link from 'next/link';
 import { useEffect } from 'react';
 import { Button, Card, ErrorState, PageHeader, Skeleton, formatTimeZone, linkClass } from '@innovo/ui';
-import { isMockMode } from '@/shared/api';
-import { useCurrentProject } from '@/shared/project';
 import { usePermissions } from '@/shared/session';
 import { AttentionCard } from './components/attention-card';
 import { GetStarted } from './components/get-started';
 import { ImportDialog } from './components/import-dialog';
 import { RecentFilesCard } from './components/recent-files-card';
-import { ResetDemo } from './components/reset-demo';
 import { SharePointOffLine, SharePointPanel } from './components/sharepoint-panel';
+import { useImportProject } from './hooks/use-import-project';
 import { useFilesFromSharePoint } from './hooks/use-sharepoint';
 import { useUploadFlow } from './hooks/use-upload-flow';
 import { hubMessages as h } from './hub-messages';
@@ -56,7 +54,7 @@ function NoAccess() {
  * Everything else (every file, a file's history, rows to review, projects) lives on its own page.
  */
 export function ImportPage() {
-  const { projectId, isLoading, error, retry } = useCurrentProject();
+  const { projectId, isLoading, error, retry } = useImportProject();
   const { can, isLoading: permissionsLoading } = usePermissions();
   const flow = useUploadFlow(projectId);
   const canUpload = can('sync:run') || can('legacy:import');
@@ -88,7 +86,6 @@ export function ImportPage() {
       )}
       {noAccess && <NoAccess />}
       {!permissionsLoading && can('users:manage') && <SharePointPanel projectId={projectId ?? null} />}
-      {projectId && isMockMode() && <ResetDemo projectId={projectId} />}
       {flow.open && (
         <ImportDialog onClose={() => flow.setOpen(false)} onImported={flow.imported} onOpenProject={flow.openProject} />
       )}

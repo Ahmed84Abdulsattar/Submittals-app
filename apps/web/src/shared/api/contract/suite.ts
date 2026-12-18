@@ -29,8 +29,7 @@ import { describeUsers } from './users-tests';
 import type { ContractTarget } from './target';
 
 /**
- * One suite for every ApiClient method, run against the mock API now and against the real API later: pass the real
- * base URL and how each role authenticates. The tests are ordered and share the API's state (upload -> approve ->
+ * One suite for every ApiClient method, run against the real API on an empty database. The tests are ordered and share the API's state (upload -> approve ->
  * read -> correct -> close months), exactly like a user session. They create their own projects (`ctr1`, `ctr2`), so
  * they need no seeded data and leave the other projects alone.
  */

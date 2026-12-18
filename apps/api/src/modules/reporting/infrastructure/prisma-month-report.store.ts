@@ -3,6 +3,8 @@ import { MonthAlreadyClosedError } from '@innovo/domain';
 import { Inject, Injectable } from '@nestjs/common';
 import { z } from 'zod';
 import { Prisma, TransactionRunner, type DbClient } from '../../../database';
+import { dateColumnOf, dayOfDateColumn } from '../../../platform/clock';
+import { plainJson } from '../../../platform/json';
 import type {
   MonthReportStore,
   OpenDraft,
@@ -11,9 +13,6 @@ import type {
   StoredReportVersion,
 } from '../application/month-report.ports';
 
-const isoDate = (date: Date): string => date.toISOString().slice(0, 10);
-const toDate = (day: string): Date => new Date(`${day}T00:00:00Z`);
-const toJson = (value: unknown): Prisma.InputJsonValue => JSON.parse(JSON.stringify(value)) as Prisma.InputJsonValue;
 const textOf = (r: MonthReportText): MonthReportText => ({
   technicalIssues: r.technicalIssues,
   actionsTaken: r.actionsTaken,
@@ -31,7 +30,7 @@ export class PrismaMonthReportStore implements MonthReportStore {
   async draft(projectId: string, month: string): Promise<ReportDraft | null> {
     const found = await this.db.monthReport.findUnique({ where: { projectId_month: { projectId, month } } });
     if (found === null) return null;
-    return { text: textOf(found), autoFreezeOn: found.autoFreezeOn === null ? null : isoDate(found.autoFreezeOn) };
+    return { text: textOf(found), autoFreezeOn: found.autoFreezeOn === null ? null : dayOfDateColumn(found.autoFreezeOn) };
   }
 
   async saveText(projectId: string, month: string, text: MonthReportText, savedById: string): Promise<void> {
@@ -44,7 +43,7 @@ export class PrismaMonthReportStore implements MonthReportStore {
   }
 
   async startDraft(projectId: string, month: string, autoFreezeOn: string): Promise<void> {
-    const date = toDate(autoFreezeOn);
+    const date = dateColumnOf(autoFreezeOn);
     await this.db.monthReport.createMany({ data: [{ projectId, month, autoFreezeOn: date }], skipDuplicates: true });
     await this.db.monthReport.updateMany({ where: { projectId, month, autoFreezeOn: null }, data: { autoFreezeOn: date } });
   }
@@ -61,7 +60,7 @@ export class PrismaMonthReportStore implements MonthReportStore {
     });
     const done = new Set(frozen.map((v) => `${v.projectId}:${v.month}`));
     return drafts.flatMap(({ projectId, month, autoFreezeOn }) =>
-      autoFreezeOn === null || done.has(`${projectId}:${month}`) ? [] : [{ projectId, month, autoFreezeOn: isoDate(autoFreezeOn) }],
+      autoFreezeOn === null || done.has(`${projectId}:${month}`) ? [] : [{ projectId, month, autoFreezeOn: dayOfDateColumn(autoFreezeOn) }],
     );
   }
 
@@ -89,8 +88,8 @@ export class PrismaMonthReportStore implements MonthReportStore {
           trigger: v.trigger,
           reason: v.reason,
           ...textOf(v.text),
-          issues: toJson(v.issues),
-          checklist: toJson(v.checklist),
+          issues: plainJson(v.issues),
+          checklist: plainJson(v.checklist),
           frozenAt: new Date(v.frozenAt),
           frozenBy: v.frozenById,
         },
@@ -102,11 +101,18 @@ export class PrismaMonthReportStore implements MonthReportStore {
   }
 }
 
+/** A close reads, calculates and stores every log of a project in one transaction. */
+const CLOSE_TIMEOUT_MS = 120_000;
+
 @Injectable()
 export class PrismaReportingUnitOfWork implements ReportingUnitOfWork {
   constructor(@Inject(TransactionRunner) private readonly runner: TransactionRunner) {}
 
   run<T>(work: () => Promise<T>): Promise<T> {
     return this.runner.run(() => work());
+  }
+
+  runConsistent<T>(work: () => Promise<T>): Promise<T> {
+    return this.runner.run(() => work(), { isolationLevel: 'RepeatableRead', timeoutMs: CLOSE_TIMEOUT_MS });
   }
 }

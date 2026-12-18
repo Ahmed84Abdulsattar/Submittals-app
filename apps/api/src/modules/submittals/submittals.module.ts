@@ -12,6 +12,7 @@ import {
   CORRECTION_REPOSITORY,
   LOG_LOCK,
   LOG_ROW_WRITER,
+  LOG_VERSION_READER,
   PROJECT_SETTINGS_READER,
   ROW_REPOSITORY,
   UNIT_OF_WORK,
@@ -24,6 +25,8 @@ import { FindLogsToReclassify, RECLASSIFY_STORE, ReclassifyLog } from './applica
 import { ReclassifyJobsRegistration } from './application/reclassify-jobs.registration';
 import { CorrectionReconciler } from './application/reconcile-corrections';
 import { GetRevisionHistory, GetSubmittal, ListSubmittals } from './application/register-queries';
+import { EvaluatedLogs } from './application/evaluated-logs';
+import { LogCache } from './application/log-cache';
 import { RowViewLoader } from './application/row-view-loader';
 import { GetFilterOptions, ListPortfolioSubmittals, SubmittalReports, SubmittalReportsService } from './application/portfolio-queries';
 import { GetSubmittalHistory, SUBMITTAL_CHANGE_STORE } from './application/submittal-history';
@@ -37,6 +40,7 @@ import { SubmittalsErrorInterceptor } from './http/submittals-error.interceptor'
 import { UpdatesController } from './http/updates.controller';
 import { SubmittalsController } from './http/submittals.controller';
 import { PgLogLock } from './infrastructure/pg-log-lock';
+import { PgLogVersionReader } from './infrastructure/pg-log-version.reader';
 import { PrismaLogRowWriter } from './infrastructure/prisma-log-row.writer';
 import { PrismaCorrectionRepository } from './infrastructure/prisma-correction.repository';
 import { PrismaSubmittalsProjectPurge } from './infrastructure/prisma-project-purge';
@@ -62,6 +66,9 @@ import { ProjectSettingsAdapter } from './infrastructure/project-settings.adapte
   providers: [
     SubmittalsErrorInterceptor,
     RowViewLoader,
+    EvaluatedLogs,
+    { provide: LogCache, useFactory: () => new LogCache() },
+    { provide: LOG_VERSION_READER, useClass: PgLogVersionReader },
     ReadModelRefresher,
     ReclassifyLog,
     FindLogsToReclassify,

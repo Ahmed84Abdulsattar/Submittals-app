@@ -42,7 +42,7 @@ function hydrateAfterTyping(ui: ReactElement, typed: (container: HTMLElement) =>
 describe('text typed before hydration (WebKit, slow devices)', () => {
   it('sign-in keeps the e-mail and password and submits them', async () => {
     const login = vi.fn(() => Promise.resolve(meOf('ENGINEER')));
-    const methods = { getMe: () => Promise.reject(unauthenticated()), demoAccounts: () => Promise.resolve([]), login };
+    const methods = { getMe: () => Promise.reject(unauthenticated()), login };
     const { container } = hydrateAfterTyping(withProviders(<LoginPage />, methods), (c) => {
       field(c, /Email/).value = 'engineer@innovogroup.com';
       field(c, /Password/).value = 'Demo-Engineer-2026!';
@@ -58,7 +58,7 @@ describe('text typed before hydration (WebKit, slow devices)', () => {
 
   it('sign-in still takes later typing after an early e-mail', async () => {
     const login = vi.fn(() => Promise.resolve(meOf('ENGINEER')));
-    const methods = { getMe: () => Promise.reject(unauthenticated()), demoAccounts: () => Promise.resolve([]), login };
+    const methods = { getMe: () => Promise.reject(unauthenticated()), login };
     const { container } = hydrateAfterTyping(withProviders(<LoginPage />, methods), (c) => {
       field(c, /Email/).value = 'engineer@innovogroup.com';
     });

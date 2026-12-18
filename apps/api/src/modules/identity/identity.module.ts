@@ -17,8 +17,11 @@ import {
   PASSWORD_GENERATOR,
   PASSWORD_HASHER,
   ProjectMemberships,
+  PruneSignInHistory,
+  PruneSignInHistoryRegistration,
   ResetUserPassword,
   SESSION_REPOSITORY,
+  SIGN_IN_HISTORY,
   TOKEN_ISSUER,
   UNIT_OF_WORK,
   USER_REPOSITORY,
@@ -32,6 +35,7 @@ import { PrismaUserDirectory } from './infrastructure/prisma-user-directory';
 import { UserDirectory } from './application/user-directory';
 import { PrismaProjectMemberships } from './infrastructure/prisma-project-memberships';
 import { PrismaSessionRepository } from './infrastructure/prisma-session.repository';
+import { PrismaSignInHistory } from './infrastructure/prisma-sign-in-history';
 import { PrismaUserRepository } from './infrastructure/prisma-user.repository';
 import { ThrottledPasswordHasher } from './infrastructure/throttled-hasher';
 import {
@@ -53,6 +57,8 @@ const USE_CASES = [
   UpdateUserUseCase,
   ResetUserPassword,
   GetAppConfig,
+  PruneSignInHistory,
+  PruneSignInHistoryRegistration,
 ];
 
 /**
@@ -71,6 +77,7 @@ const USE_CASES = [
     { provide: USER_REPOSITORY, useClass: PrismaUserRepository },
     { provide: ATTEMPT_LOG, useClass: PrismaAttemptLog },
     { provide: AUDIT_TRAIL, useClass: PrismaAuditTrail },
+    { provide: SIGN_IN_HISTORY, useClass: PrismaSignInHistory },
     // At most 4 argon2 runs at once per process, a bounded queue, then 429 (security review H1b).
     { provide: PASSWORD_HASHER, useFactory: () => new ThrottledPasswordHasher(new Argon2PasswordHasher()) },
     { provide: PASSWORD_GENERATOR, useClass: RandomPasswordGenerator },

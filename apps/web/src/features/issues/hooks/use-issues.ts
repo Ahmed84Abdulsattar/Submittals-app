@@ -23,10 +23,14 @@ export function useIssueCategories(type: IssueType) {
   });
 }
 
-/** Every issue list and count is stale after a write. */
+/** Every issue list and count is stale after a write, and so are the issues and the checklist of an open month draft. */
 function useRefreshIssues() {
   const queryClient = useQueryClient();
-  return () => queryClient.invalidateQueries({ queryKey: queryKeys.issuesAll() });
+  return () =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: queryKeys.issuesAll() }),
+      queryClient.invalidateQueries({ predicate: ({ queryKey }) => queryKeys.isMonthReport(queryKey) }),
+    ]);
 }
 
 interface UpdateVariables {

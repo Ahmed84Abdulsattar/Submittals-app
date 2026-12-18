@@ -1,11 +1,9 @@
 import type { CreateLesson } from '@innovo/contracts';
 import type { LessonActor } from '@innovo/domain';
 import { Injectable } from '@nestjs/common';
-import { TransactionRunner, type DbClient, type Prisma } from '../../../database';
+import { TransactionRunner, type DbClient, type Prisma, isUuid } from '../../../database';
 import type { LessonQuery, LessonRepository, LessonWrite, StoredLesson } from '../application/ports';
 import { WITH_PEOPLE, filterOf, textData, toStoredLesson, unchangedSince, visibleTo, writeData } from './lesson-record';
-
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const orderOf = (sort: LessonQuery['sort']): Prisma.LessonOrderByWithRelationInput[] => {
   const field = sort?.field ?? 'date';
@@ -41,7 +39,7 @@ export class PrismaLessonRepository implements LessonRepository {
   }
 
   async find(lessonId: string, viewer: LessonActor): Promise<StoredLesson | null> {
-    if (!UUID.test(lessonId)) return null;
+    if (!isUuid(lessonId)) return null;
     const where = { id: lessonId, ...visibleTo(viewer) };
     const found = await this.db.lesson.findFirst({ where, include: WITH_PEOPLE });
     return found === null ? null : toStoredLesson(found);

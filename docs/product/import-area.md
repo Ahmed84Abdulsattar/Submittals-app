@@ -46,7 +46,7 @@ Table of all projects: Code · Name · Status (Active / Pending / Archived) · S
 Project detail (`/projects/[code]/settings`): edit name (quotes trimmed), review days (Rev 0 / resubmission),
 rejection target; **status**: Activate / Archive (archived = hidden from dashboards, read-only) / Approve (pending);
 members (who can see it); the project's files (same table, filtered) and rows to review; "Upload a file for this
-project". Pending is only for projects that arrive from SharePoint or a non-admin.
+project". Pending is only for projects created by a non-admin; a project from SharePoint is active at once (D70).
 
 ## 4. Import page layout (D35)
 `/import` = a hub: header "Import" + **Upload Excel**. Below, three clear cards:

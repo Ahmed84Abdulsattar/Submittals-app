@@ -1,5 +1,5 @@
 # ADR-0006: One API contract test suite for the mock and the live API
-- Status: Accepted (amended 2026-10-20: acceptance fixture, see "Amendments")
+- Status: Accepted (amended 2026-10-20: acceptance fixture, see "Amendments"; the live API is the only target since ADR-0028)
 - Date: 2026-10-15
 - Deciders: Architect, API engineer
 

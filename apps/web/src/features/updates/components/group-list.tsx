@@ -1,5 +1,4 @@
 import { useRouter } from 'next/navigation';
-import { useEffect } from 'react';
 import type { LogType } from '@innovo/contracts';
 import { UPDATE_PAGE_SIZE } from '@innovo/domain';
 import { DataTable, EmptyState, type Column } from '@innovo/ui';
@@ -64,20 +63,10 @@ function ListHead({ title, hint, group, q, onSearch }: HeadProps) {
   );
 }
 
-/** The list got shorter (a new file was read) and this page is gone: the last one there is. */
-function useLastPage({ group, page, onPage }: Pick<ListPlace<unknown>, 'group' | 'page' | 'onPage'>, busy: boolean) {
-  const last = Math.ceil(group.found / UPDATE_PAGE_SIZE);
-  const gone = !busy && last > 0 && page > last;
-  useEffect(() => {
-    if (gone) onPage(last);
-  }, [gone, last, onPage]);
-}
-
 /** The chosen list, one page at a time; a row opens the submittal in the register. */
 export function GroupList<Row extends GroupRow>({ title, hint, columns, busy, projectId, logType, ...place }: GroupListProps<Row>) {
   const router = useRouter();
   const { group, page, onPage } = place;
-  useLastPage(place, busy);
   const open = (id: string) => router.push(`/submittals?${new URLSearchParams({ project: projectId, logType, open: id }).toString()}`);
   return (
     <section aria-label={title} className="space-y-3">

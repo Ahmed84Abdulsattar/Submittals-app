@@ -2,8 +2,8 @@ import { z } from 'zod';
 import { COMMON_PASSWORDS } from './password-common';
 
 /**
- * The password rule (D61): every password a user sets (change-password; the API and the mock answer 422
- * PASSWORD_TOO_WEAK with `failedRules`) and every generated temporary password meets it. One rule for the API, the mock
+ * The password rule (D61): every password a user sets (change-password; the API answers 422
+ * PASSWORD_TOO_WEAK with `failedRules`) and every generated temporary password meets it. One rule for the API
  * and the web checklist; pure, so it runs in the browser too.
  */
 

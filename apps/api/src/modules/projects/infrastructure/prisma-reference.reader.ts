@@ -1,10 +1,9 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { ReferenceLists, StatusCodeDefinition } from '@innovo/contracts';
 import type { SubcontractorAlias } from '@innovo/domain';
-import { TransactionRunner, type DbClient } from '../../../database';
+import { TransactionRunner, type DbClient, onlyUuids } from '../../../database';
 import type { ReferenceReader } from '../application';
 import { TEMPLATE_SCOPE_KEY, appliedSets, groupBy, type AppliedSets } from './reference-sets';
-import { onlyUuids } from './uuid';
 
 type Lists = ReferenceLists;
 const present = (ids: readonly (string | null)[]): string[] => [...new Set(ids.filter((id): id is string => id !== null))];

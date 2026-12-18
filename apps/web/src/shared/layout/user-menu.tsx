@@ -1,41 +1,14 @@
 'use client';
 
 import type { Me } from '@innovo/contracts';
-import { Button, Icon, useSidebar } from '@innovo/ui';
+import { Button, Icon, useDismiss, useSidebar } from '@innovo/ui';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useEffect, useRef, useState, type RefObject } from 'react';
+import { useRef, useState } from 'react';
 import { ROLE_LABELS } from './messages';
 import { ThemeSwitch } from './theme-switch';
 import { CHANGE_PASSWORD_PATH, isBareRoute, sessionMessages as text, useLogout, useMe } from '../session';
-
-/** Closes the menu on Escape (focus returns to the button) and on a click outside it. */
-function useDismiss(open: boolean, close: () => void, root: RefObject<HTMLDivElement | null>) {
-  useEffect(() => {
-    if (!open) return undefined;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return;
-      close();
-      root.current?.querySelector('button')?.focus();
-    };
-    const onPointer = (e: MouseEvent) => {
-      if (root.current && !root.current.contains(e.target as Node)) close();
-    };
-    document.addEventListener('keydown', onKey);
-    document.addEventListener('mousedown', onPointer);
-    return () => {
-      document.removeEventListener('keydown', onKey);
-      document.removeEventListener('mousedown', onPointer);
-    };
-  }, [open, close, root]);
-}
-
-/** First letter of the first and last name ("Amira Admin" -> "AA"; one name -> one letter). */
-export const initialsOf = (name: string): string => {
-  const parts = name.split(/\s+/).filter(Boolean);
-  const picked = parts.length > 1 ? [parts[0], parts[parts.length - 1]] : parts;
-  return picked.map((part) => part?.[0]?.toUpperCase() ?? '').join('');
-};
+import { initialsOf } from '../users';
 
 function UserBlock({ me, compact, collapsed, open }: { me: Me; compact: boolean; collapsed: boolean; open: boolean }) {
   return (

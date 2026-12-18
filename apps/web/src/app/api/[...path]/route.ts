@@ -6,8 +6,6 @@ export const dynamic = 'force-dynamic';
 function handle(request: Request): Promise<Response> {
   return handleApiRequest(request, {
     NODE_ENV: process.env.NODE_ENV,
-    // As built (inlined): the browser bundle and this route agree on the mode.
-    NEXT_PUBLIC_API_MODE: process.env.NEXT_PUBLIC_API_MODE,
     API_PROXY_TARGET: process.env.API_PROXY_TARGET,
   });
 }

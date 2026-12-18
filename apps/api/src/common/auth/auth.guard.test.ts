@@ -192,7 +192,7 @@ describe('AuthGuard', () => {
       expect(await codeOf({ ...admin, projectStatus: null })).toBe('NOT_FOUND');
     });
 
-    it('checks the permission before the project, like the mock', async () => {
+    it('checks the permission before the project', async () => {
       expect(await codeOf({ ...base, access: 'sync:run', role: 'VIEWER', member: false })).toBe(
         'FORBIDDEN',
       );

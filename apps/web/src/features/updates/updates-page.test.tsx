@@ -39,7 +39,7 @@ const checks: DataChecks = {
 
 function setup(over: { updates?: ProjectUpdates; checks?: DataChecks } = {}, permissions?: readonly Permission[]) {
   const api = {
-    // Pages and searches by the rule the API and the mock use.
+    // Pages and searches by the rule the API uses.
     getUpdates: vi.fn((_id: string, query: UpdatesQuery) => {
       const all = over.updates ?? updates;
       return Promise.resolve({ ...all, period: query.period, groups: pageGroups(all.groups, query) });
@@ -164,6 +164,38 @@ describe('Updates', () => {
     expect(Object.fromEntries(currentSearch())).toEqual({ project: project.id, logType: 'SD', open: 'SD-1' });
   });
 
+  it('keeps tab, list, search and page in the URL, so Back from a row returns to the same place', async () => {
+    const api = setup();
+    fireEvent.click(await screen.findByRole('button', { name: 'Planned date changed 240' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+    expect(await screen.findByText(longRef(26))).toBeTruthy();
+    expect(Object.fromEntries(currentSearch())).toEqual({ project: project.id, kind: 'PLAN_MOVED', page: '2' });
+    const place = currentSearch().toString();
+    fireEvent.click(screen.getByText(longRef(26)));
+    expect(currentPath()).toBe('/submittals');
+    cleanup();
+
+    resetUrl(place);
+    setup();
+    expect(await screen.findByText('Showing 26 to 50 of 240')).toBeTruthy();
+    // The other tab starts on its own first list, and this one is where it was left.
+    await openFix();
+    expect(Object.fromEntries(currentSearch())).toEqual({ project: project.id, tab: 'fix' });
+    fireEvent.click(screen.getByRole('tab', { name: /^What changed/ }));
+    expect(currentSearch().toString()).toBe(place);
+    expect(api.getUpdates).not.toHaveBeenCalledWith(project.id, expect.objectContaining({ group: 'APPROVED' }));
+    // Another period lists other rows: it starts on the first list.
+    fireEvent.click(screen.getByRole('radio', { name: '7 days' }));
+    expect(Object.fromEntries(currentSearch())).toEqual({ project: project.id, period: 'WEEK' });
+  });
+
+  it('ignores a list or page in the URL that does not exist', async () => {
+    resetUrl(`project=${project.id}&kind=NOT_A_KIND&page=-3`);
+    const api = setup();
+    expect(await screen.findByRole('table', { name: 'Approved by the consultant' })).toBeTruthy();
+    expect(api.getUpdates).toHaveBeenCalledWith(project.id, { logType: 'SD', period: 'LATEST' });
+  });
+
   it('says where in the Excel a mistake is and what to do', async () => {
     setup();
     await openFix();
@@ -229,6 +261,7 @@ describe('Updates', () => {
     await openFix();
     expect(await screen.findByText('No mistakes found in this log.')).toBeTruthy();
     cleanup();
+    resetUrl(`project=${project.id}`);
     setup({ updates: { ...updates, lastFile: null, groups: [] } });
     expect(await screen.findByText('This log is empty.')).toBeTruthy();
   });

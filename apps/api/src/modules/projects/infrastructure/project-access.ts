@@ -1,8 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { ProjectAccess, ProjectAccessStatus, SessionUser } from '../../../common';
-import { TransactionRunner } from '../../../database';
+import { TransactionRunner, isUuid } from '../../../database';
 import { ProjectMemberships } from '../../identity';
-import { isUuid } from './uuid';
 
 /**
  * The `PROJECT_ACCESS` port of src/common (the global guard's project scoping): an admin reaches any project, others

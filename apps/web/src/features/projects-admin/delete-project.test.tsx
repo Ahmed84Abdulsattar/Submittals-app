@@ -82,6 +82,7 @@ describe('Delete project (project page)', () => {
       '6 closed month reports',
       '3 members lose access (their user accounts stay)',
     ]);
+    expect(within(dialog).getByText(/^If its logs are still in SharePoint, the project comes back by itself within a day\./)).toBeTruthy();
     expect(client.getProjectDeletePreview).toHaveBeenCalledWith('p1');
   });
 

@@ -100,7 +100,7 @@ flowchart LR
 flowchart TB
   DEV["Work branch"] -->|pull request| CI
   subgraph GH["GitHub (private company repository)"]
-    CI["ci.yml — every PR and push to main<br/>1. Lint, typecheck, unit, architecture, pnpm audit<br/>2. API integration (PostgreSQL via Testcontainers)<br/>3. Build + e2e (demo mode)<br/>4. Docker images build + smoke test + Trivy<br/>5. Bicep, shell and workflow lint"]
+    CI["ci.yml — every PR and push to main<br/>1. Lint, typecheck, unit, architecture, pnpm audit<br/>2. API integration (PostgreSQL via Testcontainers)<br/>3. Real app in the browser: contract suite + e2e<br/>4. Docker images build + smoke test + Trivy<br/>5. Bicep, shell and workflow lint"]
     MAIN["main (protected:<br/>1 approval, CODEOWNERS, all checks green)"]
     TAG["tag vX.Y.Z on a main commit"]
     REL["release.yml<br/>guard: tag is on main → CI again →<br/>build + push images with SBOM and provenance →<br/>smoke test of the pushed images →<br/>GitHub release: deploy bundle, offline images, SHA256SUMS"]
@@ -141,8 +141,8 @@ flowchart TB
 ## 4. Environments
 | Environment | Purpose | Notes |
 |---|---|---|
-| Developer machine | live web + API + embedded PostgreSQL with RLS, or demo mode on the mock API | `pnpm dev`; no Docker or admin rights needed |
-| CI (GitHub Actions) | throw-away PostgreSQL 16 per integration test file, demo-build e2e, image smoke | every PR |
+| Developer machine | web + API + worker + embedded PostgreSQL with RLS | `pnpm dev`; no Docker or admin rights needed |
+| CI (GitHub Actions) | throw-away PostgreSQL 16 per integration test file, the whole app in the browser on an empty database, image smoke | every PR |
 | Production (Azure, UAE North) | the hosted environment; UAT runs on it, followed by a clean start | runbook "Clean start after UAT" |
 | Fallback (one Linux VM) | `docker-compose.prod.yml` + Caddy, same images | ADR-0002; runbook "On-prem fallback" |
 

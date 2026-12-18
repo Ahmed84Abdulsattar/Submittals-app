@@ -1,6 +1,6 @@
 'use client';
 
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { ChangePassword, Login } from '@innovo/contracts';
 import { queryKeys, useApiClient } from '@/shared/api';
 
@@ -26,20 +26,5 @@ export function useChangePassword() {
   return useMutation({
     mutationFn: (input: ChangePassword) => client.changePassword(input),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.me() }),
-  });
-}
-
-/**
- * Demo logins for the sign-in page (mock API only). A live build never asks (D58: the literal check is constant there, so
- * the "Demo accounts" disclosure can never render, whatever an API answers). A failure just hides them.
- */
-export function useDemoAccounts() {
-  const client = useApiClient();
-  return useQuery({
-    queryKey: ['demo-accounts'],
-    queryFn: () => client.demoAccounts(),
-    enabled: process.env.NEXT_PUBLIC_API_MODE !== 'live',
-    retry: false,
-    staleTime: Infinity,
   });
 }

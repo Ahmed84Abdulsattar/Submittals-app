@@ -44,6 +44,7 @@ export {
   notFound,
   unauthenticated,
 } from './problem/problem.exception';
+export { domainProblem } from './problem/domain-problem';
 export { toProblem } from './problem/to-problem';
 export { ZodBody, ZodQuery, type QueryParser } from './validation/zod-pipes';
 /** D68: the concurrency cap of the heavy portfolio routes. */

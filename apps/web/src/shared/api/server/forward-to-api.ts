@@ -1,5 +1,5 @@
 /**
- * Same-origin `/api/*` -> NestJS API, on the web server (live mode, D58). The browser only ever talks to its own origin,
+ * Same-origin `/api/*` -> NestJS API, on the web server (D58). The browser only ever talks to its own origin,
  * so the SameSite=Strict session cookie and the CSRF cookie belong to one site; the API's address (API_PROXY_TARGET, e.g.
  * the API container's internal URL on Azure) is read at run time, so one image serves every environment.
  *

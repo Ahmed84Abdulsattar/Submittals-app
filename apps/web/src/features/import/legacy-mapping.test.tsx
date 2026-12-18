@@ -5,7 +5,7 @@ import { ADMIN, chooseFile, openUpload, renderImport, run, spy } from './test-ut
 import { chooseOption, chosenValue } from '@/shared/test/choose-option';
 
 const replace = vi.fn();
-vi.mock('next/navigation', () => ({ usePathname: () => '/import', useRouter: () => ({ replace, push: vi.fn() }) }));
+vi.mock('next/navigation', () => ({ usePathname: () => '/import', useSearchParams: () => new URLSearchParams(), useRouter: () => ({ replace, push: vi.fn() }) }));
 afterEach(cleanup);
 
 const headers = [

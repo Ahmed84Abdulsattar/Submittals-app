@@ -1,12 +1,11 @@
 import type { IssueListQuery, IssueType } from '@innovo/contracts';
 import type { IssueCategoryCount, IssueStatus } from '@innovo/domain';
 import { Injectable } from '@nestjs/common';
-import { TransactionRunner, type DbClient, type Prisma } from '../../../database';
+import { TransactionRunner, type DbClient, type Prisma, isUuid } from '../../../database';
 import type { IssueFieldsPatch, IssueRepository, NewIssueFields, StoredIssue } from '../application/ports';
 
 type IssueRecord = Prisma.IssueGetPayload<Record<string, never>>;
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const isoDate = (d: Date | null): string | null => (d === null ? null : d.toISOString().slice(0, 10));
 const toDate = (value: string | null): Date | null =>
   value === null ? null : new Date(`${value}T00:00:00Z`);
@@ -47,7 +46,7 @@ function filterOf(q: IssueListQuery): Prisma.IssueWhereInput {
     ...(q.type?.length ? { type: { in: q.type } } : {}),
     ...(q.status?.length ? { status: { in: q.status } } : {}),
     ...(q.building?.length ? { buildingCodes: { hasSome: q.building } } : {}),
-    ...(q.project?.length ? { projectIds: { hasSome: q.project.filter((id) => UUID.test(id)) } } : {}),
+    ...(q.project?.length ? { projectIds: { hasSome: q.project.filter(isUuid) } } : {}),
     ...(text ? { title: { contains: text, mode: 'insensitive' } } : {}),
   };
 }
@@ -106,7 +105,7 @@ export class PrismaIssueRepository implements IssueRepository {
    * change is never overwritten; a real status change sets or clears the closing time.
    */
   async update(issueId: string, patch: IssueFieldsPatch, whileStatus?: IssueStatus): Promise<StoredIssue | null> {
-    if (!UUID.test(issueId)) return null;
+    if (!isUuid(issueId)) return null;
     const where = { id: issueId, ...(whileStatus === undefined ? {} : { status: whileStatus }) };
     const { count } = await this.db.issue.updateMany({ where, data: { ...dataOf(patch), ...closedAtOf(patch.status, whileStatus) } });
     if (count === 0) return null;
@@ -114,17 +113,17 @@ export class PrismaIssueRepository implements IssueRepository {
   }
 
   async projectsOf(issueId: string): Promise<readonly string[] | null> {
-    if (!UUID.test(issueId)) return null;
+    if (!isUuid(issueId)) return null;
     return (await this.db.issue.findUnique({ where: { id: issueId }, select: { projectIds: true } }))?.projectIds ?? null;
   }
 
   /** Row-level security (ADR-0019) hides the projects the signed-in user is not a member of. */
   countVisibleProjects(projectIds: readonly string[]): Promise<number> {
-    return this.db.project.count({ where: { id: { in: projectIds.filter((id) => UUID.test(id)) } } });
+    return this.db.project.count({ where: { id: { in: projectIds.filter(isUuid) } } });
   }
 
   async statusOf(issueId: string): Promise<IssueStatus | null> {
-    if (!UUID.test(issueId)) return null;
+    if (!isUuid(issueId)) return null;
     const row = await this.db.issue.findUnique({ where: { id: issueId }, select: { status: true } });
     return row?.status ?? null;
   }

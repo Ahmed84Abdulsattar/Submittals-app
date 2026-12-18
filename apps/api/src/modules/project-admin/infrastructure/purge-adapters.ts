@@ -1,7 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { Logger } from 'pino';
 import { LOGGER } from '../../../common';
-import { Prisma, TransactionRunner, refreshKpiViews } from '../../../database';
+import { Prisma, TransactionRunner } from '../../../database';
 import { STORAGE_PORT, type StoragePort } from '../../files';
 import type { AfterDeletion, DeletionAudit, DeletionAuditEntry, PurgeTransaction } from '../application/ports';
 
@@ -39,12 +39,11 @@ export class PrismaDeletionAudit implements DeletionAudit {
   }
 }
 
-/** Stored bytes through files' StoragePort and the KPI views; failures are logged, never thrown (already committed). */
+/** Stored bytes through files' StoragePort; failures are logged, never thrown (already committed). */
 @Injectable()
 export class StorageAfterDeletion implements AfterDeletion {
   constructor(
     @Inject(STORAGE_PORT) private readonly storage: StoragePort,
-    @Inject(TransactionRunner) private readonly runner: TransactionRunner,
     @Inject(LOGGER) private readonly logger: Logger,
   ) {}
 
@@ -55,14 +54,6 @@ export class StorageAfterDeletion implements AfterDeletion {
       } catch (error) {
         this.logger.warn({ err: error, storageKey: key }, 'project delete: stored bytes not removed');
       }
-    }
-  }
-
-  async refreshReadModels(): Promise<void> {
-    try {
-      await refreshKpiViews(this.runner.current());
-    } catch (error) {
-      this.logger.warn({ err: error }, 'project delete: KPI read models not refreshed');
     }
   }
 }

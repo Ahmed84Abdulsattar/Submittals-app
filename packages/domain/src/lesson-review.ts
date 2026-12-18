@@ -5,7 +5,7 @@ import { DomainError } from './errors';
  * author sees it), submitted (IN_REVIEW: author and reviewers see it), then a reviewer (`lessons:approve`) approves it
  * (APPROVED: everyone sees it, locked) or returns it with a note (CHANGES_REQUESTED: the author edits and resubmits).
  * An approved lesson is never edited directly: a proposed change is kept beside the approved text and reviewed the
- * same way (approve replaces the text; return keeps it with a note). Used by the API and the mock API.
+ * same way (approve replaces the text; return keeps it with a note). Used by the API.
  */
 export const LESSON_STATUSES = ['DRAFT', 'IN_REVIEW', 'CHANGES_REQUESTED', 'APPROVED'] as const;
 export type LessonStatus = (typeof LESSON_STATUSES)[number];

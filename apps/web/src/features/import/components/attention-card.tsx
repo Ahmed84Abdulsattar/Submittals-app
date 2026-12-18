@@ -3,11 +3,12 @@
 import Link from 'next/link';
 import type { FileSummary, ImportAttention, MonthAwaitingClose, SharePointStatus } from '@innovo/contracts';
 import { Card, ErrorState, Skeleton, inlineLinkClass, linkClass } from '@innovo/ui';
-import { WaitingDecision, waitingLine } from '@/shared/import';
+import { WaitingDecision, useDecideWaitingFile, waitingLine } from '@/shared/import';
 import { useCan } from '@/shared/session';
-import { useDecideWaitingFile, useImportAttention, useMonthsAwaitingClose } from '../hooks/use-attention';
+import { useImportAttention, useMonthsAwaitingClose } from '../hooks/use-attention';
 import { AllFilesLink, FailedSyncs, MonthsToClose } from './attention-notices';
 import { MissingLogs, SyncHealthNotice, syncNeedsAttention } from './sharepoint-notices';
+import { UnmatchedFiles } from './unmatched-files';
 import { useSharePointStatus } from '../hooks/use-sharepoint';
 import { hubLogNames, hubMessages } from '../hub-messages';
 import { busyMessageOf } from '@/shared/api';
@@ -15,7 +16,7 @@ import { busyMessageOf } from '@/shared/api';
 const m = hubMessages.attention;
 
 function WaitingFile({ file }: { file: FileSummary }) {
-  const decide = useDecideWaitingFile();
+  const decide = useDecideWaitingFile(file.project.id);
   return (
     <li className="space-y-2 rounded-md border border-review bg-review-tint p-3">
       <p className="text-sm font-medium">
@@ -33,7 +34,7 @@ function WaitingFile({ file }: { file: FileSummary }) {
         pending={decide.isPending ? decide.variables.kind : null}
         error={decide.error}
         onReset={decide.reset}
-        onDecide={(kind, onSuccess) => decide.mutate({ file, kind }, { onSuccess })}
+        onDecide={(kind, onSuccess) => decide.mutate({ runId: file.waitingRunId, kind }, { onSuccess })}
       />
     </li>
   );
@@ -87,13 +88,14 @@ function RowsToReview({ count }: { count: number }) {
 function Content({ data, months, sync }: { data: ImportAttention; months: MonthsState; sync: SharePointStatus | undefined }) {
   const monthCount = months.items?.length ?? 0;
   const clear = data.waitingSyncs === 0 && data.failedSyncs === 0 && data.rowsToReview === 0 && monthCount === 0;
-  const synced = data.missingLogs === 0 && !syncNeedsAttention(sync);
+  const synced = data.missingLogs === 0 && (data.unmatchedCount ?? 0) === 0 && !syncNeedsAttention(sync);
   if (clear && synced && !months.failed) return <AllClear />;
   return (
     <div className="space-y-4">
       <SyncHealthNotice status={sync} />
       <MissingLogs count={data.missingLogs} files={data.missingFiles} />
       <FailedSyncs count={data.failedSyncs} files={data.failedFiles} />
+      <UnmatchedFiles count={data.unmatchedCount} files={data.unmatchedFiles} />
       <WaitingSyncs data={data} />
       <RowsToReview count={data.rowsToReview} />
       <MonthsToClose months={months.items} failed={months.failed} onRetry={months.retry} />
@@ -102,7 +104,7 @@ function Content({ data, months, sync }: { data: ImportAttention; months: Months
 }
 
 /**
- * Card 1 of the Import hub (admins): logs that could not be read, waiting files with Confirm / Refuse, rows to review
+ * Card 1 of the Import hub (admins): logs that could not be read, files without a project, waiting files with Confirm / Refuse, rows to review
  * and ended months not closed yet (D62: what used to come by e-mail), or "All clear".
  */
 export function AttentionCard() {

@@ -1,11 +1,8 @@
 # syntax=docker/dockerfile:1.7
 #
-# Web image: Next.js standalone server, live API mode, release build (ADR-0002, ADR-0018).
+# Web image: Next.js standalone server (ADR-0002, ADR-0018).
 # Build from the repo root:   docker build -f apps/web/Dockerfile -t submittals-web .
 #
-# BUILD time (Next inlines NEXT_PUBLIC_*):
-#   NEXT_PUBLIC_API_MODE=live      the production build never uses the mock API
-#   INNOVO_RELEASE_BUILD=true      next.config fails the build unless the mode is live and leaves the mock API out
 # RUN time (read per request, so one image serves every environment):
 #   API_PROXY_TARGET               where the /api/* route handler forwards to: the api app's internal address
 #                                  (Azure: http://submittals-api; compose: http://api:4000). Required by the server.
@@ -31,19 +28,14 @@ RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store pnpm fetch
 
 # ---------------------------------------------------------------------------------------------------------------------
 FROM fetch AS build
-ARG NEXT_PUBLIC_API_MODE=live
-ARG INNOVO_RELEASE_BUILD=true
 ARG NEXT_PUBLIC_ALLOWED_EMAIL_DOMAIN=innovogroup.com
-ENV NEXT_PUBLIC_API_MODE=${NEXT_PUBLIC_API_MODE} \
-    INNOVO_RELEASE_BUILD=${INNOVO_RELEASE_BUILD} \
-    NEXT_PUBLIC_ALLOWED_EMAIL_DOMAIN=${NEXT_PUBLIC_ALLOWED_EMAIL_DOMAIN}
+ENV NEXT_PUBLIC_ALLOWED_EMAIL_DOMAIN=${NEXT_PUBLIC_ALLOWED_EMAIL_DOMAIN}
 COPY . .
 RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
     pnpm install --frozen-lockfile --offline
-# No source maps and no mock service worker in the release image (security review D2).
+# No source maps in the release image (security review D2).
 RUN pnpm --filter @innovo/web build \
-    && find apps/web/.next/static -name '*.map' -delete \
-    && rm -f apps/web/public/mockServiceWorker.js
+    && find apps/web/.next/static -name '*.map' -delete
 
 # ---------------------------------------------------------------------------------------------------------------------
 FROM node:24-alpine@sha256:116b800c3754b440ee0aa3ed2f20f5bf3d99a554bfd9adeea09ea8017f6e85f5 AS runtime

@@ -209,24 +209,12 @@ describe.each(['light', 'dark'] as const)(
       ).toBeGreaterThanOrEqual(AA);
     });
 
-    it('chrome and hero are at least 90 % slate, so they read as brand slate (D2), with white 72 % near 7:1', () => {
-      for (const key of ['glass-chrome', 'glass-hero']) {
-        expect(parseHex(v[key] ?? '#000000').a, key).toBeGreaterThanOrEqual(0.9);
-      }
+    it('chrome is at least 90 % slate, so it reads as brand slate (D2), with white 72 % near 7:1', () => {
+      expect(parseHex(v['glass-chrome'] ?? '#00000000').a).toBeGreaterThanOrEqual(0.9);
       const worst = name === 'light' ? '#ffffff' : (v['bg-card'] ?? page);
       expect(contrastRatio(WHITE_72, layer(worst, v['glass-chrome'] ?? ''))).toBeGreaterThanOrEqual(
         6.5,
       );
-    });
-
-    it('hero and its plate keep white 72 % above 4.5:1 on the aura peak', () => {
-      const hero = layer(auraPeak, v['glass-hero'] ?? '');
-      expect(
-        contrastRatio(WHITE_72, layer(hero, v['glass-hero-tile'] ?? '')),
-      ).toBeGreaterThanOrEqual(AA);
-      expect(
-        contrastRatio('#ffffff', layer(hero, v['glass-hero-tile'] ?? '')),
-      ).toBeGreaterThanOrEqual(7);
     });
 
     it('overlay keeps its weakest text above 4.5:1 over slate, crimson and mint content', () => {
@@ -281,7 +269,7 @@ describe('glass fallbacks and limits', () => {
     expect(fallback).toContain('@media (prefers-reduced-transparency: reduce)');
     expect(fallback).toContain('@media (forced-colors: active)');
     expect(fallback).toContain('.ui-no-glass');
-    for (const m of ['chrome', 'hero', 'overlay', 'tooltip', 'sticky', 'card'])
+    for (const m of ['chrome', 'overlay', 'tooltip', 'sticky', 'card'])
       expect(fallback).toContain('--glass-' + m + ': var(--solid-' + m + ')');
   });
 

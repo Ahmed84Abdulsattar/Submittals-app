@@ -1,17 +1,11 @@
-/** Wording of the summary tiles (ADR-0004). */
+/** Wording of the summary figures (ADR-0004). */
 export const kpiMessages = {
   label: 'Key figures',
-  total: 'Total',
-  totalCaption: 'Latest revisions in the logs',
   underReviewLabel: 'Under review',
   /** The ledger's C + D label: one line at 13 px, never truncated (v4 14.3). */
   reviseOrRejected: 'Revise / rejected',
-  underReviewCaption: 'Submitted, no code yet',
   overdue: 'Overdue',
-  overdueCaption: 'Of submittals with the consultant',
-  overdueSaved: (savedAt: string) => `Excel saved ${savedAt}`,
   lateVsPlan: 'Late vs plan',
-  lateVsPlanCaption: 'Of submittals not yet submitted',
   progressTitle: 'Monthly progress',
   progressDescription: 'Submittals sent and approved each month (every revision), with the cumulative approval rate.',
   month: 'Month',
@@ -30,7 +24,6 @@ export const kpiMessages = {
   excelSaved: (savedAt: string) => `Excel ${savedAt}`,
   /** "1,695 latest submittals": the base of every summary figure (Total is not a tile, v4 14.3). */
   latestSubmittals: (count: string) => `${count} latest submittals`,
-  timeZone: 'Times in UTC',
   /** A figure without a base says why instead of "0 of 0" (v4 14.3). */
   noBase: {
     any: 'No submittals',

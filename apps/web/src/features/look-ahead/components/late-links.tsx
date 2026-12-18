@@ -2,8 +2,8 @@ import Link from 'next/link';
 import type { KpiSummary } from '@innovo/contracts';
 import { linkClass } from '@innovo/ui';
 import type { ReportFilters } from '@/shared/filters';
+import { figureHref } from '@/shared/kpi';
 import { formatCount } from '@/shared/project';
-import { registerHref } from '../lib/look-ahead';
 import { lookAheadMessages as text } from '../messages';
 
 interface LateLinksProps {
@@ -29,7 +29,7 @@ function OverdueAges({ kpis, projectId, filters }: LateLinksProps) {
             {count === 0 ? (
               <span className={box}>{body}</span>
             ) : (
-              <Link href={registerHref(projectId, filters, { overdueMin: from, overdueMax: to })} className={`${box} ui-focus ui-press bg-tint hover:bg-tint-hover`}>
+              <Link href={figureHref(projectId, filters, { overdueMin: from, overdueMax: to })} className={`${box} ui-focus ui-press bg-tint hover:bg-tint-hover`}>
                 {body}
               </Link>
             )}
@@ -49,12 +49,12 @@ export function LateLinks({ kpis, projectId, filters }: LateLinksProps) {
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <h2 className="text-sm font-medium">{text.late.label}</h2>
         {lateVsPlan.count > 0 && (
-          <Link href={registerHref(projectId, filters, { lateVsPlan: true })} className={linkClass}>
+          <Link href={figureHref(projectId, filters, { lateVsPlan: true })} className={linkClass}>
             {text.late.submit(formatCount(lateVsPlan.count))}
           </Link>
         )}
         {overdue.count > 0 && (
-          <Link href={registerHref(projectId, filters, { overdue: true })} className={linkClass}>
+          <Link href={figureHref(projectId, filters, { overdue: true })} className={linkClass}>
             {text.late.back(formatCount(overdue.count))}
           </Link>
         )}

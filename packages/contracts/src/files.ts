@@ -243,9 +243,6 @@ export const ReviewDecisionResultSchema = z.object({ updated: z.number().int().m
 
 export type FileStatus = z.infer<typeof FileStatusSchema>;
 export type FileOrigin = z.infer<typeof FileOriginSchema>;
-export type FileProject = z.infer<typeof FileProjectSchema>;
-export type FileUser = z.infer<typeof FileUserSchema>;
-export type FileCounts = z.infer<typeof FileCountsSchema>;
 export type WaitingFileInfo = z.infer<typeof WaitingFileInfoSchema>;
 export type FileSummary = z.infer<typeof FileSummarySchema>;
 export type FileAction = z.infer<typeof FileActionSchema>;

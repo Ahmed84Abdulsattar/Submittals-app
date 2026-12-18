@@ -1,7 +1,7 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
-import { Button, Card, DataTable, ErrorState, Select, formatRate, type Column } from '@innovo/ui';
+import { useRef, useState } from 'react';
+import { Button, Card, DataTable, ErrorState, Select, formatRate, useDismiss, type Column } from '@innovo/ui';
 import type { KpiSummary, LogType, MonthStatus } from '@innovo/contracts';
 import { formatMonth } from '@/shared/kpi';
 import { formatCount } from '@/shared/project';
@@ -57,18 +57,7 @@ interface ComparisonProps {
 function ComparePill({ options, compare, onCompare }: Pick<ComparisonProps, 'compare' | 'onCompare'> & { options: SelectOptions }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    const away = (e: Event) => {
-      if (e.type === 'keydown' ? (e as KeyboardEvent).key === 'Escape' : !ref.current?.contains(e.target as Node)) setOpen(false);
-    };
-    document.addEventListener('keydown', away);
-    document.addEventListener('pointerdown', away);
-    return () => {
-      document.removeEventListener('keydown', away);
-      document.removeEventListener('pointerdown', away);
-    };
-  }, [open]);
+  useDismiss(open, () => setOpen(false), ref);
   return (
     <div ref={ref} className="relative inline-block">
       <Button variant="secondary" icon="chevron-down" aria-expanded={open} aria-haspopup="true" onClick={() => setOpen((v) => !v)}>

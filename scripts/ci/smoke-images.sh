@@ -31,10 +31,10 @@ code=$?
 set -e
 [ "$code" -eq 78 ] || { echo "expected exit code 78, got $code"; exit 1; }
 
-step "web: runs as non-root, ships no source maps and no mock service worker"
+step "web: runs as non-root, ships no source maps"
 user="$(docker run --rm --entrypoint id "$web_image" -u)"
 [ "$user" != "0" ] || { echo "web image runs as root"; exit 1; }
-docker run --rm --entrypoint sh "$web_image" -c   'test ! -e apps/web/public/mockServiceWorker.js && test -z "$(find apps/web/.next/static -name "*.map" | head -1)" && echo ok'
+docker run --rm --entrypoint sh "$web_image" -c   'test -z "$(find apps/web/.next/static -name "*.map" | head -1)" && echo ok'
 
 step "web: serves /healthz"
 container="$(docker run -d -p "127.0.0.1:${web_port}:3000" "$web_image")"

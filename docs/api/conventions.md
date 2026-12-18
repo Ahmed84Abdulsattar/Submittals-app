@@ -1,6 +1,6 @@
 # API conventions
 
-Applies to the mock API (MSW, now) and the NestJS API (later). Shapes live in `packages/contracts`; this page is the
+Applies to the NestJS API. Shapes live in `packages/contracts`; this page is the
 human-readable rulebook. A change to a contract needs the architect's approval; a breaking change needs a new version or an ADR.
 
 ## 1. Base URL, versioning
@@ -21,7 +21,6 @@ The endpoint list is defined in `docs/api/contracts-v2-impact.md` section 3 (the
 | Issues, lessons learned | `/issues` (+ `/{issueId}`), `/lessons` (+ `/{lessonId}`) | company-wide, no project in path, body or answer (D46, ADR-0017 B); managed in the app (Q10) |
 | Lessons review | `/lessons/{lessonId}/submit`, `/review`, `/change` | management review (ADR-0022): what the list and the single read answer depends on the caller; 404 for a lesson they may not see, 409 `LESSON_REVIEW_STATE` when its state does not allow the action |
 | Subcontractor merges | `/subcontractor-merges` (+ `POST /{mergeId}/undo`) | company-wide, admins (ADR-0015 A2); undo is a POST because it needs a reason |
-| Mock only | `POST /dev/reset-demo-data` | |
 
 Names are plural nouns, kebab-case. Business actions that are not CRUD are sub-resources (`revisions`, `sync`).
 
@@ -61,18 +60,17 @@ Never parse `title` or `detail` in code.
 2. `POST .../imports/{previewId}/confirm` with body `{ "snapshotMonth": "2026-09" }` (the preview proposes `reportMonth`; the user may correct it) applies exactly that preview and creates the `MonthlySnapshot` of that month. Rows stored but missing from the file are kept, never deleted; the preview counts them in `submittalsNotInFile`.
 3. Re-importing the same file produces 0 new and 0 changed rows. Rows match on the upsert key (project, log type, `submittalRef`, `rev`) of ADR-0007 section 7 (this replaces the old `importKey` `reference|revisionNo|submittedAt`). If the same Ref. + Rev. appears twice in one file, both rows are kept (row order / Date Submitted is added to the key) and a `DUPLICATE_REF_REV` row warning is raised; it is no longer ignored. Rows that disappear from the file are soft-removed, never deleted. A correction that puts the return date before the submission date is a 400 field error on `dateReturned`; imports only warn.
 
-The mock stores everything in the browser's IndexedDB with no in-memory cache (several tabs share it), validates stored rows one by one (invalid ones are dropped), and versions its storage keys.
 4. Confirming the same preview twice returns the same `ImportResult` (idempotent) and creates no second snapshot.
    A preview that no longer exists answers 404; a preview made stale by edits made since answers 409 `CONFLICT`.
 
 ## 7. Security at the edge
 Every route declares one permission (e.g. `submittals:read`, `submittals:write`, `imports:run`). The project in the path
-is checked against the caller's memberships before any handler runs. The mock ignores both; the contracts do not change when they arrive.
+is checked against the caller's memberships before any handler runs.
 
 ## 7b. Sessions, CSRF and the edge (backend, ADR-0013)
 - **Session:** `POST /api/auth/login` sets `innovo_session` (random token; httpOnly, Secure, SameSite=Strict, `path=/`); the database keeps only its SHA-256 hash. Sliding idle expiry (`SESSION_IDLE_MINUTES`). Logout and a password reset end sessions server-side.
 - **CSRF:** login also sets `innovo_csrf` (readable by the web app; an HMAC of the session with a server secret). Every write (POST, PUT, PATCH, DELETE) except login must send the same value in the `x-csrf-token` header, else 403 `FORBIDDEN` (rule code `CSRF_TOKEN_INVALID`). A browser `Origin` on a write must be an allowed origin (`ALLOWED_ORIGINS`, default: the API's own host), else 403 (`ORIGIN_NOT_ALLOWED`). The live web client must echo the cookie in the header.
-- **Order of checks** (same as the mock): session (401), then the temporary-password allow-list (403 `PASSWORD_CHANGE_REQUIRED`; only `GET /me`, `POST /auth/change-password` and `POST /auth/logout` pass), then permission (403), then project scope (404).
+- **Order of checks**: session (401), then the temporary-password allow-list (403 `PASSWORD_CHANGE_REQUIRED`; only `GET /me`, `POST /auth/change-password` and `POST /auth/logout` pass), then permission (403), then project scope (404).
 - **Every route declares its access** in code (`@Public`, `@Authenticated`, `@RequirePermission`); a route without one is refused. The table of routes and permissions is `ENDPOINTS` in `packages/contracts/src/endpoints`; the generated OpenAPI file is `packages/contracts/openapi.json` (regenerate with `pnpm --filter @innovo/contracts openapi`) and is served at `/api/docs`.
 - **Project scope:** a route with `:projectId` is allowed for an admin (any existing project) or a member of an ACTIVE project; otherwise 404 (never reveals that the project exists). Portfolio routes use the caller's visible project ids.
 - **Errors:** one filter; typed domain errors map by `code` (`DOMAIN_ERROR_PROBLEM` in contracts), importer limit errors answer 422 `IMPORT_FILE_INVALID`, unknown failures answer 500 `INTERNAL` without the cause (it is logged with the `x-request-id`, which every response carries).

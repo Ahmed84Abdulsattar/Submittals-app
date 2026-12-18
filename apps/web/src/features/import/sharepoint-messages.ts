@@ -1,7 +1,7 @@
 /** Wording of the admin "SharePoint connection" panel (UK English, ADR-0004). */
 export const sharePointMessages = {
   title: 'SharePoint connection',
-  description: 'How the app reads the log files from SharePoint. Only administrators see this.',
+  description: 'How the app reads the log files from SharePoint. A log with a new Project Code adds its project by itself, active at once. Only administrators see this.',
   loadError: 'The SharePoint connection could not be loaded.',
   off: 'SharePoint sync is off. Manual upload is the fallback.',
   enabled: 'Sync on',

@@ -1,14 +1,15 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiProvider } from '../api';
-import { mockClient } from '../project/test-utils';
-import { meOf } from '../session/test-utils';
+import { mockClient, project, summaryOf } from '../project/test-utils';
+import { meOf, unauthenticated } from '../session/test-utils';
 import { NavSections } from './nav-content';
 
 let search = '';
+let pathname = '/submittals';
 const prefetch = vi.fn();
 vi.mock('next/navigation', () => ({
-  usePathname: () => '/submittals',
+  usePathname: () => pathname,
   useSearchParams: () => new URLSearchParams(search),
   useRouter: () => ({ prefetch, replace: vi.fn(), push: vi.fn() }),
 }));
@@ -26,6 +27,7 @@ afterEach(() => {
   cleanup();
   prefetch.mockReset();
   search = '';
+  pathname = '/submittals';
   window.sessionStorage.clear();
 });
 
@@ -34,6 +36,33 @@ describe('side panel entries', () => {
     render(panel());
     await waitFor(() => expect(screen.getByRole('link', { name: 'Issues' })).toBeTruthy());
     expect(screen.queryByRole('link', { name: 'Import' })).toBeNull();
+  });
+});
+
+describe('side panel on a project dashboard', () => {
+  const show = (getMe: () => Promise<ReturnType<typeof meOf>>) => {
+    pathname = `/projects/${project.code}`;
+    const listProjects = vi.fn(() => Promise.resolve({ items: [summaryOf(project)] }));
+    render(
+      <ApiProvider client={mockClient({ getMe, listProjects })}>
+        <NavSections />
+      </ApiProvider>,
+    );
+    return listProjects;
+  };
+
+  it('reads the project list for the id of the project in view', async () => {
+    const listProjects = show(() => Promise.resolve(meOf('VIEWER')));
+    await waitFor(() => expect(link('Progress').getAttribute('href')).toBe(`/progress?project=${project.id}`));
+    expect(listProjects).toHaveBeenCalled();
+  });
+
+  it('asks for no project when nobody is signed in', async () => {
+    const getMe = vi.fn(() => Promise.reject(unauthenticated()));
+    const listProjects = show(getMe);
+    await waitFor(() => expect(getMe).toHaveBeenCalled());
+    await new Promise((done) => setTimeout(done, 50));
+    expect(listProjects).not.toHaveBeenCalled();
   });
 });
 

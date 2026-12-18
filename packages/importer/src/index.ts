@@ -1,6 +1,6 @@
 /**
  * @innovo/importer — Excel (.xlsx) to validated domain records.
- * Pure: no database, no network, no framework. Runs in the browser (mock API) and in Node (backend).
+ * Pure: no database, no network, no framework. Runs in Node (backend, worker thread).
  */
 export { importUnified } from './unified/import-unified';
 export type { ImportSummary, ImportedRecord, UnifiedImportOptions, UnifiedImportResult } from './unified/import-unified';

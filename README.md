@@ -28,7 +28,7 @@ override.
 ## Tech stack
 | Layer | Technology |
 |---|---|
-| Web | Next.js (App Router), React, TanStack Query, Tailwind CSS with brand tokens, MSW mock API for demo mode |
+| Web | Next.js (App Router), React, TanStack Query, Tailwind CSS with brand tokens |
 | API and worker | NestJS modular monolith, Prisma 7, pg-boss jobs (queue inside PostgreSQL) |
 | Shared packages | Zod contracts (+ generated OpenAPI 3.1), pure domain rules, Excel importer (SheetJS), UI components |
 | Database | PostgreSQL 16 with row-level security on every table |
@@ -58,7 +58,7 @@ Details: [docs/architecture/overview.md](docs/architecture/overview.md).
 ```
 apps/
   api/                 NestJS API and background worker (one image), Prisma schema and migrations
-  web/                 Next.js web application, mock API for demo mode
+  web/                 Next.js web application
 packages/
   contracts/           Zod schemas for every request and response; generated openapi.json
   domain/              pure business rules: KPIs, revision state, status, corrections, snapshots
@@ -67,7 +67,7 @@ packages/
   config/              shared ESLint and TypeScript configuration
 infra/azure/           Bicep templates and the rollout script for Azure
 docker/                container entrypoint and Caddy configuration (single-VM fallback)
-e2e/                   Playwright suites: end-to-end, security, compatibility, accessibility, production smoke
+e2e/                   Playwright: the real app end to end, production smoke
 scripts/               development runner, database backup / restore, operations, performance harness
 docs/                  architecture, ADRs, data and API conventions, operations, test reports
 source-data/           local folder for source Excel files (contents are never committed)
@@ -96,27 +96,21 @@ pnpm db:seed    # reference data and the first admin account (password printed o
 - **Lost the local admin password?** `node scripts/dev/with-dev-env.mjs --filter @innovo/api db:reset-admin [email]`
   prints a new one-time password.
 
-### Demo mode and live mode (`NEXT_PUBLIC_API_MODE`)
-The web app talks to one of two APIs that implement the same `ApiClient` and the same contracts:
-- **`mock` (demo mode, default)** — an in-browser mock API (MSW + IndexedDB) with demo accounts on the sign-in page.
-  Nothing else needs to run: `pnpm dev:web`.
-- **`live`** — the real NestJS API. Start it with `pnpm dev:api`, then the web app with the mode set:
-  ```bash
-  NEXT_PUBLIC_API_MODE=live pnpm dev:web     # API_PROXY_TARGET=http://localhost:4000 by default
-  ```
-  Next.js forwards same-origin `/api/*` to the API, so the session cookie (httpOnly, SameSite=Strict) and the CSRF cookie
-  belong to one site. Sign in with the admin from `pnpm db:seed`; the admin creates every other user. The mode is read
-  at build time.
+### The web app and the API
+The web app always talks to the real API. `pnpm dev` starts both; to start them apart, run `pnpm dev:api` and
+`pnpm dev:web` (`API_PROXY_TARGET=http://localhost:4000` by default). Next.js forwards same-origin `/api/*` to the API, so
+the session cookie (httpOnly, SameSite=Strict) and the CSRF cookie belong to one site. Sign in with the admin from
+`pnpm db:seed`; the admin creates every other user.
 
 ## Common scripts
 | Command | What it does |
 |---|---|
 | `pnpm dev` | database + migrations + API + worker + web (Ctrl+C stops everything) |
-| `pnpm dev:api` / `pnpm dev:web` | backend only / web only (mock API unless `NEXT_PUBLIC_API_MODE=live`) |
+| `pnpm dev:api` / `pnpm dev:web` | backend only / web only |
 | `pnpm build` | build every app and package (Turborepo) |
 | `pnpm lint` / `pnpm typecheck` | ESLint / TypeScript across the workspace |
-| `pnpm test` | unit tests of every package, including the contract suite on the mock API |
-| `pnpm test:e2e` | Playwright end-to-end suite (demo mode) |
+| `pnpm test` | unit tests of every package |
+| `pnpm test:e2e` | browser checks of the real app on an empty database |
 | `pnpm arch:check` | dependency-cruiser boundary check (module, layer and feature rules) |
 | `pnpm db:migrate` / `pnpm db:seed` / `pnpm db:studio` | Prisma migrate dev / seed / Prisma Studio |
 | `pnpm db:local` / `pnpm db:local:stop` | start / stop the embedded PostgreSQL |
@@ -130,10 +124,9 @@ The web app talks to one of two APIs that implement the same `ApiClient` and the
 |---|---|---|
 | Unit | `pnpm test` | Vitest in every package: domain rules, use cases, guards, components |
 | API integration | `pnpm --filter @innovo/api test:int` | real PostgreSQL 16 (Testcontainers or embedded), runs on the restricted runtime login with RLS |
-| Contract | `pnpm --filter @innovo/web test` / `pnpm --filter @innovo/web test:contract:live` | one behavioural suite against the mock API and against the real API + worker on a throw-away database (ADR-0006) |
-| End-to-end | `pnpm test:e2e` | Playwright on the demo build; see [e2e/README.md](e2e/README.md) |
-| Security | `pnpm --filter @innovo/api exec vitest run --config vitest.int.config.ts test/security/<file>` and `pnpm exec playwright test -c e2e/security/playwright.security.config.ts` | access control, SQL injection, XSS, sessions, uploads, misconfiguration, direct database access, CSP |
-| Compatibility and accessibility | `pnpm exec playwright test -c playwright.compat.config.ts --project="compat-*"` / `--project=a11y` | Chromium, Firefox, WebKit, phone and tablet viewports; axe-core WCAG 2.1 AA scans and keyboard paths |
+| Contract | `pnpm --filter @innovo/web test:contract:live` | the web app's own API client against the real API + worker on a throw-away database (ADR-0006) |
+| End-to-end | `pnpm test:e2e` | Playwright on web + API + worker + PostgreSQL: the main path, then every page (errors, 360 px, axe WCAG 2.1 AA); `E2E_ALL_BROWSERS=1` adds Firefox and WebKit; see [e2e/README.md](e2e/README.md) |
+| Security | `pnpm --filter @innovo/api exec vitest run --config vitest.int.config.ts test/security/<file>` | access control, SQL injection, XSS, sessions, uploads, misconfiguration, direct database access, CSP |
 | Performance | `node scripts/perf/early-check.mjs --name x1` | load, stress and soak harness; see [scripts/perf/README.md](scripts/perf/README.md) |
 | Production smoke | `pnpm exec playwright test -c e2e/smoke/playwright.smoke.config.ts` | read-only checks of a deployed instance |
 

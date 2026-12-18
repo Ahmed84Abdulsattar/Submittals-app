@@ -5,7 +5,7 @@ import { fieldProblems } from '../problem/to-problem';
 
 /**
  * Validates a JSON body against its contract schema: `@Body(new ZodBody(CreateUserSchema))`. The handler receives the
- * schema's output type. A missing body is treated as `{}` like the mock, so schemas with only optional fields work.
+ * schema's output type. A missing body is treated as `{}`, so schemas with only optional fields work.
  */
 export class ZodBody<S extends z.ZodType> implements PipeTransform<unknown, z.output<S>> {
   constructor(private readonly schema: S) {}

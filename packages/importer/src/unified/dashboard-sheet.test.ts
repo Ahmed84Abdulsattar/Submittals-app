@@ -78,7 +78,7 @@ describe('the Dashboard sheet of an imported log', () => {
   });
 });
 
-describe('the Dashboard values of the sample logs (demo data)', () => {
+describe('the Dashboard values of the sample logs', () => {
   const SAMPLES: [LogType, Uint8Array][] = [['MS', buildMsSampleWorkbook('i128')], ['SD', buildSdSyntheticWorkbook()], ['AB', buildAbSyntheticWorkbook()]];
 
   it.each(SAMPLES)('%s: what the app counts once every held row is accepted', (logType, bytes) => {

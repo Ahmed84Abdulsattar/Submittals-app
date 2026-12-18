@@ -61,7 +61,10 @@ export interface BusinessDay {
 
 /** Snapshots and the written report are frozen in one transaction. */
 export interface ReportingUnitOfWork {
+  /** Each read sees what is committed by then (a text saved meanwhile is noticed). */
   run<T>(work: () => Promise<T>): Promise<T>;
+  /** Every read sees the database as at the first one, whatever others commit meanwhile. */
+  runConsistent<T>(work: () => Promise<T>): Promise<T>;
 }
 
 export type ReportLog = { readonly logType: LogType; readonly closedVersion: number | null };

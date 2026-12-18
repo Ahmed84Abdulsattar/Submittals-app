@@ -1,6 +1,5 @@
 import { act, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { PageHero } from '../page-hero/page-hero';
 import { REVEAL_SAFETY_MS, Reveal } from './reveal';
 
 describe('Reveal', () => {
@@ -171,19 +170,5 @@ describe('Reveal never hides tall content (D54)', () => {
       vi.advanceTimersByTime(REVEAL_SAFETY_MS);
     });
     expect(wrapper).not.toHaveAttribute('data-pending');
-  });
-});
-
-describe('PageHero', () => {
-  it('shows the title as the page heading with subtitle, actions and content slots', () => {
-    render(
-      <PageHero title="Dashboard" subtitle="Project" actions={<button type="button">Act</button>}>
-        <span>Tiles</span>
-      </PageHero>,
-    );
-    expect(screen.getByRole('heading', { level: 1, name: 'Dashboard' })).toBeInTheDocument();
-    expect(screen.getByText('Project')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Act' })).toBeInTheDocument();
-    expect(screen.getByText('Tiles')).toBeInTheDocument();
   });
 });

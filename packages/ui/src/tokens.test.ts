@@ -56,14 +56,13 @@ describe('motion tokens', () => {
     expect(reduced).not.toMatch(/\.ui-lift:hover[^}]*box-shadow: none/);
   });
 
-  it('turns off the glare, the sweep, the entrance wipes and the rail animation when reduced', () => {
+  it('turns off the glare, the entrance wipes and the rail animation when reduced', () => {
     const reduced = motionCss.slice(
       motionCss.lastIndexOf('@media (prefers-reduced-motion: reduce)'),
     );
-    expect(reduced).toMatch(/\.ui-hero-sweep/);
     expect(reduced).toMatch(/\.ui-wipe/);
     expect(reduced).toMatch(/\.ui-donut-sweep/);
-    expect(reduced).toMatch(/\.ui-hero-tile::before\s*{\s*display: none/);
+    expect(reduced).toMatch(/\.ui-glare::after\s*{\s*display: none/);
     expect(reduced).toMatch(/\.ui-rail-bg\s*{\s*transition: none/);
   });
 

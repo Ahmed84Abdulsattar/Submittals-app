@@ -92,19 +92,12 @@ describe('forwardToApi (D58)', () => {
 });
 
 describe('the /api route', () => {
-  it('is a 404 in a mock build (the service worker answers in the browser)', async () => {
-    const fetcher = vi.fn<Fetcher>();
-    const response = await handleApiRequest(new Request('http://localhost/api/me'), { NEXT_PUBLIC_API_MODE: 'mock' }, fetcher);
-    expect(response.status).toBe(404);
-    expect(fetcher).not.toHaveBeenCalled();
-  });
-
-  it('forwards to API_PROXY_TARGET in a live build, and is a 502 when production has none', async () => {
+  it('forwards to API_PROXY_TARGET, and is a 502 when production has none', async () => {
     const fetcher = upstream(new Response('{}'));
-    await handleApiRequest(new Request('http://localhost/api/me'), { NEXT_PUBLIC_API_MODE: 'live', API_PROXY_TARGET: 'http://api:8080' }, fetcher);
+    await handleApiRequest(new Request('http://localhost/api/me'), { API_PROXY_TARGET: 'http://api:8080' }, fetcher);
     expect(fetcher.mock.calls[0]?.[0]).toBe('http://api:8080/api/me');
     const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    const missing = await handleApiRequest(new Request('http://localhost/api/me'), { NODE_ENV: 'production', NEXT_PUBLIC_API_MODE: 'live' }, fetcher);
+    const missing = await handleApiRequest(new Request('http://localhost/api/me'), { NODE_ENV: 'production' }, fetcher);
     expect(missing.status).toBe(502);
     error.mockRestore();
   });

@@ -3,12 +3,12 @@
 import Link from 'next/link';
 import { Button, EmptyState, Tag, linkClass } from '@innovo/ui';
 import type { LogType, MonthEndSnapshot, MonthStatus } from '@innovo/contracts';
+import { monthEndHref } from '@/shared/filters';
 import { Refreshing } from '@/shared/navigation';
 import { KpiLedger, LedgerSkeleton, formatDate, formatMonth, ledgerOf } from '@/shared/kpi';
 import { ReportBoundary } from '@/shared/project';
 import { useLiveKpis, useSnapshot, useSnapshotVersions } from '../hooks/use-progress';
 import { progressMessages } from '../messages';
-import { monthEndHref } from '../month-end/month-end-link';
 import { ChangeSince } from '../month-end/change-since';
 import { WrittenReport } from '../month-end/written-report';
 import { Comparison } from './comparison';

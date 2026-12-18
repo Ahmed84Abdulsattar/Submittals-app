@@ -9,10 +9,10 @@ import {
 } from '@nestjs/common';
 import type { Response } from 'express';
 import { catchError, throwError, type Observable } from 'rxjs';
-import { ProblemException } from '../../../common';
+import { ProblemException, domainProblem } from '../../../common';
 import { ImportFileRejectedError, WorkbookReaderBusyError } from '../domain/errors';
 
-/** Domain error `code` of `importing` to its problem. A code not listed is a 400 (the request broke a rule). */
+/** Domain error `code` of `importing` to its problem. */
 const PROBLEMS: Readonly<Record<string, ProblemCode>> = {
   SYNC_RUN_NOT_FOUND: 'NOT_FOUND',
   PROJECT_NOT_FOUND: 'NOT_FOUND',
@@ -32,7 +32,7 @@ const PROBLEMS: Readonly<Record<string, ProblemCode>> = {
   PROJECT_ARCHIVED: 'CONFLICT',
   REVIEW_ROW_NOT_FOUND: 'NOT_FOUND',
   SOURCE_FILE_NOT_FOUND: 'NOT_FOUND',
-  IMPORT_FILE_REJECTED: 'IMPORT_FILE_INVALID',
+  SOURCE_FILE_TOO_LARGE: 'IMPORT_FILE_INVALID',
   // L7: every workbook reader thread is busy and the queue is full; Retry-After says when to try again.
   WORKBOOK_READER_BUSY: 'TOO_MANY_REQUESTS',
 };
@@ -41,13 +41,10 @@ const PROBLEMS: Readonly<Record<string, ProblemCode>> = {
 const FIELD_OF: Readonly<Record<string, string>> = { LEGACY_PROFILE_LOG_MISMATCH: 'logType', LEGACY_AS_BUILT: 'logType', LEGACY_MAPPING_INVALID: 'columns', PROJECT_NAME_REQUIRED: 'projectName' };
 
 function toProblem(error: DomainError): ProblemException {
-  const problem = PROBLEMS[error.code] ?? 'VALIDATION_FAILED';
-  const path = FIELD_OF[error.code];
   if (error instanceof ImportFileRejectedError) {
-    return new ProblemException(problem, error.message, [{ path: 'file', message: error.message, code: error.rejectionCode }]);
+    return new ProblemException('IMPORT_FILE_INVALID', error.message, [{ path: 'file', message: error.message, code: error.rejectionCode }]);
   }
-  // Every refusal names its rule (never a bare 409 / 400): the UI shows the message and branches on the code.
-  return new ProblemException(problem, error.message, [{ path: path ?? '', message: error.message, code: error.code }]);
+  return domainProblem(error, PROBLEMS, FIELD_OF[error.code]);
 }
 
 /** Turns the typed errors of `importing` (and an oversized upload) into problem+json; everything else passes on. */

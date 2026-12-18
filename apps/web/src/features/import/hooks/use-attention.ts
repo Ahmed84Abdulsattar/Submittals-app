@@ -1,8 +1,7 @@
 'use client';
 
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { FileSummary } from '@innovo/contracts';
-import { queryKeys, useApiClient } from '@/shared/api';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { queryKeys, useApiClient, useSingleMutation } from '@/shared/api';
 
 /** The Import hub: waiting syncs, rows to review and the last five files (GET /imports/attention). */
 export function useImportAttention(enabled: boolean) {
@@ -24,21 +23,13 @@ export function useMonthsAwaitingClose(enabled: boolean) {
   });
 }
 
-interface Decision {
-  file: FileSummary;
-  kind: 'confirm' | 'reject';
-}
-
-/** Confirm or refuse a waiting file through its waiting run (existing routes). */
-export function useDecideWaitingFile() {
+/** Deletes a refused SharePoint file that names no project. `onDeleted` runs before the list is read again without it. */
+export function useDeleteUnmatchedFile(onDeleted: () => void) {
   const client = useApiClient();
   const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: async ({ file, kind }: Decision) => {
-      if (!file.waitingRunId) throw new Error('The file has no run to decide.');
-      const decide = kind === 'confirm' ? client.confirmSyncRun : client.rejectSyncRun;
-      return decide.call(client, file.project.id, file.waitingRunId);
-    },
-    onSettled: () => queryClient.invalidateQueries(),
+  return useSingleMutation({
+    mutationFn: (fileId: string) => client.runFileAction(fileId, 'DELETE'),
+    onSuccess: onDeleted,
+    onSettled: () => queryClient.invalidateQueries({ queryKey: queryKeys.filesAll() }),
   });
 }

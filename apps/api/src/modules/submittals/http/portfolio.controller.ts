@@ -14,7 +14,7 @@ import {
 import { Controller, Get, Inject, Param, Query, Res, StreamableFile, UseInterceptors } from '@nestjs/common';
 import type { Response } from 'express';
 import { Auth, HeavyExportRoute, HeavyRoute, RequirePermission, ZodQuery, type RequestAuth } from '../../../common';
-import { contentDisposition } from '../../files';
+import { contentDisposition } from '../../../platform/file-name';
 import { ExportPortfolioRegister } from '../application/export-register';
 import { GetFilterOptions, ListPortfolioSubmittals } from '../application/portfolio-queries';
 import { GetPortfolioUpdates } from '../application/project-updates';

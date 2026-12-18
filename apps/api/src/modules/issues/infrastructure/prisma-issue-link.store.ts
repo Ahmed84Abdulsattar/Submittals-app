@@ -1,9 +1,7 @@
 import { submittalKeyOf, type SubmittalRefOf } from '@innovo/domain';
 import { Inject, Injectable } from '@nestjs/common';
-import { TransactionRunner } from '../../../database';
+import { TransactionRunner, isUuid } from '../../../database';
 import type { IssueLinkStore } from '../application/ports';
-
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** Links of issues to submittals; row-level security leaves out those of projects the user is not a member of. */
 @Injectable()
@@ -12,7 +10,7 @@ export class PrismaIssueLinkStore implements IssueLinkStore {
 
   async of(issueIds: readonly string[]): Promise<ReadonlyMap<string, readonly SubmittalRefOf[]>> {
     const links = new Map<string, SubmittalRefOf[]>();
-    const ids = issueIds.filter((id) => UUID.test(id));
+    const ids = issueIds.filter(isUuid);
     if (ids.length === 0) return links;
     const rows = await this.tx.current().issueSubmittal.findMany({
       where: { issueId: { in: ids } },

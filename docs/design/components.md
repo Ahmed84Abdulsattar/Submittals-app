@@ -26,35 +26,6 @@ UX v2 ("Lightbox", `docs/design/v2-direction.md`): letters only in legends, chip
 - `Tabs items=[{id,label,count?,disabled?,panel}] label value defaultValue onValueChange`.
 - `Tooltip content placement("top"|"end") delay disabled className`: hover and focus tooltip rendered in a portal (never clipped), Esc closes. The wrapper is `inline-flex` unless you pass `className`.
 
-### KpiTile
-Two variants, two shapes:
-```tsx
-<PageHero title="Dashboard" subtitle="...">           // the slate tray, one sweep per session
-  <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
-    <Reveal className="h-full" index={0} step={40}>   // hero tiles land with a 40 ms stagger
-      <KpiTile variant="hero" label="Total" value="1,695" split={[{label:'SD',value:1200},{label:'MS',value:495}]} />
-    </Reveal>
-    <Reveal className="h-full" index={1} step={40}>
-      <KpiTile variant="hero" label="Approved" codes={[{code:'A',description:'Approved'},{code:'B',description:'Approved as noted'}]}
-               rate={0.712} count={1207} base={1695} meter="A" onClick={goToRegister} />
-    </Reveal>
-    <Reveal className="h-full" index={4} step={40}>
-      <KpiTile variant="hero" label="Overdue" rate={0.043} count={12} base={280} meter="aqua"
-               caption="Excel saved 19 Oct 2026, 09:00" captionIcon="clock" />
-    </Reveal>
-  </div>
-</PageHero>
-```
-- `variant="hero"`: glass plate for the dark panel (top highlight, static sheen, pointer-following aqua glare, 2 px lift when clickable). `variant="default"` (default): plain card tile for summary strips on light pages (Subcontractors, month detail). The v1 coloured side stripe is gone.
-- Count tile: `value="1,695"` (Total stays a number), optional `countUp={{ to, format }}`, optional `split` (two-part bar: counts from the API, proportions are geometry).
-- Summary tile: `rate={0.625} count={25} base={40}` shows `62.5 %` large (the `%` small and quiet) and `25 of 40` below; `rate={null}` shows `–` and no meter. The figure counts up from its previous value to the API value (700 ms; from 0 on first paint); the last frame is exactly `formatRate(rate)`.
-- `codes` = the letters the tile counts, shown as chips next to the label (Approved: A B; Revise / rejected: C D; Under review: UR). Without `codes`, `tone` adds a small icon.
-- `meter` (summary tile only): `'A' | 'B' | 'C' | 'D' | 'E' | 'UR' | 'NS' | 'TR' | 'aqua'` draws the rate as a 4 px bar on the bottom edge; aqua for the non-status rates (Overdue, Late vs plan).
-- `caption` + `captionIcon` give the context line ("Target 10 %", "Excel saved ..." with a clock). The label is one line and truncates; the full text is its `title`. Figures are 40 px, 28 px under 400 px.
-- `onClick` makes the whole tile a button (`data-interactive`). `valueTestId` marks the figure for e2e (its text content is e.g. `62.5 %`).
-- Tiles are `h-full`: put them in a grid whose cell wrappers are also `h-full` (see `Reveal className="h-full"`).
-- `PageHero title subtitle actions sweep`: slate panel (`rounded-2xl`, 8 px tray around the tiles), aqua glow behind the page's one graphic, one light sweep per session. Slate in both themes. Do not also place an EmptyState graphic on the same page.
-
 ## DataTable
 ```tsx
 <DataTable
@@ -69,7 +40,7 @@ Two variants, two shapes:
   maxHeightClass="max-h-80"               // alternative for secondary tables: fixed cap
 />
 ```
-Sorting and paging are controlled (the mock API and backend do them). Set `className` widths on columns (`min-w-48`) to control them.
+Sorting and paging are controlled (the API does them). Set `className` widths on columns (`min-w-48`) to control them.
 
 Scrolling rules:
 - The table scrolls inside itself, both ways, with a sticky header. `fillViewport` caps the scroll area at window height minus its top, page padding/footer and the pagination bar (never below 320px), re-measured on resize, so the horizontal scrollbar is on screen without scrolling the page. Use it for the main list of a page, once per page. Do not combine it with `maxHeightClass`.
@@ -108,7 +79,6 @@ Series and slices carry letters-only metadata: `ChartSeries { key, label, color,
 - `DonutChart data centre shareFormatter valueFormatter hideList`: ring with 2 px gaps, letters outside arcs of 18 degrees or more, hover dims other arcs and shows the slice in the centre, letter list beside the ring (percent first from `share`, count second; below the ring in a narrow card), ring sweeps in on first paint only.
 - `PercentBarChart data series categoryKey categoryLabel totalKey totalLabel sort limit unassignedLabel target valueFormatter`: 100 % stacked horizontal bars. Pass **every bucket** as a series so bars total 100 %. Fixed label column (176 / 120 px, label above the bar under 640 px), one line with ellipsis (full text in tooltip and table), count at the bar end, letters inside segments only when at least 28 px wide, hairline gridlines at 0/25/50/75/100 %, 2 px gaps, 4 px ends. `sort`: `'given'` (default, template code order for ordinal categories), `'total'` (largest first), `{ key }` (largest share of a series first); `unassignedLabel` ("Unassigned", `?`) is always last. `limit` (12) rows, then "Show all (n)" expands in place. Hover or focus a bar: tooltip with chip, description, count and percent of the bar; hovering a segment dims the others. `series[].countKey` names the row key holding that segment's count.
 - `BarChart data series stacked horizontal target emphasis sort limit endLabels valueFormatter`: grouped or stacked bars. `emphasis={{ above: 'C', below: 'steel' }}` + `target` is the rejection form (bars above the target in C, the rest in steel, one dashed 1.5 px target line labelled at its end). `sort="value"` orders by the first series, descending. `endLabels` prints the value at the bar end. Horizontal charts show 12 rows then "Show all (n)".
-- `LineChart data series target yDomain valueFormatter`.
 - `ProgressChart data bars line countFormatter rateFormatter`: **two stacked panels on one month axis** (counts on top as grouped bars, cumulative approval % below as one 0 to 100 % line labelled at its last point); replaces the dual-axis chart. Same props as before. `null` is a gap and `–` in the table.
 - Rejection vs target: `target={{ value: 10, label: 'Target 10%' }}`; take the number from project settings, not a literal.
 - Anatomy rules (all built in): bars 20 px (16 on phones), solid hairline grid only (never dashed), no axis line except the baseline, ticks 12 px muted, target line is the only dashed line, legend is always one row of chips under the title, marks 2 px surface gap.
@@ -139,7 +109,7 @@ Series and slices carry letters-only metadata: `ChartSeries { key, label, color,
 | `TitleBlock` | `overline code title cells actions` | ruled strip; one row from 1100 px |
 | `RevisionRibbon` | `revisions label orientation` | `R0 ● C 21 d ── R1 ● B 9 d`, latest ringed |
 | `LifecycleTrack` | `nodes current label compact` | lit node, light travels 420 ms |
-| `EmptyState` v4 / `EmptyLine` | `title description action secondaryAction children graphic align` | start-aligned, rings cropped top-end |
+| `EmptyState` v4 | `title description action secondaryAction children graphic align` | start-aligned, rings cropped top-end |
 | Skeletons | `useLoadingGate(loading)`, `LedgerSkeleton`, `ChartSkeleton kind` | after 200 ms, at least 300 ms |
 
 ### v4 round 2 (D39)

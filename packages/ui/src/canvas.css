@@ -1,7 +1,7 @@
 /*
  * Canvas, Option A "Deep ocean glass" (docs/design/v2-direction.md section 13): ONE fixed element painted once, behind
  * everything. A base gradient plus four static radial glows (ocean, aqua, periwinkle, teal) with the exact positions of
- * docs/design/option-a-reference.html. No drift, no grain, no watermark: vivid colour is the point. The old layers
+ * the approved design. No drift, no grain, no watermark: vivid colour is the point. The old layers
  * (light, rings, grain) stay in the DOM for API compatibility and are hidden here.
  */
 .ui-canvas {

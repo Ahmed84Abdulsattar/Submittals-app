@@ -25,6 +25,7 @@ import { RunApplier } from './run-applier';
 import { RunEvents } from './run-events';
 import { SyncFile } from './sync-file.use-case';
 import { SyncSharePointFile } from './sync-share-point-file.use-case';
+import { UnreadSharePointFile } from './unread-share-point-file';
 import { TriggerSync } from './trigger-sync.use-case';
 import { InProcessWorkbookReader } from './workbook-jobs';
 
@@ -144,7 +145,7 @@ export function buildWorld() {
   const keep = new RegisterUpload({
     put: (key, bytes) => Promise.resolve(void stored.set(key, bytes)),
     get: (key) => Promise.resolve(stored.get(key) ?? null),
-  });
+  }, { get: () => Promise.resolve(null), set: () => Promise.resolve(), delete: () => Promise.resolve() });
   const sharepoint = new Map<string, Uint8Array>();
   const sources: SourceFilesPort = {
     pollChanges: () => Promise.resolve({ files: [], goneItemIds: [], nextToken: '' }),
@@ -167,7 +168,7 @@ export function buildWorld() {
   const commit = new CommitImport(clock, projects, projects, files, pending, sources, audit, sync, legacyUpload, reader);
   const files2 = fileUseCases({ clock, projects, files, runs, rows, uow, sources, mappings, audit, applier, events, reviews, catalog });
   const trigger = new TriggerSync(files, sources, sync);
-  const sharePointFile = new SyncSharePointFile(files, sources, sync);
+  const sharePointFile = new SyncSharePointFile(files, sources, sync, new UnreadSharePointFile(clock, files, runs, uow, events), projects);
   return { analyse, commit, ...files2, reviews, catalog, projects, runs, files, rows, lock, bus, audit, mappings, pending, legacyUpload, stored, sharepoint, sync, decide, trigger, sharePointFile };
 }
 

@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { Prisma, TransactionRunner } from '../../../database';
+import { Prisma, TransactionRunner, isUuid } from '../../../database';
 import type {
   AuditEntry,
   AuditTrail,
@@ -7,7 +7,6 @@ import type {
   CommentRepository,
   UnitOfWork,
 } from '../application/ports';
-import { isUuid } from './uuid';
 import { userNames } from './user-names';
 
 /** Runs a use case in one transaction on the shared `TransactionRunner` (joins the sync's when there is one). */

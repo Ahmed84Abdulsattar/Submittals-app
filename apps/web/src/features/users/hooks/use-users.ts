@@ -4,25 +4,10 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { CreateUser, UpdateUser } from '@innovo/contracts';
 import { queryKeys, useApiClient, useSingleMutation } from '@/shared/api';
 
-export function useUsers() {
-  const client = useApiClient();
-  return useQuery({ queryKey: queryKeys.users(), queryFn: () => client.listUsers() });
-}
-
 /** The e-mail domain new accounts must use (ALLOWED_EMAIL_DOMAIN). */
 export function useAppConfig() {
   const client = useApiClient();
   return useQuery({ queryKey: queryKeys.appConfig(), queryFn: () => client.getAppConfig() });
-}
-
-/** Every project, for the membership choice. */
-export function useProjectOptions(enabled: boolean) {
-  const client = useApiClient();
-  return useQuery({
-    queryKey: queryKeys.projects(),
-    queryFn: () => client.listProjects(),
-    enabled,
-  });
 }
 
 /** Account changes also change what `me` and the project lists show for that user, so only the user list is refreshed here. */

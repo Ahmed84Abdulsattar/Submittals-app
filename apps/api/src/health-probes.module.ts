@@ -18,6 +18,7 @@ export function storageProbe(storage: StoragePort, now: () => number = Date.now)
   };
   return {
     name: 'storage',
+    required: false,
     ping: () => {
       const at = now();
       const current = last !== null && at - last.at < STORAGE_CHECK_INTERVAL_MS ? last : { at, result: roundTrip() };
@@ -34,8 +35,8 @@ export function storageProbe(storage: StoragePort, now: () => number = Date.now)
 }
 
 /**
- * Composition-root binding of the `HEALTH_PROBES` port of src/common: `GET /api/ready` checks that PostgreSQL answers
- * and the file storage is writable. Lives here because src/database must not import src/common (ADR-0014 boundaries).
+ * Composition-root binding of the `HEALTH_PROBES` port of src/common: `GET /api/ready` needs PostgreSQL; it reports, but
+ * does not need, a writable file storage. Lives here because src/database must not import src/common (ADR-0014 boundaries).
  */
 @Module({
   imports: [FilesModule],

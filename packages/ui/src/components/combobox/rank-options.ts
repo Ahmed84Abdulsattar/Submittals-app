@@ -34,3 +34,15 @@ export function rankOptions(options: readonly ComboboxOption[], rawQuery: string
     .sort((a, b) => a.score - b.score || a.index - b.index)
     .map((x) => x.option);
 }
+
+/**
+ * The first `limit` options, and the chosen one after them when it ranks lower: what is chosen is always in the list.
+ * `positions` are the places (from 1) of the options shown in the whole list.
+ */
+export function firstOptions(ranked: readonly ComboboxOption[], value: string, limit: number): { shown: readonly ComboboxOption[]; positions: readonly number[] } {
+  const first = ranked.slice(0, limit);
+  const positions = first.map((_, i) => i + 1);
+  const at = ranked.length > limit ? ranked.findIndex((o) => o.value === value) : -1;
+  const chosen = at >= limit ? ranked[at] : undefined;
+  return chosen ? { shown: [...first, chosen], positions: [...positions, at + 1] } : { shown: first, positions };
+}

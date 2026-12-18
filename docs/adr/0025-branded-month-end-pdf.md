@@ -18,7 +18,7 @@ no internet (ADR-0002), so a headless browser is not an option.
    figure comes from the frozen snapshot; the PDF computes nothing. The comparison uses the version being exported and the
    newest version of the earlier month.
 4. The Excel export gains a sheet "Change" with the same comparison.
-5. The demo (mock API) keeps a plain text PDF with the same figures.
+5. ~~The demo (mock API) keeps a plain text PDF with the same figures.~~ (demo removed, ADR-0028)
 
 ## Consequences
 - About 40 KB per report, made in milliseconds in the request.

@@ -1,10 +1,11 @@
-import { useEffect, useId, useRef, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon, type IconName } from '../../icons/icon';
 import { cx } from '../../lib/cx';
+import type { LayerPlace } from '../../lib/use-anchored-layer';
 import { Field, controlClass, splitFieldProps, type FieldControlProps, type FieldOwnProps } from '../field/field';
 import type { ComboboxOption } from './rank-options';
-import { useCombobox, type ListPlace } from './use-combobox';
+import { listStyle, useCombobox } from './use-combobox';
 
 export interface ComboboxProps extends FieldOwnProps {
   options: readonly ComboboxOption[];
@@ -46,6 +47,15 @@ export function Combobox(props: ComboboxProps) {
 const defaultCount = (n: number) => `${n} ${n === 1 ? 'result' : 'results'}`;
 const withHint = (o: ComboboxOption) => (o.hint ? `${o.hint} · ${o.label}` : o.label);
 
+const NARROW = 'Type to narrow the list';
+
+/** How many options match what was typed, and, opened or typed, that a long list is not shown whole. */
+function saidOf({ query, found, shown }: ReturnType<typeof useCombobox>, countLabel: (count: number) => string): string {
+  const cut = found > shown.length;
+  if (query === null && !cut) return '';
+  return cut ? `${countLabel(found)}. ${NARROW}` : countLabel(found);
+}
+
 /** An open list with a search says so in the empty field (the chosen option keeps its tick); a short one is not typed in. */
 const typedText = (searchable: boolean, open: boolean, searchHint: string, placeholder: string | undefined) => ({
   readOnly: !searchable,
@@ -86,9 +96,9 @@ function ComboControl(props: ControlProps) {
       {leading}
       <Icon name={icon} size={18} className="pointer-events-none absolute inset-e-3 inset-y-0 my-auto text-fg-muted" />
       {box.open && box.place && (
-        <OptionList id={listId} label={label} place={box.place} options={box.shown} active={box.active} value={value} noMatch={noMatch} onHover={box.setActive} onChoose={box.choose} />
+        <OptionList id={listId} {...{ label, value, noMatch }} place={box.place} options={box.shown} positions={box.positions} found={box.found} active={box.active} onHover={box.setActive} onChoose={box.choose} />
       )}
-      <span className="sr-only" aria-live="polite">{box.open && box.query !== null ? countLabel(box.shown.length) : ''}</span>
+      <span className="sr-only" aria-live="polite">{box.open ? saidOf(box, countLabel) : ''}</span>
     </div>
   );
 }
@@ -96,8 +106,11 @@ function ComboControl(props: ControlProps) {
 interface OptionListProps {
   id: string;
   label: string;
-  place: ListPlace;
+  place: LayerPlace;
   options: readonly ComboboxOption[];
+  /** Place of each option in the whole list, which holds `found` of them. */
+  positions: readonly number[];
+  found: number;
   active: number;
   value: string;
   noMatch: string;
@@ -106,18 +119,20 @@ interface OptionListProps {
 }
 
 /** The list box, in a portal (never clipped by a scrolling parent), fixed under or over the input. */
-function OptionList({ id, label, place, options, active, value, noMatch, onHover, onChoose }: OptionListProps) {
+function OptionList({ id, label, place, options, positions, found, active, value, noMatch, onHover, onChoose }: OptionListProps) {
   const list = useRef<HTMLUListElement>(null);
   useEffect(() => {
     list.current?.querySelector(`[data-index="${active}"]`)?.scrollIntoView?.({ block: 'nearest' });
   }, [active]);
-  const style: CSSProperties = { top: place.top, left: place.left, width: place.width, maxHeight: place.maxHeight, ...(place.up ? { translate: '0 -100%' } : null) };
+  const cut = found > options.length;
   return createPortal(
-    <ul ref={list} id={id} role="listbox" aria-label={label} data-up={place.up || undefined} style={style} className="ui-menu glass-overlay fixed z-60 overflow-y-auto overscroll-contain rounded-xl p-1 text-fg shadow-overlay">
+    <ul ref={list} id={id} role="listbox" aria-label={label} data-up={place.up || undefined} style={listStyle(place)} className="ui-menu glass-overlay fixed z-60 overflow-y-auto overscroll-contain rounded-xl p-1 text-fg shadow-overlay">
       {options.length === 0 && <li className="px-3 py-2.5 text-sm text-fg-muted">{noMatch}</li>}
       {options.map((o, i) => (
-        <OptionRow key={o.value} id={`${id}-${i}`} index={i} option={o} active={i === active} chosen={o.value === value} onHover={onHover} onChoose={onChoose} />
+        <OptionRow key={o.value} id={`${id}-${i}`} index={i} option={o} place={cut ? { 'aria-posinset': positions[i], 'aria-setsize': found } : undefined} active={i === active} chosen={o.value === value} onHover={onHover} onChoose={onChoose} />
       ))}
+      {/* Said by the live region; in the list box it would be neither an option nor a group. */}
+      {cut && <li aria-hidden="true" className="px-3 py-2.5 text-sm text-fg-muted">{NARROW}</li>}
     </ul>,
     document.body,
   );
@@ -127,19 +142,22 @@ interface OptionRowProps {
   id: string;
   index: number;
   option: ComboboxOption;
+  /** Place in the whole list, when not all of it is drawn. */
+  place?: { 'aria-posinset': number | undefined; 'aria-setsize': number };
   active: boolean;
   chosen: boolean;
   onHover: (index: number) => void;
   onChoose: (option: ComboboxOption) => void;
 }
 
-function OptionRow({ id, index, option: o, active, chosen, onHover, onChoose }: OptionRowProps) {
+function OptionRow({ id, index, option: o, place, active, chosen, onHover, onChoose }: OptionRowProps) {
   return (
     <li
       id={id}
       data-index={index}
       data-value={o.value}
       role="option"
+      {...place}
       aria-selected={active}
       aria-disabled={o.disabled || undefined}
       // Focus stays in the input (aria-activedescendant); the row is reached by pointer and that input only.

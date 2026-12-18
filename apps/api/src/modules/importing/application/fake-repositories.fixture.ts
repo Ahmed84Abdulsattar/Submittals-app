@@ -51,6 +51,11 @@ export class FakeFiles implements FileRepository {
     return Promise.resolve(file === undefined ? null : toStored(file));
   }
 
+  newestOfItem(itemId: string): Promise<StoredFile | null> {
+    const file = [...this.files.values()].filter((f) => f.sharepointItemId === itemId && f.projectId !== null).at(-1);
+    return Promise.resolve(file === undefined ? null : toStored(file));
+  }
+
   private patch(where: (f: FakeFile) => boolean, change: Partial<FakeFile>): Promise<void> {
     for (const [id, f] of this.files) if (where(f)) this.files.set(id, { ...f, ...change });
     return Promise.resolve();

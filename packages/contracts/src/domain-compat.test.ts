@@ -4,7 +4,7 @@ import type * as contracts from './index';
 
 /**
  * Compile-time check (run by `tsc`): every contract type can be used where the matching domain type is
- * expected, so the mock and the backend can pass domain inputs and results straight through.
+ * expected, so the backend can pass domain inputs and results straight through.
  */
 describe('contracts stay compatible with @innovo/domain', () => {
   it('vocabulary', () => {

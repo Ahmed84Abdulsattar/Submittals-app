@@ -5,4 +5,3 @@
  */
 export { FilesModule } from './files.module';
 export { STORAGE_PORT, type StoragePort } from './application/storage-port';
-export { contentDisposition, safeFileName } from './domain/file-names';

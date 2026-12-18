@@ -80,15 +80,11 @@ export function problemReason(problem: ProblemDetails): ProblemReason {
   return { code: first?.code ?? problem.code, message: message ?? problem.title };
 }
 
-/** POST /api/dev/reset-demo-data (mock only). */
-export const ResetDemoResponseSchema = z.object({ status: z.literal('ok') });
-
 export type ProblemCode = z.infer<typeof ProblemCodeSchema>;
 export type FieldProblem = z.infer<typeof FieldProblemSchema>;
 export type ProblemDetails = z.infer<typeof ProblemDetailsSchema>;
-export type ResetDemoResponse = z.infer<typeof ResetDemoResponseSchema>;
 
-/** Human title of each problem code (the `title` of the problem+json body). Shared by the mock and the API. */
+/** Human title of each problem code (the `title` of the problem+json body). */
 export const PROBLEM_TITLES: Readonly<Record<ProblemCode, string>> = {
   VALIDATION_FAILED: 'Request validation failed',
   UNAUTHENTICATED: 'Not signed in',

@@ -11,10 +11,10 @@ enforce enterprise standards". Owner: architect, 25 Nov 2026.
 |---|---|---|
 | 0001 | Modular monolith in a TypeScript monorepo | 2026-10-14 |
 | 0002 | Portable deployment (on-prem or Azure), vendor SDKs only in adapters | 2026-10-14 |
-| 0003 | Frontend first on a mock API with the backend's contracts | 2026-10-15 |
+| 0003 | Frontend first on a mock API with the backend's contracts (superseded by 0028) | 2026-10-15 |
 | 0004 | English-only UI | 2026-10-15 |
 | 0005 | Shared domain package for KPI and status rules | 2026-10-15 |
-| 0006 | One API contract test suite for mock and live API | 2026-10-15 |
+| 0006 | One API contract test suite (the live API only since ADR-0028) | 2026-10-15 |
 | 0007 | Import contract for the unified templates (mapping profiles, upsert key) | 2026-10-20 |
 | 0008 | SharePoint sync (Graph, delta, holds A1, legacy switch A3) | 2026-10-20 |
 | 0009 | Module boundaries for the sync and the log-edit flag | 2026-10-20 |
@@ -28,9 +28,17 @@ enforce enterprise standards". Owner: architect, 25 Nov 2026.
 | 0017 | Canonical disciplines, company-wide issues and lessons | 2026-11-23 |
 | 0018 | Azure deployment and GitHub release pipeline | 2026-11-25 |
 | 0019 | Database least privilege and row-level security (A1 hardening) | 2026-11-25 |
-| 0020 | Version-stamped cache of computed log views (D68; implementation next round) | 2026-11-26 |
+| 0020 | Version-stamped cache of computed log views (D68; A1 2026-12-17: figures kept per log) | 2026-11-26 |
+| 0021 | Ideas board (removed on 2026-12-16) | 2026-12-15 |
+| 0022 | Management review of lessons learned | 2026-12-15 |
+| 0023 | Packages (Location 1) and issues per impact category | 2026-12-15 |
+| 0024 | History of a submittal: who had it, and what each file changed | 2026-12-15 |
+| 0025 | The month-end report as a branded PDF | 2026-12-15 |
+| 0026 | Navigation grouped by task, and the project in view kept between pages | 2026-12-15 |
+| 0027 | The app checks its figures against the Excel's own Dashboard | 2026-12-17 |
+| 0028 | The web app runs on the real API only | 2026-12-17 |
 
-- **Product-owner decisions** D1–D69 and the Technical Department answers Q1–Q11 are logged with dates in
+- **Product-owner decisions** D1–D70 and the Technical Department answers Q1–Q11 are logged with dates in
   the requirements backlog and the Technical Department answers; `docs/05-unified-template-brief.md` is the business source of truth.
 
 ## 2. Roles and approvals
@@ -62,7 +70,6 @@ Per PR (automated): all CI jobs (`scm.md` §7). Per release: CI again, image smo
 | UI / UX audits (D53, D54) | internal audit notes (not published) |
 | Performance rounds (D52, D55) | internal performance notes (not published); current figures in `docs/testing/performance/report.md` |
 | Security review before go-live (D58, D59): R1–R6 (RLS hardening), I1 (client IP), I4 (key rotation), M1 (absolute session), M3 (attachment types) | ADR-0019 A1, ADR-0018, `docs/ops/runbook.md` |
-| Stakeholder walkthroughs (interactive demo, click-through) | commit `d17921b`, `e2e/stakeholder-walkthrough.spec.ts` |
 | This test and review round (D60) | `docs/testing/` |
 
 ## 5. Enforcing standards

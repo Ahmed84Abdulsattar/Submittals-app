@@ -16,7 +16,7 @@ pnpm docs:diagrams er network # only these
 | [Backend modules](3-modules.svg) ([source](3-modules.mmd)) | API modules and the allowed dependencies between them (enforced by `pnpm arch:check`) |
 | [Layers](4-layers.svg) ([source](4-layers.mmd)) | Dependency direction inside a module and the frontend structure |
 | [Application](application.svg) ([source](application.mmd)) | Application architecture end to end |
-| [Frontend and mock API](8-frontend-first.svg) ([source](8-frontend-first.mmd)) | How the web app switches between the in-browser mock API and the live API |
+| [Frontend](8-frontend.svg) ([source](8-frontend.mmd)) | How the web app is layered and reaches the API |
 
 ## Data
 

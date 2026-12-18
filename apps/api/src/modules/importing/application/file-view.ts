@@ -10,6 +10,8 @@ const NO_REVIEW: ReviewCounts = { pending: 0, accepted: 0, rejected: 0 };
 export interface FileView {
   readonly id: string;
   readonly fileName: string;
+  /** Folder and name in SharePoint, or `uploads/<name>`. */
+  readonly path: string;
   readonly projectId: string | null;
   readonly projectCode: string | null;
   readonly projectName: string | null;
@@ -69,6 +71,7 @@ export function viewOf(entry: FileEntry, review: ReviewCounts | undefined): File
   return {
     id: entry.file.id,
     fileName: entry.file.fileName,
+    path: entry.file.path,
     projectId: entry.file.projectId,
     projectCode: entry.projectCode,
     projectName: entry.projectName,

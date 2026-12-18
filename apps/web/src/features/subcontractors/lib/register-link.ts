@@ -24,5 +24,5 @@ export function rowHrefOf(key: string, filters: ReportFilters, projectId: string
 
 /** One submittal in the register: its project, the list it was chosen from as filters, and its drawer open. */
 export function rowHref(row: Pick<Submittal, 'id' | 'projectId'>, filters: ReportFilters, target: TileTarget): string {
-  return `${figureHref(row.projectId, filters, target)}&open=${encodeURIComponent(row.id)}`;
+  return figureHref(row.projectId, filters, target, row.id);
 }

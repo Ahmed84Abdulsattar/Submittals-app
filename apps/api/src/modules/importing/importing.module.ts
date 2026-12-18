@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { MulterModule } from '@nestjs/platform-express';
 import { APP_CONFIG, type AppConfig } from '../../platform/config';
+import { FilesModule } from '../files';
 import { SharePointModule } from '../integrations/sharepoint';
 import { ProjectsModule } from '../projects';
 import { SubmittalsModule } from '../submittals';
@@ -43,8 +44,11 @@ import { RunEvents } from './application/run-events';
 import { SyncFile } from './application/sync-file.use-case';
 import { SyncJobsRegistration } from './application/sync-jobs.registration';
 import { SyncQueries } from './application/sync-queries.use-case';
+import { PruneRunDetails, PruneRunDetailsRegistration, RUN_DETAILS } from './application/prune-run-details.use-case';
+import { KEPT_UPLOADS, SweepUploads, SweepUploadsRegistration } from './application/sweep-uploads.use-case';
 import { SyncSharePointFile } from './application/sync-share-point-file.use-case';
 import { TriggerSync } from './application/trigger-sync.use-case';
+import { UnreadSharePointFile } from './application/unread-share-point-file';
 import { WORKBOOK_READER } from './application/workbook-jobs';
 import { ImportingErrorInterceptor } from './http/importing-error.interceptor';
 import { FilesController } from './http/files.controller';
@@ -52,6 +56,7 @@ import { SyncController } from './http/sync.controller';
 import { UploadController } from './http/upload.controller';
 import { logUploadOptions } from './http/upload-fields';
 import { PrismaLegacyMappings } from './infrastructure/prisma-legacy-mappings';
+import { PrismaKeptUploads } from './infrastructure/prisma-kept-uploads';
 import { PrismaPendingUploads } from './infrastructure/prisma-pending-uploads';
 import { PrismaImportAudit } from './infrastructure/prisma-import-audit';
 import { ProjectImportOverviewAdapter } from './infrastructure/project-import-overview.adapter';
@@ -60,6 +65,7 @@ import { PrismaFileCatalog } from './infrastructure/prisma-file-catalog';
 import { PrismaImportProjectData } from './infrastructure/prisma-project-purge';
 import { PrismaReviewRows } from './infrastructure/prisma-review-rows';
 import { PrismaFileRepository } from './infrastructure/prisma-file.repository';
+import { PrismaRunDetails } from './infrastructure/prisma-run-details';
 import { PrismaRunRepository } from './infrastructure/prisma-run.repository';
 import { ProjectsAdapter } from './infrastructure/projects.adapter';
 import { ImportUnitOfWork, PgRunLock } from './infrastructure/run-lock';
@@ -73,6 +79,7 @@ import { WorkbookThreadPool } from './infrastructure/workbook-thread-pool';
  */
 @Module({
   imports: [
+    FilesModule,
     SharePointModule,
     ProjectsModule,
     SubmittalsModule,
@@ -97,7 +104,11 @@ import { WorkbookThreadPool } from './infrastructure/workbook-thread-pool';
     { provide: RUN_LOCK, useClass: PgRunLock },
     { provide: IMPORT_AUDIT, useClass: PrismaImportAudit },
     { provide: LEGACY_MAPPINGS, useClass: PrismaLegacyMappings },
+    PruneRunDetails,
+    PruneRunDetailsRegistration,
+    { provide: RUN_DETAILS, useClass: PrismaRunDetails },
     { provide: PENDING_UPLOADS, useClass: PrismaPendingUploads },
+    { provide: KEPT_UPLOADS, useClass: PrismaKeptUploads },
     { provide: IMPORT_UNIT_OF_WORK, useClass: ImportUnitOfWork },
     { provide: IMPORT_SETTINGS, inject: [APP_CONFIG], useFactory: (config: AppConfig) => config.syncHolds },
     // Workbooks are parsed in a small worker-thread pool, never on the event loop (security review L7).
@@ -127,6 +138,9 @@ import { WorkbookThreadPool } from './infrastructure/workbook-thread-pool';
     GetAttentionSummary,
     TriggerSync,
     SyncQueries,
+    SweepUploads,
+    SweepUploadsRegistration,
+    UnreadSharePointFile,
     SyncSharePointFile,
     SyncJobsRegistration,
     { provide: IMPORT_PROJECT_DATA, useClass: PrismaImportProjectData },

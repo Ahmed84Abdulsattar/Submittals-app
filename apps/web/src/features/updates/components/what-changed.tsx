@@ -2,7 +2,7 @@ import { STATUS_CODES, type ProjectUpdates, type UpdateGroupId, type UpdateItem 
 import { EmptyState, StatusChip, type Column } from '@innovo/ui';
 import { formatDate, formatSavedAt } from '@/shared/kpi';
 import { updatesMessages as text } from '../messages';
-import { firstPageOf, placeIn, type GroupView } from '../hooks/use-group-view';
+import { firstPageOf, placeIn, type GroupView } from '../lib/group-view';
 import { GroupList, rowColumns } from './group-list';
 import { KindPicker } from './kind-picker';
 

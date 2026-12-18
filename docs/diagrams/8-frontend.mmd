@@ -1,0 +1,8 @@
+flowchart LR
+  R["src/app<br/>routes (thin)"] --> F["src/features/&lt;name&gt;<br/>screens + typed hooks"]
+  F --> S["src/shared/api<br/>ApiClient, createApiClient()<br/>TanStack Query, the only fetch site"]
+  F --> SH["src/shared/*<br/>layout, project, kpi, filters, i18n"]
+  F --> UI["packages/ui"]
+  S -->|"fetch /api/*"| PXY["src/app/api/[...path]<br/>route handler"] --> API["apps/api"]
+  S -. "Zod validation" .-> C["packages/contracts"]
+  API --> D["packages/domain"]

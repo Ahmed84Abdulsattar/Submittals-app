@@ -14,6 +14,7 @@ import {
   type AuditTrail,
   type UnitOfWork,
   type ImportedProjectData,
+  type ProjectHeader,
   type ProjectImportStore,
   type ProjectRef,
   type ProjectRepository,
@@ -33,26 +34,34 @@ export interface EnsureProjectFromFile {
   readonly actor: { readonly id: string; readonly role: string };
 }
 
+export interface RegisterProjectFromFile {
+  readonly code: string;
+  readonly header: ImportedHeader | null;
+  readonly lists: ReferenceLists | null;
+  readonly templateVersion: string | null;
+  readonly fromSharePoint: boolean;
+}
+
 export interface EnsuredProject {
   readonly project: ProjectRef;
   readonly created: boolean;
 }
 
 /**
- * What the sync side (importing) needs from `projects`: look a project up, register an unknown Project Code as
- * PENDING (docs/05 section 10.7), store what a unified file says about its project, and ask whether a user may reach it.
+ * What the sync side (importing) needs from `projects`: look a project up, register an unknown Project Code, store what a
+ * unified file says about its project, and ask whether a user may reach it.
  * Abstract class = DI token (exported from the module's index.ts).
  */
 export abstract class ProjectRegistry {
   abstract findByCode(code: string): Promise<ProjectRef | null>;
   abstract findById(projectId: string): Promise<ProjectRef | null>;
-  /** An unknown Project Code starts PENDING: admins only, no members. Idempotent per code. */
-  abstract createPending(
-    header: ImportedHeader | null,
-    code: string,
-    lists: ReferenceLists | null,
-    templateVersion: string | null,
-  ): Promise<ProjectRef>;
+  /**
+   * An unknown Project Code becomes a project without members (admins see it and add people): ACTIVE at once when the file
+   * came from SharePoint (decision of 17 Dec 2026), PENDING when somebody uploaded it. Idempotent per code.
+   */
+  abstract registerFromFile(input: RegisterProjectFromFile): Promise<ProjectRef>;
+  /** A log of the project arrived from SharePoint: PENDING becomes ACTIVE, any other status stays. Audited. */
+  abstract activateFromSharePoint(projectId: string): Promise<void>;
   /**
    * One-step import (D30): the project a file names. Code validated (placeholder refused with InvalidProjectCodeError),
    * matched case-insensitively; a missing project is created ACTIVE for an ADMIN, PENDING otherwise (D7). Audited.
@@ -121,14 +130,10 @@ export class ProjectRegistryService extends ProjectRegistry {
     }
   }
 
-  private createFor(code: string, name: string, actor: { id: string; role: string }) {
+  private async createFor(code: string, name: string, actor: { id: string; role: string }) {
     if (actor.role !== 'ADMIN') {
-      return this.store.createPending(code, {
-        header: { name, code, client: null, consultant: null, mainContractor: null, reviewDays: null },
-        lists: null,
-        templateVersion: null,
-        at: null,
-      });
+      const header = { name, code, client: null, consultant: null, mainContractor: null, reviewDays: null };
+      return (await this.store.register(code, null, { header, lists: null, templateVersion: null, at: null })).project;
     }
     return this.projects.create(
       {
@@ -153,19 +158,28 @@ export class ProjectRegistryService extends ProjectRegistry {
     return found === null ? null : toProjectRef(found);
   }
 
-  async createPending(
-    header: ImportedHeader | null,
-    code: string,
-    lists: ReferenceLists | null,
-    templateVersion: string | null,
-  ): Promise<ProjectRef> {
-    const created = await this.store.createPending(normalizeProjectCode(code), {
-      header,
-      lists: toData(lists),
-      templateVersion,
-      at: null,
+  registerFromFile({ code, header, lists, templateVersion, fromSharePoint }: RegisterProjectFromFile): Promise<ProjectRef> {
+    const approvedAt = fromSharePoint ? this.clock.now() : null;
+    return this.unitOfWork.run(async () => {
+      const data = { header, lists: toData(lists), templateVersion, at: null };
+      const { project, created } = await this.store.register(normalizeProjectCode(code), approvedAt, data);
+      if (created && fromSharePoint) await this.auditSharePoint('project.created', project, 'created from SharePoint file');
+      return toProjectRef(project);
     });
-    return toProjectRef(created);
+  }
+
+  activateFromSharePoint(projectId: string): Promise<void> {
+    return this.unitOfWork.run(async () => {
+      if (!(await this.store.activatePending(projectId, this.clock.now()))) return;
+      const project = await this.projects.findById(projectId);
+      if (project !== null) await this.auditSharePoint('project.approved', project, 'log read from SharePoint');
+    });
+  }
+
+  /** Nobody did it, so the entry has no actor. */
+  private auditSharePoint(action: string, project: ProjectHeader, reason: string): Promise<void> {
+    const { id, code, name, status } = project;
+    return this.audit.record({ actorId: null, action, entityType: 'project', entityId: id, projectId: id, after: { code, name, status, reason } });
   }
 
   applyImported(projectId: string, patch: ImportedProjectPatch): Promise<void> {

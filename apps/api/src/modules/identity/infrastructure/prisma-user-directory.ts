@@ -1,7 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { TransactionRunner } from '../../../database';
+import { TransactionRunner, isUuid, onlyUuids } from '../../../database';
 import { UserDirectory, type DirectoryUser } from '../application/user-directory';
-import { isUuid, onlyUuids } from './uuid';
 
 const select = { id: true, email: true, name: true } as const;
 

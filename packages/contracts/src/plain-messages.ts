@@ -33,5 +33,5 @@ export function plainMessage(issue: RawIssue): string | undefined {
   return issue.expected === 'number' ? 'Enter a number.' : undefined;
 }
 
-// Set where the schemas are, so the forms, the mock API and the API all speak the same words.
+// Set where the schemas are, so the forms and the API speak the same words.
 z.config({ customError: plainMessage });

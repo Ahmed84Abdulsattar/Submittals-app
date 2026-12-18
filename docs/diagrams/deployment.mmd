@@ -3,7 +3,7 @@
 flowchart TB
   DEV["Work branch<br/>area/ticket-slug"] -->|pull request| CI
   subgraph GH["GitHub (private company repository)"]
-    CI["ci.yml on every PR and push to main<br/>lint, typecheck, unit, arch:check<br/>API integration (Testcontainers PostgreSQL)<br/>build + e2e (demo mode)<br/>image build + smoke + Trivy<br/>Bicep build, ShellCheck, actionlint"]
+    CI["ci.yml on every PR and push to main<br/>lint, typecheck, unit, arch:check<br/>API integration (Testcontainers PostgreSQL)<br/>real app in the browser: contract suite + e2e<br/>image build + smoke + Trivy<br/>Bicep build, ShellCheck, actionlint"]
     MAIN["main (protected)"]
     TAG["tag v* on a main commit"]
     REL["release.yml<br/>guard: tag is on main<br/>CI again<br/>build + push images, SBOM, provenance<br/>smoke test of pushed images<br/>GitHub release: deploy bundle + offline images"]

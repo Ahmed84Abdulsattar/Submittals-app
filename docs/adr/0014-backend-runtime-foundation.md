@@ -48,6 +48,8 @@ how jobs are declared, and how CONTRIBUTING.md §4 is enforced for the backend. 
    the arrow "subscriber → publisher index" is visible to dependency-cruiser and matches docs/02 §3. Semantics: publish
    **after** the transaction commits; handlers run in-process, in subscription order, awaited; a failing handler is logged
    and does not fail the publisher or other handlers; anything that must not be lost is enqueued as a job by the handler.
+   *(17 Dec 2026)* Where losing the event itself would lose work, the publisher uses `publishOrFail`: a failing handler fails
+   the publish, so the SharePoint poll keeps its position and reads the same changes again at the next poll.
    Payloads may gain fields; renaming/removing one needs the architect. Defined now (B1, so B2 teams share one contract):
    `integrations/sharepoint.SourceFileChanged`, `importing.LogSynced | SyncFailed | SyncHeld`,
    `submittals.CorrectionApplied | CorrectionConflictRaised`, `reporting.MonthClosed`.

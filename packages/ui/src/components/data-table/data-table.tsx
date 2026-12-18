@@ -3,6 +3,7 @@ import { EmptyState } from '../empty-state/empty-state';
 import { cx } from '../../lib/cx';
 import { useOnSurface } from '../../lib/surface';
 import { useFlip } from '../../lib/use-flip';
+import { useLastPage } from '../../lib/use-last-page';
 import { PageScroll } from '../../lib/page-scroll';
 import { ScrollRegion } from '../../lib/scroll-region';
 import { BodyRow, SkeletonRows } from './body-row';
@@ -181,7 +182,8 @@ function TableView<Row>({ props, stickyTop }: { props: DataTableProps<Row>; stic
   return (
     <StackContext.Provider value={stacked}>
       {stacked && <StackSort columns={columns} sort={sort} onSort={onSortChange ?? noSort} />}
-      <table
+      {/* Stacked, the head is hidden: without rows the table would hold no row at all (axe aria-required-children). */}
+      {stacked && showEmpty ? null : <table
         role={stacked ? 'table' : undefined}
         aria-busy={loading || undefined}
         data-sortable={stacked ? columns.some((c) => c.sortable) : undefined}
@@ -198,7 +200,7 @@ function TableView<Row>({ props, stickyTop }: { props: DataTableProps<Row>; stic
           chevron={Boolean(props.onRowClick) && props.rowChevron !== false}
         />
         <TableBody props={props} />
-      </table>
+      </table>}
       {showEmpty &&
         (empty ?? (
           <EmptyState title="No results" description="Try changing or clearing the filters." />
@@ -219,7 +221,9 @@ export function DataTable<Row>(given: DataTableProps<Row>) {
   const surface = useRef<HTMLDivElement>(null);
   const onSurface = useOnSurface();
   useSelectionKey(surface, sel);
-  const props = sel ? { ...given, columns: [selectionColumn(sel, given.rows, given.getRowId), ...given.columns] } : given;
+  const turning = useLastPage(given.pagination, given.rows.length, given.loading);
+  const columns = sel ? [selectionColumn(sel, given.rows, given.getRowId), ...given.columns] : given.columns;
+  const props = { ...given, columns, loading: given.loading || turning };
   const { caption, pagination, toolbar, maxHeightClass, fillViewport, className } = props;
   const { scroll = 'region', stickyOffset, showSummary } = props;
   const fitReserve = fillViewport

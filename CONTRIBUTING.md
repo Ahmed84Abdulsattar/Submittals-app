@@ -45,8 +45,8 @@ Decision references such as D41 or Q8 in code and documents are requirement IDs 
   Redis).
 - `apps/web`: **Next.js (App Router)** + **TanStack Query** + **Tailwind** using the brand tokens.
 - `packages/contracts`: **Zod** schemas, the single source of truth for API shapes (OpenAPI is generated from them).
-- `packages/domain`: pure business rules (KPIs, L/S/X, statuses, corrections, snapshots), shared by the mock API and
-  the backend.
+- `packages/domain`: pure business rules (KPIs, L/S/X, statuses, corrections, snapshots), used by the
+  backend.
 - `packages/ui`: design system (tokens and components) built from the branding guide.
 - `packages/importer`: Excel (.xlsx) → validated domain records, pure (no database access); columns are found by header
   text through a mapping profile per template version (ADR-0007).
@@ -89,7 +89,6 @@ apps/
       features/<feature>/  # components, hooks and API calls of one feature
       shared/          # cross-feature helpers (no feature imports here)
       shared/api/      # ApiClient interface + hooks base: the ONLY place that talks to an API
-      mocks/           # MSW mock API (demo mode), same contracts as the real API
 packages/contracts | ui | domain | importer | config
 docs/  infra/  scripts/  e2e/
 ```
@@ -103,9 +102,9 @@ docs/  infra/  scripts/  e2e/
 4. All request and response shapes come from `packages/contracts`. No hand-written duplicate types.
 5. No business rules in controllers, React components or SQL. Rules live in `domain/`.
 6. KPIs (approval rate, overdue, late vs plan, monthly progress, …) and the L/S/X and status rules are computed in
-   **one place**: `packages/domain`, used by the mock API and by the backend. The UI never recomputes them.
+   **one place**: `packages/domain`, used by the backend. The UI never recomputes them.
 
-   6b. Web code never calls `fetch` directly, only through `src/shared/api` (so switching mock → live is one setting).
+   6b. Web code never calls `fetch` directly, only through `src/shared/api`.
 7. Every project-specific value (locations, categories, material items, disciplines, status codes, review days,
    targets, mapping profiles) is **data**, configured per project or per template version: never a hard-coded constant
    and never a branch on the project code.
@@ -162,7 +161,7 @@ approved run of the deploy workflow. See [docs/architecture/deployment.md](docs/
 pnpm i                 # install (also generates the Prisma client)
 pnpm dev               # local PostgreSQL + migrations + API + worker + web app
 pnpm dev:api           # database + API + worker, no web
-pnpm dev:web           # web app on the mock API only
+pnpm dev:web           # web app only (expects the API on port 4000)
 pnpm lint | typecheck | test | test:e2e
 pnpm arch:check        # dependency-cruiser boundary check
 pnpm db:migrate        # prisma migrate dev

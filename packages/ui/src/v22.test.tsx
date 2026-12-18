@@ -3,12 +3,11 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Button } from './components/button/button';
 import { IconButton } from './components/button/icon-button';
-import { TextLink } from './components/button/text-link';
+import { inlineLinkClass } from './components/button/text-link';
 import { Card } from './components/card/card';
 import { DataTable } from './components/data-table/data-table';
 import { Disclosure } from './components/disclosure/disclosure';
 import { Skeleton } from './components/feedback/spinner';
-import { KpiTile } from './components/kpi-tile/kpi-tile';
 import { Sidebar } from './components/sidebar/sidebar';
 import { SidebarItem, SidebarSection } from './components/sidebar/sidebar-item';
 import { ChartContainer } from './charts/chart-container';
@@ -65,8 +64,7 @@ describe('button hierarchy (no bare text)', () => {
   });
 
   it('inline links are underlined at rest and thicken on hover', () => {
-    render(<TextLink inline href="/x">Go</TextLink>);
-    expect(screen.getByRole('link', { name: 'Go' })).toHaveClass('underline', 'hover:decoration-2');
+    expect(inlineLinkClass.split(' ')).toEqual(expect.arrayContaining(['underline', 'hover:decoration-2']));
   });
 
   it('Disclosure rotates its chevron and wires aria-expanded', async () => {
@@ -207,14 +205,6 @@ describe('clickable cards and tiles', () => {
     );
     await userEvent.click(screen.getByRole('button', { name: /Go/ }));
     expect(onClick).toHaveBeenCalled();
-  });
-
-  it('KpiTile href renders a link with the corner arrow', () => {
-    render(<KpiTile label="Approved" value="1" href="/register?status=A" />);
-    const link = screen.getByRole('link', { name: /Approved/ });
-    expect(link).toHaveAttribute('href', '/register?status=A');
-    expect(link.querySelector('svg')).not.toBeNull();
-    expect(link).toHaveClass('active:scale-98');
   });
 });
 

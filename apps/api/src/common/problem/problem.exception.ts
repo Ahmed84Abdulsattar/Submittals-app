@@ -2,7 +2,7 @@ import type { FieldProblem, ProblemCode } from '@innovo/contracts';
 
 /**
  * A business-case failure of a use case or guard that is not a typed domain error. The exception filter turns it into
- * problem+json with the status of its code (the same codes the mock API answers).
+ * problem+json with the status of its code.
  */
 export class ProblemException extends Error {
   constructor(

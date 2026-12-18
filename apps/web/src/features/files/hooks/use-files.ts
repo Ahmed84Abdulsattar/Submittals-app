@@ -6,8 +6,10 @@ import type {
   FileListQuery,
   ReviewDecisionRequest,
   ReviewRowListQuery,
+  UserList,
 } from '@innovo/contracts';
 import { queryKeys, useApiClient } from '@/shared/api';
+import { useUsers } from '@/shared/users';
 
 export function useFiles(query: FileListQuery) {
   const client = useApiClient();
@@ -65,27 +67,7 @@ export function useDecideRows() {
   });
 }
 
-/** Confirm / refuse a WAITING file: its latest run, through the existing routes. */
-export function useDecideWaitingFile(projectId: string) {
-  const client = useApiClient();
-  const queryClient = useQueryClient();
-  const settle = () => queryClient.invalidateQueries();
-  const confirm = useMutation({
-    mutationFn: (runId: string) => client.confirmSyncRun(projectId, runId),
-    onSettled: settle,
-  });
-  const reject = useMutation({
-    mutationFn: (runId: string) => client.rejectSyncRun(projectId, runId),
-    onSettled: settle,
-  });
-  return { confirm, reject };
-}
+const uploadersOf = (list: UserList) => list.items.map((u) => ({ value: u.id, label: u.name }));
 
-export function useUploaders() {
-  const client = useApiClient();
-  return useQuery({
-    queryKey: queryKeys.users(),
-    queryFn: () => client.listUsers(),
-    select: (list) => list.items.map((u) => ({ value: u.id, label: u.name })),
-  });
-}
+/** The people of the "uploaded by" filter. */
+export const useUploaders = () => useUsers(uploadersOf);

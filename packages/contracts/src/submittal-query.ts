@@ -168,7 +168,6 @@ export type PortfolioSubmittalQuery = z.infer<typeof PortfolioSubmittalQuerySche
 export type PortfolioFilters = z.infer<typeof PortfolioFiltersSchema>;
 export type SubcontractorQuery = z.infer<typeof SubcontractorQuerySchema>;
 export type SubcontractorLogsQuery = z.infer<typeof SubcontractorLogsQuerySchema>;
-export type SubmittalSortField = (typeof SUBMITTAL_SORT_FIELDS)[number];
 
 export const SUBMITTAL_QUERY_SHAPE: QueryShape = {
   listKeys: [

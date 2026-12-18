@@ -66,7 +66,7 @@ describe('SharePoint sync (HTTP, PostgreSQL, fake tenant)', () => {
       await pollNow(admin, queue);
 
       const project = await db.prisma.project.findFirstOrThrow({ where: { code: 'i700' } });
-      expect(project.status).toBe('PENDING');
+      expect(project.status).toBe('ACTIVE');
       expect(await db.prisma.submittalRow.count({ where: { projectId: project.id, logType: 'MS' } })).toBe(51);
       const file = await db.prisma.sourceFile.findFirstOrThrow({ where: { projectId: project.id } });
       expect(file).toMatchObject({ origin: 'SHAREPOINT', status: 'ACTIVE', path: 'Submittals/Materials/i700 MS.xlsx' });
@@ -124,6 +124,31 @@ describe('SharePoint sync (HTTP, PostgreSQL, fake tenant)', () => {
       expect((await missing()).missingLogs).toBe(0);
       const inUse = await db.prisma.sourceFile.findFirstOrThrow({ where: { project: { code: 'i703' }, status: 'ACTIVE' } });
       expect(inUse).toMatchObject({ sharepointItemId: again, missingSince: null });
+    } finally {
+      await app.close();
+    }
+  });
+
+  it('shows a file that names no project to the admins until a later version can be read', async () => {
+    const tenant = new FakeGraphTenant();
+    const { app, admin, queue } = await boot(tenant, 'app');
+    const attention = async () => ImportAttentionSchema.parse((await admin.send('get', '/imports/attention')).body);
+    try {
+      tenant.put('MS', 'notes.xlsx', new Uint8Array([1, 2, 3]));
+      await pollNow(admin, queue);
+      expect(await attention()).toMatchObject({
+        unmatchedCount: 1, unmatchedFiles: [{ fileName: 'notes.xlsx', path: 'Submittals/Materials/notes.xlsx', logType: 'MS' }], failedSyncs: 0, recentFiles: [],
+      });
+      const template = tenant.put('MS', 'template.xlsx', msFile('iXXX', 5));
+      await pollNow(admin, queue);
+      expect(await attention()).toMatchObject({ unmatchedCount: 2 });
+      expect(await db.prisma.project.count()).toBe(0);
+      const file = await db.prisma.sourceFile.findFirstOrThrow({ where: { sharepointItemId: template } });
+      expect((await admin.send('delete', `/files/${file.id}`)).body).toMatchObject({ file: null, nowInUse: null });
+      expect(await attention()).toMatchObject({ unmatchedCount: 1, unmatchedFiles: [{ fileName: 'notes.xlsx' }] });
+      tenant.put('MS', 'notes.xlsx', msFile('i704', 51));
+      await pollNow(admin, queue);
+      expect(await attention()).toMatchObject({ unmatchedCount: 0, unmatchedFiles: [] });
     } finally {
       await app.close();
     }

@@ -3,7 +3,7 @@ import type { z } from 'zod';
 /**
  * Wire format of list queries (docs/api/conventions.md section 3):
  * `?page=2&type=MATERIAL&status=B,UR&sort=-submittedAt&q=roof`.
- * Shared by the web client (to build the URL), the mock handlers and the future NestJS pipe (to read it).
+ * Shared by the web client (to build the URL), and the NestJS pipe (to read it).
  */
 
 export interface QueryShape {

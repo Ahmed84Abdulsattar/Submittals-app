@@ -42,7 +42,7 @@ flowchart LR
 Sessions are server-side rather than JWTs, so revocation is immediate and no token can be replayed after logout.
 
 ## 3. Passwords
-- One rule in `packages/contracts/src/password.ts`, used by the API, the mock API and the web checklist: 12–200
+- One rule in `packages/contracts/src/password.ts`, used by the API and the web checklist: 12–200
   characters, at least one letter, one digit and one special character, not a common password, not containing the
   e-mail name, different from the current one. A failure answers 422 `PASSWORD_TOO_WEAK` with `failedRules`.
 - Hash: **argon2id**, 19 MiB, 2 passes, 1 lane (OWASP minimum profile). Unknown e-mails are verified against a dummy

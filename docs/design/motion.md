@@ -20,8 +20,6 @@ No bounce, no elastic, no `ease` / `linear` for UI (only the loading shimmer is 
 | Piece | Behaviour |
 |---|---|
 | Hero tiles, first paint | `Reveal index step={40}`: fade + rise 8 px, 40 ms stagger (six tiles land in 200 ms), 400 ms |
-| `KpiTile` figure | counts from the **previous** value to the new one (from 0 only on first paint), 700 ms ease-out-expo, last frame is exactly the API value. Works for `countUp` and for `rate` |
-| Hero light sweep | `PageHero`: one 30 degree band crosses the panel once per session (`sessionStorage` key `innovo.hero-sweep`), 1200 ms ease-out-expo, starts 700 ms after mount, never loops, unmounts itself. `sweep={false}` turns it off |
 | Tile hover (clickable) | lift 2 px, top highlight brightens, aqua glare fades in (150 ms). The glare follows the pointer through `--mx` / `--my` written in `requestAnimationFrame` (no re-render), fine pointers only |
 | Cards | static at rest; clickable cards opt in with `lift` (2 px + `shadow-raised`) |
 | Charts, first paint | bars wipe in from the baseline (`.ui-wipe`, 20 ms stagger, capped at 200 ms), donut ring sweeps clockwise from 12 o'clock (`.ui-donut-sweep`), recharts bars and lines animate 600 ms |
@@ -35,16 +33,16 @@ No bounce, no elastic, no `ease` / `linear` for UI (only the loading shimmer is 
 ## Reduced motion
 `prefers-reduced-motion: reduce` is honoured everywhere: final values at once.
 - No count-up (`canAnimate()` is false; also false without `matchMedia`, so jsdom tests see final values).
-- No light sweep (not rendered), no glare layer (`display: none`), no lift translate (shadow change kept).
-- Bars, donut, recharts series paint in their final state (`chartMotion()` and `.ui-wipe` / `.ui-donut-sweep` off).
+- No glare layer (`display: none`), no lift translate (shadow change kept).
+- Bars, donut, recharts series paint in their final state (`useChartMotion()` and `.ui-wipe` / `.ui-donut-sweep` off).
 - Rail background and labels change instantly; drawers and dialogs fade or appear (`.ui-motion` off).
 - Colour and opacity changes of 150 ms or less stay.
 
 ## Rules
 - Use the tokens; never hard-code durations or easings in features.
 - Animate `transform`, `opacity`, `clip-path`, `box-shadow`, colour only. `will-change` only while animating. Bar width morph uses `flex-grow` on a few marks, never page layout.
-- Glass (sheen, highlight, glare) is for the hero panel, its tiles and the login panel only. Never on chart plots, tables or text-heavy cards.
-- One concentric-circle graphic per page: `PageHero` is it on the dashboard.
+- Glass (sheen, highlight, glare) is for the login panel only. Never on chart plots, tables or text-heavy cards.
+- One concentric-circle graphic per page.
 - Tests that read exact text should run with reduced motion (or without `matchMedia`), or wait 700 ms for the count-up.
 
 ## v4 (20 Nov 2026, `v2-direction.md` section 14.4; where it differs from the sections above, v4 wins)

@@ -12,6 +12,17 @@ export const MissingFileSchema = z.object({
   missingSince: IsoDateTimeSchema,
 });
 
+/** A SharePoint file that was refused and names no project (blank or example Project Code, or not a log at all). */
+export const UnmatchedFileSchema = z.object({
+  id: IdSchema,
+  fileName: z.string(),
+  /** Folder and name in SharePoint. */
+  path: z.string(),
+  logType: LogTypeSchema,
+  reason: z.string(),
+  uploadedAt: IsoDateTimeSchema,
+});
+
 /** GET /imports/attention. */
 export const ImportAttentionSchema = z.object({
   /** SharePoint syncs waiting for Confirm / Reject. */
@@ -36,7 +47,12 @@ export const ImportAttentionSchema = z.object({
   missingLogs: z.number().int().min(0),
   /** Those files, longest gone first (at most 5). */
   missingFiles: z.array(MissingFileSchema).max(5),
+  /** Admins only: refused SharePoint files that belong to no project. */
+  unmatchedCount: z.number().int().min(0).optional(),
+  /** Those files, newest first (at most 5). */
+  unmatchedFiles: z.array(UnmatchedFileSchema).max(5).optional(),
 });
 
+export type UnmatchedFile = z.infer<typeof UnmatchedFileSchema>;
 export type MissingFile = z.infer<typeof MissingFileSchema>;
 export type ImportAttention = z.infer<typeof ImportAttentionSchema>;

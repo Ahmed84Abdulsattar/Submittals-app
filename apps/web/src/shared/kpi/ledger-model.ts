@@ -2,7 +2,7 @@ import type { CountWithRate, KpiSummary, Rate } from '@innovo/contracts';
 import { categoryLabel } from '../project';
 import { formatSavedShort } from './format';
 import { kpiMessages as text } from './messages';
-import type { TileTarget } from './summary-tiles';
+import type { TileTarget } from './tile-target';
 
 /** A status letter with the meaning the API sent for it (project data, never hard-coded). */
 export interface LedgerCode {

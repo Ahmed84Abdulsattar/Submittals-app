@@ -25,8 +25,7 @@ export class ExportRegister {
   constructor(@Inject(RowViewLoader) private readonly loader: RowViewLoader) {}
 
   async execute(projectId: string, filters: SubmittalFilters): Promise<RegisterExport> {
-    const { project, views } = await selectRegister(this.loader, projectId, filters);
-    const revisions = await this.loader.revisionCounts(projectId);
+    const { project, views, revisions } = await selectRegister(this.loader, projectId, filters);
     const rows = views.map((v) => presentSubmittal(v, project.settings, revisions));
     return {
       bytes: writeWorkbook(registerSheets(rows)),
@@ -49,17 +48,15 @@ export class ExportPortfolioRegister {
     const wanted = filters.projectIds ?? [];
     const ids = visible.filter((id) => wanted.length === 0 || wanted.includes(id));
     const scope = { retired: filters.includeRetired === true, removed: filters.includeRemoved === true, logType: filters.logType };
-    // P1: every project's settings, rows, corrections and revision keys in batched reads, not a few per project.
-    const [loaded, counters] = await Promise.all([this.loader.forProjects(ids, scope), this.loader.revisionCountsOf(ids)]);
-    const projects = new Map(loaded.map((l) => [l.project.id, l.project] as const));
+    const loaded = await this.loader.forProjects(ids, scope);
+    const byId = new Map(loaded.map((l) => [l.project.id, l] as const));
     const predicate = registerPredicate(criteriaOf(filters));
     const views = sortViews(loaded.flatMap((l) => l.views.filter(predicate)), sortOf(filters));
     const rows = views.flatMap((v): Submittal[] => {
-      const project = projects.get(v.stored.projectId);
-      const revisions = counters.get(v.stored.projectId);
-      return project === undefined || revisions === undefined ? [] : [presentSubmittal(v, project.settings, revisions)];
+      const own = byId.get(v.stored.projectId);
+      return own === undefined ? [] : [presentSubmittal(v, own.project.settings, own.revisions)];
     });
-    const codeOf = (projectId: string): string => projects.get(projectId)?.code ?? '';
+    const codeOf = (projectId: string): string => byId.get(projectId)?.project.code ?? '';
     return {
       bytes: writeWorkbook(portfolioRegisterSheets(rows, codeOf)),
       contentType: XLSX_CONTENT_TYPE,

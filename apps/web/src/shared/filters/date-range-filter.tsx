@@ -1,7 +1,7 @@
 'use client';
 
-import { Button, DatePicker, Icon, Tooltip, cx } from '@innovo/ui';
-import { useEffect, useId, useRef, useState, type RefObject } from 'react';
+import { Button, DatePicker, Icon, Tooltip, cx, useDismiss } from '@innovo/ui';
+import { useId, useRef, useState } from 'react';
 import { filterMessages as text } from './messages';
 import type { ReportFilters } from './report-filters';
 
@@ -80,28 +80,6 @@ export function DateRange(props: DateRangeProps) {
       <DateInputs {...props} />
     </fieldset>
   );
-}
-
-/** Esc (focus back to the button) and a press outside close the popover. */
-function useDismiss(open: boolean, close: () => void, root: RefObject<HTMLDivElement | null>) {
-  useEffect(() => {
-    if (!open) return undefined;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return;
-      e.stopPropagation();
-      close();
-      root.current?.querySelector<HTMLButtonElement>('button[aria-expanded]')?.focus();
-    };
-    const onOutside = (e: PointerEvent) => {
-      if (!root.current?.contains(e.target as Node)) close();
-    };
-    document.addEventListener('keydown', onKey);
-    document.addEventListener('pointerdown', onOutside);
-    return () => {
-      document.removeEventListener('keydown', onKey);
-      document.removeEventListener('pointerdown', onOutside);
-    };
-  }, [open, close, root]);
 }
 
 interface PopoverPanelProps extends DateRangeProps {

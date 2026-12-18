@@ -34,12 +34,19 @@ export interface ProjectRef {
   readonly status: ProjectStatus;
 }
 
+export interface NewProjectFromFile extends Pick<ImportedProjectPatch, 'header' | 'lists' | 'templateVersion'> {
+  readonly code: string;
+  readonly fromSharePoint: boolean;
+}
+
 /** What `importing` needs from `projects` (adapter over projects/index.ts). */
 export interface ProjectsDirectory {
   findByCode(code: string): Promise<ProjectRef | null>;
   findById(projectId: string): Promise<ProjectRef | null>;
-  /** An unknown Project Code starts PENDING: admins only, no members (docs/05 section 10.7). */
-  createPending(header: ProjectHeader | null, code: string, lists: ReferenceLists | null, templateVersion: string | null): Promise<ProjectRef>;
+  /** An unknown Project Code: ACTIVE at once from SharePoint, PENDING from an upload; no members. Idempotent per code. */
+  registerFromFile(input: NewProjectFromFile): Promise<ProjectRef>;
+  /** A log was read from SharePoint: a PENDING project becomes ACTIVE, any other status stays. */
+  activateFromSharePoint(projectId: string): Promise<void>;
   /**
    * The project a file names (D30): found case-insensitively, else created: ACTIVE for an admin, PENDING otherwise.
    * The code is validated (the template placeholder is refused).
@@ -179,8 +186,9 @@ export interface FileWrite {
   readonly path: string;
   readonly fileName: string;
   readonly lastModifiedAt: Date;
-  readonly sizeBytes: number;
-  readonly sha256: string;
+  /** Both null for a SharePoint version that was never downloaded (too large, or the download failed). */
+  readonly sizeBytes: number | null;
+  readonly sha256: string | null;
   readonly storageKey: string | null;
   readonly templateVersion: string | null;
   readonly profileId: string | null;
@@ -249,6 +257,8 @@ export interface FileRepository {
   findActiveBySha(source: RowSource, sha256: string): Promise<StoredFile | null>;
   /** A SharePoint file version already read (same item and eTag). */
   findSharePointVersion(itemId: string, eTag: string): Promise<StoredFile | null>;
+  /** The newest file read from the item, of any version, with its project; null when none ever reached a project. */
+  newestOfItem(itemId: string): Promise<StoredFile | null>;
   /** The items left their watched folder (deleted, moved, renamed): noted once on every version read from them. */
   markGone(itemIds: readonly string[], at: Date): Promise<void>;
   /** The item is in its folder (again). */

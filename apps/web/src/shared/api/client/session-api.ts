@@ -4,8 +4,6 @@ import type {
   CreatedUser,
   CreateProject,
   CreateUser,
-  DemoAccount,
-  DemoConfig,
   FilterOptions,
   HealthResponse,
   Login,
@@ -22,7 +20,6 @@ import type {
   ProjectList,
   ProjectMembers,
   ReferenceLists,
-  ResetDemoResponse,
   ResetPasswordResponse,
   SharePointDeviceCode,
   SharePointPollResponse,
@@ -33,7 +30,7 @@ import type {
   UserList,
 } from '@innovo/contracts';
 
-/** Session, configuration and mock-only helpers. */
+/** Session, accounts and configuration. */
 export interface SessionApi {
   health(): Promise<HealthResponse>;
   getAppConfig(): Promise<AppConfig>;
@@ -57,12 +54,6 @@ export interface SessionApi {
   login(input: Login): Promise<Me>;
   logout(): Promise<void>;
   changePassword(input: ChangePassword): Promise<void>;
-  /** Mock mode only: the seeded demo logins, for the login page. Live mode: an empty list. */
-  demoAccounts(): Promise<DemoAccount[]>;
-  /** Mock mode only: flips the corrections kill switch (ALLOW_LOG_EDITS) at runtime. */
-  setDemoConfig(input: DemoConfig): Promise<AppConfig>;
-  /** Mock mode only: restores the seeded demo data. */
-  resetDemoData(): Promise<ResetDemoResponse>;
 }
 
 /** Projects, portfolio, reference data and project administration. */

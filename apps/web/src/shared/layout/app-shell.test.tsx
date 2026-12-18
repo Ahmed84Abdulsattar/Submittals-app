@@ -216,7 +216,7 @@ describe('API note (audit A12)', () => {
   it('sits in the side panel foot, not under the page', async () => {
     renderShell({ ...asViewer, health: () => Promise.resolve({ status: 'ok' }) } as typeof asViewer);
     const note = await within(rail()).findByTestId('api-status');
-    expect(note.textContent).toMatch(/Demo mode|Connected/);
+    expect(note.textContent).toContain('Connected');
     expect(document.querySelector('footer')).toBeNull();
   });
 });

@@ -2,11 +2,11 @@ import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/re
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { currentSearch } from '../test/navigation-mock';
 import { projectMethods } from '@/shared/project/test-utils';
-import { LOG_TYPES } from '@innovo/contracts';
+import { LOG_TYPES, listParam } from '@innovo/contracts';
 import { logTypeLabel } from '@/shared/filters';
-import { approvedRow, msRow, pageOf, project, renderRegister, row } from '../test/harness';
+import { approvedRow, filterOptions, msRow, pageOf, project, renderRegister, row } from '../test/harness';
 import { chosenProject, pickProject } from '@/shared/filters/test-pick-project';
-import { chooseOption } from '@/shared/test/choose-option';
+import { chooseOption, chosenValue } from '@/shared/test/choose-option';
 
 const LOG_LABELS = LOG_TYPES.map(logTypeLabel);
 
@@ -56,6 +56,18 @@ describe('filters', () => {
       expect(lastQuery(listSubmittals)).toEqual({ logType: 'SD', subcontractor: ['Acme Facades'], category: ['Doors'] }),
     );
     expect(currentSearch().get('subcontractor')).toBe('Acme Facades');
+  });
+
+  it('keeps a value with a comma as one filter', async () => {
+    const listSubmittals = vi.fn().mockResolvedValue(pageOf([row()]));
+    const getFilterOptions = () => Promise.resolve({ ...filterOptions, categories: ['Doors, windows'] });
+    renderRegister({ listSubmittals, getFilterOptions }, new URLSearchParams({ logType: 'SD', category: listParam(['Doors, windows']) }).toString());
+    await ready();
+
+    expect(lastQuery(listSubmittals)).toEqual({ logType: 'SD', category: ['Doors, windows'] });
+    expect(screen.getByRole('button', { name: /^Remove.*Doors, windows/ })).toBeTruthy();
+    // The chip would join two values the same way; the field holds one value.
+    expect(chosenValue(screen.getByLabelText('Category'))).toBe('Doors, windows');
   });
 
   it('filters by Date Submitted range', async () => {

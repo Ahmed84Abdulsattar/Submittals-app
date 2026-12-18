@@ -35,7 +35,7 @@ describe('storage readiness probe', () => {
     now = 60_000;
     await probe.ping();
     expect(storage.writes).toBe(2);
-    expect(probe.name).toBe('storage');
+    expect(probe).toMatchObject({ name: 'storage', required: false });
   });
 
   it('fails while the storage refuses writes and retries on the next probe', async () => {

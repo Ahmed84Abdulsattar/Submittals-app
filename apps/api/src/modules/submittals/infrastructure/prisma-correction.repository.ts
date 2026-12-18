@@ -1,6 +1,6 @@
 import type { Correction, CorrectionResolution, CorrectionStatus, FieldValue } from '@innovo/domain';
 import { Inject, Injectable } from '@nestjs/common';
-import { Prisma, TransactionRunner } from '../../../database';
+import { Prisma, TransactionRunner, isUuid } from '../../../database';
 import type {
   Correction as DbCorrection,
   SubmittalRow,
@@ -13,7 +13,6 @@ import type {
   NewCorrection,
   UserRef,
 } from '../application/ports';
-import { isUuid } from './uuid';
 import { userNames } from './user-names';
 
 const OPEN: CorrectionStatus[] = ['ACTIVE', 'CONFLICT'];
@@ -60,12 +59,6 @@ function toDomain(row: Loaded): Correction {
 export class PrismaCorrectionRepository implements CorrectionRepository {
   constructor(@Inject(TransactionRunner) private readonly tx: TransactionRunner) {}
 
-  async inEffectOf(projectIds: readonly string[]): Promise<CorrectionRecord[]> {
-    const ids = projectIds.filter(isUuid);
-    if (ids.length === 0) return [];
-    return this.records(await this.loaded({ where: { projectId: { in: ids }, status: { in: OPEN } }, orderBy: OLDEST_FIRST }));
-  }
-
   async inEffect(projectId: string, rowKeys?: readonly string[]): Promise<CorrectionRecord[]> {
     if (rowKeys?.length === 0) return [];
     const where: Prisma.CorrectionWhereInput = {
@@ -78,10 +71,6 @@ export class PrismaCorrectionRepository implements CorrectionRepository {
 
   async inEffectForRow(rowId: string): Promise<Correction[]> {
     return (await this.loaded({ where: { submittalId: rowId, status: { in: OPEN } }, orderBy: OLDEST_FIRST })).map(toDomain);
-  }
-
-  async allOfProject(projectId: string): Promise<Correction[]> {
-    return (await this.allOfProjects([projectId])).get(projectId) ?? [];
   }
 
   async allOfProjects(projectIds: readonly string[]): Promise<Map<string, Correction[]>> {

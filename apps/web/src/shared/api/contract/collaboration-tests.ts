@@ -8,7 +8,7 @@ export function describeCollaboration(
   target: ContractTarget,
   shared: Shared,
 ): void {
-  const { engineer, viewer, admin } = clients;
+  const { engineer, viewer } = clients;
   let rowId = '';
 
   describe('comments and attachments', () => {
@@ -128,18 +128,5 @@ export function describeCollaboration(
       await expectProblem(engineer.updateIssue('nope', { status: 'OPEN' }), 404, 'NOT_FOUND');
       await expectProblem(engineer.updateIssue(issue.id, {}), 400, 'VALIDATION_FAILED');
     });
-
-    it.skipIf(!target.runtimeConfig)(
-      'keeps issues available when corrections are switched off',
-      async () => {
-        await admin.setDemoConfig({ allowLogEdits: false });
-        const issue = await engineer.createIssue({
-          type: 'IMPACT',
-          title: 'While switched off',
-        });
-        expect(issue.id).toBeTruthy();
-        await admin.setDemoConfig({ allowLogEdits: true });
-      },
-    );
   });
 }

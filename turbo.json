@@ -11,9 +11,7 @@
         "dist/**"
       ],
       "env": [
-        "NEXT_PUBLIC_*",
-        "ALLOW_DEMO_BUILD",
-        "INNOVO_RELEASE_BUILD"
+        "NEXT_PUBLIC_*"
       ]
     },
     "lint": {},

@@ -62,8 +62,6 @@ async function readProblem(response: Response): Promise<ProblemDetails | null> {
 export class HttpTransport {
   constructor(
     private readonly baseUrl: string,
-    /** Awaited before every request; mock mode uses it to wait until the mock worker is running. */
-    private readonly beforeRequest: () => Promise<void>,
     /** Added to every request (the contract tests use it to act as a given demo user). */
     private readonly extraHeaders: Readonly<Record<string, string>> = {},
     /** The fetch to use; tests pass one with a cookie jar to act as a signed-in browser. */
@@ -112,7 +110,6 @@ export class HttpTransport {
     options: RequestOptions,
     signal: AbortSignal | undefined,
   ): Promise<Response> {
-    await this.beforeRequest();
     if (signal?.aborted) throw new RequestCancelledError(path);
     const query = options.params?.toString();
     const headers: Record<string, string> = { accept, ...this.extraHeaders };
@@ -123,7 +120,7 @@ export class HttpTransport {
     const response = await this.fetcher(`${this.baseUrl}${path}${query ? `?${query}` : ''}`, {
       method,
       headers,
-      // The session lives in an httpOnly cookie (live API); the mock ignores it.
+      // The session lives in an httpOnly cookie .
       credentials: 'include',
       signal,
       body:

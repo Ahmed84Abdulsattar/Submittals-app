@@ -13,11 +13,8 @@ export const messages = {
   'nav.issues': 'Issues',
   'nav.subcontractors': 'Subcontractors',
   'nav.users': 'Users',
-  'placeholder.body': 'This screen is being built.',
-  'api.mock': 'Demo mode: data is stored in this browser only',
   'api.live': 'Connected to the server',
   'api.unavailable': 'API unavailable',
-  'api.mockShort': 'Demo',
   'api.liveShort': 'Live',
   'api.unavailableShort': 'Offline',
 } as const;

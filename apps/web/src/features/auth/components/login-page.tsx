@@ -1,11 +1,11 @@
 'use client';
 
-import { Button, Disclosure, Icon, Input, PasswordInput } from '@innovo/ui';
+import { Button, Icon, Input, PasswordInput } from '@innovo/ui';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type FormEvent, type RefObject } from 'react';
 import { CHANGE_PASSWORD_PATH, safeNextPath, useMe } from '@/shared/session';
 import { AuthFrame } from './auth-frame';
-import { useDemoAccounts, useLogin } from '../hooks/use-auth';
+import { useLogin } from '../hooks/use-auth';
 import { useEarlyInput } from '../hooks/use-early-input';
 import { centreOf, revealFrom } from '../lib/reveal';
 import { checkLogin, loginFailure, type FieldErrors, type LoginDraft } from '../lib/validation';
@@ -30,27 +30,6 @@ function useLeaveWhenSignedIn(origin: RefObject<HTMLElement | null>, justSignedI
     const go = () => router.replace(mustChange ? CHANGE_PASSWORD_PATH : safeNextPath(next));
     revealFrom(reveal.current ? centreOf(origin.current) : null, go);
   }, [signedIn, mustChange, router, origin]);
-}
-
-/** Demo logins from the API: the mock lists its seeded accounts, a live API answers with none (nothing renders). */
-function DemoAccounts({ onPick }: { onPick: (email: string, password: string) => void }) {
-  const accounts = useDemoAccounts().data ?? [];
-  if (accounts.length === 0) return null;
-  return (
-    // The app's Disclosure (chevron that turns), not the browser's black triangle (D54).
-    <Disclosure title={m.login.demoTitle} className="mt-4 text-sm">
-      <p className="text-xs text-fg-muted">{m.login.demoNote}</p>
-      <ul className="mt-2 flex flex-col gap-1">
-        {accounts.map(({ name, email, password }) => (
-          <li key={email}>
-            <Button variant="ghost" size="sm" fullWidth onClick={() => onPick(email, password)}>
-              {name}: {email}
-            </Button>
-          </li>
-        ))}
-      </ul>
-    </Disclosure>
-  );
 }
 
 /** The reserved slot above the fields: the error appears here, nothing moves when it does. */
@@ -85,7 +64,7 @@ function useLoginForm() {
     setDraft((d) => ({ ...d, [key]: value }));
     setErrors((e) => ({ ...e, [key]: undefined }));
   };
-  return { login, draft, setDraft, errors, submit, change, inputRef };
+  return { login, draft, errors, submit, change, inputRef };
 }
 
 /**
@@ -124,7 +103,7 @@ function ProgressArc() {
 }
 
 export function LoginPage() {
-  const { login, draft, setDraft, errors, submit, change, inputRef } = useLoginForm();
+  const { login, draft, errors, submit, change, inputRef } = useLoginForm();
   const button = useRef<HTMLButtonElement>(null);
   useLeaveWhenSignedIn(button, login.isSuccess);
   const busy = login.isPending || login.isSuccess;
@@ -153,7 +132,6 @@ export function LoginPage() {
         />
         <SubmitButton busy={busy} buttonRef={button} />
       </form>
-      <DemoAccounts onPick={(email, password) => setDraft({ email, password })} />
     </AuthFrame>
   );
 }

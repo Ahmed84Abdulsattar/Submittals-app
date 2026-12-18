@@ -49,6 +49,21 @@ describe('DataTable', () => {
     expect(onSortChange).toHaveBeenLastCalledWith(null);
   });
 
+  it('goes to the last page when the page asked for is past the end, once', () => {
+    const onPageChange = vi.fn();
+    const pagination = { page: 9, pageSize: 25, total: 60, onPageChange };
+    const { rerender } = render(<DataTable {...base} rows={[]} pagination={pagination} />);
+    expect(onPageChange.mock.calls).toEqual([[3]]);
+    expect(screen.queryByText('No results')).toBeNull();
+    rerender(<DataTable {...base} rows={[]} pagination={{ ...pagination, onPageChange: (page) => onPageChange(page) }} />);
+    expect(onPageChange).toHaveBeenCalledTimes(1);
+    // Rows of the answer before are still on screen, or there is nothing at all: no page is gone.
+    rerender(<DataTable {...base} pagination={{ ...pagination, page: 8 }} />);
+    rerender(<DataTable {...base} rows={[]} pagination={{ ...pagination, total: 0 }} />);
+    expect(onPageChange).toHaveBeenCalledTimes(1);
+    expect(screen.getByText('No results')).toBeInTheDocument();
+  });
+
   it('activates a row with click, Enter and Space', async () => {
     const onRowClick = vi.fn();
     render(<DataTable {...base} onRowClick={onRowClick} />);

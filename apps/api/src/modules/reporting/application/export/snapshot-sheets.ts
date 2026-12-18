@@ -1,5 +1,6 @@
 import type { MonthEndSnapshot, Submittal } from '@innovo/contracts';
-import { registerSheets, type SheetData } from './register-sheets';
+import type { SheetSpec } from '@innovo/importer';
+import { registerSheets } from '../../../submittals';
 
 const percent = (rate: number | null): string =>
   rate === null ? '-' : `${(rate * 100).toFixed(1)} %`;
@@ -25,7 +26,7 @@ export function summaryLines(snapshot: MonthEndSnapshot, closedOn: string): stri
   ];
 }
 
-const progressSheet = (snapshot: MonthEndSnapshot): SheetData => ({
+const progressSheet = (snapshot: MonthEndSnapshot): SheetSpec => ({
   name: 'Progress',
   header: ['Month', 'Submitted', 'Approved', 'Cumulative approval %'],
   rows: snapshot.monthlyProgress.months.map((m) => [
@@ -36,7 +37,7 @@ const progressSheet = (snapshot: MonthEndSnapshot): SheetData => ({
   ]),
 });
 
-const subcontractorsSheet = (snapshot: MonthEndSnapshot): SheetData => ({
+const subcontractorsSheet = (snapshot: MonthEndSnapshot): SheetSpec => ({
   name: 'Subcontractors',
   header: [
     'Subcontractor',
@@ -58,7 +59,7 @@ const subcontractorsSheet = (snapshot: MonthEndSnapshot): SheetData => ({
   ]),
 });
 
-const summarySheet = (snapshot: MonthEndSnapshot, closedOn: string): SheetData => ({
+const summarySheet = (snapshot: MonthEndSnapshot, closedOn: string): SheetSpec => ({
   name: 'Summary',
   header: ['Figure'],
   rows: [
@@ -74,7 +75,7 @@ export function snapshotSheets(
   snapshot: MonthEndSnapshot,
   rows: readonly Submittal[],
   closedOn: string,
-): SheetData[] {
+): SheetSpec[] {
   return [
     summarySheet(snapshot, closedOn),
     subcontractorsSheet(snapshot),

@@ -6,7 +6,7 @@ import { CountHelp } from './count-help';
 import { inLens, type Ledger, type LedgerFigure } from './ledger-model';
 import { kpiMessages as text } from './messages';
 import { Sparkline } from './sparkline';
-import type { TileTarget } from './summary-tiles';
+import type { TileTarget } from './tile-target';
 
 export interface KpiLedgerProps {
   ledger?: Ledger;

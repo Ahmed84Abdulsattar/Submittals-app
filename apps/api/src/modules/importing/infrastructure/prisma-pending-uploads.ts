@@ -1,8 +1,9 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { TransactionRunner } from '../../../database';
+import { TransactionRunner, isUuid } from '../../../database';
+import { UPLOAD_NOTE_PREFIX } from '../../integrations/sharepoint';
 import type { PendingUpload, PendingUploads } from '../application/ports';
 
-const KEY = (uploadId: string): string => `legacy-upload.${uploadId}`;
+const KEY = (uploadId: string): string => `${UPLOAD_NOTE_PREFIX}${uploadId}`;
 const MAX_AGE_MS = 24 * 60 * 60 * 1000;
 
 /** Uploads waiting for the admin's column mapping, kept in `integration_state` for 24 hours. */
@@ -24,6 +25,8 @@ export class PrismaPendingUploads implements PendingUploads {
   }
 
   async findById(uploadId: string, now: Date): Promise<PendingUpload | null> {
+    // The id comes from the URL, and other notes share the prefix.
+    if (!isUuid(uploadId)) return null;
     const row = await this.tx.current().integrationState.findUnique({ where: { key: KEY(uploadId) } });
     if (row === null) return null;
     const upload = JSON.parse(row.value) as PendingUpload;

@@ -26,11 +26,9 @@
 | Document | What it is |
 |---|---|
 | [05-unified-template-brief.md](05-unified-template-brief.md) | unified SD / MS templates (As Built uses the SD template), codes, KPI definitions, product decisions |
-| [01-domain-brief.md](01-domain-brief.md) | history: analysis of the original single-project log (superseded by 05 where they differ) |
 | [data/unified-template-spec.md](data/unified-template-spec.md) | column dictionary of both templates |
 | [data/import-mapping.md](data/import-mapping.md) | unified mapping profile: header cells, columns, aliases, validation |
 | [data/legacy-logs.md](data/legacy-logs.md), [data/legacy-import-mapping.md](data/legacy-import-mapping.md) | old-format project logs and their legacy mapping profiles |
-| [data/import-mapping-i128-sep-log.md](data/import-mapping-i128-sep-log.md) | history: mapping of the original i128 log |
 | [data/database.md](data/database.md) | PostgreSQL design notes, indexes, reporting SQL, seed, tests, backup and restore, roles |
 | [data/fixtures/](data/fixtures/) | expected KPI values of the sample files (acceptance tests) |
 | [data/reference/](data/reference/) | default code lists of the unified template |

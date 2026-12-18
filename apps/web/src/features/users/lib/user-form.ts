@@ -64,10 +64,3 @@ export function saveFailure(error: unknown, domain: string): DraftErrors {
   }
   return { form: m.form.saveFailed };
 }
-
-/** Names of the projects of a user, or the admin wording. */
-export function projectsLabel(user: User, names: ReadonlyMap<string, string>): string {
-  if (user.role === 'ADMIN') return m.allProjects;
-  const list = user.projectIds.map((id) => names.get(id) ?? id);
-  return list.length === 0 ? m.noProjects : list.join(', ');
-}

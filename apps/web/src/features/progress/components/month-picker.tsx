@@ -1,7 +1,7 @@
 'use client';
 
-import { useEffect, useId, useRef, useState, type RefObject } from 'react';
-import { Button, MonthStateTag, monthStateLabel } from '@innovo/ui';
+import { useId, useRef, useState } from 'react';
+import { Button, MonthStateTag, monthStateLabel, useDismiss } from '@innovo/ui';
 import type { MonthStatus } from '@innovo/contracts';
 import { formatMonth } from '@/shared/kpi';
 import { tagState } from '../lib/month-state';
@@ -9,27 +9,6 @@ import { progressMessages } from '../messages';
 import { MonthsList, type MonthsListProps } from './months-list';
 
 const text = progressMessages.months;
-
-/** Esc and an outside tap close the panel (Esc returns focus to the button), like the status key popover. */
-function useDismiss(open: boolean, close: () => void, root: RefObject<HTMLElement | null>) {
-  useEffect(() => {
-    if (!open) return undefined;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return;
-      close();
-      root.current?.querySelector('button')?.focus();
-    };
-    const onOutside = (e: PointerEvent) => {
-      if (!root.current?.contains(e.target as Node)) close();
-    };
-    document.addEventListener('keydown', onKey);
-    document.addEventListener('pointerdown', onOutside);
-    return () => {
-      document.removeEventListener('keydown', onKey);
-      document.removeEventListener('pointerdown', onOutside);
-    };
-  }, [open, close, root]);
-}
 
 /** Wraps a handler so the panel closes once the choice is made. */
 const thenClose = (close: () => void, fn: (month: string) => void) => (month: string) => {

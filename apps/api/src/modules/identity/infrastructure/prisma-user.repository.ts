@@ -1,8 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { Prisma, TransactionRunner, lockActiveAdminIds, type DbClient } from '../../../database';
+import { Prisma, TransactionRunner, lockActiveAdminIds, type DbClient, isUuid } from '../../../database';
 import { EmailTakenError, type Account, type AccountPatch, type LockState } from '../domain';
 import type { NewAccount, UserRepository, UserView } from '../application';
-import { isUuid } from './uuid';
 
 type UserRow = Prisma.UserGetPayload<object>;
 

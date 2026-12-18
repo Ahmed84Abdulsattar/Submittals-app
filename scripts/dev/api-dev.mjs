@@ -2,7 +2,7 @@
 // `pnpm dev` (with --web) / `pnpm dev:api`: local development without a .env file, admin rights or Docker.
 // 1. environment = shell > the user's own .env (optional) > safe dev defaults (dev-env.mjs)
 // 2. local PostgreSQL: db's embedded server (`pnpm db:local`) when DATABASE_URL was not given and it is not running
-// 3. migrations (idempotent), then the API + worker in watch mode (apps/api `dev`), optionally the web app (mock API)
+// 3. migrations (idempotent), then the API + worker in watch mode (apps/api `dev`), optionally the web app
 // Ctrl+C stops everything this runner started. ADR-0014 amendment A1.
 import { isListening, runPnpm, startPnpm, startPnpmUntil, stopGracefully, stopTree } from './processes.mjs';
 import { LOCAL_DB, resolveDevEnv } from './dev-env.mjs';
@@ -50,7 +50,7 @@ const main = async () => {
   runPnpm(['--filter', '@innovo/api', 'db:deploy'], env, 'database migrations');
   apps.push(startPnpm(['--filter', '@innovo/api', 'dev'], env, 'api + worker'));
   if (withWeb) apps.push(startPnpm(['--filter', '@innovo/web', 'dev'], env, 'web'));
-  const web = withWeb ? ' · web http://localhost:3000 (mock API)' : '';
+  const web = withWeb ? ' · web http://localhost:3000' : '';
   console.log(`[dev] building and starting: API http://localhost:${env.PORT}/api/health · docs /api/docs${web}`);
 };
 

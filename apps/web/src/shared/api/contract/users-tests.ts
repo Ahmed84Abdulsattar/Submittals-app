@@ -1,6 +1,5 @@
 import { MAX_FAILED_LOGINS } from '@innovo/contracts';
 import { describe, expect, it } from 'vitest';
-import { HttpApiClient } from '../http-api-client';
 import { expectProblem, type Clients, type Shared } from './helpers';
 import type { ContractTarget } from './target';
 
@@ -11,7 +10,7 @@ import type { ContractTarget } from './target';
 export function describeUsers(clients: Clients, target: ContractTarget, shared: Shared): void {
   const { admin, tm, engineer, viewer } = clients;
   const anonymous = () =>
-    target.anonymous?.() ?? new HttpApiClient(target.baseUrl, target.beforeRequest);
+    target.anonymous();
   const newUser = { name: 'Nadia New', role: 'ENGINEER' as const };
   let domain = '';
   let email = '';

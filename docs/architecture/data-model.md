@@ -187,8 +187,8 @@ erDiagram
   REFERENCE_SET ||--o{ STATUS_CODE : has
   TEMPLATE_VERSION |o--o{ MAPPING_PROFILE : profiles
 ```
-- A project is created by an admin (active) or from an unknown Project Code in a unified file (**pending**, admins only,
-  until an admin approves it). The code is unique case-insensitively.
+- A project is created by an admin (active), by a SharePoint file with a new Project Code (active, no members yet, D70) or by
+  another user's upload of one (**pending**, admins only, until an admin approves it). The code is unique case-insensitively.
 - A reference set is either the template version's defaults (`scope_key = 'TEMPLATE'`) or a project's own `Lists`
   sheet; the project's set wins (`v_project_status_codes`).
 - Locations exist only for the SD template (SD and AB logs, three lines); the MS log has none (CHECK
@@ -387,16 +387,16 @@ erDiagram
 |---|---|---|
 | `v_project_status_codes` | view | the status codes and KPI bucket that apply to each project (the project's own set, else the template's) |
 | `v_submittal_effective` | view | live rows (not removed, not retired) with every KPI / filter column replaced by its corrected value when an override exists; flag `corrected_in_app` |
-| `mv_kpi_latest` | materialized view | counts of latest (`L`) rows per project, log type, discipline, group, subcontractor, status and KPI bucket (rows, overdue rows, rows awaiting return); no rates |
-| `mv_kpi_monthly` | materialized view | per project, log type and month: rows submitted (every revision) and approved (A / B returned in the month) |
-| `v_kpi_latest`, `v_kpi_monthly` | `security_barrier` views | the only way to read the materialized views: filtered to the caller's projects (materialized views cannot carry policies) |
-| `refresh_kpi_views()` | SECURITY DEFINER function | `REFRESH MATERIALIZED VIEW CONCURRENTLY` of both views, run as SYSTEM after a sync |
+| `kpi_latest_counts` | table | counts of latest (`L`) rows per project, log type, discipline, group, subcontractor and status (rows, overdue rows, rows awaiting return); no rates |
+| `v_kpi_latest` | `security_invoker` view | the counts with the KPI bucket of each status, read under the policies of the table |
+| `refresh_log_kpis(project, log type)` | SECURITY DEFINER function | counts one log again, in the transaction that changed it (sync, correction, reclassification) |
+| `refresh_kpi_views()` | SECURITY DEFINER function | counts every log again; only after a restore or an anonymised copy |
+| `log_versions` | table | a number per project and log type that six statement triggers on `submittal_rows` and `corrections` change with every write; taken from a sequence, never used twice (ADR-0020) |
 
 The views hold **counts only**. Every rate (approval rate, rejection rate, cumulative approval %) is computed in
 `packages/domain` (CONTRIBUTING.md §4.6). Dashboards and the register compute from the effective rows with
-`packages/domain`; the materialized views feed the project-list figures. A planned `log_versions` stamp table
-(ADR-0020) will let the API cache evaluated log views and may replace the materialized views with per-log summary
-tables written from `packages/domain` outputs.
+`packages/domain`; the counts feed the project-list figures. The API keeps the evaluated rows of a log in memory and
+checks its version (`log_versions`), the project settings and the business day on every request (ADR-0020, amendment A1).
 
 ## 6. Row-level security
 Every table in `public` has **ENABLE + FORCE ROW LEVEL SECURITY** (ADR-0019 and amendment A1). The database, not only the

@@ -1,5 +1,5 @@
 /**
- * Content check of an attachment (security review M3), shared by the API and the mock API: the bytes must really be the
+ * Content check of an attachment (security review M3): the bytes must really be the
  * type the extension promises, by their magic bytes, never by the name or the client's declaration alone. Pure: no
  * platform APIs (UTF-8 is validated by hand; zip part names are read from the central directory, never compressed).
  */

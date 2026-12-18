@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Button } from './components/button/button';
 import { Card } from './components/card/card';
 import { DataTable } from './components/data-table/data-table';
-import { EmptyLine, EmptyState } from './components/empty-state/empty-state';
+import { EmptyState } from './components/empty-state/empty-state';
 import { ChartSkeleton, LedgerSkeleton } from './components/feedback/skeleton-layouts';
 import { CountOf, Figure } from './components/figure/figure';
 import { LifecycleTrack } from './components/lifecycle-track/lifecycle-track';
@@ -95,7 +95,6 @@ export const EmptyStates: Story = {
           secondaryAction={<Button variant="tertiary">Show all 24</Button>}
         />
       </Card>
-      <EmptyLine>No rows to review · every row was read</EmptyLine>
     </div>
   ),
 };

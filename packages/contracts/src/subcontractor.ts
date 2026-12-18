@@ -120,7 +120,6 @@ export const SubcontractorProfileSchema = z.object({
 export type SubcontractorDirectoryEntry = z.infer<typeof SubcontractorDirectoryEntrySchema>;
 export type SubcontractorDirectory = z.infer<typeof SubcontractorDirectorySchema>;
 export type SubcontractorProject = z.infer<typeof SubcontractorProjectSchema>;
-export type SubcontractorProjectProgress = z.infer<typeof SubcontractorProjectProgressSchema>;
 export type SubcontractorPerformance = z.infer<typeof SubcontractorPerformanceSchema>;
 export type SubcontractorLog = z.infer<typeof SubcontractorLogSchema>;
 export type SubcontractorLogs = z.infer<typeof SubcontractorLogsSchema>;

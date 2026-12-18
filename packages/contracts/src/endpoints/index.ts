@@ -16,7 +16,7 @@ import type { Endpoint } from './types';
 
 export type { Endpoint, EndpointAccess } from './types';
 
-/** Every endpoint of the API (the mock implements the same list). The OpenAPI file is generated from this table. */
+/** Every endpoint of the API. The OpenAPI file is generated from this table. */
 export const ENDPOINTS: readonly Endpoint[] = [
   ...AUTH_ENDPOINTS,
   ...FILES_ENDPOINTS,

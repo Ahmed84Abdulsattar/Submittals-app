@@ -7,8 +7,9 @@ Infrastructure details and the variable map: [infra/azure/README.md](../../infra
 [go-live-checklist.md](go-live-checklist.md). On-prem fallback (one VM, Docker): last section.
 
 ## Health check
-- **`https://<site>/api/ready`** -> `200`: web ingress -> web proxy -> API -> PostgreSQL + file storage all answer
-  (503 problem+json otherwise, also while a replica drains on shutdown). The deploy script waits on it.
+- **`https://<site>/api/ready`** -> `200`: web ingress -> web proxy -> API -> PostgreSQL all answer (503 problem+json
+  otherwise, also while a replica drains on shutdown). `"degraded": ["storage"]` in the answer: the app works, but uploads
+  and downloads of files do not. The deploy script waits for a 200 without it.
 - `https://<site>/api/health` -> `200`: the API process alone (liveness, no dependencies).
 - `https://<site>/healthz` -> `200`: the web app alone (no API call). Container Apps probe `/api/health` (api liveness),
   `/api/ready` (api readiness) and `/healthz` (web). Who may read the logs: restrict Log Analytics access, request logs contain user ids.
@@ -30,7 +31,7 @@ Infrastructure details and the variable map: [infra/azure/README.md](../../infra
 2. **Database roles**: `az containerapp job start -g $RG -n $P-db-roles`, wait for `Succeeded`
    (`az containerapp job execution list -g $RG -n $P-db-roles -o table`). Until then api / worker restart in a loop
    (their logins do not exist yet); that is expected.
-3. GitHub -> Actions -> **Deploy to Azure** -> tag `v1.2.0` -> approve. It runs the migrations, rolls out, checks health.
+3. GitHub -> Actions -> **Deploy to Azure** -> tag `v1.2.1` -> approve. It runs the migrations, rolls out, checks health.
 4. **Bootstrap the first administrator** (password printed once, to your terminal only, never to central logs):
    ```bash
    az containerapp exec -g $RG -n $P-api --command sh
@@ -56,7 +57,7 @@ Infrastructure details and the variable map: [infra/azure/README.md](../../infra
 ## Rollback to the previous tag
 Run **Deploy to Azure** with the previous tag (e.g. `v1.2.0`). Migrations are forward-only and stay applied, so every
 migration must be backward compatible with the previous release (**expand / contract**: add columns/tables first, remove
-only in a later release). By hand: `bash infra/azure/deploy.sh -g $RG --tag v1.2.0 --image-prefix ghcr.io/<org>/innovo-submittals`.
+only in a later release). By hand: `bash infra/azure/deploy.sh -g $RG --tag v1.2.1 --image-prefix ghcr.io/<org>/innovo-submittals`.
 If a migration itself damaged data: restore the database (next section) to just before the deployment, then deploy the
 previous tag.
 

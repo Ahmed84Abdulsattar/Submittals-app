@@ -37,8 +37,10 @@ export const subjectColumns: Column<Correction>[] = [
     wrap: true,
     stack: 'title',
     cell: (c) => (
-      <Link href={submittalHref(c)} aria-label={text.openSubmittal(`${c.rowIdentity.submittalRef} Rev ${c.rowIdentity.rev}`)} className={inlineLinkClass}>
+      // The name starts with the reference that is seen (WCAG 2.5.3); where the link leads is said after it.
+      <Link href={submittalHref(c)} className={inlineLinkClass}>
         <SubmittalRef submittalRef={c.rowIdentity.submittalRef} rev={c.rowIdentity.rev} />
+        <span className="sr-only">{text.openInRegister}</span>
       </Link>
     ),
   },

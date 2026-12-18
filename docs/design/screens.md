@@ -40,14 +40,14 @@ Common frame: slate app bar with white logo and tab nav (apps/web `AppShell`), l
 ## Dashboard `/`
 ```
 [ page title + as-of date                      (Select: project/period) ]
-[KpiTile Total][Submitted][Approved][Rejected][% Approved][Under review]   6 across lg, 2 across sm, 1 at 360
+[Tile Total][Submitted][Approved][Rejected][% Approved][Under review]   6 across lg, 2 across sm, 1 at 360
 [ DonutChart status split  ][ BarChart Shop Dwg vs Material (grouped)   ]
 [ BarChart by discipline (horizontal, stacked) ][ BarChart rejection % by discipline + target line 10% ]
 ```
-Components: KpiTile (tone approved / rejected / underReview, loading), Card, DonutChart (centre = total), BarChart, ErrorState per card on failure, EmptyState (with the circle graphic) when no data is imported, with a Button to the import wizard. Tile click may link to the register filtered by that status.
+Components: figure tiles, Card, DonutChart (centre = total), BarChart, ErrorState per card on failure, EmptyState (with the circle graphic) when no data is imported, with a Button to the import wizard. Tile click may link to the register filtered by that status.
 
 ## Progress `/progress` and Pipeline `/pipeline`
-Progress: Tabs (Monthly trend, Approval rate), LineChart with `target` on the rejection series. Pipeline: funnel steps Total, Submitted, Under review, Approved / Revise and resubmit as a horizontal BarChart plus KpiTiles with the counts.
+Progress: Tabs (Monthly trend, Approval rate), ProgressChart with `target` on the rejection series. Pipeline: funnel steps Total, Submitted, Under review, Approved / Revise and resubmit as a horizontal BarChart plus tiles with the counts.
 
 ## Register `/submittals`
 ```
@@ -63,8 +63,8 @@ Header: reference as title, Badge status as description area. Body: read-only fa
 ## Import wizard `/import`
 Three steps shown as Tabs-like progress text (Upload, Review, Confirm):
 1. Upload: file drop area (Card + Button "Choose .xlsx"), Spinner while parsing.
-2. Review: KpiTile row (New, Changed, Unchanged, Errors) and a Tabs set (Errors, New, Changed) each a DataTable with row, column, reason; ErrorState if the file cannot be read.
+2. Review: a row of figures (New, Changed, Unchanged, Errors) and a Tabs set (Errors, New, Changed) each a DataTable with row, column, reason; ErrorState if the file cannot be read.
 3. Confirm: Modal summarising counts, Button "Import" (loading), Toast on success, link to the dashboard.
 
 ## Issues `/issues` and Subcontractors `/subcontractors`
-Issues: Tabs (Area of concern, Impact log), each a DataTable with edit in a Drawer, Button "Add issue". Subcontractors: one DataTable from the Detailed Summary with sortable numeric columns (align end) and KpiTiles above for totals.
+Issues: Tabs (Area of concern, Impact log), each a DataTable with edit in a Drawer, Button "Add issue". Subcontractors: one DataTable from the Detailed Summary with sortable numeric columns (align end) and the totals above.

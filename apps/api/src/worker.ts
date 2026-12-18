@@ -8,6 +8,7 @@ import type { AppConfig } from './platform/config';
 import { JobsLifecycle } from './platform/jobs';
 import { onTerminate, shutdownGracefully } from './shutdown';
 import { APP_VERSION } from './version';
+import { startHeartbeat } from './worker-heartbeat';
 
 /**
  * Worker entry point (`node dist/worker.js`): the same modules as the API without an HTTP server. In role `worker`
@@ -21,6 +22,7 @@ const startWorker = async (config: AppConfig): Promise<void> => {
   app.useLogger(new PinoNestLogger(logger));
   await app.init();
   logger.info({ version: APP_VERSION }, 'worker started');
+  const stopHeartbeat = startHeartbeat();
   onTerminate(async (signal) => {
     logger.info({ signal }, 'worker shutting down');
     return shutdownGracefully({
@@ -29,6 +31,7 @@ const startWorker = async (config: AppConfig): Promise<void> => {
       closeApp: async () => {
         await app.get(JobsLifecycle).stop();
         await app.close();
+        stopHeartbeat();
       },
       graceMs: config.shutdownGraceSeconds * 1000,
       log: (message, fields) => logger.info(fields ?? {}, message),

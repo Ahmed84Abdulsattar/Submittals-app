@@ -79,13 +79,12 @@ describe.each(Object.entries(themes))('v3 canvas, composited AA, %s theme', (nam
 });
 
 describe('v3 surfaces stay simple', () => {
-  it('frosts the side panel, KPI band and cards (Option A) but never the raised tile or the slate page hero', () => {
+  it('frosts the side panel, KPI band and cards (Option A) but never the raised tile', () => {
     const glass = read('glass.css');
     expect(glass).toMatch(/\.glass-card\s*\{[^}]*backdrop-filter: var\(--glass-filter-card\)/);
     expect(glass).toMatch(/\.glass-kpi\s*\{[^}]*backdrop-filter: var\(--glass-filter-card\)/);
     expect(glass).toMatch(/--glass-filter-card: blur\(22px\) saturate\(160%\)/);
     expect(glass).not.toMatch(/\.glass-raised\s*\{[^}]*backdrop-filter/);
-    expect(glass).not.toMatch(/\.glass-hero\s*\{[^}]*backdrop-filter/);
   });
   it('has the dark elevation ladder', () => {
     const dark = block("[data-theme='dark']");

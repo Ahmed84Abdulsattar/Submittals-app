@@ -1,8 +1,8 @@
 /**
- * Fixtures for tests and the mock API seed: the Material template sample (51 rows), the synthetic Shop Drawing log and the synthetic As Built log,
+ * Fixtures for tests: the Material template sample (51 rows), the synthetic Shop Drawing log and the synthetic As Built log,
  * built in memory from data (no real workbook is read or committed). `@innovo/importer/fixtures`.
  */
-export { buildMsSampleWorkbook, msSampleRows, MS_SAMPLE_REPORT_DATE, MS_SAMPLE_ROW_COUNT } from './ms-sample';
+export { buildMsSampleWorkbook, msSampleRows, MS_SAMPLE_REPORT_DATE } from './ms-sample';
 export { AB_SYNTHETIC_REPORT_DATE, abSyntheticRows, buildAbSyntheticWorkbook } from './ab-synthetic';
 export type { AbWorkbookOptions } from './ab-synthetic';
 export { buildSdSyntheticWorkbook, sdSyntheticRows, SD_SYNTHETIC_CUSTOM_HEADER, SD_SYNTHETIC_REPORT_DATE } from './sd-synthetic';

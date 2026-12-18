@@ -27,8 +27,7 @@ export function buildCsp({ nonce, development, upgradeInsecureRequests, connectO
     ['img-src', "'self'", 'blob:', 'data:'],
     ['font-src', "'self'"],
     ['connect-src', "'self'", ...connectOrigins],
-    // The mock API's service worker (mock builds only) is a same-origin script.
-    ['worker-src', "'self'"],
+    ['worker-src', "'none'"],
     ['manifest-src', "'self'"],
     ['frame-src', "'none'"],
     ['object-src', "'none'"],

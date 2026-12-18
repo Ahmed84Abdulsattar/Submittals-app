@@ -48,7 +48,7 @@ export interface DashboardFiguresInput {
 /** Needed to build settings; none of the compared figures depends on them (Overdue Days is read as saved). */
 const REVIEW_DAYS = { rev0: 14, resubmission: 14 };
 
-/** Both sides of the check, as they are kept with the file (API and mock API). */
+/** Both sides of the check, as they are kept with the file. */
 export function dashboardFiguresOf(input: DashboardFiguresInput): DashboardFigures {
   const settings = projectSettingsFromImport(input.lists, REVIEW_DAYS);
   return { excel: input.excel, app: dashboardValuesOf(input.rows, settings, input.today) };

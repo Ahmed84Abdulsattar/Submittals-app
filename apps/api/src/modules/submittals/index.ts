@@ -9,6 +9,8 @@
 export { SubmittalsModule } from './submittals.module';
 export { SubmittalLog } from './application/submittal-log';
 export { SubmittalReports } from './application/portfolio-queries';
+/** The register as Excel sheets, also the register part of a closed month's export. */
+export { registerSheets } from './application/register-sheets';
 export type {
   ApplySyncInput,
   ApplySyncResult,

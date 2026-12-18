@@ -18,6 +18,7 @@ import { GetMonthReport, SaveMonthReport } from './month-report';
 import { MonthReportFreezer } from './month-report-freezer';
 import type { MonthReportDocument, MonthReportPdf } from './month-report-pdf';
 import type { MonthReportIssue } from '@innovo/contracts';
+import type { ReportingUnitOfWork } from './month-report.ports';
 import type {
   LogRow,
   ProjectDirectory,
@@ -106,11 +107,13 @@ export function createWorld(today: string = FIXTURE_DATE) {
   const store = new MemoryStore();
   const projects = new Map<string, WorldProject>();
   const published: { name: string; payload: unknown }[] = [];
+  const publish: EventBus['publish'] = (def, payload) => {
+    published.push({ name: def.name, payload });
+    return Promise.resolve();
+  };
   const events: EventBus = {
-    publish: (def, payload) => {
-      published.push({ name: def.name, payload });
-      return Promise.resolve();
-    },
+    publish,
+    publishOrFail: publish,
     subscribe: () => () => undefined,
   };
   const add = (project: ReportProject, rows: readonly SubmittalRowData[] = msSampleRows()): WorldProject => {
@@ -156,8 +159,9 @@ function createUseCases(ports: ReturnType<typeof createPorts>, store: MemoryStor
   );
   const { printed, pdf } = memoryPdf();
   const documents = new MonthDocuments(store, users, reports, day);
-  const unitOfWork = { run: <T>(work: () => Promise<T>) => work() };
-  const closer = new MonthCloser(reader, files, store, events, clock, freezer, reports, unitOfWork);
+  const plain = <T>(work: () => Promise<T>) => work();
+  const unitOfWork: ReportingUnitOfWork = { run: plain, runConsistent: plain };
+  const closer = new MonthCloser(directory, reader, files, store, events, clock, freezer, reports, unitOfWork);
   const report = new GetMonthReport(directory, reader, files, store, reports, users, freezer, clock);
   const awaitingClose = new ListMonthsAwaitingClose(directory, reader, files, store, clock, reports);
   return {
@@ -165,16 +169,16 @@ function createUseCases(ports: ReturnType<typeof createPorts>, store: MemoryStor
     portfolioKpis: new GetPortfolioKpis(directory, reader, files, clock),
     packages: new GetProjectPackages(directory, reader, files, clock),
     months: new ListMonths(directory, reader, files, store, clock),
-    close: new CloseMonth(directory, users, closer),
+    close: new CloseMonth(users, closer),
     baseline: new CloseBaseline(directory, reader, files, store, closer, clock),
-    reclose: new RecloseMonth(directory, users, closer),
-    closeAll: new ClosePortfolioMonth(directory, reader, files, store, users, closer, clock),
+    reclose: new RecloseMonth(users, closer),
+    closeAll: new ClosePortfolioMonth(directory, users, closer, clock),
     snapshot: new GetSnapshot(store, users, directory),
     versions: new ListSnapshotVersions(store, users),
     rowsPage: new ListSnapshotRows(store, directory),
     portfolioSnapshot: new GetPortfolioSnapshot(directory, store),
     ...{ exporter: new ExportSnapshot(directory, store, documents, pdf), reportExporter: new ExportMonthReport(directory, documents, pdf) },
-    ...{ printed, reports, issues, imports, report },
+    ...{ printed, reports, issues, imports, report, unitOfWork },
     saveReport: new SaveMonthReport(reports, report, freezer, unitOfWork, clock),
     monthEnd: new RunMonthEnd(awaitingClose, reports, directory, closer, clock),
     awaitingClose,

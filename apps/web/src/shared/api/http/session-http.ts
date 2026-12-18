@@ -1,10 +1,8 @@
 import {
   AppConfigSchema,
   CreatedUserSchema,
-  DemoAccountListSchema,
   HealthResponseSchema,
   MeSchema,
-  ResetDemoResponseSchema,
   ResetPasswordResponseSchema,
   SharePointPollResponseSchema,
   SharePointSignInResponseSchema,
@@ -15,12 +13,9 @@ import {
   type ChangePassword,
   type CreatedUser,
   type CreateUser,
-  type DemoAccount,
-  type DemoConfig,
   type HealthResponse,
   type Login,
   type Me,
-  type ResetDemoResponse,
   type ResetPasswordResponse,
   type SharePointDeviceCode,
   type SharePointPollResponse,
@@ -30,10 +25,9 @@ import {
   type UserList,
 } from '@innovo/contracts';
 import type { SessionApi } from '../api-client';
-import { devToolsEnabled } from '../config';
 import { HttpBase, enc } from './http-base';
 
-/** Health, configuration, the current user and the mock-only helpers. */
+/** Health, configuration, accounts and the current user. */
 export abstract class SessionHttp extends HttpBase implements SessionApi {
   health(): Promise<HealthResponse> {
     return this.transport.json('GET', '/health', HealthResponseSchema);
@@ -97,20 +91,5 @@ export abstract class SessionHttp extends HttpBase implements SessionApi {
 
   changePassword(input: ChangePassword): Promise<void> {
     return this.transport.empty('POST', '/auth/change-password', { json: input });
-  }
-
-  demoAccounts(): Promise<DemoAccount[]> {
-    // No request (and no 404) when the demo helpers are off: production builds and live mode. The literal live check
-    // lets the bundler drop the request from a live build (D58); devToolsEnabled() covers production mock builds.
-    if (process.env.NEXT_PUBLIC_API_MODE === 'live' || !devToolsEnabled()) return Promise.resolve([]);
-    return this.transport.json('GET', '/dev/demo-accounts', DemoAccountListSchema);
-  }
-
-  setDemoConfig(input: DemoConfig): Promise<AppConfig> {
-    return this.transport.json('POST', '/dev/config', AppConfigSchema, { json: input });
-  }
-
-  resetDemoData(): Promise<ResetDemoResponse> {
-    return this.transport.json('POST', '/dev/reset-demo-data', ResetDemoResponseSchema);
   }
 }

@@ -97,10 +97,10 @@ codes, disciplines, categories, material items, warning / skip / hold codes are 
 | Identity (ADR-0013) | `users` (argon2id hash, lockout counters, `must_change_password`), `sessions` (token hash only), `login_attempts` |
 | Projects | `projects` (code C4, review days, `status` PENDING / ACTIVE, `rejection_target`, `excel_age_warning_days`), `project_members`, `location_values`, `project_images` (D43) |
 | Reference lists | `template_versions`, `reference_sets` (scope `TEMPLATE` or a project), `disciplines` (`is_fallback`), `discipline_variants` (D48), `category_groups`, `categories`, `material_items`, `status_codes` (code, description, next action, KPI bucket) |
-| Import | `mapping_profiles`, `source_files`, `sync_runs`, `sync_holds`, `row_warnings`, `skipped_rows` |
-| Log rows | `submittal_rows` (both log types) |
-| Overrides and app data | `corrections`, `comments`, `attachments`, `issues`, `lessons` (company-wide, D46) |
-| Reporting | `month_snapshots`, `month_snapshot_rows`, views `v_project_status_codes`, `v_submittal_effective`, materialized `mv_kpi_latest`, `mv_kpi_monthly` |
+| Import | `mapping_profiles`, `source_files`, `sync_runs`, `sync_holds`, `row_warnings`, `skipped_rows`, `review_rows` (D49), `integration_state` (SharePoint) |
+| Log rows | `submittal_rows` (every log type), `log_versions` (ADR-0020), `submittal_changes` (history of a submittal) |
+| Overrides and app data | `corrections`, `comments`, `attachments`, `issues`, `issue_submittals` (links), `lessons` (company-wide, D46), `subcontractor_aliases` (merged names) |
+| Reporting | `month_snapshots`, `month_snapshot_rows`, `month_reports`, `month_report_versions`, `kpi_latest_counts`, views `v_project_status_codes`, `v_submittal_effective`, `v_kpi_latest` |
 | Audit | `audit_log` |
 
 ## 3. Design decisions
@@ -143,7 +143,7 @@ codes, disciplines, categories, material items, warning / skip / hold codes are 
    `app.purge` setting unlocked it), used by the D32 file purge and the admin project delete.
    UPDATE stays refused. Purges delete children explicitly (corrections, comments, attachments, then rows); the FKs stay RESTRICT.
 9. **Roles.** The four roles (`ADMIN`, `TECHNICAL_MANAGER`, `ENGINEER`, `VIEWER`) are an enum; the role-to-permission
-   assignment stays in the identity module (`docs/api`), as in the mock.
+   assignment stays in the identity module (`docs/api`).
 10. **Sessions** store the SHA-256 of the cookie token, never the token. Passwords: argon2id (19 MiB, 2 passes, 1 lane).
 11. **Rows held for review (D33).** `review_rows` stores a parsed row whose required data is missing (`missing` = header labels,
    `payload` = parsed row, `payload_hash` for matching on re-sync, `decision` PENDING / ACCEPTED / REJECTED via `ReviewDecision`);
@@ -186,25 +186,17 @@ codes, disciplines, categories, material items, warning / skip / hold codes are 
 
 ## 4. Indexes
 
-`submittal_rows` (the only large table; every index starts with `project_id, log_type`, except the cross-project subcontractor index):
+`submittal_rows` (the only large table). The register filters, sorts and searches the evaluated rows in memory (ADR-0020), so
+the table has only the indexes a read or a sync uses:
 
 | Index | Serves |
 |---|---|
 | `UNIQUE (project_id, row_key)` | upsert / diff of a sync |
-| `(project_id, log_type, submittal_ref, rev)` | revision history of a Ref. |
-| `(…, revision_state, status)`, `(…, discipline)`, `(…, group_name)`, `(…, category)`, `(…, subcontractor)`, `(…, location_1/2/3)` | register filters |
-| `(…, date_submitted)`, `(…, date_returned)`, `(…, planned_submission_date)` | date-range filter, monthly progress |
-| partial `live_latest (project_id, log_type, status, discipline, group_name) WHERE L and not removed / retired` | KPI scans |
-| partial `live_overdue … WHERE L and live and overdue_days > 0` | overdue counts |
-| partial `present_in_file (source_file_id, row_key) WHERE removed_at IS NULL` | soft-removal diff |
-| `(log_type, subcontractor, project_id)` | subcontractor drill-down across projects (D42): the app resolves the `subcontractorKey` (packages/domain, never stored) to raw names and queries `log_type = $1 AND subcontractor = ANY($2)` |
-| GIN `gin_trgm_ops` on `search_text` | `ILIKE '%text%'` over ref, title, drawing, item, description, manufacturer, subcontractor, remarks |
+| `(project_id, log_type, submittal_ref, rev)` | loading a log, the revision history of a Ref. |
+| `(source_file_id)` | the rows of a file (undo, delete, restore) |
 
-`search_text` is filled by a trigger (`submittal_rows_search_text`), so the application never writes it and the index
-expression cannot drift from the query.
-
-EXPLAIN ANALYZE on 50,000 generated rows: **not yet measured** (planned for the next database step; the benchmark script and
-results go in this section).
+Migration 20261223100000 removed the 18 filter, date, location and text indexes: no query read them and each one cost a write
+per row on every sync. `search_text` is no longer filled; the column is dropped in the release after 1.2.1.
 
 ## 5. Reporting SQL
 
@@ -213,17 +205,14 @@ All of it is counts only; rates are computed in `packages/domain` (CONTRIBUTING.
 
 - `v_submittal_effective`: live rows (not removed, not retired) with effective subcontractor, category, item, locations, code,
   dates and overdue days.
-- `mv_kpi_latest`: counts of `L` rows per project, log type, discipline, group, subcontractor, status (+ KPI bucket), with
+- `kpi_latest_counts`: counts of `L` rows per project, log type, discipline, group, subcontractor and status, with
   `overdue_rows` (Excel Overdue Days > 0) and `awaiting_return_rows` (submitted, not returned: the Overdue % base). Empty
-  dimensions are `''`.
-- `mv_kpi_monthly`: per project, log type and month, `submitted` (rows with Date Submitted in the month, every revision) and
-  `approved` (APPROVED-bucket status with Date Returned in the month): the template's monthly progress, not the L-only rule.
-- `refresh_kpi_views()` refreshes both CONCURRENTLY; the sync job calls `refreshKpiViews()` after each applied run and each
-  correction. Since ADR-0019 it is SECURITY DEFINER (REFRESH needs ownership) and switches to `app.user_role = SYSTEM`
-  inside, so the counts never depend on who triggers the refresh.
-- The app reads the materialized views only through `v_kpi_latest` / `v_kpi_monthly` (security_barrier views with the
-  project rule of the policies: a materialized view cannot carry policies; the runtime role has no grant on `mv_*`).
-- Late vs plan depends on "today", so it is a query (`lateVsPlanCount`), not a materialized view.
+  dimensions are `''`. Read through `v_kpi_latest`, which adds the KPI bucket of the status.
+- `refresh_log_kpis(project, log type)` counts one log again; a sync, a correction and the reclassification call it in their
+  own transaction. SECURITY DEFINER: it switches to `app.user_role = SYSTEM` inside, so the counts never depend on who
+  triggers it. `refresh_kpi_views()` counts every log again (after a restore or an anonymised copy, never in a request).
+- `log_versions`: the number the cache of evaluated rows is checked against (ADR-0020, amendment A1).
+- The policies of both tables are those of `submittal_rows`; the runtime role may only read them.
 
 Acceptance (open): the numbers must equal `docs/data/fixtures/ms-sample-expected.json` (report date 2026-10-19) and
 `sd-synthetic-expected.json`. That check needs the importer-to-rows path (sync module) and is added as an integration test when
@@ -366,7 +355,7 @@ A round trip to the embedded server on this Windows laptop is about 1 ms; on Lin
 0.1-0.5 ms, so expect about +0.3-1.5 ms per standalone query and +0.1-0.5 ms per transaction. A use case that reads a lot
 outside a transaction can group its reads in one `TransactionRunner.run` to pay once.
 
-EXPLAIN ANALYZE on 50,000 `submittal_rows` (10 projects x 5,000, the user a member of 3; best of 6 runs):
+Measured on 25 Nov 2026, before the indexes of section 4 were reduced and the register moved to memory. EXPLAIN ANALYZE on 50,000 `submittal_rows` (10 projects x 5,000, the user a member of 3; best of 6 runs):
 
 | Query | no RLS (owner) | ENGINEER | ADMIN |
 |---|---|---|---|

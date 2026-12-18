@@ -8,12 +8,6 @@ export type FieldValue = string | number | null;
  * Manager decides; RESOLVED = no longer in effect (Excel matched, or Excel accepted); WITHDRAWN = taken back by the TM.
  */
 export type CorrectionStatus = 'ACTIVE' | 'CONFLICT' | 'RESOLVED' | 'WITHDRAWN';
-export const CORRECTION_STATUSES: readonly CorrectionStatus[] = [
-  'ACTIVE',
-  'CONFLICT',
-  'RESOLVED',
-  'WITHDRAWN',
-];
 
 /** Why a correction was resolved: the Excel now matches (or, for Overdue Days, the row was returned) / TM accepted Excel. */
 export type CorrectionResolution = 'AUTO_MATCHED' | 'ACCEPT_EXCEL';

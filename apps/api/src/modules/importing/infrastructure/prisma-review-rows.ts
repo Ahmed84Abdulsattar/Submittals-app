@@ -1,13 +1,15 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { LogType } from '@innovo/domain';
 import { reviewKeyOf, type ReviewDecision } from '@innovo/importer';
-import { TransactionRunner, type Prisma } from '../../../database';
+import { TransactionRunner, isUuid, onlyUuids, type Prisma } from '../../../database';
 import type { ReviewCounts, ReviewFilter, ReviewRows, ReviewRowView, StoredDecision } from '../application/review-ports';
 
 const WITH_PROJECT = { project: { select: { code: true, name: true } } } as const;
 type Row = Prisma.ReviewRowGetPayload<{ include: typeof WITH_PROJECT }>;
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const onlyUuids = (ids: readonly string[]): string[] => ids.filter((i) => UUID.test(i));
+
+/** A malformed id can match nothing; asking the database for it would be an error, not an empty answer. */
+const matchesNothing = ({ fileId, projectId }: ReviewFilter): boolean =>
+  (fileId !== undefined && !isUuid(fileId)) || (projectId !== undefined && !isUuid(projectId));
 
 const toView = (r: Row, decidedByName: string | null = null): ReviewRowView => ({
   id: r.id,
@@ -64,7 +66,7 @@ export class PrismaReviewRows implements ReviewRows {
   }
 
   async search(filter: ReviewFilter, decision: readonly ReviewDecision[] | undefined, window: { skip: number; take: number }) {
-    if ((filter.fileId !== undefined && !UUID.test(filter.fileId)) || (filter.projectId !== undefined && !UUID.test(filter.projectId))) return { items: [], total: 0 };
+    if (matchesNothing(filter)) return { items: [], total: 0 };
     const where: Prisma.ReviewRowWhereInput = {
       ...(filter.projectId === undefined ? {} : { projectId: filter.projectId }),
       ...(filter.fileId === undefined ? {} : { fileId: filter.fileId }),
@@ -80,7 +82,7 @@ export class PrismaReviewRows implements ReviewRows {
   }
 
   async countsFor(filter: ReviewFilter): Promise<ReviewCounts> {
-    if ((filter.fileId !== undefined && !UUID.test(filter.fileId)) || (filter.projectId !== undefined && !UUID.test(filter.projectId))) return { pending: 0, accepted: 0, rejected: 0 };
+    if (matchesNothing(filter)) return { pending: 0, accepted: 0, rejected: 0 };
     const groups = await this.tx.current().reviewRow.groupBy({
       by: ['decision'],
       _count: { _all: true },

@@ -24,8 +24,8 @@ export interface SubmittalRecordsProps {
 function useRecordColumns(projects: ReadonlyMap<string, Project>, onOpen: (id: string, projectId: string) => void) {
   const revisions = useExpanded();
   const columns = useMemo(
-    () => recordsColumns({ projects, expanded: revisions.expanded, onToggleRevisions: revisions.toggle }),
-    [projects, revisions.expanded, revisions.toggle],
+    () => recordsColumns({ expanded: revisions.expanded, onToggleRevisions: revisions.toggle }),
+    [revisions.expanded, revisions.toggle],
   );
   const expansion = {
     renderExpansion: (row: Submittal) => {

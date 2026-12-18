@@ -17,8 +17,6 @@ export const authMessages = {
     failed: 'We could not sign you in. Check your connection and try again.',
     tooManyAttempts: 'Too many sign-in attempts from this connection. Wait a few minutes, then try again.',
     serverUnavailable: 'The Submittals server is not answering. Try again in a minute.',
-    demoTitle: 'Demo accounts',
-    demoNote: 'Demo mode only. Each account has a different role.',
   },
   change: {
     title: 'Change password',

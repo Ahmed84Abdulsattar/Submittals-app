@@ -2,12 +2,12 @@
 
 import { useMemo, useState } from 'react';
 import type { User } from '@innovo/contracts';
-import { Button, DataTable, EmptyState, Tag, Tooltip, type Column } from '@innovo/ui';
+import { Button, DataTable, EmptyState, Menu, Tag, Tooltip, type Column, type MenuItem } from '@innovo/ui';
 import { SearchField } from '@/shared/filters';
 import { matchesText } from '@/shared/search';
-import { byRole, groupLabel, initialsOf, projectChips, roleCounts } from '../lib/role-groups';
+import { initialsOf } from '@/shared/users';
+import { byRole, groupLabel, projectChips, roleCounts } from '../lib/role-groups';
 import { usersMessages as m } from '../messages';
-import { RowMenu, type RowMenuItem } from './row-menu';
 
 export interface UserActions {
   onEdit: (user: User) => void;
@@ -79,10 +79,13 @@ function StatusCell({ user }: { user: User }) {
   );
 }
 
+/** The "…" of a row's menu button. */
+const Dots = () => [0, 1, 2].map((i) => <span key={i} aria-hidden="true" className="size-1 rounded-full bg-current" />);
+
 function ActionsCell({ user, actions }: { user: User; actions: UserActions }) {
   const active = user.status === 'ACTIVE';
   const own = user.id === actions.ownId;
-  const items: RowMenuItem[] = [
+  const items: MenuItem[] = [
     { id: 'edit', label: m.actions.editShort, onSelect: () => actions.onEdit(user) },
   ];
   // Not on your own row: a reset ends your session before the new password can be copied (use Change password).
@@ -92,12 +95,22 @@ function ActionsCell({ user, actions }: { user: User; actions: UserActions }) {
       {
         id: 'status',
         label: active ? m.actions.disableShort : m.actions.enableShort,
-        danger: active,
+        separated: active,
         disabled: actions.busyId === user.id,
         onSelect: () => actions.onToggleStatus(user),
       },
     );
-  return <RowMenu label={m.actions.menu(user.name)} items={items} note={own ? m.disable.ownAccount : undefined} />;
+  return (
+    <Menu
+      label={m.actions.menu(user.name)}
+      title={m.actions.menu(user.name)}
+      items={items}
+      note={own ? m.disable.ownAccount : undefined}
+      trigger={<Dots />}
+      triggerClassName="ui-focus ui-press ui-pop inline-flex size-11 cursor-pointer items-center justify-center gap-[3px] rounded-full text-fg-muted transition-colors hover:text-fg"
+      panelClassName="glass-overlay min-w-48 rounded-2xl p-1.5 shadow-lg"
+    />
+  );
 }
 
 function columnsFor(names: ReadonlyMap<string, string>, actions: UserActions): Column<User>[] {

@@ -11,7 +11,7 @@
  *   ui-nudge-host   a wrapper whose hover moves a descendant marker (every ui-press is a host too); a host whose
  *                   direct child is disabled (a disabled Select) does not nudge.
  *   ui-nudge-end | -start | -down | -up   the chevron or arrow that moves 2 px on host hover.
- *   ui-action       the action-link pill (linkClass / TextLink): adds the chevron as a ::before flex item.
+ *   ui-action       the action-link pill (linkClass): adds the chevron as a ::before flex item.
  *   ui-magnet       the primary CTA (`Button magnetic`): follows the pointer (3 px x, 2 px y, label +1 px), snaps back
  *                   with --spring-settle; the sheen enters from the side the pointer entered, once per hover.
  * Focus ring landing: on ui-press / ui-tint the 2 px ring lands from a 6 px offset at 0 opacity in 160 ms.

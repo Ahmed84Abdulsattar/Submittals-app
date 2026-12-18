@@ -199,10 +199,10 @@ describe('reporting against real PostgreSQL', () => {
 
     it('a month frozen by the system has no person; a person is required for every other close', async () => {
       const id = projectIds[0] ?? '';
-      await app.get(MonthCloser).close(projectOf(id), { month, trigger: 'AUTO', reason: null, closedById: null });
+      await app.get(MonthCloser).close(id, { month, trigger: 'AUTO', reason: null, closedById: null });
       expect(await db.prisma.monthSnapshot.findFirstOrThrow()).toMatchObject({ trigger: 'AUTO', closedBy: null, version: 1 });
       expect(await db.prisma.monthReportVersion.findFirstOrThrow()).toMatchObject({ trigger: 'AUTO', frozenBy: null });
-      const other = projectOf(projectIds[1] ?? '');
+      const other = projectIds[1] ?? '';
       await expect(app.get(MonthCloser).close(other, { month, trigger: 'CLOSE', reason: null, closedById: null })).rejects.toThrow();
       expect(await db.prisma.monthReportVersion.count()).toBe(1);
     });
@@ -213,7 +213,7 @@ describe('reporting against real PostgreSQL', () => {
       expect((await request.send({ upTo: month, reason: 'Before the app was used' })).status).toBe(201);
       expect(await db.prisma.monthReportVersion.count({ where: { trigger: 'BASELINE', month } })).toBe(1);
       const closedById = USERS.get('ADMIN')?.id ?? '';
-      await expect(app.get(MonthCloser).close(projectOf(other), { month, trigger: 'BASELINE', reason: null, closedById })).rejects.toThrow();
+      await expect(app.get(MonthCloser).close(other, { month, trigger: 'BASELINE', reason: null, closedById })).rejects.toThrow();
     });
 
     it('keeps every version: re-close adds version 2, version 1 stays readable', async () => {

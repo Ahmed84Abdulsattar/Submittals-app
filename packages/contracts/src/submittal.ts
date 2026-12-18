@@ -151,4 +151,3 @@ export type Submittal = z.infer<typeof SubmittalSchema>;
 export type SubmittalPage = z.infer<typeof SubmittalPageSchema>;
 export type RevisionHistory = z.infer<typeof RevisionHistorySchema>;
 export type DrawingLine = z.infer<typeof DrawingLineSchema>;
-export type SubmittalSourceRef = z.infer<typeof SubmittalSourceRefSchema>;

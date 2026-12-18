@@ -109,9 +109,9 @@ describe('row-level security and least privilege (restricted app role)', () => {
       "UPDATE audit_log SET action = 'forged'",
       'DELETE FROM audit_log',
       'DELETE FROM corrections',
-      'SELECT * FROM mv_kpi_latest',
+      'DELETE FROM kpi_latest_counts',
+      'UPDATE log_versions SET version = 1',
       'SELECT * FROM app_private.principals',
-      'REFRESH MATERIALIZED VIEW mv_kpi_latest',
     ];
     for (const sql of statements) {
       await as({ userId: ids.admin }, async (q) => {
@@ -142,7 +142,7 @@ describe('row-level security and least privilege (restricted app role)', () => {
     await as({ userId: ids.userA }, async (q) => {
       await q('SELECT refresh_kpi_views()');
     });
-    const counted = await db.prisma.$queryRawUnsafe<{ n: number }[]>('SELECT count(DISTINCT project_id)::int AS n FROM mv_kpi_latest');
+    const counted = await db.prisma.$queryRawUnsafe<{ n: number }[]>('SELECT count(DISTINCT project_id)::int AS n FROM kpi_latest_counts');
     expect(counted[0]?.n).toBe(3);
 
     await db.prisma.monthSnapshot.create({

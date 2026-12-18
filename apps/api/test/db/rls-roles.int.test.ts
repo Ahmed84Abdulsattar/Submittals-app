@@ -67,7 +67,7 @@ describe('who may use the row-level security settings (R1-R3)', () => {
     await inTransaction(api, { userId: ids.admin }, async (q) => expect(await countOf(q, rows)).toBe(0));
     // The KPI refresh still reads every project when the api calls it for a user.
     await inTransaction(api, { userId: ids.userA }, async (q) => q('SELECT refresh_kpi_views()'));
-    expect((await db.prisma.$queryRawUnsafe<{ n: number }[]>('SELECT count(DISTINCT project_id)::int AS n FROM mv_kpi_latest'))[0]?.n).toBe(3);
+    expect((await db.prisma.$queryRawUnsafe<{ n: number }[]>('SELECT count(DISTINCT project_id)::int AS n FROM kpi_latest_counts'))[0]?.n).toBe(3);
   });
 
   it('R2: AUTH reads users and changes only their lock-out columns; sessions only through the lookup function', async () => {

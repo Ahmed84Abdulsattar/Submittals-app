@@ -1,4 +1,4 @@
-import type { FilterOptions, SubmittalListQuery } from '@innovo/contracts';
+import { submittalQueryToParams, type FilterOptions, type Project, type SubmittalListQuery } from '@innovo/contracts';
 import { CheckboxGroup, Select, type SelectOption } from '@innovo/ui';
 import { registerChips, removeRegisterChip } from '../lib/chips';
 import {
@@ -27,6 +27,8 @@ const labels = registerMessages.toolbar;
 interface RegisterToolbarProps {
   query: SubmittalListQuery;
   scope: RegisterScope;
+  /** The projects in view: their status lists name the Status options. */
+  projects: ReadonlyMap<string, Project>;
   onFilters: (patch: FilterPatch) => void;
   /** A project id, or "" for All projects. */
   onProject: (projectId: string) => void;
@@ -67,14 +69,14 @@ function LocationSelect(props: {
 }
 
 /** The filters only the register has: search, status, revision state and the show toggles. */
-function RegisterOnlyFilters({ query, scope, onFilters, options }: RegisterToolbarProps & { options: FilterOptions | undefined }) {
+function RegisterOnlyFilters({ query, projects, onFilters, options }: RegisterToolbarProps & { options: FilterOptions | undefined }) {
   const shopDrawings = !isMaterialOnly(query);
   return (
     <>
       <Select
         label={labels.status}
         placeholder={labels.allStatuses}
-        options={statusOptions([...scope.projects.values()])}
+        options={statusOptions([...projects.values()])}
         value={single(query.status)}
         onValueChange={(v) => onFilters({ status: pick(v) })}
       />
@@ -107,13 +109,8 @@ function RegisterOnlyFilters({ query, scope, onFilters, options }: RegisterToolb
 /** The shared filters of the query (the bar owns these keys); the rest belongs to the register. */
 function sharedFilters(query: SubmittalListQuery): ReportFilters {
   const { logType, discipline, group, category, subcontractor, location2, from, to } = query;
-  return parseReportFilters(
-    new URLSearchParams(
-      Object.entries({ logType, discipline, group, category, subcontractor, location2, from, to }).flatMap(([key, value]) =>
-        value === undefined ? [] : [[key, String(value)]],
-      ),
-    ),
-  );
+  // The contract's writer escapes a comma inside a value ("Doors, windows" is one category).
+  return parseReportFilters(submittalQueryToParams({ logType, discipline, group, category, subcontractor, location2, from, to }));
 }
 
 /** The Project select: "All projects" (value "") first and the default, then every project the caller can see. */
@@ -138,7 +135,7 @@ export function RegisterToolbar(props: RegisterToolbarProps) {
   const picker = useProjectPicker(scope, props.onProject);
   const options = useFilterOptions(scope.projectIds, query.logType);
   const logTypes = useProjectLogTypes(scope.projectId, query.logType, (logType) => onFilters({ logType }));
-  const extra = registerChips(query, [...scope.projects.values()]);
+  const extra = registerChips(query, [...props.projects.values()]);
   return (
     <div className="flex w-full flex-col gap-3" role="search" aria-label={labels.label}>
       <ReportFilterBar

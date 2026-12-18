@@ -1,7 +1,7 @@
 import type { DisciplineDefinition, ProjectSettings, StatusCodeDefinition } from '../project';
 
 /**
- * Unified template v1 defaults (docs/05 §4–5, Lists sheet J–O; docs/data/reference/sd-lists.csv). Data for the mock API,
+ * Unified template v1 defaults (docs/05 §4–5, Lists sheet J–O; docs/data/reference/sd-lists.csv). Data for
  * new projects and tests only; rules never import this (ESLint rule in this package). Categories, material items and
  * locations come from each file's Lists sheet (built-in fallback in `packages/importer`).
  */

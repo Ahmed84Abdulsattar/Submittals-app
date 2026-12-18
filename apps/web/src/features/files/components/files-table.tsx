@@ -2,11 +2,11 @@
 
 import { useState, type ReactNode } from 'react';
 import type { FileSummary } from '@innovo/contracts';
-import { Button, Card, DataTable, EmptyState, ErrorState, Pagination, type Column } from '@innovo/ui';
+import { Button, Card, DataTable, EmptyState, ErrorState, Pagination, useLastPage, type Column } from '@innovo/ui';
 import { useNavigate } from '@/shared/layout';
 import type { FileFilterState, FileFilters } from '../hooks/use-file-filters';
 import { useFiles } from '../hooks/use-files';
-import { useNarrowScreen } from '../hooks/use-narrow-screen';
+import { useNarrowScreen } from '@/shared/lists';
 import { groupFiles, type StackedFile } from '../lib/groups';
 import { fileHref } from '../lib/href';
 import { filesMessages as m } from '../messages';
@@ -103,6 +103,8 @@ export function FilesTable({ projectId, title, renderHeader, filterState }: Prop
   const fixedProject = projectId !== undefined;
   const items = files.data?.items ?? [];
   const pagination = { page, pageSize: PAGE_SIZE, total: files.data?.total ?? 0, onPageChange: setPage };
+  // The table does this by itself; the cards of a narrow screen have the paging bar only.
+  useLastPage(narrow ? pagination : undefined, items.length, files.isPending);
   const empty = <Empty filtered={isActive(filters)} onClear={() => change({})} />;
   return (
     <>

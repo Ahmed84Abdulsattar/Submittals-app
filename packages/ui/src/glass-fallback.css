@@ -12,7 +12,6 @@
   :root,
   [data-theme='dark'] {
     --glass-chrome: var(--solid-chrome);
-    --glass-hero: var(--solid-hero);
     --glass-overlay: var(--solid-overlay);
     --glass-tooltip: var(--solid-tooltip);
     --glass-sticky: var(--solid-sticky);
@@ -24,7 +23,6 @@
     --glass-kpi-bottom: var(--solid-kpi);
     --side-fill: var(--solid-chrome);
     --glass-filter-chrome: none;
-    --glass-filter-hero: none;
     --glass-filter-overlay: none;
     --glass-filter-tooltip: none;
     --glass-filter-sticky: none;
@@ -36,7 +34,6 @@
   :root,
   [data-theme='dark'] {
     --glass-chrome: var(--solid-chrome);
-    --glass-hero: var(--solid-hero);
     --glass-overlay: var(--solid-overlay);
     --glass-tooltip: var(--solid-tooltip);
     --glass-sticky: var(--solid-sticky);
@@ -48,7 +45,6 @@
     --glass-kpi-bottom: var(--solid-kpi);
     --side-fill: var(--solid-chrome);
     --glass-filter-chrome: none;
-    --glass-filter-hero: none;
     --glass-filter-overlay: none;
     --glass-filter-tooltip: none;
     --glass-filter-sticky: none;
@@ -60,7 +56,6 @@
   :root,
   [data-theme='dark'] {
     --glass-chrome: Canvas;
-    --glass-hero: Canvas;
     --glass-overlay: Canvas;
     --glass-tooltip: Canvas;
     --glass-sticky: Canvas;
@@ -76,14 +71,10 @@
     --glass-edge: CanvasText;
     --glass-edge-chrome: CanvasText;
     --glass-filter-chrome: none;
-    --glass-filter-hero: none;
     --glass-filter-overlay: none;
     --glass-filter-tooltip: none;
     --glass-filter-sticky: none;
     --glass-filter-card: none;
-  }
-  .glass-hero {
-    border-color: CanvasText;
   }
   .glass-card {
     outline: 1px solid CanvasText;
@@ -119,7 +110,6 @@
 /* Demonstrable and opt-out version of the same thing. */
 .ui-no-glass {
   --glass-chrome: var(--solid-chrome);
-  --glass-hero: var(--solid-hero);
   --glass-overlay: var(--solid-overlay);
   --glass-tooltip: var(--solid-tooltip);
   --glass-sticky: var(--solid-sticky);
@@ -131,7 +121,6 @@
   --glass-kpi-bottom: var(--solid-kpi);
   --side-fill: var(--solid-chrome);
   --glass-filter-chrome: none;
-  --glass-filter-hero: none;
   --glass-filter-overlay: none;
   --glass-filter-tooltip: none;
   --glass-filter-sticky: none;

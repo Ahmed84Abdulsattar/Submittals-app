@@ -64,11 +64,16 @@ const Name = ({ name, rows }: { name: string; rows: number }) => (
   </>
 );
 
+interface LookAlikesProps {
+  pairs: readonly LookAlike[];
+  page: number;
+  onPage: (page: number) => void;
+}
+
 /** Names that are probably one subcontractor. Only a proposal: nothing is joined until an administrator says so. */
-export function LookAlikes({ pairs }: { pairs: readonly LookAlike[] }) {
+export function LookAlikes({ pairs, page: asked, onPage }: LookAlikesProps) {
   const canMerge = useCan('subcontractors:merge');
   const [chosen, setChosen] = useState<LookAlike | null>(null);
-  const [asked, setPage] = useState(1);
   // Joining two names takes a pair off the list: the last page may be gone.
   const page = Math.min(asked, Math.ceil(pairs.length / UPDATE_PAGE_SIZE));
   const shown = pairs.slice((page - 1) * UPDATE_PAGE_SIZE, page * UPDATE_PAGE_SIZE);
@@ -88,7 +93,7 @@ export function LookAlikes({ pairs }: { pairs: readonly LookAlike[] }) {
           </li>
         ))}
       </ul>
-      {pairs.length > UPDATE_PAGE_SIZE && <Pagination page={page} pageSize={UPDATE_PAGE_SIZE} total={pairs.length} onPageChange={setPage} />}
+      {pairs.length > UPDATE_PAGE_SIZE && <Pagination page={page} pageSize={UPDATE_PAGE_SIZE} total={pairs.length} onPageChange={onPage} />}
       {chosen !== null && <CountAsOneDialog pair={chosen} onClose={() => setChosen(null)} />}
     </Card>
   );

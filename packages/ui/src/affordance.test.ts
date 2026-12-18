@@ -4,11 +4,10 @@ import { render, screen } from '@testing-library/react';
 import { createElement } from 'react';
 import { describe, expect, it } from 'vitest';
 import { Button } from './components/button/button';
-import { TextLink, inlineLinkClass, linkClass } from './components/button/text-link';
+import { inlineLinkClass, linkClass } from './components/button/text-link';
 
 const source = (file: string) => readFileSync(resolve(__dirname, file), 'utf8');
 const css = source('tokens.css');
-const hero = source('kpi-hero.css');
 const interaction = source('interaction.css');
 const motionCss = source('tokens-motion.css');
 
@@ -47,29 +46,22 @@ describe('D28 base cursor rule', () => {
   });
 });
 
-describe('page title and KPI label', () => {
+describe('page title', () => {
   it('has a title class pinned to the page size token at weight 600', () => {
     expect(css).toMatch(/\.ui-page-title\s*\{[^}]*font-size:\s*var\(--text-page[^}]*font-weight:\s*600/s);
-  });
-  it('wraps KPI labels to two lines instead of an ellipsis', () => {
-    expect(hero).toMatch(/\.ui-kpi-label\s*\{[^}]*line-clamp:\s*2/s);
-    expect(hero).not.toMatch(/\.ui-kpi-label[^}]*text-overflow:\s*ellipsis/s);
-  });
-  it('tints a clickable KPI column on hover and on press', () => {
-    expect(hero).toContain('button.ui-kpi-col:active');
   });
 });
 
 describe('D36 action links look like buttons', () => {
-  it('renders TextLink as a tertiary pill with the chevron class by default', () => {
-    render(createElement(TextLink, { href: '/files' }, 'All files'));
+  it('makes linkClass a tertiary pill with the chevron class', () => {
+    render(createElement('a', { href: '/files', className: linkClass }, 'All files'));
     const link = screen.getByRole('link', { name: 'All files' });
     expect(link).toHaveClass('ui-action', 'ui-press', 'ui-raise', 'rounded-full', 'bg-tint', 'border-edge-tint');
     expect(link).toHaveClass('min-h-9', 'text-sm', 'font-semibold', 'no-underline');
     expect(link).not.toHaveClass('underline');
   });
-  it('keeps the underline only for the inline variant', () => {
-    render(createElement(TextLink, { href: '/x', inline: true }, 'the file'));
+  it('keeps the underline only for a link in running text', () => {
+    render(createElement('a', { href: '/x', className: inlineLinkClass }, 'the file'));
     const link = screen.getByRole('link', { name: 'the file' });
     expect(link).toHaveClass('underline', 'ui-tint');
     expect(link).not.toHaveClass('ui-action');

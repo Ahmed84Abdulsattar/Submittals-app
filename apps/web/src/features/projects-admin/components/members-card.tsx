@@ -3,7 +3,8 @@
 import { useState } from 'react';
 import type { Project } from '@innovo/contracts';
 import { Button, Card, MultiPick, Skeleton, useToast, type MultiPickProps } from '@innovo/ui';
-import { useSetMembers, useUsers } from '../hooks/use-projects-admin';
+import { usePossibleMembers } from '@/shared/users';
+import { useSetMembers } from '../hooks/use-projects-admin';
 import { settingsMessages } from '../messages';
 
 const m = settingsMessages.members;
@@ -23,7 +24,7 @@ function MembersField(props: MembersFieldProps) {
 
 /** Who can see the project: administrators always can; the rest are picked here. */
 export function MembersCard({ project, readOnly }: { project: Project; readOnly: boolean }) {
-  const users = useUsers();
+  const users = usePossibleMembers();
   const save = useSetMembers(project.id);
   const toast = useToast();
   const [chosen, setChosen] = useState<string[]>([...project.memberIds]);

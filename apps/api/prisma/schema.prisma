@@ -470,6 +470,8 @@ model Project {
   snapshots           MonthSnapshot[]
   monthReports        MonthReport[]
   monthReportVersions MonthReportVersion[]
+  logVersions         LogVersion[]
+  kpiLatestCounts     KpiLatestCount[]
   image               ProjectImage?
 
   @@index([status])
@@ -821,7 +823,7 @@ model SubmittalRow {
   retiredAt               DateTime? @map("retired_at") @db.Timestamptz(3)
   retiredBySyncRunId      String?   @map("retired_by_sync_run_id") @db.Uuid
   lastSyncRunId           String?   @map("last_sync_run_id") @db.Uuid
-  /// Maintained by a trigger (migration): ref, title, description, item, drawing, subcontractor. Feeds the pg_trgm index.
+  /// No longer filled or read (the register searches the evaluated rows); dropped in the release after 1.2.1.
   searchText              String    @default("") @map("search_text")
 
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
@@ -839,24 +841,37 @@ model SubmittalRow {
   // Revision history of a Ref. and the sync diff.
   @@index([projectId, logType, submittalRef, rev])
   @@index([sourceFileId])
-  // register filters and KPI scans: the project + log type prefix first, then the filter column
-  @@index([projectId, logType, revisionState, status])
-  @@index([projectId, logType, discipline])
-  @@index([projectId, logType, groupName])
-  @@index([projectId, logType, category])
-  @@index([projectId, logType, subcontractor])
-  /// Subcontractor drill-down across projects (D42); the name key is derived in packages/domain, never stored.
-  @@index([logType, subcontractor, projectId])
-  @@index([projectId, logType, location1])
-  @@index([projectId, logType, location2])
-  @@index([projectId, logType, location3])
-  @@index([projectId, logType, dateSubmitted])
-  @@index([projectId, logType, dateReturned])
-  @@index([projectId, logType, plannedSubmissionDate])
-  @@index([projectId, retiredAt])
-  @@index([projectId, removedAt])
-  @@index([searchText(ops: raw("gin_trgm_ops"))], type: Gin)
   @@map("submittal_rows")
+}
+
+/// ADR-0020: changes with every write to the rows or corrections of a log (triggers), never used twice.
+model LogVersion {
+  projectId String  @map("project_id") @db.Uuid
+  logType   LogType @map("log_type")
+  version   BigInt  @default(autoincrement())
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@id([projectId, logType])
+  @@map("log_versions")
+}
+
+/// Counts of the latest rows of a log by its dimensions, made new by refresh_log_kpis(); read through v_kpi_latest.
+model KpiLatestCount {
+  projectId          String  @map("project_id") @db.Uuid
+  logType            LogType @map("log_type")
+  discipline         String
+  groupName          String  @map("group_name")
+  subcontractor      String
+  status             String
+  rows               Int
+  overdueRows        Int     @map("overdue_rows")
+  awaitingReturnRows Int     @map("awaiting_return_rows")
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@id([projectId, logType, discipline, groupName, subcontractor, status])
+  @@map("kpi_latest_counts")
 }
 
 // ---------------------------------------------------------------------------------------------------------------------

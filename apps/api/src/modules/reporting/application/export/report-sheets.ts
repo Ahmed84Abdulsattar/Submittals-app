@@ -1,8 +1,8 @@
 import type { MonthChange, MonthFigure, MonthReportText } from '@innovo/contracts';
 import type { MonthFigureId } from '@innovo/domain';
+import type { SheetSpec } from '@innovo/importer';
 import type { StoredReportVersion } from '../month-report.ports';
 import { changeText, percentText } from './format';
-import type { SheetData } from './register-sheets';
 
 export const MONTH_FIGURE_LABELS: Readonly<Record<MonthFigureId, string>> = {
   TOTAL: 'Total',
@@ -24,13 +24,13 @@ const cellOf = (figure: MonthFigure, side: 'before' | 'now'): string | number =>
   figure.id === 'APPROVAL_RATE' ? percentText(figure[side]) : (figure[side] ?? '');
 
 /** The month against the closed month before it (docs/05 section 17): counts stay numbers in Excel. */
-export const changeSheet = (month: string, { previousMonth, figures }: MonthChange): SheetData => ({
+export const changeSheet = (month: string, { previousMonth, figures }: MonthChange): SheetSpec => ({
   name: 'Change',
   header: ['Figure', previousMonth, month, 'Change'],
   rows: figures.map((f) => [MONTH_FIGURE_LABELS[f.id], cellOf(f, 'before'), cellOf(f, 'now'), changeText(f)]),
 });
 
-export function reportSheets(report: StoredReportVersion): SheetData[] {
+export function reportSheets(report: StoredReportVersion): SheetSpec[] {
   const { text, issues } = report;
   return [
     {

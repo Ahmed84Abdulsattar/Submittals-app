@@ -4,27 +4,26 @@ import { Inject, Injectable } from '@nestjs/common';
 import { SubmittalNotFoundError } from '../domain/errors';
 import { registerPredicate } from '../domain/register';
 import { revisionCounter, revisionKeyOf } from '../domain/revision-count';
-import type { RowView } from '../domain/row-model';
 import { sortViews } from '../domain/sort';
 import { criteriaOf, sortOf } from './criteria';
 import { pageWindow, slicePage } from './paging';
-import { ROW_REPOSITORY, type ProjectContext, type RowRepository } from './ports';
+import { ROW_REPOSITORY, type RowRepository } from './ports';
 import { presentSubmittal } from './present-submittal';
-import { RowViewLoader } from './row-view-loader';
+import { RowViewLoader, type LoadedViews } from './row-view-loader';
 
 /** The register's visible rows (filtered, sorted) with the project they belong to. */
 export async function selectRegister(
   loader: RowViewLoader,
   projectId: string,
   filters: SubmittalFilters,
-): Promise<{ project: ProjectContext; views: RowView[] }> {
-  const { project, views } = await loader.forProject(projectId, {
+): Promise<LoadedViews> {
+  const { project, views, revisions } = await loader.forProject(projectId, {
     retired: filters.includeRetired === true,
     removed: filters.includeRemoved === true,
     logType: filters.logType,
   });
   const visible = views.filter(registerPredicate(criteriaOf(filters)));
-  return { project, views: sortViews(visible, sortOf(filters)) };
+  return { project, views: sortViews(visible, sortOf(filters)), revisions };
 }
 
 /** GET /projects/{id}/submittals: latest rows by default; filters, sort and page as the contract says. */
@@ -33,11 +32,7 @@ export class ListSubmittals {
   constructor(@Inject(RowViewLoader) private readonly loader: RowViewLoader) {}
 
   async execute(projectId: string, query: SubmittalListQuery): Promise<SubmittalPage> {
-    // D52: the revision counts are read while the register loads, not after it.
-    const [{ project, views }, revisions] = await Promise.all([
-      selectRegister(this.loader, projectId, query),
-      this.loader.revisionCounts(projectId),
-    ]);
+    const { project, views, revisions } = await selectRegister(this.loader, projectId, query);
     const page = slicePage(views, pageWindow(query));
     return { ...page, items: page.items.map((v) => presentSubmittal(v, project.settings, revisions)) };
   }

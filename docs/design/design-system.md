@@ -52,7 +52,7 @@ Inline SVG set in `packages/ui/src/icons/icon.tsx` (24px grid, 1.75px stroke, `c
 ## Data-viz palette
 Status charts: approved teal, rejected coral, under review ocean. Series: Shop Drawings slate, Material sky. Unnamed categories (disciplines): slate, ocean, sand, teal, periwinkle, sky, cream.
 Lines differ by dash pattern as well as colour; legends are text; every chart has a "Show as table" fallback. Target lines are dashed slate/white with a text label.
-Library: recharts (npm, bundled, no CDN), wrapped by `DonutChart`, `BarChart`, `LineChart` so screens never import it.
+Library: recharts (npm, bundled, no CDN), wrapped by `DonutChart`, `BarChart`, `ProgressChart` so screens never import it.
 
 ## Contrast (WCAG 2.1 AA), measured by the test
 Text needs 4.5, UI parts and focus rings 3.

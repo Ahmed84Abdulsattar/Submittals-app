@@ -1,14 +1,8 @@
 import { apiProxyTarget, type WebEnv } from '../../security/web-env';
 import { forwardToApi, problemResponse, type Fetcher } from './forward-to-api';
 
-/**
- * The `/api/[...path]` route handler: live builds forward to the API; a mock build has no server API (the mock service
- * worker answers in the browser), so a request reaching the server is a 404.
- */
+/** The `/api/[...path]` route handler: forwards to the API. */
 export function handleApiRequest(request: Request, env: WebEnv, fetcher?: Fetcher): Promise<Response> {
-  if (env.NEXT_PUBLIC_API_MODE !== 'live') {
-    return Promise.resolve(problemResponse(404, 'Not found', 'This build has no server API.'));
-  }
   let target: URL;
   try {
     target = apiProxyTarget(env);

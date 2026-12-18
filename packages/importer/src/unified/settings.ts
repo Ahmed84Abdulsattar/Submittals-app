@@ -19,7 +19,7 @@ function statusCodes(lists: ReferenceLists): StatusCodeDefinition[] {
 
 /**
  * Project settings from what the importer read: the file's Lists, its review days (I4 / I5) and the default status
- * buckets. Used by tests and by the mock seed; the backend stores the same data per project. Disciplines are the
+ * buckets. Used by tests; the backend stores the same data per project. Disciplines are the
  * template set's canonical ones with variants (ADR-0017 A3), never the file's own Discipline table.
  */
 export function projectSettingsFromImport(

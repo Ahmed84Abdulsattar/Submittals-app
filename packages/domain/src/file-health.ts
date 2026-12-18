@@ -5,9 +5,6 @@ import { daysBetween, type IsoDate } from './dates';
  * "No new file" has two causes (nobody saved the Excel, or the sync stopped), and different people must act.
  */
 
-/** Days after which an Excel counts as old, when the project sets nothing else. */
-export const DEFAULT_EXCEL_AGE_WARNING_DAYS = 7;
-
 export interface ExcelAge {
   /** Whole calendar days since the file was last saved; 0 = today (a clock ahead of ours counts as today). */
   readonly days: number;

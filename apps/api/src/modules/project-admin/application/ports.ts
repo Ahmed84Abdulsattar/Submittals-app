@@ -19,11 +19,9 @@ export interface DeletionAudit {
 }
 export const DELETION_AUDIT = Symbol('DELETION_AUDIT');
 
-/** After the commit: the stored bytes (attachments, kept log files) and the KPI read models. */
+/** After the commit: the stored bytes (attachments, kept log files). */
 export interface AfterDeletion {
   /** Best effort: a key that cannot be removed is logged, never thrown (the delete is already committed). */
   removeStoredBytes(storageKeys: readonly string[]): Promise<void>;
-  /** Rebuilds the KPI read models without the project. */
-  refreshReadModels(): Promise<void>;
 }
 export const AFTER_DELETION = Symbol('AFTER_DELETION');

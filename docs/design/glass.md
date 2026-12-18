@@ -13,9 +13,9 @@ Section 9 of `v2-direction.md` wins over sections 2, 4.5, 5 and 6 where they dif
 ## Three materials
 | Material | Class | Used by | Real blur |
 |---|---|---|---|
-| Chrome (smoked slate) | `.glass-chrome`, `.glass-hero` | `Sidebar`, nav `Drawer`, `PageHero` (KPI hero) | yes (28 / 40 px) |
+| Chrome (smoked slate) | `.glass-chrome`, `.glass-hero` | `Sidebar`, nav `Drawer` | yes (28 / 40 px) |
 | Overlay (frosted) | `.glass-overlay`, `.glass-tooltip`, `.glass-sticky` | `Modal`, `Drawer`, `Tooltip`, chart tooltip, `StatusKey`, `Toast`, sticky `FilterBar` | yes (32 / 20 / 24 px) |
-| Content (translucent paper) | `.glass-card` | `Card`, `ChartContainer`, `DataTable`, light `KpiTile`, filter panel | **no** |
+| Content (translucent paper) | `.glass-card` | `Card`, `ChartContainer`, `DataTable`, filter panel | **no** |
 
 Rules: blur only on fixed or overlay surfaces, never animated (a test fails on `transition ... backdrop-filter`), radius at most 40 px, at most 3 blurred layers on screen (panel, sticky bar, one overlay), never glass inside glass with its own blur (hero tiles are plain 7 % white plates), never on table rows, chart plots or marks. Status marks stay opaque.
 
@@ -29,7 +29,7 @@ Light / dark fills: chrome 80 %, hero 84 % (+ 7 % white plate), overlay 85 / 88 
 - Page title: `text-3xl font-semibold tracking-[-0.02em]` (32 / 1.15).
 
 ## Components changed
-`Card` (content glass, 20 px, 24 px padding, no extra border), `ChartContainer` (on Card, gridlines `--grid-line`, glass tooltip), `KpiTile` (hero plate 18 px, light variant = content glass, label two lines max in a fixed two-line slot, chips on the value row, figure 44 px, meter in a white 12 % track), `PageHero` (28 px glass tray, 10 px padding), `Sidebar` (inset panel, spring collapse, toggle in the header, collapsed rail keeps every icon visible, clickable, 44 px, `aria-label`, glass tooltip, active pill aqua 16 % + highlight), `Drawer` / `Modal` (overlay glass, drawers round the open edge, spring slide 320 ms, dialog scale .96 to 1 in 240 ms), `Tooltip`, `StatusKey` (popover from its anchor, 180 ms), `Toast`, `Button` (pills, tinted secondary, press scale 0.97 in 100 ms), `Tabs` (pill-segment track), `DataTable` (row dividers only, sticky header at 96 % card fill, no blur), `Input` / `Select` / `DatePicker` (radius 10, filled rest, 1 px boundary), `FilterBar` (sticky glass).
+`Card` (content glass, 20 px, 24 px padding, no extra border), `ChartContainer` (on Card, gridlines `--grid-line`, glass tooltip), `Sidebar` (inset panel, spring collapse, toggle in the header, collapsed rail keeps every icon visible, clickable, 44 px, `aria-label`, glass tooltip, active pill aqua 16 % + highlight), `Drawer` / `Modal` (overlay glass, drawers round the open edge, spring slide 320 ms, dialog scale .96 to 1 in 240 ms), `Tooltip`, `StatusKey` (popover from its anchor, 180 ms), `Toast`, `Button` (pills, tinted secondary, press scale 0.97 in 100 ms), `Tabs` (pill-segment track), `DataTable` (row dividers only, sticky header at 96 % card fill, no blur), `Input` / `Select` / `DatePicker` (radius 10, filled rest, 1 px boundary), `FilterBar` (sticky glass).
 New: `SegmentedControl` (radio group, sliding thumb, 260 ms spring) and `Aura`.
 Not glass: the native `<select>` option list is drawn by the browser and cannot be styled; the closed control follows the control look.
 

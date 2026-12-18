@@ -6,7 +6,7 @@ import { refusalMessages } from './refusal-messages';
 import { ENGINEER, chooseFile, openUpload, ready, renderImport, run, spy } from './test-utils';
 import { chooseOption, optionsOf } from '@/shared/test/choose-option';
 
-vi.mock('next/navigation', () => ({ usePathname: () => '/import', useRouter: () => ({ replace: vi.fn(), push: vi.fn() }) }));
+vi.mock('next/navigation', () => ({ usePathname: () => '/import', useSearchParams: () => new URLSearchParams(), useRouter: () => ({ replace: vi.fn(), push: vi.fn() }) }));
 
 afterEach(cleanup);
 

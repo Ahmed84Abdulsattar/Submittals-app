@@ -32,7 +32,7 @@ Tests: `apps/api/test/importing/legacy-switch.int.test.ts`, `legacy-generic.int.
 ## 2. Environments and readiness
 | Environment | Purpose | State |
 |---|---|---|
-| Developer laptop | live web + API + PostgreSQL with RLS (embedded PostgreSQL), or demo mode on the mock API | in use; local test measurements labelled "laptop" (D63) |
+| Developer laptop | live web + API + PostgreSQL with RLS (embedded PostgreSQL) | in use; local test measurements labelled "laptop" (D63) |
 | CI (GitHub Actions) | throw-away PostgreSQL 16 per test file (Testcontainers), demo build e2e, image smoke | workflows ready; runs once the repository is on GitHub |
 | Production (Azure, UAE North) | the only hosted environment; UAT runs on it, then "clean start" | Bicep + scripts ready; waits for IT's subscription (go-live step 1) |
 | Fallback (one Linux VM) | `docker-compose.prod.yml` + Caddy | ready, same images (ADR-0002) |
@@ -42,9 +42,9 @@ User Access Administrator only for Key Vault mode), resource providers, DNS reco
 SharePoint — an Entra app registration with `Sites.Selected` read on the site. No SMTP (D62).
 
 ## 3. Go-live sequence (summary of `docs/ops/go-live-checklist.md`)
-0. `main` green, tag `v1.2.0`, Release workflow green, security review closed.
+0. `main` green, tag `v1.2.1`, Release workflow green, security review closed.
 1–5. Azure access, providers, GitHub OIDC identity, GitHub environment + branch protection, secrets in the company vault.
-6. Infrastructure run 1 (`az deployment group create … main.bicep`, `imageTag=v1.2.0`). 6b. `db-roles` job (four logins).
+6. Infrastructure run 1 (`az deployment group create … main.bicep`, `imageTag=v1.2.1`). 6b. `db-roles` job (four logins).
 7. **Deploy to Azure** workflow (approved): migrate job → api → worker → web → `/api/ready`.
 8. Smoke on the default host; 8b client-IP spoofing check.
 9–10. DNS, custom domain with a managed certificate (runs 2 and 3).
@@ -90,6 +90,6 @@ recovery targets RPO ≈ minutes, RTO ≈ 1 h in-region / a few hours for a geo-
 ## 7. Findings
 | # | Severity | Finding | Action |
 |---|---|---|---|
-| M1 | Medium | No staging environment: UAT runs on production followed by a clean start (runbook). Releases after go-live are tested only in CI (with mock-mode e2e) and on the laptop. | Accept for v1 (cost); add a second resource group (same Bicep, smaller SKUs) before the first release that contains a data migration with contract steps. Risk R5. |
-| M2 | Low | CI e2e runs on the mock API (demo build); the live web + API path is covered by API integration tests and the optional production smoke (`deploy-azure.yml`, needs `SMOKE_USER_PASSWORD`). | Set up the smoke user after the clean start (go-live 14b) so every deploy runs it. |
+| M1 | Medium | No staging environment: UAT runs on production followed by a clean start (runbook). Releases after go-live are tested only in CI (browser checks on the real app) and on the laptop. | Accept for v1 (cost); add a second resource group (same Bicep, smaller SKUs) before the first release that contains a data migration with contract steps. Risk R5. |
+| M2 | Low | CI runs the browser checks on the real web + API + PostgreSQL (ADR-0028); the deployed instance itself is checked only by the optional production smoke (`deploy-azure.yml`, needs `SMOKE_USER_PASSWORD`). | Set up the smoke user after the clean start (go-live 14b) so every deploy runs it. |
 | M3 | Info | Rollback does not revert migrations by design. | Keep expand / contract in every PR review touching `apps/api/prisma`. |

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { statusDescriptor } from '@/shared/project';
-import { exportFileName } from './download';
+import { exportFileName } from './export-file-name';
 import { formatDate, formatValue, titleOf } from './labels';
 import { buildRegisterParams, hasActiveFilters, parseRegisterParams } from './url-state';
 import { project, row } from '../test/harness';
@@ -31,6 +31,14 @@ describe('url state', () => {
     expect(hasActiveFilters({ logType: 'SD', page: 2 })).toBe(false);
     expect(hasActiveFilters({ logType: 'MS' })).toBe(false);
     expect(hasActiveFilters({ logType: 'MS', status: ['B'] })).toBe(true);
+  });
+
+  it('keeps the filters beside a bad parameter', () => {
+    const read = (link: string) => parseRegisterParams(new URLSearchParams(link)).query;
+    expect(read('status=B&discipline=ARC&page=abc&sort=nonsense&overdue=perhaps')).toEqual({ logType: 'SD', status: ['B'], discipline: ['ARC'] });
+    expect(read('status=B&overdueMin=30&overdueMax=10')).toEqual({ logType: 'SD', status: ['B'] });
+    expect(read('from=2026-01-01&to=2026-02-40')).toEqual({ logType: 'SD', from: '2026-01-01' });
+    expect(read('logType=MS&revisionState=Q&q=door')).toEqual({ logType: 'MS', q: 'door' });
   });
 
   it('always lists one log: Shop Drawings by default, kept out of the URL (D40)', () => {

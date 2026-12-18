@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ADMIN, VIEWER, chooseFile, openUpload, ready, renderImport, run, spy } from './test-utils';
 
 const replace = vi.fn();
-vi.mock('next/navigation', () => ({ usePathname: () => '/import', useRouter: () => ({ replace, push: vi.fn() }) }));
+vi.mock('next/navigation', () => ({ usePathname: () => '/import', useSearchParams: () => new URLSearchParams(), useRouter: () => ({ replace, push: vi.fn() }) }));
 afterEach(() => {
   cleanup();
   replace.mockReset();

@@ -30,5 +30,4 @@ docs
 !docs/ops/db-roles.sql
 !docs/ops/db-reset.sql
 infra
-scripts/demo
 *.md

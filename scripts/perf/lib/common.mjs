@@ -76,5 +76,4 @@ export function prng(seed) {
 export const timestamp = () => new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
 
 export const fmtMs = (ms) => (ms === null || ms === undefined || Number.isNaN(ms) ? 'n/a' : ms >= 100 ? `${Math.round(ms)}` : ms.toFixed(1));
-export const fmtPct = (fraction) => `${(fraction * 100).toFixed(2)} %`;
 export const mb = (bytes) => Math.round(bytes / 1048576);

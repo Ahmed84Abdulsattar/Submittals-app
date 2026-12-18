@@ -21,6 +21,12 @@ export function uploadStorageKey(ref: string): string | null {
   return `${UPLOAD_STORAGE_PREFIX}${ref.slice(prefix.length)}`;
 }
 
+/**
+ * Notes about uploads are rows of `integration_state` under this prefix, with the uploader in the value: the row-level
+ * policy of that table lets a user write only such rows, and only their own.
+ */
+export const UPLOAD_NOTE_PREFIX = 'legacy-upload.';
+
 export function parseSourceRef(ref: string): SourceRef {
   const colon = ref.indexOf(':');
   const prefix = colon < 0 ? '' : ref.slice(0, colon);

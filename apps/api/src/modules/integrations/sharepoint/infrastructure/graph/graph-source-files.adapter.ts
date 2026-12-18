@@ -1,4 +1,6 @@
 import { LOG_TYPES, type LogType } from '@innovo/domain';
+import { MAX_IMPORT_BYTES } from '@innovo/importer';
+import { Logger } from '@nestjs/common';
 import type { ChangeSet, RemoteFile, SourceFilesPort } from '../../application/ports';
 import { GraphRequestError, WatchedFolderNotFoundError } from '../../domain/errors';
 import { parseSourceRef } from '../../domain/source-ref';
@@ -36,6 +38,10 @@ interface Layout {
 const SELECT = '$select=id,name,eTag,lastModifiedDateTime,size,file,deleted,parentReference';
 const MAX_PAGES = 500;
 
+/** Graph forgets a delta link after a while, or asks to start again: 410, or a `resync...` code. */
+const isExpiredLink = (error: unknown): boolean =>
+  error instanceof GraphRequestError && (error.status === 410 || /^resync/i.test(error.graphCode ?? ''));
+
 /** A library path ("Logs/Shop Drawings") as URL segments for `root:/<path>`. */
 export const encodePath = (path: string): string =>
   path
@@ -48,9 +54,11 @@ export const encodePath = (path: string): string =>
  * The Microsoft Graph adapter of `SourceFilesPort` (ADR-0008 point 2): watches the log folders (SD, MS and, when set, AB) of the site's document
  * library with the drive's delta query. SharePoint only supports delta on the drive root, and its answers carry no
  * folder path, so items are matched to a watched folder by their parent folder id (files directly inside it).
- * The first poll lists the folders, taking the delta link first so nothing saved in between is missed.
+ * The first poll lists the folders, taking the delta link first so nothing saved in between is missed. So does a poll whose
+ * link Graph no longer accepts.
  */
 export class GraphSourceFilesAdapter implements SourceFilesPort {
+  private readonly logger = new Logger('SharePointPoll');
   private layout: Promise<Layout> | null = null;
 
   constructor(
@@ -61,14 +69,22 @@ export class GraphSourceFilesAdapter implements SourceFilesPort {
   async pollChanges(token: string | null): Promise<ChangeSet> {
     const link = token === null ? null : assertGraphUrl(token);
     const layout = await this.resolveLayout();
-    return link === null ? this.firstPoll(layout) : this.deltaPoll(layout, link);
+    if (link === null) return this.firstPoll(layout);
+    try {
+      return await this.deltaPoll(layout, link);
+    } catch (error) {
+      if (!isExpiredLink(error)) throw error;
+      // Asking with this link again would fail for ever; the listing brings a new one.
+      this.logger.warn('The stored SharePoint change link has expired; the folders are listed again');
+      return this.firstPoll(layout);
+    }
   }
 
   async download(ref: string): Promise<Uint8Array> {
     const parsed = parseSourceRef(ref);
     if (parsed.kind !== 'sharepoint') throw new GraphRequestError(0, 'not a SharePoint reference');
     const { driveId } = await this.resolveLayout();
-    return this.http.bytes(`${GRAPH_ROOT}/drives/${driveId}/items/${encodeURIComponent(parsed.itemId)}/content`);
+    return this.http.bytes(`${GRAPH_ROOT}/drives/${driveId}/items/${encodeURIComponent(parsed.itemId)}/content`, MAX_IMPORT_BYTES);
   }
 
   async describe(ref: string): Promise<RemoteFile | null> {

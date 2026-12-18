@@ -62,9 +62,7 @@ const CATALOG = {
     FROM pg_class c WHERE c.relnamespace = 'public'::regnamespace AND c.relkind IN ('v', 'm')`,
   viewOptions: `SELECT md5(string_agg(format('%s %s', relname, reloptions), '|' ORDER BY relname)) AS v
     FROM pg_class WHERE relnamespace = 'public'::regnamespace AND relkind = 'v'`,
-  matviewsPopulated: `SELECT bool_and(ispopulated) AS v FROM pg_matviews WHERE schemaname = 'public'`,
-  kpiLatest: `SELECT md5(string_agg(k::text, '|' ORDER BY k.project_id, k.log_type, k.discipline, k.group_name, k.subcontractor, k.status)) AS v FROM mv_kpi_latest k`,
-  kpiMonthly: `SELECT md5(string_agg(k::text, '|' ORDER BY k.project_id, k.log_type, k.month)) AS v FROM mv_kpi_monthly k`,
+  kpiLatest: `SELECT md5(string_agg(k::text, '|' ORDER BY k.project_id, k.log_type, k.discipline, k.group_name, k.subcontractor, k.status)) AS v FROM kpi_latest_counts k`,
   defaultPrivileges: `SELECT md5(coalesce(string_agg(format('%s %s %s %s', pg_get_userbyid(defaclrole), defaclnamespace::regnamespace, defaclobjtype, defaclacl), '|'
     ORDER BY defaclrole, defaclnamespace, defaclobjtype), '')) AS v FROM pg_default_acl`,
   extensions: `SELECT string_agg(extname || ' ' || extversion, ',' ORDER BY extname) AS v FROM pg_extension`,

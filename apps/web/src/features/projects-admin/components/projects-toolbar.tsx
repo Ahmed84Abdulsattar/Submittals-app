@@ -3,7 +3,7 @@
 import { LOG_TYPES, type LogType } from '@innovo/contracts';
 import { SegmentedControl, Select } from '@innovo/ui';
 import { SearchField, logTypeLabel } from '@/shared/filters';
-import { useNarrowScreen } from '../hooks/use-narrow-screen';
+import { useNarrowScreen } from '@/shared/lists';
 import { STATUS_FILTERS, type StatusFilter } from '../lib/project-filter';
 import { projectStatusNames, projectsMessages as m } from '../messages';
 

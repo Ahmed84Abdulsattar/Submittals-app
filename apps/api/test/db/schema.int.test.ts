@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { kpiLatestCounts, monthlyProgress, refreshKpiViews } from '../../src/database';
+import { kpiLatestCountsOfProjects, refreshLogKpis } from '../../src/database';
 import { parseReferenceLists } from '../../src/database/seed/parse-reference-lists';
 import { seedReferenceLists } from '../../src/database/seed/reference-seed';
 import { createProject, createRow, createSourceFile } from './factories';
@@ -69,11 +69,11 @@ describe('database schema (real PostgreSQL 16)', () => {
     await db.prisma.submittalRow.create({
       data: { ...ab, sheet: 'AB Log', rowNumber: 8, rowKey: 'AB|UNIFIED|SD-1|0', submittalRef: 'SD-1', rev: 0, status: 'C', revisionState: 'L', location1: 'P01' },
     });
-    await refreshKpiViews(db.prisma);
+    for (const logType of ['SD', 'AB'] as const) await refreshLogKpis(db.prisma, { projectId: project.id, logType });
 
-    const abCounts = await kpiLatestCounts(db.prisma, { projectId: project.id, logType: 'AB' });
+    const abCounts = await kpiLatestCountsOfProjects(db.prisma, { projectIds: [project.id], logType: 'AB' });
     expect(abCounts.map((c) => [c.status, c.rows])).toEqual([['C', 1]]);
-    const sdCounts = await kpiLatestCounts(db.prisma, { projectId: project.id, logType: 'SD' });
+    const sdCounts = await kpiLatestCountsOfProjects(db.prisma, { projectIds: [project.id], logType: 'SD' });
     expect(sdCounts.map((c) => [c.status, c.rows])).toEqual([['A', 1]]);
   });
 
@@ -120,28 +120,15 @@ describe('database schema (real PostgreSQL 16)', () => {
     await createRow(db.prisma, base, { ref: 'T-1', rev: 1, status: 'A', subcontractor: 'Acme', dateSubmitted: '2026-09-15', dateReturned: '2026-09-20' });
     await createRow(db.prisma, base, { ref: 'T-2', status: 'UR', subcontractor: 'Beta', dateSubmitted: '2026-08-01', overdueDays: 70 });
     await createRow(db.prisma, base, { ref: 'T-3', status: 'B', subcontractor: 'Beta', overrides: { subcontractor: 'Gamma' } });
-    await refreshKpiViews(db.prisma);
+    await refreshLogKpis(db.prisma, { projectId: project.id, logType: 'MS' });
 
-    const counts = await kpiLatestCounts(db.prisma, { projectId: project.id, logType: 'MS' });
+    const counts = await kpiLatestCountsOfProjects(db.prisma, { projectIds: [project.id], logType: 'MS' });
     expect(counts.map((c) => [c.subcontractor, c.status, c.rows, c.overdueRows])).toEqual([
       ['Acme', 'A', 1, 0],
       ['Beta', 'UR', 1, 1],
       ['Gamma', 'B', 1, 0],
     ]);
     expect(counts.find((c) => c.status === 'A')?.kpiCategory).toBe('APPROVED');
-
-    const months = await monthlyProgress(db.prisma, { projectId: project.id, logType: 'MS', fromMonth: '2026-01-01', toMonth: '2026-12-01' });
-    expect(months).toEqual([
-      { month: '2026-08-01', submitted: 1, approved: 0 },
-      { month: '2026-09-01', submitted: 1, approved: 1 },
-    ]);
-  });
-
-  it('finds rows by text with the trigram column', async () => {
-    const { base } = await projectWithMsFile();
-    await createRow(db.prisma, base, { ref: 'T-9', title: 'Chiller unit plant room' });
-    const found = await db.prisma.submittalRow.findMany({ where: { searchText: { contains: 'chiller UNIT', mode: 'insensitive' } } });
-    expect(found.map((row) => row.submittalRef)).toEqual(['T-9']);
   });
 
   it('stores lessons with a trigger-maintained search text and a 200 character title limit', async () => {

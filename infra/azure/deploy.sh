@@ -2,12 +2,12 @@
 # Roll a release tag out to Azure Container Apps (ADR-0018). Used by .github/workflows/deploy-azure.yml and by hand
 # (docs/ops/runbook.md). Needs: az CLI logged in (az login / OIDC), the containerapp extension, curl.
 #
-#   infra/azure/deploy.sh --resource-group <rg> --tag v1.2.0 --image-prefix ghcr.io/<org>/innovo-submittals \
+#   infra/azure/deploy.sh --resource-group <rg> --tag v1.2.1 --image-prefix ghcr.io/<org>/innovo-submittals \
 #                         [--name-prefix submittals] [--health-url https://submittals.innovogroup.com/api/ready | none]
 #
 # Steps: 1 remember the running images  2 run the migrate job with the new api image and wait for it
 #        3 update api, worker, web to the new tag (new revisions)  4 wait until each new revision is ready
-#        5 GET /api/ready through the public web address (DB + storage)  6 on any failure in 3-5: put the previous images back.
+#        5 GET /api/ready through the public web address (200 and nothing degraded: DB + storage)  6 on any failure in 3-5: put the previous images back.
 # Database migrations are NOT reverted by the rollback: they must stay backward compatible with the previous release
 # (expand / contract, docs/ops/runbook.md). A failed migration stops before any app changes.
 set -euo pipefail
@@ -61,10 +61,16 @@ wait_ready() { # app name; waits until the latest revision is the latest READY r
   return 1
 }
 
-check_health() { # 200 from /api/ready = api up, PostgreSQL and file storage answer (503 problem+json otherwise)
-  local url="$1"
+check_health() { # /api/ready: 200 = api up and PostgreSQL answers; "degraded" names the parts that do not, e.g. storage
+  local url="$1" body
   for _ in $(seq 1 30); do
-    if curl -fsS -o /dev/null --max-time 15 "$url"; then log "ready: $url"; return 0; fi
+    # A running app stays in service without its file storage, but a new release must not go out with it broken.
+    if body="$(curl -fsS --max-time 15 "$url")"; then
+      case "$body" in
+        *'"degraded"'*) log "not ready yet: $body" ;;
+        *) log "ready: $url"; return 0 ;;
+      esac
+    fi
     sleep 10
   done
   log "health check failed: $url"

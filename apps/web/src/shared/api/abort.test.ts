@@ -20,7 +20,7 @@ function pendingFetch() {
   return { fetcher, seen };
 }
 
-const clientWith = (fetcher: typeof fetch) => new HttpApiClient(BASE_URL, () => Promise.resolve(), {}, fetcher);
+const clientWith = (fetcher: typeof fetch) => new HttpApiClient(BASE_URL, {}, fetcher);
 
 afterEach(() => {
   window.dispatchEvent(new Event('pageshow'));

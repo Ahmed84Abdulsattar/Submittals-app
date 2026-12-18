@@ -15,4 +15,10 @@ export {
   ResetUserPassword,
   UpdateUserUseCase,
 } from './user-use-cases';
+export {
+  PruneSignInHistory,
+  PruneSignInHistoryRegistration,
+  SIGN_IN_HISTORY,
+  type SignInHistory,
+} from './sign-in-history';
 export * from './ports';

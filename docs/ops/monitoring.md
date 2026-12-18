@@ -27,7 +27,7 @@ not in Log Analytics. Access: give Log Analytics Reader on `$P-logs` to the team
 | `$P-api-5xx-rate` | log: share of 5xx in api request lines (probes excluded) | > 5 % with >= 20 requests / 15 min | 1 | same |
 | `$P-{web,api,worker}-restarts` | metric `RestartCount` (max) | > 0 in 15 min | 2 | "Replica events" below; exit code 78 = configuration |
 | `$P-{web,api,worker}-cpu` / `-memory` | metrics `CpuPercentage` / `MemoryPercentage` (avg) | > 80 % / > 85 % for 15 min | 2 | workbook; raise `cpu` / `memory` or `maxReplicas` (apps.bicep) |
-| `$P-readiness-failures` | log: probe failures + `/api/ready` not 200 | > 5 in 15 min | 1 | `/api/ready` names what is down (`database`, `storage`) |
+| `$P-readiness-failures` | log: probe failures + `/api/ready` not 200 | > 5 in 15 min | 1 | `/api/ready` names what is down; `storage` alone answers 200 with `degraded` and logs an error line |
 | `$P-pg-alive` | metric `is_db_alive` (min) | < 1 for 5 min | 0 | Azure portal -> server -> Resource health |
 | `$P-pg-cpu`, `-pg-storage`, `-pg-connections` | `cpu_percent`, `storage_percent`, `active_connections` | > 80 %, > 85 %, > 200 | 2 | workbook PostgreSQL chart; SKU / storage parameters |
 | `$P-pg-failed-connections` | `connections_failed` | > 10 in 15 min | 1 | "Failed database logins" below (after a password rotation: restart the apps) |

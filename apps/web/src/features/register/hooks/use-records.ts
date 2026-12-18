@@ -62,7 +62,7 @@ export function useRecordsPage(filters: PortfolioSubmittalQuery): RecordsPage {
 const byId = (results: readonly UseQueryResult<Project>[]): ReadonlyMap<string, Project> =>
   new Map(results.flatMap((r) => (r.data ? [[r.data.id, r.data] as const] : [])));
 
-/** The projects of the rows on screen (status names, review days and the drawer come from the project's settings). */
+/** The projects of the rows on screen (the drawer and the revisions need the project's settings). */
 export function useProjectsById(ids: readonly string[]): ReadonlyMap<string, Project> {
   const api = useApiClient();
   const unique = [...new Set(ids)].sort();

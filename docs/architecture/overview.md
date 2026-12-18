@@ -69,7 +69,6 @@ flowchart TB
 flowchart LR
   WEB["apps/web"] --> CT["packages/contracts<br/>Zod schemas, ENDPOINTS,<br/>openapi.json, password rule"]
   WEB --> UI["packages/ui<br/>brand tokens, components"]
-  WEB -->|"mock API only"| DOM
   WEB -->|"browser preview"| IMP
   API["apps/api"] --> CT
   API --> DOM["packages/domain<br/>KPIs, L/S/X, status, corrections,<br/>snapshots, subcontractor keys"]
@@ -197,20 +196,17 @@ flowchart LR
   F --> S["src/shared/api<br/>ApiClient, createApiClient()<br/>TanStack Query, the only fetch site"]
   F --> SH["src/shared/*<br/>layout, project, kpi, filters, i18n"]
   F --> UI["packages/ui"]
-  S -->|"mock: fetch /api/*"| M["src/mocks<br/>MSW service worker<br/>IndexedDB store"]
-  S -->|"live: fetch /api/*"| PXY["src/app/api/[...path]<br/>route handler"] --> API["apps/api"]
+  S -->|"fetch /api/*"| PXY["src/app/api/[...path]<br/>route handler"] --> API["apps/api"]
   S -. "Zod validation" .-> C["packages/contracts"]
-  M --> D["packages/domain"]
-  API --> D
+  API --> D["packages/domain"]
 ```
 - Features: `auth`, `dashboard` (portfolio and project), `register`, `progress`, `subcontractors`, `import`, `files`,
   `issues`, `lessons`, `projects-admin`, `users`. Each exposes an `index.ts`; routes import only that.
 - A feature never imports another feature, and `shared/` never imports a feature (`features-no-cross-import`,
   `shared-no-features`). Only `src/shared/api` calls `fetch` (ESLint `no-restricted-globals`).
 - Responses are validated with the contract schemas inside the client; screens receive contract types only. KPIs and
-  rules come from the API (or, in demo mode, from `packages/domain` inside the mock); the UI only formats them.
-- `NEXT_PUBLIC_API_MODE` selects the API at build time: `mock` (demo mode, MSW + IndexedDB) or `live`. Both pass the
-  same contract suite (ADR-0003, ADR-0006).
+  rules come from the API; the UI only formats them.
+- There is one API, the real one (ADR-0028). The contract suite holds the web app's client and the API together (ADR-0006).
 - Styling uses only the brand tokens from `@innovo/ui/tokens.css`; Tailwind's default palette is removed, so
   off-brand classes do not compile. Fonts are self-hosted. English only (ADR-0004); WCAG 2.1 AA; works at 360 px.
 

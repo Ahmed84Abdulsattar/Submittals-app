@@ -47,6 +47,7 @@ const EXPECTED_ON_DELETE: Readonly<Record<string, string>> = {
   submittal_changes_project_id_fkey: 'r', submittal_changes_submittal_id_fkey: 'r',
   subcontractor_aliases_created_by_fkey: 'r',
   issue_submittals_issue_id_fkey: 'c', issue_submittals_project_id_fkey: 'c',
+  log_versions_project_id_fkey: 'c', kpi_latest_counts_project_id_fkey: 'c',
 };
 
 describe('data integrity: every foreign key, CHECK and unique index (catalog-driven, D63)', () => {
@@ -77,7 +78,7 @@ describe('data integrity: every foreign key, CHECK and unique index (catalog-dri
     const { rows } = await owner.query<{ table: string; n: number }>(`
       SELECT c.relname AS table, (xpath('/row/n/text()', query_to_xml(format('SELECT count(*) AS n FROM %I', c.relname), false, true, '')))[1]::text::int AS n
       FROM pg_class c WHERE c.relnamespace = 'public'::regnamespace AND c.relkind = 'r' AND c.relname NOT LIKE '\\_prisma%'`);
-    expect(rows.length).toBe(37);
+    expect(rows.length).toBe(39);
     expect(rows.filter((r) => r.n === 0).map((r) => r.table)).toEqual([]);
   });
 

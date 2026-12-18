@@ -1,55 +1,19 @@
-import { useCallback, useEffect, useMemo, useState, type KeyboardEvent, type RefObject } from 'react';
-import { rankOptions, type ComboboxOption } from './rank-options';
+import { useCallback, useMemo, useState, type CSSProperties, type KeyboardEvent, type RefObject } from 'react';
+import { layerStyle, useAnchoredLayer, type LayerPlace, type LayerRules } from '../../lib/use-anchored-layer';
+import { firstOptions, rankOptions, type ComboboxOption } from './rank-options';
 
-export interface ListPlace {
-  top: number;
-  left: number;
-  width: number;
-  maxHeight: number;
-  /** Opens upwards: only when not even a few rows fit under the field. */
-  up: boolean;
-}
-
-const GAP = 4;
-const EDGE = 8;
+/** Rows drawn of a long list, best match first: thousands of rows make every key press slow, and nobody reads that far. */
+export const MAX_SHOWN = 100;
 /** Six rows and the half of the next one, so a longer list shows that it scrolls. */
 const MAX_LIST = 294;
 /** Three rows. With less room than this under the field the list opens above it. */
 const MIN_BELOW = 140;
 const MIN_WIDTH = 240;
 
-function placeOf(input: HTMLElement): ListPlace {
-  const r = input.getBoundingClientRect();
-  const below = window.innerHeight - r.bottom - GAP - EDGE;
-  const above = r.top - GAP - EDGE;
-  const up = below < MIN_BELOW && above > below;
-  const width = Math.max(r.width, MIN_WIDTH);
-  return {
-    top: up ? r.top - GAP : r.bottom + GAP,
-    left: Math.max(EDGE, Math.min(r.left, window.innerWidth - width - EDGE)),
-    width,
-    maxHeight: Math.min(MAX_LIST, up ? above : below),
-    up,
-  };
-}
+/** Under the field, at least as wide as it. */
+const LIST: LayerRules = { width: (field) => Math.max(field, MIN_WIDTH), need: MIN_BELOW };
 
-/** Keeps the list under (or over) the input while the page scrolls; a resize closes it, as the Menu does. */
-function usePlace(open: boolean, input: RefObject<HTMLInputElement | null>, close: () => void) {
-  const [place, setPlace] = useState<ListPlace | null>(null);
-  /** Called when the list opens (an event, not an effect): measure the input there. */
-  const measure = useCallback(() => input.current && setPlace(placeOf(input.current)), [input]);
-  useEffect(() => {
-    if (!open) return undefined;
-    const follow = () => input.current && setPlace(placeOf(input.current));
-    window.addEventListener('scroll', follow, true);
-    window.addEventListener('resize', close);
-    return () => {
-      window.removeEventListener('scroll', follow, true);
-      window.removeEventListener('resize', close);
-    };
-  }, [open, input, close]);
-  return { place, measure };
-}
+export const listStyle = (place: LayerPlace): CSSProperties => ({ ...layerStyle(place), maxHeight: Math.min(MAX_LIST, place.room) });
 
 interface Args {
   options: readonly ComboboxOption[];
@@ -70,12 +34,14 @@ export function useCombobox({ options, value, onChange, input, searchable, keepO
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState<string | null>(null);
   const [active, setActive] = useState(0);
-  const shown = useMemo(() => rankOptions(options, query ?? ''), [options, query]);
+  const ranked = useMemo(() => rankOptions(options, query ?? ''), [options, query]);
+  // A list that cannot be searched is short, and its letters must reach every option.
+  const { shown, positions } = useMemo(() => firstOptions(ranked, value, searchable ? MAX_SHOWN : Infinity), [ranked, value, searchable]);
   const close = useCallback(() => {
     setOpen(false);
     setQuery(null);
   }, []);
-  const { place, measure } = usePlace(open, input, close);
+  const { place, measure } = useAnchoredLayer(open, input, LIST, close);
   const openAt = (index: number) => {
     if (!open) measure();
     setOpen(true);
@@ -95,7 +61,7 @@ export function useCombobox({ options, value, onChange, input, searchable, keepO
     openAt(0);
   };
   const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => keyAction(e, { open, active, shown, value, searchable, openAt, setActive, choose, close });
-  return { open, query, active, shown, place, setActive, openAt, close, choose, type, onKeyDown };
+  return { open, query, active, shown, positions, found: ranked.length, place, setActive, openAt, close, choose, type, onKeyDown };
 }
 
 interface KeyState {

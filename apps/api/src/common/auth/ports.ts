@@ -44,9 +44,11 @@ export interface ProjectAccess {
 }
 export const PROJECT_ACCESS = Symbol('PROJECT_ACCESS');
 
-/** Readiness probes (database, file storage) that `GET /api/ready` runs; `name` is shown when one fails. */
+/** The probes that `GET /api/ready` runs; `name` is shown when one fails. */
 export interface HealthProbe {
   readonly name?: string;
+  /** False: the app still works without this part, so a failure shows as `degraded` and the API stays ready. */
+  readonly required?: boolean;
   ping(): Promise<void>;
 }
 export const HEALTH_PROBES = Symbol('HEALTH_PROBES');

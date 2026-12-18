@@ -50,8 +50,6 @@ export const mappingQueryToParams = (q: MappingProfileQuery) => queryToParams(q,
 export const mappingQueryFromParams = (p: URLSearchParams) =>
   queryFromParams(p, MAPPING_SHAPE, MappingProfileQuerySchema);
 
-export type MappingProfileKind = z.infer<typeof MappingProfileKindSchema>;
-export type MappingField = z.infer<typeof MappingFieldSchema>;
 export type MappingProfile = z.infer<typeof MappingProfileSchema>;
 export type MappingProfileList = z.infer<typeof MappingProfileListSchema>;
 export type MappingProfileQuery = z.infer<typeof MappingProfileQuerySchema>;

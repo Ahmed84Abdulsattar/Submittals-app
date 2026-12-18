@@ -65,10 +65,6 @@ export const SharePointSignInResponseSchema = SharePointDeviceCodeSchema;
 /** POST /integrations/sharepoint/poll (202): a poll of the watched folders was queued. */
 export const SharePointPollResponseSchema = z.object({ status: z.literal('accepted') });
 
-export type SharePointAuthMode = z.infer<typeof SharePointAuthModeSchema>;
-export type SharePointSignInState = z.infer<typeof SharePointSignInStateSchema>;
 export type SharePointDeviceCode = z.infer<typeof SharePointDeviceCodeSchema>;
-export type SharePointWatchedFolder = z.infer<typeof SharePointWatchedFolderSchema>;
-export type SharePointHealth = z.infer<typeof SharePointHealthSchema>;
 export type SharePointStatus = z.infer<typeof SharePointStatusSchema>;
 export type SharePointPollResponse = z.infer<typeof SharePointPollResponseSchema>;

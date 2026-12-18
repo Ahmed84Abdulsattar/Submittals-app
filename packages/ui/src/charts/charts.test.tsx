@@ -5,7 +5,6 @@ import { BarChart } from './bar-chart';
 import { domainMax, valueDomain } from './chart-parts';
 import { chartColor, chartInk, chartKeyOf } from './chart-theme';
 import { DonutChart } from './donut-chart';
-import { LineChart } from './line-chart';
 
 const series = [{ key: 'rejected', label: 'Rejected %', color: 'rejected' as const }];
 const data = [
@@ -52,7 +51,7 @@ describe('charts', () => {
 
   it('lists the target in the legend as text', () => {
     render(
-      <LineChart
+      <BarChart
         title="Trend"
         description="d"
         data={data}

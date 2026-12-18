@@ -23,7 +23,8 @@ export interface SharePointItem {
 
 /** One line of the append-only audit trail (who decided what on which run). */
 export interface AuditEntry {
-  readonly projectId: string;
+  /** Null only for a deleted file that belonged to no project. */
+  readonly projectId: string | null;
   readonly actorId: string | null;
   /** `legacy.switched` puts an old-format log aside, `legacy.restored` brings it back (ADR-0011 A4). */
   readonly action:

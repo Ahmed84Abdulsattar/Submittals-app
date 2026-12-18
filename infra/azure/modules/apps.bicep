@@ -140,7 +140,8 @@ resource api 'Microsoft.App/containerApps@2024-03-01' = {
           resources: { cpu: json('1.0'), memory: '2Gi' }
           probes: [
             { type: 'Startup', tcpSocket: { port: 4000 }, initialDelaySeconds: 5, periodSeconds: 5, failureThreshold: 24 }
-            // /api/health = liveness (no dependencies); /api/ready = DB + storage, 503 while draining on SIGTERM.
+            // /api/health = liveness (no dependencies); /api/ready = DB, 503 while draining on SIGTERM;
+            // a storage that does not answer only shows there as `degraded` (and as an error line).
             { type: 'Liveness', httpGet: { path: '/api/health', port: 4000 }, periodSeconds: 30, failureThreshold: 3 }
             { type: 'Readiness', httpGet: { path: '/api/ready', port: 4000 }, periodSeconds: 10, failureThreshold: 3 }
           ]

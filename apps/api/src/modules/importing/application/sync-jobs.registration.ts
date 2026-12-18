@@ -4,7 +4,8 @@ import { JOB_QUEUE, JOB_REGISTRY, defineJob, type JobQueue, type JobRegistry } f
 import { CLOCK, type Clock } from '../../../platform/clock';
 import { SourceFileChanged, SourceFilesGone, type SourceFilesGonePayload } from '../../integrations/sharepoint';
 import { FILE_REPOSITORY, type FileRepository } from './ports';
-import { SyncSharePointFile, type SharePointVersion } from './sync-share-point-file.use-case';
+import type { SharePointVersion } from './share-point-version';
+import { SyncSharePointFile } from './sync-share-point-file.use-case';
 
 /**
  * The sync job of one SharePoint file version. Concurrency `one-active` per source file reference; the project-level
@@ -17,7 +18,8 @@ export const MarkGoneFilesJob = defineJob<SourceFilesGonePayload>('importing.mar
 
 /**
  * `SourceFileChanged` (SharePoint poll) starts a durable job; the handler only enqueues (ADR-0014: work that must not be
- * lost belongs in a job). Manual uploads are not announced: the upload endpoint answers with its own run.
+ * lost belongs in a job); the poll announces again what could not be queued. Manual uploads are not announced: the upload
+ * endpoint answers with its own run.
  */
 @Injectable()
 export class SyncJobsRegistration implements OnModuleInit {
@@ -31,8 +33,8 @@ export class SyncJobsRegistration implements OnModuleInit {
   ) {}
 
   onModuleInit(): void {
-    this.registry.handle(SyncFileJob, async (data) => {
-      await this.handler.execute(data);
+    this.registry.handle(SyncFileJob, async (data, { retryCount }) => {
+      await this.handler.execute(data, retryCount >= SyncFileJob.options.retryLimit);
     });
     this.registry.handle(MarkGoneFilesJob, ({ itemIds }) => this.files.markGone(itemIds, this.clock.now()));
     this.bus.subscribe(SourceFilesGone, async ({ payload }) => {
@@ -50,6 +52,7 @@ export class SyncJobsRegistration implements OnModuleInit {
           fileName: payload.fileName,
           folderPath: payload.folderPath,
           lastModifiedAt: payload.lastModifiedAt,
+          sizeBytes: payload.sizeBytes,
         },
         { key: payload.sourceFileRef },
       );

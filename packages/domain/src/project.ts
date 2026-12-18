@@ -1,6 +1,5 @@
 import {
   usesShopDrawingTemplate,
-  type ConsultantCode,
   type KpiCategory,
   type LogType,
   type Status,
@@ -115,16 +114,6 @@ export function statusDefinition(status: Status, settings: ProjectSettings): Sta
 /** KPI bucket of a status (A+B approved, C+D rejected, ... as configured). */
 export function categoryOf(status: Status, settings: ProjectSettings): KpiCategory {
   return statusDefinition(status, settings).category;
-}
-
-/** Statuses of one KPI bucket, in settings order (e.g. APPROVED -> ['A', 'B']). */
-export function statusesIn(category: KpiCategory, settings: ProjectSettings): Status[] {
-  return settings.statusCodes.filter((s) => s.category === category).map((s) => s.code);
-}
-
-/** Codes that are consultant codes (not the calculated UR / NS). */
-export function isConsultantCode(status: Status): status is ConsultantCode {
-  return status !== 'UR' && status !== 'NS';
 }
 
 /** Location lines apply to the Shop Drawing template only (SD, AB); the MS log has no location columns. */

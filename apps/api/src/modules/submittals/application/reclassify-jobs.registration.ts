@@ -13,10 +13,10 @@ export const ReclassifyScanJob = defineJob<Record<string, never>>('submittals.re
 });
 
 /**
- * Every 10 minutes the worker scans for stored disciplines that are not canonical (D48, ADR-0017 A7): right after the
- * migration that is every existing log once; afterwards the scan finds nothing and enqueues nothing.
+ * Every night the worker scans for stored disciplines that are not canonical (D48, ADR-0017 A7), e.g. after a restore of
+ * old data; normally it finds nothing and enqueues nothing.
  */
-const SCAN_CRON = '*/10 * * * *';
+const SCAN_CRON = '40 1 * * *';
 
 @Injectable()
 export class ReclassifyJobsRegistration implements OnModuleInit {

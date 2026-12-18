@@ -2,7 +2,7 @@ import { useEffect, type RefObject } from 'react';
 import { canAnimate } from './motion';
 
 /**
- * Pointer-following glare for `.ui-hero-tile`: writes the pointer position to --mx / --my on the element
+ * Pointer-following glare for `.ui-glare`: writes the pointer position to --mx / --my on the element
  * in requestAnimationFrame (no React re-render). Does nothing for coarse pointers, without matchMedia, or
  * under reduced motion (the CSS also hides the layer then).
  */

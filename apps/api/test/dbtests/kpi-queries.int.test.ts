@@ -1,9 +1,9 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { kpiLatestCounts, kpiLatestCountsOfProjects } from '../../src/database';
+import { kpiLatestCountsOfProjects } from '../../src/database';
 import { startTestDatabase, type TestDatabase } from '../db/test-database';
 import { loadVolume } from './volume';
 
-/** The batched KPI counts (perf P1) equal the per-project reads they replace, in the same order per project. */
+/** The batched KPI counts (perf P1) equal the same read of one project at a time, in the same order per project. */
 describe('kpiLatestCountsOfProjects', () => {
   let db: TestDatabase;
   let ids: string[] = [];
@@ -18,16 +18,14 @@ describe('kpiLatestCountsOfProjects', () => {
     await db?.stop();
   });
 
-  it('returns, per project, exactly the rows of kpiLatestCounts; [] for no ids', async () => {
+  it('returns, per project, exactly the rows of its own read; [] for no ids', async () => {
     for (const logType of ['SD', 'MS', 'AB'] as const) {
       const batched = await kpiLatestCountsOfProjects(db.prisma, { projectIds: ids, logType });
       const single = [];
-      for (const projectId of ids) single.push(...(await kpiLatestCounts(db.prisma, { projectId, logType })).map((r) => ({ projectId, ...r })));
+      for (const projectId of ids) single.push(...(await kpiLatestCountsOfProjects(db.prisma, { projectIds: [projectId], logType })));
       expect(batched.length).toBeGreaterThan(0);
       expect(batched).toEqual(single);
     }
     expect(await kpiLatestCountsOfProjects(db.prisma, { projectIds: [], logType: 'SD' })).toEqual([]);
-    expect(await kpiLatestCountsOfProjects(db.prisma, { projectIds: [ids[0] ?? ''], logType: 'SD' })).toEqual(
-      (await kpiLatestCounts(db.prisma, { projectId: ids[0] ?? '', logType: 'SD' })).map((r) => ({ projectId: ids[0], ...r })));
   });
 });

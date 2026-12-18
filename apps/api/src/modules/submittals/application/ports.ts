@@ -7,7 +7,6 @@ import type {
   RowSource,
 } from '@innovo/domain';
 import type { JsonObject } from '../../../platform/events';
-import type { RevisionKey } from '../domain/revision-count';
 import type { ReadModel, RowIdentity, StoredRow } from '../domain/row-model';
 import type { FileRecord } from '../domain/sync-plan';
 
@@ -69,23 +68,27 @@ export interface ReadModelUpdate {
 
 /** Reads of the log rows. Values are the Excel values; corrections are a separate layer (ADR-0012). */
 export interface RowRepository {
-  loadProjectRows(projectId: string, scope: LoadScope): Promise<StoredRow[]>;
-  /** The rows of many projects in one statement (P1), each project's rows in the `loadProjectRows` order. */
+  /** The rows of projects in one statement (P1), each project's rows by Ref., then revision. */
   loadProjectsRows(projectIds: readonly string[], scope: LoadScope): Promise<StoredRow[]>;
   /** Every revision of one Submittal Ref. (any state), whatever the case of the Ref. */
   loadRefRows(projectId: string, logType: LogType, submittalRef: string): Promise<StoredRow[]>;
-  /** D39: log type + Ref. of every row of the project (live, retired and removed): what a revision count needs, nothing more. */
-  loadRevisionKeys(projectId: string): Promise<RevisionKey[]>;
-  /** `loadRevisionKeys` of many projects in one statement (P1). */
-  loadRevisionKeysOf(projectIds: readonly string[]): Promise<Map<string, RevisionKey[]>>;
   findById(projectId: string, rowId: string): Promise<StoredRow | null>;
   updateReadModels(updates: readonly ReadModelUpdate[]): Promise<void>;
-  /** Rebuilds the KPI read models of the database (latest-row counts, monthly progress) from the rows as written. */
-  refreshKpiReadModels(): Promise<void>;
+  /** Counts the latest rows of the log again, from the rows as written (the figures of the project list). */
+  refreshLogKpis(projectId: string, logType: LogType): Promise<void>;
   /** Replaces the denormalised copy of the corrections in effect on the row (kept in the same transaction). */
   setOverrides(rowId: string, overrides: Readonly<Record<string, FieldValue>>): Promise<void>;
 }
 export const ROW_REPOSITORY = Symbol('ROW_REPOSITORY');
+
+/** Version of a log by `<projectId>:<logType>`; only logs the caller may see. */
+export type LogVersions = ReadonlyMap<string, string>;
+
+/** ADR-0020: a number per log that changes with every write to its rows or corrections and is never used twice. */
+export interface LogVersionReader {
+  versionsOf(projectIds: readonly string[]): Promise<LogVersions>;
+}
+export const LOG_VERSION_READER = Symbol('LOG_VERSION_READER');
 
 /** The stored rows a sync compares a file against: one log type of a project and one source (a legacy file alone). */
 export interface SyncScope {
@@ -179,12 +182,8 @@ export interface CorrectionChange {
 export interface CorrectionRepository {
   /** Corrections in effect (ACTIVE, CONFLICT) of a project, optionally only those of the given row keys. */
   inEffect(projectId: string, rowKeys?: readonly string[]): Promise<CorrectionRecord[]>;
-  /** Corrections in effect of many projects in one statement (P1); each record names its project. */
-  inEffectOf(projectIds: readonly string[]): Promise<CorrectionRecord[]>;
   inEffectForRow(rowId: string): Promise<Correction[]>;
-  /** Every correction of the project in every status (the month-end snapshot and reports read them). */
-  allOfProject(projectId: string): Promise<Correction[]>;
-  /** `allOfProject` of many projects in one statement (P1). */
+  /** Every correction of the projects in every status, oldest first, in one statement (P1). */
   allOfProjects(projectIds: readonly string[]): Promise<Map<string, Correction[]>>;
   find(projectId: string, correctionId: string): Promise<CorrectionRecord | null>;
   /** Newest first, across the given projects; without a window every match (an export). */

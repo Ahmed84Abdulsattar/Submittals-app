@@ -1,7 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { TransactionRunner, type DbClient } from '../../../database';
+import { TransactionRunner, type DbClient, isUuid } from '../../../database';
 import { ProjectRemoval, type RemovableProject } from '../application/project-removal';
-import { isUuid } from './uuid';
 
 /** Members, Lists (reference sets), location values, the photo row and the project row; children first. */
 @Injectable()

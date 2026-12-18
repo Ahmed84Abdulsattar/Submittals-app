@@ -8,7 +8,7 @@ import {
   useDownloadAttachment,
   useUploadAttachment,
 } from '../hooks/use-collaboration';
-import { downloadBlob } from '../lib/download';
+import { downloadBlob } from '@/shared/download';
 import { formatDateTime } from '../lib/labels';
 import { registerMessages } from '../messages';
 import { busyMessageOf } from '@/shared/api';

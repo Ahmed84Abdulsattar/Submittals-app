@@ -18,15 +18,6 @@ export function useProject(projectId: string | null) {
   });
 }
 
-export function useUsers() {
-  const client = useApiClient();
-  return useQuery({
-    queryKey: queryKeys.users(),
-    queryFn: () => client.listUsers(),
-    select: (list) => list.items.filter((u) => u.status === 'ACTIVE' && u.role !== 'ADMIN'),
-  });
-}
-
 /** Any project change touches lists, dashboards and the session's project list: refresh everything. */
 function useRefresh() {
   const queryClient = useQueryClient();

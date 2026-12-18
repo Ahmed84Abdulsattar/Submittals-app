@@ -21,7 +21,7 @@ export interface Grid {
 }
 
 /**
- * The logs are 800-1,100 columns wide but only A..P hold data (docs/01 section 7). Reading is capped
+ * The logs are 800-1,100 columns wide but only A..P hold data. Reading is capped
  * so a stray format on column APY costs nothing. Detailed Summary is the widest real table (AE = 31).
  */
 const MAX_COLUMNS = 64;

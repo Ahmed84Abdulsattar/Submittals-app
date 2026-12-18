@@ -1,13 +1,12 @@
 import { DEFAULT_PROJECT_IMAGE_FOCAL } from '@innovo/contracts';
 import { Inject, Injectable } from '@nestjs/common';
-import { Prisma, TransactionRunner, type DbClient } from '../../../database';
+import { Prisma, TransactionRunner, type DbClient, isUuid, onlyUuids } from '../../../database';
 import type {
   NewProjectImage,
   ProjectImageRepository,
   SavedProjectImage,
   StoredProjectImage,
 } from '../application/project-image-ports';
-import { isUuid, onlyUuids } from './uuid';
 
 type ImageRow = Prisma.ProjectImageGetPayload<object>;
 

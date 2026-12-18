@@ -2,15 +2,12 @@ import { Inject, Injectable } from '@nestjs/common';
 import type { RowWarning, RowWarningListQuery, SkippedRow, SkippedRowListQuery, SyncRun, SyncRunListQuery } from '@innovo/contracts';
 import type { LogType, RowSource } from '@innovo/domain';
 import { reviewKeyOf } from '@innovo/importer';
-import { TransactionRunner, type Prisma } from '../../../database';
+import { TransactionRunner, isUuid, type Prisma } from '../../../database';
+import { plainJson } from '../../../platform/json';
 import type { Page, RunRepository, RunWrite, Window } from '../application/ports';
-import { WITH_HOLDS, toJson, toRunView, toSkippedView, toWarningView } from './run-mappers';
+import { WITH_HOLDS, toRunView, toSkippedView, toWarningView } from './run-mappers';
 
 const CHUNK = 1000;
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-/** A malformed id can match nothing; asking the database would be an error, not an empty answer. */
-const isUuid = (value: string): boolean => UUID.test(value);
 
 const columnsOf = (run: RunWrite) => ({
   fileId: run.fileId,
@@ -25,9 +22,9 @@ const columnsOf = (run: RunWrite) => ({
   fileETag: run.fileETag,
   fileLastModifiedAt: run.fileLastModifiedAt,
   templateVersion: run.templateVersion,
-  counts: toJson(run.counts),
-  rejectReason: run.rejectReason === null ? undefined : toJson(run.rejectReason),
-  fileWarnings: toJson(run.fileWarnings),
+  counts: plainJson(run.counts),
+  rejectReason: run.rejectReason === null ? undefined : plainJson(run.rejectReason),
+  fileWarnings: plainJson(run.fileWarnings),
   createdProject: run.createdProject,
   createdBy: run.createdBy,
 });
@@ -40,7 +37,7 @@ export class PrismaRunRepository implements RunRepository {
   async save(run: RunWrite): Promise<void> {
     const db = this.tx.current();
     const data = columnsOf(run);
-    await db.syncRun.upsert({ where: { id: run.id }, create: { id: run.id, ...data }, update: { ...data, rejectReason: run.rejectReason === null ? undefined : toJson(run.rejectReason) } });
+    await db.syncRun.upsert({ where: { id: run.id }, create: { id: run.id, ...data }, update: { ...data, rejectReason: run.rejectReason === null ? undefined : plainJson(run.rejectReason) } });
     await Promise.all([
       db.syncHold.deleteMany({ where: { syncRunId: run.id } }),
       db.rowWarning.deleteMany({ where: { syncRunId: run.id } }),
@@ -76,7 +73,7 @@ export class PrismaRunRepository implements RunRepository {
       kept.push(id);
       await db.reviewRow.update({
         where: { id },
-        data: { syncRunId: run.id, sheet: r.sheet, rowNumber: r.rowNumber, missing: [...r.missing], payload: toJson(r.data), decision: r.decision, decidedBy: r.decidedBy, decidedAt: r.decidedAt },
+        data: { syncRunId: run.id, sheet: r.sheet, rowNumber: r.rowNumber, missing: [...r.missing], payload: plainJson(r.data), decision: r.decision, decidedBy: r.decidedBy, decidedAt: r.decidedAt },
       });
     }
     await db.reviewRow.deleteMany({ where: { fileId: run.fileId, id: { notIn: kept } } });
@@ -84,7 +81,7 @@ export class PrismaRunRepository implements RunRepository {
       await db.reviewRow.createMany({
         data: created.slice(at, at + CHUNK).map((r) => ({
           fileId: run.fileId, syncRunId: run.id, projectId: run.projectId, logType: run.logType, sheet: r.sheet, rowNumber: r.rowNumber,
-          ref: r.ref, rev: r.rev, missing: [...r.missing], payload: toJson(r.data), payloadHash: r.hash, decision: r.decision,
+          ref: r.ref, rev: r.rev, missing: [...r.missing], payload: plainJson(r.data), payloadHash: r.hash, decision: r.decision,
           decidedBy: r.decidedBy, decidedAt: r.decidedAt,
         })),
       });
@@ -116,7 +113,7 @@ export class PrismaRunRepository implements RunRepository {
           code: w.code,
           field: w.field,
           message: w.message,
-          details: w.details === null ? undefined : toJson(w.details),
+          details: w.details === null ? undefined : plainJson(w.details),
         })),
       });
     }

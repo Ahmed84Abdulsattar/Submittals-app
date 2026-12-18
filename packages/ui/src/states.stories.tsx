@@ -2,13 +2,12 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useEffect, useRef, type ReactNode } from 'react';
 import { Button } from './components/button/button';
 import { IconButton } from './components/button/icon-button';
-import { TextLink } from './components/button/text-link';
+import { inlineLinkClass, linkClass } from './components/button/text-link';
 import { Card } from './components/card/card';
 import { DataTable } from './components/data-table/data-table';
 import { Disclosure } from './components/disclosure/disclosure';
 import { Skeleton } from './components/feedback/spinner';
 import { Input } from './components/input/input';
-import { KpiTile } from './components/kpi-tile/kpi-tile';
 import { Reveal } from './components/reveal/reveal';
 import { SegmentedControl } from './components/segmented-control/segmented-control';
 import { Select } from './components/select/select';
@@ -76,10 +75,10 @@ export const Controls: Story = {
         <IconButton icon="table" label="Disabled" disabled />
       </Row>
       <Row name="Link">
-        <TextLink href="#x">All files</TextLink>
-        <TextLink inline href="#x">
+        <a href="#x" className={linkClass}>All files</a>
+        <a href="#x" className={inlineLinkClass}>
           Inline, underlined at rest
-        </TextLink>
+        </a>
       </Row>
       <Row name="Segmented">
         <SegmentedControl
@@ -106,17 +105,16 @@ export const Controls: Story = {
   ),
 };
 
-/** Clickable card and tile: arrow-up-right at rest, lift 2 px and the raised shadow on hover, 0.98 press. */
+/** Clickable card: arrow-up-right at rest, lift 2 px and the raised shadow on hover, 0.98 press. */
 export const ClickableCards: Story = {
   render: () => (
-    <div className="grid gap-6 sm:grid-cols-3">
+    <div className="grid gap-6 sm:grid-cols-2">
       <Card title="Plain card" description="Glare only">
         No click action.
       </Card>
       <Card title="Lesson card" description="Opens the lesson" interactive href="#lesson">
         Interactive link card.
       </Card>
-      <KpiTile label="Approved" rate={0.712} count={1207} base={1695} href="#register" />
     </div>
   ),
 };

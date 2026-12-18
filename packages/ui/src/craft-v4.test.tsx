@@ -2,7 +2,7 @@ import { act, render, renderHook, screen, within } from '@testing-library/react'
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { EmptyLine, EmptyState } from './components/empty-state/empty-state';
+import { EmptyState } from './components/empty-state/empty-state';
 import { ChartSkeleton, LedgerSkeleton, useLoadingGate } from './components/feedback/skeleton-layouts';
 import { LifecycleTrack } from './components/lifecycle-track/lifecycle-track';
 import { RevisionRibbon } from './components/revision-ribbon/revision-ribbon';
@@ -88,10 +88,6 @@ describe('EmptyState v4 (section 14.5)', () => {
     expect(heading).toHaveClass('text-lead', 'font-semibold');
     expect(heading.parentElement).toHaveClass('items-start', 'ui-empty');
     expect(screen.getAllByRole('button')).toHaveLength(2);
-  });
-  it('collapses a section with nothing in it to one line with a check', () => {
-    render(<EmptyLine>No rows to review · every row was read</EmptyLine>);
-    expect(screen.getByText('No rows to review · every row was read').parentElement?.tagName).toBe('P');
   });
 });
 

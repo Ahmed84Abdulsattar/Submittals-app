@@ -1,6 +1,5 @@
-import type { Project, Submittal } from '@innovo/contracts';
+import type { Submittal } from '@innovo/contracts';
 import { StatusChip } from '@innovo/ui';
-import { statusDescriptor } from '@/shared/project';
 import { registerMessages } from '../messages';
 import { RowMarkers } from './row-markers';
 
@@ -89,14 +88,16 @@ function MarkerLine({ submittal: s }: { submittal: Submittal }) {
   );
 }
 
-/** Status chip (28 px) and how long the row has been in it ("12 d", from the API's days under review), muted. */
-export function StatusCell({ project, submittal: s }: { project: Project; submittal: Submittal }) {
-  const status = statusDescriptor(project, s.status);
-  if (status.code === '-') return <span className="text-fg-muted">-</span>;
+/**
+ * Status chip (28 px) and how long the row has been in it ("12 d", from the API's days under review), muted. The name of
+ * the status comes with the row (its own project's list), so a page of many projects needs no project to show it.
+ */
+export function StatusCell({ submittal: s }: { submittal: Submittal }) {
+  if (s.status === null) return <span className="text-fg-muted">-</span>;
   return (
     <span className="inline-flex items-center gap-2">
       <span data-vt-status={s.id} className="inline-flex">
-        <StatusChip code={status.code} description={status.label} size="md" />
+        <StatusChip code={s.status} description={s.statusDescription ?? s.status} size="md" />
       </span>
       {s.daysUnderReview !== null && (
         <span className="whitespace-nowrap text-xs text-fg-muted" title={text.daysInReview(s.daysUnderReview)}>

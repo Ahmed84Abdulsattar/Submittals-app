@@ -12,14 +12,12 @@ import type {
   PortfolioFilters,
   PortfolioCorrectionQuery,
   PortfolioSubmittalQuery,
-  RowWarningListQuery,
   SnapshotQuery,
   SnapshotRowQuery,
   SubcontractorLogsQuery,
   SubcontractorQuery,
   SubmittalFilters,
   SubmittalListQuery,
-  SyncRunListQuery,
   PortfolioUpdatesQuery,
   UpdatesQuery,
 } from '@innovo/contracts';
@@ -77,14 +75,11 @@ export const queryKeys = {
     [projectId, 'snapshots', month, 'rows', query] as const,
   snapshotsAll: (projectId: string) => [projectId, 'snapshots'] as const,
   monthReport: (projectId: string, month: string) => [projectId, 'month-report', month] as const,
+  /** The month reports of every project: an issue can name several projects, and stop naming one. */
+  isMonthReport: (key: readonly unknown[]): boolean => key[1] === 'month-report',
 
   sourceFiles: (projectId: string) => [projectId, 'sync', 'source-files'] as const,
-  syncRuns: (projectId: string, query: SyncRunListQuery = {}) =>
-    [projectId, 'sync', 'runs', query] as const,
   syncRun: (projectId: string, runId: string) => [projectId, 'sync', 'run', runId] as const,
-  skippedRows: (projectId: string, runId: string) => [projectId, 'sync', 'skipped', runId] as const,
-  rowWarnings: (projectId: string, query: RowWarningListQuery = {}) =>
-    [projectId, 'sync', 'warnings', query] as const,
   syncAll: (projectId: string) => [projectId, 'sync'] as const,
 
   /** Import area v2 (D32 to D35). `filesAll` is the prefix: invalidate it after an upload, a file action or a review decision. */

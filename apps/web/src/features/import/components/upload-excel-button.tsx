@@ -1,8 +1,8 @@
 'use client';
 
 import { Button, type ButtonVariant } from '@innovo/ui';
-import { useCurrentProject } from '@/shared/project';
 import { usePermissions } from '@/shared/session';
+import { useImportProject } from '../hooks/use-import-project';
 import { useUploadFlow } from '../hooks/use-upload-flow';
 import { importMessages } from '../messages';
 import { ImportDialog } from './import-dialog';
@@ -15,7 +15,7 @@ interface Props {
 
 /** "Upload Excel" with its one-step dialog, for pages outside the Import hub (the project page). Hidden without upload rights. */
 export function UploadExcelButton({ label = importMessages.dialog.open, variant = 'primary' }: Props) {
-  const { projectId } = useCurrentProject();
+  const { projectId } = useImportProject();
   const { can } = usePermissions();
   const flow = useUploadFlow(projectId);
   if (!(can('sync:run') || can('legacy:import'))) return null;

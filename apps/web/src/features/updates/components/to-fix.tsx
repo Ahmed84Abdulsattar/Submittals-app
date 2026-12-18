@@ -1,7 +1,7 @@
 import type { DataCheckId, DataCheckItem, DataChecks } from '@innovo/contracts';
 import { EmptyState, type Column } from '@innovo/ui';
 import { LOOK_ALIKE, listedIn, type FixKind } from '../lib/counts';
-import { firstPageOf, placeIn, type GroupView } from '../hooks/use-group-view';
+import { firstPageOf, placeIn, type GroupView } from '../lib/group-view';
 import { updatesMessages as text } from '../messages';
 import { GroupList, rowColumns } from './group-list';
 import { KindPicker, type Kind } from './kind-picker';
@@ -54,7 +54,7 @@ export function ToFix(props: ToFixProps) {
     <div className="space-y-5">
       <p className="max-w-prose text-pretty text-sm">{data.groups.length === 0 ? text.fix.empty : text.fix.rows(data.rows, listedIn(data.groups))}</p>
       <KindPicker label={text.kinds.fix} kinds={kinds} chosen={chosen} onChoose={(id) => onView(firstPageOf(id))} />
-      {chosen === LOOK_ALIKE ? <LookAlikes pairs={data.lookAlikes} /> : <Mistakes {...props} id={chosen} />}
+      {chosen === LOOK_ALIKE ? <LookAlikes pairs={data.lookAlikes} {...placeIn(view, LOOK_ALIKE, onView)} /> : <Mistakes {...props} id={chosen} />}
     </div>
   );
 }

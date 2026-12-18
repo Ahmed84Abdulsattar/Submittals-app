@@ -32,7 +32,7 @@ const TOUCH_INTERVAL_MS = 60_000;
 
 /**
  * The global guard: every route must declare its access (`@Public`, `@Authenticated` or `@RequirePermission`), and the
- * checks run in the same order as the mock API: session, password-change allow-list, permission, project scope.
+ * checks run in this order: session, password-change allow-list, permission, project scope.
  */
 @Injectable()
 export class AuthGuard implements CanActivate {

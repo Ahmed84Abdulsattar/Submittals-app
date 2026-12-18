@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { failedSyncEntries, missingEntries } from './attention-summary.use-case';
+import { failedSyncEntries, missingEntries, unmatchedEntries } from './attention-summary.use-case';
 import type { FileEntry, FileLastRun } from './file-catalog';
 import type { StoredFile } from './ports';
 
@@ -30,6 +30,27 @@ describe('failed syncs on the Import hub (D62, no e-mail)', () => {
     expect(failedSyncEntries([entry('f2', 'p1', 'ACTIVE', 'SUCCEEDED'), entry('f1', 'p1', 'REJECTED', 'FAILED')])).toEqual([]);
     expect(failedSyncEntries([entry('f1', 'p1', 'REJECTED', 'DISCARDED')])).toEqual([]);
     expect(failedSyncEntries([{ ...entry('f1', 'p1', 'REJECTED', 'SUCCEEDED'), undoneAt: '2026-11-02T08:00:00.000Z' }])).toEqual([]);
+  });
+});
+
+describe('SharePoint files that name no project', () => {
+  const ofItem = (e: FileEntry, sharepointItemId: string, missingSince: string | null = null): FileEntry => ({ ...e, file: { ...e.file, sharepointItemId }, missingSince });
+
+  it('lists each refused file once, newest first, and never as a failed sync of a log', () => {
+    const entries = [
+      ofItem(entry('b', null, 'REJECTED', 'REJECTED'), 'i2'),
+      ofItem(entry('a2', null, 'REJECTED', 'FAILED'), 'i1'),
+      ofItem(entry('a1', null, 'REJECTED', 'REJECTED'), 'i1'),
+    ];
+    expect(unmatchedEntries(entries).map((e) => e.file.id)).toEqual(['b', 'a2']);
+    expect(failedSyncEntries(entries)).toEqual([]);
+  });
+
+  it('clears when a later version was read, the same content is in use, or the file left the folder', () => {
+    const refused = entry('a', null, 'REJECTED', 'REJECTED');
+    expect(unmatchedEntries([ofItem(entry('a2', 'p1', 'REJECTED', 'REJECTED'), 'i1'), ofItem(refused, 'i1')])).toEqual([]);
+    expect(unmatchedEntries([ofItem(refused, 'i1'), ofItem(entry('old', 'p1', 'ACTIVE', 'SUCCEEDED'), 'i1')])).toEqual([]);
+    expect(unmatchedEntries([ofItem(refused, 'i1', '2026-12-10T08:00:00.000Z')])).toEqual([]);
   });
 });
 

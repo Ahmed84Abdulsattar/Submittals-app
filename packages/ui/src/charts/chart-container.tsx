@@ -221,7 +221,7 @@ function Heading({ id, title, description }: { id: string; title: string; descri
 /**
  * Frame for every chart: header (title, description; at its end the legend once, on one line, and an icon switch
  * that swaps the graphic for the same numbers as a table), then the plot with loading / empty / refetch
- * states. Screens use DonutChart, PercentBarChart, BarChart, LineChart or ProgressChart, which wrap this.
+ * states. Screens use DonutChart, PercentBarChart, BarChart or ProgressChart, which wrap this.
  */
 export function ChartContainer(props: ChartContainerProps) {
   const { title, description, plot = 'fixed', loading, empty } = props;

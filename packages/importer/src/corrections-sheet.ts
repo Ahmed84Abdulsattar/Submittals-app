@@ -42,7 +42,7 @@ export function columnTitleOf(logType: LogType, field: string): string {
 /** "2026-12-17 08:30" from an ISO date-time (UTC). */
 const minute = (iso: string | null): string | null => (iso === null ? null : iso.slice(0, 16).replace('T', ' '));
 
-/** The Corrections page as one sheet (API and mock API): one line per correction, in the order given. */
+/** The Corrections page as one sheet: one line per correction, in the order given. */
 export function correctionsSheet(lines: readonly CorrectionLine[], projectCode: (projectId: string) => string): SheetSpec {
   const rows = lines.map((c) => [
     projectCode(c.projectId), c.rowIdentity.logType, c.rowIdentity.submittalRef, c.rowIdentity.rev,

@@ -47,7 +47,7 @@ function headerPatch(header: ImportedProjectData['header']): HeaderPatch {
 
 /**
  * Writes what a unified file says about its project: header cells, review days (I4 / I5), the project's own Lists
- * (reference set + locations). A project from an unknown Project Code is created PENDING with no members.
+ * (reference set + locations). A project from an unknown Project Code is created with no members.
  */
 @Injectable()
 export class PrismaProjectImportStore implements ProjectImportStore {
@@ -65,20 +65,25 @@ export class PrismaProjectImportStore implements ProjectImportStore {
    * NOTHING and then read: two imports registering the same row at once both succeed (the second waits for the first
    * and finds its row). Catching P2002 instead does not work inside the sync's transaction, which the error aborts.
    */
-  async createPending(code: string, data: ImportedProjectData): Promise<ProjectHeader> {
+  async register(code: string, approvedAt: Date | null, data: ImportedProjectData): Promise<{ project: ProjectHeader; created: boolean }> {
     const existing = await this.projects.findByCode(code);
-    if (existing !== null) return existing;
+    if (existing !== null) return { project: existing, created: false };
     const templateVersionId = await this.templateVersionId(data.templateVersion, null);
     const created = await this.db.project.createManyAndReturn({
-      data: [{ code, name: data.header?.name ?? code, status: 'PENDING', templateVersionId, ...headerPatch(data.header) }],
+      data: [{ code, name: data.header?.name ?? code, status: approvedAt === null ? 'PENDING' : 'ACTIVE', approvedAt, templateVersionId, ...headerPatch(data.header) }],
       skipDuplicates: true,
       select: { id: true },
     });
     const id = created[0]?.id;
     // Another import registered the same Project Code meanwhile: its project (and its Lists) win.
-    if (id === undefined) return this.required((await this.projects.findByCode(code))?.id ?? '');
+    if (id === undefined) return { project: await this.required((await this.projects.findByCode(code))?.id ?? ''), created: false };
     await this.storeLists(id, templateVersionId, data.lists);
-    return this.required(id);
+    return { project: await this.required(id), created: true };
+  }
+
+  async activatePending(projectId: string, at: Date): Promise<boolean> {
+    const { count } = await this.db.project.updateMany({ where: { id: projectId, status: 'PENDING' }, data: { status: 'ACTIVE', approvedAt: at } });
+    return count > 0;
   }
 
   async applyImported(projectId: string, data: ImportedProjectData): Promise<void> {

@@ -1,30 +1,27 @@
-import { defineConfig, devices } from '@playwright/test';
+import { defineConfig, devices, type Project } from '@playwright/test';
 
-const PORT = 3000;
-const baseURL = `http://localhost:${PORT}`;
+/**
+ * Browser checks on the real app (`pnpm test:e2e`, scripts/dev/e2e-live.mjs, which starts the app on an empty database and
+ * sets E2E_BASE_URL and the first administrator). `flow` runs first and once: it signs in, imports, corrects and closes a
+ * month; `pages` then opens every page on that data. E2E_ALL_BROWSERS=1 (nightly) opens them in Firefox and Safari's
+ * engine too. The check of a deployed instance has its own config (e2e/smoke).
+ */
 const isCI = Boolean(process.env.CI);
+
+const pages = (name: string, device: Project['use']): Project => ({ name, testMatch: /pages\.spec\.ts$/, use: { ...device }, dependencies: ['flow'] });
 
 export default defineConfig({
   testDir: './e2e',
-  // The production smoke suite runs against a deployed URL with its own config (e2e/smoke/playwright.smoke.config.ts).
-  // Accessibility (a11y) and cross-browser (compat) suites run nightly with playwright.compat.config.ts (nightly.yml).
-  testIgnore: ['**/smoke/**', '**/a11y/**', '**/compat/**'],
+  testIgnore: '**/smoke/**',
   outputDir: './test-results',
-  fullyParallel: true,
+  workers: 1,
   forbidOnly: isCI,
-  retries: isCI ? 1 : 0,
   reporter: isCI ? [['github'], ['html', { open: 'never' }]] : [['list']],
-  use: {
-    baseURL,
-    trace: 'retain-on-failure',
-  },
-  projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
-  webServer: {
-    // CI runs after `pnpm build`, so serve the production build; locally use the dev server.
-    command: isCI ? 'pnpm --filter @innovo/web start' : 'pnpm --filter @innovo/web dev',
-    url: baseURL,
-    reuseExistingServer: true,
-    timeout: 120_000,
-    env: { PORT: String(PORT) },
-  },
+  expect: { timeout: 10_000 },
+  use: { baseURL: process.env.E2E_BASE_URL, trace: 'retain-on-failure' },
+  projects: [
+    { name: 'flow', testMatch: /app\.spec\.ts$/, use: { ...devices['Desktop Chrome'] } },
+    pages('pages-chromium', devices['Desktop Chrome']),
+    ...(process.env.E2E_ALL_BROWSERS === '1' ? [pages('pages-firefox', devices['Desktop Firefox']), pages('pages-webkit', devices['Desktop Safari'])] : []),
+  ],
 });

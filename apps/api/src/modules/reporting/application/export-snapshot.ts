@@ -1,10 +1,9 @@
 import type { LogType, SnapshotExportFormat } from '@innovo/contracts';
-import { writeWorkbook } from '@innovo/importer';
+import { writeWorkbook, type SheetSpec } from '@innovo/importer';
 import { MonthNotClosedError, type IsoMonth } from '@innovo/domain';
 import { Inject, Injectable } from '@nestjs/common';
 import { withCurrentDiscipline } from '../domain/snapshot-disciplines';
 import { changeSheet, reportSheets } from './export/report-sheets';
-import { type SheetData } from './export/register-sheets';
 import { snapshotSheets } from './export/snapshot-sheets';
 import { requireProject } from './load-project';
 import { MonthDocuments } from './month-documents';
@@ -30,7 +29,7 @@ const XLSX_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.s
 /** More rows than any log will ever have: an export always carries the whole frozen register. */
 const ALL_ROWS = 1_000_000;
 
-const prefixed = (logType: LogType, sheets: readonly SheetData[]): SheetData[] =>
+const prefixed = (logType: LogType, sheets: readonly SheetSpec[]): SheetSpec[] =>
   sheets.map((s) => ({ ...s, name: `${logType} ${s.name}`.slice(0, 31) }));
 
 /**

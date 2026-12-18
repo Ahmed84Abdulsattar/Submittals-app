@@ -14,10 +14,9 @@ export abstract class HttpBase {
 
   protected constructor(
     baseUrl: string,
-    beforeRequest: () => Promise<void>,
     headers: Readonly<Record<string, string>>,
     fetcher?: typeof fetch,
   ) {
-    this.transport = new HttpTransport(baseUrl, beforeRequest, headers, fetcher);
+    this.transport = new HttpTransport(baseUrl, headers, fetcher);
   }
 }

@@ -52,9 +52,8 @@ export class RunMonthEnd {
   /** One project's problem never stops the others. Null when frozen (also when an admin was faster). */
   private async freeze(projectId: string, month: string): Promise<unknown> {
     try {
-      const project = await this.projects.find(projectId);
-      if (project === null) return null;
-      await this.closer.close(project, { month, trigger: 'AUTO', reason: null, closedById: null });
+      if ((await this.projects.find(projectId)) === null) return null;
+      await this.closer.close(projectId, { month, trigger: 'AUTO', reason: null, closedById: null });
       return null;
     } catch (error) {
       if (error instanceof DomainError && error.code === 'MONTH_ALREADY_CLOSED') return null;

@@ -1,7 +1,7 @@
 {
   "name": "innovo-submittals",
   "private": true,
-  "version": "1.2.0",
+  "version": "1.2.1",
   "packageManager": "pnpm@12.10.1",
   "engines": {
     "node": ">=20"
@@ -11,13 +11,12 @@
     "dev:api": "node scripts/dev/api-dev.mjs",
     "dev:web": "turbo run dev --filter=@innovo/web",
     "build": "turbo run build",
-    "lint": "turbo run lint && eslint e2e playwright.config.ts playwright.compat.config.ts",
+    "lint": "turbo run lint && eslint e2e playwright.config.ts",
     "typecheck": "turbo run typecheck && tsc -p tsconfig.json",
     "test": "turbo run test && node --test \"scripts/**/*.test.mjs\"",
-    "test:e2e": "playwright test --grep-invert @screenshots",
+    "test:e2e": "node scripts/dev/e2e-live.mjs",
     "arch:check": "depcruise apps packages --config .dependency-cruiser.cjs",
     "storybook": "pnpm --filter @innovo/ui storybook",
-    "screenshots": "playwright test --grep @screenshots",
     "format": "prettier --write .",
     "db:local": "node scripts/db/local-postgres.mjs",
     "db:local:stop": "node scripts/db/local-postgres-stop.mjs",

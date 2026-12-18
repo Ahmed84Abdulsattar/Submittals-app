@@ -1,6 +1,3 @@
-import type { AnchorHTMLAttributes } from 'react';
-import { cx } from '../../lib/cx';
-
 /**
  * Action link (D36, the default): a tertiary pill, 36 px tall, tinted fill with a 1 px tint edge, label 14 / 600 and a
  * trailing chevron drawn by `ui-action` (so a router Link with only `className={linkClass}` gets it too). Hover lifts
@@ -16,17 +13,3 @@ export const linkClass =
  */
 export const inlineLinkClass =
   'ui-focus ui-tint cursor-pointer rounded-sm text-fg underline decoration-(--underline) decoration-1 underline-offset-4 hover:bg-selected hover:decoration-fg hover:decoration-2 active:bg-selected';
-
-export interface TextLinkProps extends AnchorHTMLAttributes<HTMLAnchorElement> {
-  /** A link inside a sentence: underlined text instead of the action pill. */
-  inline?: boolean;
-}
-
-/** An action link that looks like a button (default) or, with `inline`, an underlined link in running text. */
-export function TextLink({ inline, className, children, ...rest }: TextLinkProps) {
-  return (
-    <a className={cx(inline ? inlineLinkClass : linkClass, className)} {...rest}>
-      {children}
-    </a>
-  );
-}

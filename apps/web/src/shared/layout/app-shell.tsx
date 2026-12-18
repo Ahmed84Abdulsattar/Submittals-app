@@ -7,7 +7,6 @@ import { CompactHeader } from './compact-header';
 import { useFocusStartOnEnter } from './focus-start';
 import { PageEnter } from './page-enter';
 import { RouteTransitionProvider } from './route-transition';
-import { MockUnavailableBanner } from './mock-unavailable-banner';
 import { AuthGate, isBareRoute } from '../session';
 import { useNavState } from './nav-state';
 import { ProjectLinkNotice } from './project-link-notice';
@@ -27,7 +26,7 @@ const contentOffset = (collapsed: boolean): string => (collapsed ? 'lg:ms-[100px
 
 /**
  * Page frame shared by every route: skip link, side panel (rail, or drawer on phones), content column. The page ends
- * where its content ends: the API / demo-mode note lives in the side panel foot (audit A12).
+ * where its content ends: the API note lives in the side panel foot (audit A12).
  * The sign-in screens have no panel. The AuthGate keeps signed-out visitors on /login.
  */
 export function AppShell({ children, initialNav = 'expanded' }: AppShellProps) {
@@ -46,7 +45,6 @@ export function AppShell({ children, initialNav = 'expanded' }: AppShellProps) {
         )}
         <div className={`flex min-h-dvh min-w-0 flex-col ${bare ? '' : contentOffset(nav.collapsed)}`}>
           <TopBar drawerOpen={nav.drawerOpen} onDrawerOpenChange={nav.setDrawerOpen} />
-          <MockUnavailableBanner />
           {!bare && <CompactHeader />}
           {/* `ui-vt-page`: the one root named "page" in route transitions (v4 §14.4.3); panel and canvas stay live. */}
           <main id="main" tabIndex={-1} className="ui-vt-page mx-auto w-full max-w-[1440px] flex-1 px-4 py-6 outline-none sm:px-6">

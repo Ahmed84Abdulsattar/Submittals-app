@@ -33,7 +33,10 @@ export interface ChangeSet {
 export interface SourceFilesPort {
   /** Changes in the watched folders since `token` (null = every file). Empty when SharePoint sync is off. */
   pollChanges(token: string | null): Promise<ChangeSet>;
-  /** The bytes of the file version behind a reference (`sp:<itemId>` or `upload:<key>`). */
+  /**
+   * The bytes of the file version behind a reference (`sp:<itemId>` or `upload:<key>`). A SharePoint file above the import
+   * limit is a SourceFileTooLargeError.
+   */
   download(ref: string): Promise<Uint8Array>;
   /** Name, eTag and last-saved time of the file's current version; null for uploads and for a file that is gone. */
   describe(ref: string): Promise<RemoteFile | null>;
@@ -78,3 +81,5 @@ export const SHAREPOINT_SIGN_IN = Symbol('SHAREPOINT_SIGN_IN');
 
 export const DELTA_STATE_KEY = 'sharepoint.delta';
 export const LAST_POLL_STATE_KEY = 'sharepoint.last-poll';
+/** When the folders were last listed in full. */
+export const LAST_LISTING_STATE_KEY = 'sharepoint.last-listing';

@@ -63,6 +63,7 @@ INSERT INTO review_rows (file_id, sync_run_id, project_id, log_type, row_number,
 INSERT INTO skipped_rows (sync_run_id, file_id, row_number, reason) VALUES ('${ID.run}', '${ID.file}', 11, 'empty ref');
 INSERT INTO submittal_rows (id, project_id, log_type, source_file_id, sheet, row_number, row_key, submittal_ref, rev, status, title)
   VALUES ('${ID.row}', '${ID.project}', 'MS', '${ID.file}', 'MS Log', 8, 'MS|UNIFIED|MS-1|0', 'MS-1', 0, 'A', 'Concrete');
+SELECT refresh_kpi_views();
 INSERT INTO corrections (project_id, submittal_id, field, corrected_value, reason, created_by)
   VALUES ('${ID.project}', '${ID.row}', 'subcontractor', '"Gamma"', 'typo', '${ID.user}');
 INSERT INTO comments (project_id, submittal_id, author_id, body) VALUES ('${ID.project}', '${ID.row}', '${ID.user}', 'hello');

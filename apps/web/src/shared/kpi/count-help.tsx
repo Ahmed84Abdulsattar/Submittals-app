@@ -1,8 +1,8 @@
 'use client';
 
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type RefObject } from 'react';
+import { useEffect, useId, useRef, useState, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
-import { Button, Icon, cx } from '@innovo/ui';
+import { Button, Icon, cx, useAnchoredLayer, useDismiss, type LayerPlace, type LayerRules } from '@innovo/ui';
 import { kpiMessages as text } from './messages';
 
 interface CountHelpProps {
@@ -16,37 +16,8 @@ interface CountHelpProps {
 }
 
 /** 18 rem panel, 8 px under the button, aligned to its start and kept 16 px inside the viewport. */
-const GAP = 8;
 const MARGIN = 16;
-const PANEL_W = 288;
-
-interface Place {
-  top: number;
-  left: number;
-}
-
-function placeOf(button: HTMLElement): Place {
-  const r = button.getBoundingClientRect();
-  const width = Math.min(PANEL_W, window.innerWidth - 2 * MARGIN);
-  return { top: r.bottom + GAP, left: Math.max(MARGIN, Math.min(r.left, window.innerWidth - MARGIN - width)) };
-}
-
-/** Follows the button while open (the panel is `fixed`, the page scrolls). */
-function usePlace(open: boolean, button: RefObject<HTMLButtonElement | null>): Place | null {
-  const [place, setPlace] = useState<Place | null>(null);
-  useLayoutEffect(() => {
-    if (!open || !button.current) return undefined;
-    const update = () => button.current && setPlace(placeOf(button.current));
-    update();
-    window.addEventListener('scroll', update, true);
-    window.addEventListener('resize', update);
-    return () => {
-      window.removeEventListener('scroll', update, true);
-      window.removeEventListener('resize', update);
-    };
-  }, [open, button]);
-  return open ? place : null;
-}
+const PANEL: LayerRules = { gap: 8, edge: MARGIN, width: () => Math.min(288, window.innerWidth - 2 * MARGIN) };
 
 /** The panel lives at the end of the page: Tab past its last control (or Shift+Tab out of it) returns to the button. */
 function leavesPanel(e: KeyboardEvent, panel: HTMLElement | null): boolean {
@@ -56,28 +27,17 @@ function leavesPanel(e: KeyboardEvent, panel: HTMLElement | null): boolean {
   return e.shiftKey ? at <= 0 : at === controls.length - 1;
 }
 
-type Refs = { button: RefObject<HTMLElement | null>; panel: RefObject<HTMLElement | null> };
-
-/** Closes on Esc or Tab out of the panel (focus back to the button) and on a press outside the button and the panel. */
-function useDismiss(open: boolean, close: (refocus: boolean) => void, { button, panel }: Refs) {
+function useTabOut(open: boolean, panel: RefObject<HTMLElement | null>, onLeave: () => void) {
   useEffect(() => {
     if (!open) return undefined;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' && !leavesPanel(e, panel.current)) return;
+      if (!leavesPanel(e, panel.current)) return;
       e.preventDefault();
-      close(true);
-    };
-    const onOutside = (e: PointerEvent) => {
-      const target = e.target as Node;
-      if (!button.current?.contains(target) && !panel.current?.contains(target)) close(false);
+      onLeave();
     };
     document.addEventListener('keydown', onKey);
-    document.addEventListener('pointerdown', onOutside);
-    return () => {
-      document.removeEventListener('keydown', onKey);
-      document.removeEventListener('pointerdown', onOutside);
-    };
-  }, [open, close, button, panel]);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [open, panel, onLeave]);
 }
 
 /**
@@ -91,16 +51,16 @@ export function CountHelp({ label, help, onOpen, className }: CountHelpProps) {
   const button = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDivElement>(null);
   const panelId = useId();
-  const place = usePlace(open, button);
-  const close = useCallback((refocus: boolean) => {
-    setOpen(false);
-    if (refocus) button.current?.focus();
-  }, []);
-  useDismiss(open, close, { button, panel });
-  const shown = place !== null;
+  const { place, measure } = useAnchoredLayer(open, button, PANEL);
+  const close = () => setOpen(false);
+  useDismiss(open, close, button, panel);
+  useTabOut(open, panel, () => {
+    close();
+    button.current?.focus();
+  });
   useEffect(() => {
-    if (shown) panel.current?.focus(); // into the dialog once it appears, so the keyboard reaches its button next
-  }, [shown]);
+    if (open) panel.current?.focus(); // into the dialog once it appears, so the keyboard reaches its button next
+  }, [open]);
   return (
     <span className={cx('relative z-10 inline-flex', className)}>
       <button
@@ -109,12 +69,16 @@ export function CountHelp({ label, help, onOpen, className }: CountHelpProps) {
         aria-label={text.howCountedOf(label)}
         aria-expanded={open}
         aria-controls={open ? panelId : undefined}
-        onClick={() => setOpen((v) => !v)}
+        onClick={() => {
+          measure();
+          setOpen((v) => !v);
+        }}
         className="ui-focus ui-press ui-pop relative inline-flex size-5 cursor-pointer items-center justify-center rounded-full text-fg-muted before:absolute before:-inset-3 before:content-[''] hover:bg-hover hover:text-fg active:bg-selected"
       >
         <Icon name="info" size={16} />
       </button>
-      {place &&
+      {open &&
+        place &&
         createPortal(
           <HelpPanel id={panelId} panel={panel} place={place} help={help} onOpen={onOpen} />,
           document.body,
@@ -126,7 +90,7 @@ export function CountHelp({ label, help, onOpen, className }: CountHelpProps) {
 interface HelpPanelProps extends Pick<CountHelpProps, 'help' | 'onOpen'> {
   id: string;
   panel: RefObject<HTMLDivElement | null>;
-  place: Place;
+  place: LayerPlace;
 }
 
 function HelpPanel({ id, panel, place, help, onOpen }: HelpPanelProps) {

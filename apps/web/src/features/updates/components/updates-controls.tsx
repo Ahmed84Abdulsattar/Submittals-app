@@ -5,6 +5,8 @@ import { updatesMessages as text } from '../messages';
 
 interface UpdatesControlsProps {
   choice: ProjectChoice;
+  /** A project id, or "" for every project. */
+  onProject: (projectId: string) => void;
   logType: LogType;
   /** Only the logs the project has data for are offered. */
   logTypes: readonly LogType[];
@@ -16,11 +18,11 @@ interface UpdatesControlsProps {
 }
 
 /** Project, log and how far back, in the control row every page shares. */
-export function UpdatesControls({ choice, logType, logTypes, onLogType, period, periods, onPeriod }: UpdatesControlsProps) {
+export function UpdatesControls({ choice, onProject, logType, logTypes, onLogType, period, periods, onPeriod }: UpdatesControlsProps) {
   return (
     <ControlRow
       label={text.controls}
-      project={{ options: choice.options, value: choice.projectId ?? '', isLoading: choice.isLoading, allLabel: filterMessages.allProjects, onChange: choice.select }}
+      project={{ options: choice.options, value: choice.projectId ?? '', isLoading: choice.isLoading, allLabel: filterMessages.allProjects, onChange: onProject }}
       log={{ value: logType, options: logTypes, onChange: onLogType }}
     >
       <SegmentedControl

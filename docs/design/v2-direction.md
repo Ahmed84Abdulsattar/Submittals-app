@@ -803,8 +803,7 @@ panel does not move on scroll; Filters opens and closes smoothly with no layout 
 chip anywhere; every text pair AA as composited; 55 fps on the dashboard; no horizontal scroll at 360.
 
 ## 13. Final look: Option A "Deep ocean glass" (18 Nov 2026, product owner, D27)
-Source of truth: `docs/design/option-a-reference.html` — open it in a browser; only the **Option A** frame counts, in both
-modes (switch at the top). Its CSS tokens `.frame.A.light` / `.frame.A.dark` give the exact values for: page base + mesh
+Source of truth: `packages/ui/src/glass.css` and `canvas.css`. They hold the exact light and dark values for: page base + mesh
 (4 radial brand glows + base gradient), side panel glass, nav + aqua active pill, KPI band glass, card glass (fill, edge,
 inset highlight, layered shadow, hover shadow), row hover, primary button (dark: aqua gloss; light: ocean-blue gloss), and
 the hover sheen. Frosted glass (backdrop blur 22px, saturate 160%) IS used on the side panel, KPI band and cards in this

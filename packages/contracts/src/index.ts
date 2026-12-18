@@ -1,6 +1,6 @@
 /**
  * @innovo/contracts — Zod schemas for every API request/response (CONTRIBUTING.md 4.4).
- * Used by the web ApiClient, the mock API and (later) the NestJS controllers.
+ * Used by the web ApiClient and the NestJS controllers.
  * Owner: api-engineer; changes need architect approval. Rulebook: docs/api/conventions.md,
  * the change list for the unified templates: docs/api/contracts-v2-impact.md.
  */

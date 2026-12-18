@@ -72,6 +72,24 @@ describe('register on All projects (D49)', () => {
     expect(await screen.findByRole('columnheader', { name: 'Project' })).toBeTruthy();
   });
 
+  it('asks for the projects of the rows on the page only, however many projects there are', async () => {
+    const many: Project[] = Array.from({ length: 100 }, (_, i) => ({ ...project, id: `p${100 + i}`, code: `i${100 + i}`, name: `Project ${100 + i}` }));
+    const methods = projectMethods(many);
+    const getProject = vi.fn(methods.getProject);
+    const rows = [row({ projectId: 'p150' }), row({ id: 's2', projectId: 'p150', submittalRef: 'SD-ARC-002' }), row({ id: 's3', projectId: 'p199', submittalRef: 'SD-ARC-003' })];
+    renderRegisterAll({ ...methods, getProject, listPortfolioSubmittals: () => Promise.resolve(pageOf(rows)) });
+
+    expect(await screen.findByText('i199')).toBeTruthy();
+    expect(screen.getAllByText('i150')).toHaveLength(2);
+    // The first project is the one whose status list fills the Status filter.
+    await waitFor(() => expect(getProject.mock.calls.map(([id]) => id).sort()).toEqual(['p100', 'p150', 'p199']));
+  });
+
+  it('keeps the status names of the filter when no row matches', async () => {
+    renderRegisterAll({ ...twoProjects(), listPortfolioSubmittals: () => Promise.resolve(pageOf([])) }, 'status=B');
+    expect(await screen.findByText('Approved as Noted (B)')).toBeTruthy();
+  });
+
   it('opens a row in the drawer of its own project', async () => {
     const getSubmittal = vi.fn().mockResolvedValue(otherRow);
     renderRegisterAll({

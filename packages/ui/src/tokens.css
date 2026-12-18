@@ -39,7 +39,6 @@
 @import './craft.css';
 @import './glass.css';
 @import './canvas.css';
-@import './kpi-hero.css';
 @import './project-photo.css';
 @import './project-mosaic.css';
 @import './project-cover.css';
@@ -148,7 +147,6 @@
   --bg-rail: #122023;
   --bg-hero: #122023;
   --bg-hero-tile: #1b2d31;
-  --highlight-top: #9ef3ee2e;
   --hero-fg: #ffffff;
   --hero-fg-muted: #ffffffb8;
   --hero-line: #ffffff14;

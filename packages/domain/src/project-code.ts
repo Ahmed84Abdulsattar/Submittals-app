@@ -1,7 +1,7 @@
 /**
  * Project Code rules (cell C4 of the unified templates, docs/05 §2; admin-created projects, ADR-0011 A3 review).
- * The ONE place for them: the importer (C4 checks), the projects module (admin creation, lookup by code) and the mock
- * API all use these functions.
+ * The ONE place for them: the importer (C4 checks), and the projects module (admin creation, lookup by code)
+ * use these functions.
  */
 
 /** The template's placeholder code: "ixxx", "xxx", "iXXXX"... (a file warning on import; refused for admin creation). */

@@ -1,5 +1,5 @@
 # ADR-0003: Frontend first, on a mock API with the backend's contracts
-- Status: Accepted (amended 2026-10-20: unified templates, see "Amendments")
+- Status: **Superseded by [ADR-0028](0028-real-api-only.md)** (17 Dec 2026): the mock API and demo mode are removed
 - Date: 2026-10-15
 - Deciders: Product owner, architect
 

@@ -1,8 +1,9 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
+import { DataTable } from '../data-table/data-table';
 import { Menu } from './menu';
 
 const css = readFileSync(resolve(__dirname, '../../palette.css'), 'utf8');
@@ -48,6 +49,37 @@ describe('Menu', () => {
     await user.click(screen.getByRole('button', { name: 'More' }));
     await user.click(screen.getByRole('menuitem', { name: 'Delete file' }));
     expect(onDelete).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('menu')).toBeNull();
+  });
+
+  it('is described by its note, and a click in it does not open the row behind', async () => {
+    const onRow = vi.fn();
+    const menu = <Menu label="Actions for Ann" trigger={<span aria-hidden="true">...</span>} note="Your own password" items={[{ id: 'edit', label: 'Edit', onSelect: () => undefined }]} />;
+    render(<DataTable caption="Users" columns={[{ id: 'actions', header: 'Actions', cell: () => menu }]} rows={['ann']} getRowId={(id) => id} onRowClick={onRow} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Actions for Ann' }));
+    expect(screen.getByRole('menu')).toHaveAccessibleDescription('Your own password');
+    fireEvent.click(screen.getByText('Your own password'));
+    expect(onRow).not.toHaveBeenCalled();
+    expect(screen.getByRole('menu')).toBeInTheDocument();
+  });
+
+  it('follows its button when the page scrolls, closes on a resize and on a press outside', () => {
+    setup();
+    const button = screen.getByRole('button', { name: 'More' });
+    const at = (bottom: number) => vi.spyOn(button, 'getBoundingClientRect').mockReturnValue({ top: bottom - 44, bottom, left: 100, right: 144, width: 44, height: 44, x: 100, y: bottom - 44, toJSON: () => undefined });
+    at(200);
+    fireEvent.click(button);
+    expect(screen.getByRole('menu').style.top).toBe('204px');
+    at(120);
+    fireEvent.scroll(window);
+    expect(screen.getByRole('menu').style.top).toBe('124px');
+    fireEvent(window, new Event('resize'));
+    expect(screen.queryByRole('menu')).toBeNull();
+    // No room under the button: it opens upwards.
+    at(window.innerHeight - 4);
+    fireEvent.click(button);
+    expect(screen.getByRole('menu')).toHaveAttribute('data-up', 'true');
+    fireEvent.pointerDown(document.body);
     expect(screen.queryByRole('menu')).toBeNull();
   });
 

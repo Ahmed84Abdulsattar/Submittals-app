@@ -1,6 +1,7 @@
 import { msSampleRows } from '@innovo/importer/fixtures';
 import pg from 'pg';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { SubmittalReports } from '../../src/modules/submittals';
 import { startTestDatabase, type TestDatabase } from '../db/test-database';
 import { adminClient, type TestApp } from '../http/test-app';
 import { startImportingApp } from '../importing/app';
@@ -93,5 +94,25 @@ describe('transaction consistency: month close under concurrent writes (D63)', (
     // Each version is one of the two states, never a mix.
     const sizes = new Set(all.map((v) => v.rows.length));
     expect(sizes.size).toBeLessThanOrEqual(2);
+  });
+
+  it('an import that commits between the figures and the kept rows of a close does not reach that close', async () => {
+    await importFile(admin, 'i820', msWorkbook('i820', msSampleRows()), 'whole.xlsx');
+    const reports = testApp.app.get(SubmittalReports, { strict: false });
+    const read = reports.presentLatestRows.bind(reports);
+    const spy = vi.spyOn(reports, 'presentLatestRows').mockImplementationOnce(async (...args) => {
+      await importFile(admin, 'i820', msWorkbook('i820', msSampleRows().slice(0, 45)), 'shorter.xlsx');
+      return read(...args);
+    });
+    const url = `/projects/${projectId}/snapshots/${MONTH}/reclose`;
+    const newest = () => db.prisma.monthSnapshot.findFirstOrThrow({ where: { projectId, month: MONTH }, include: { rows: true }, orderBy: { version: 'desc' } });
+    expect((await admin.send('post', url, { reason: 'an import commits half-way' })).status).toBe(201);
+    expect(spy).toHaveBeenCalledTimes(1);
+    const during = await newest();
+    expect(during.rows).toHaveLength((during.kpis as { tiles: { total: number } }).tiles.total);
+    // The import did commit: the next close sees fewer rows.
+    expect((await admin.send('post', url, { reason: 'after that import' })).status).toBe(201);
+    expect((await newest()).rows.length).toBeLessThan(during.rows.length);
+    spy.mockRestore();
   });
 });

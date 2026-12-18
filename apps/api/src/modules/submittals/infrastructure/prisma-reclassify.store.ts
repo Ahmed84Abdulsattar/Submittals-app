@@ -7,7 +7,6 @@ import type { DisciplineInUse, Reclassification } from '../domain/reclassify';
 export class PrismaReclassifyStore implements ReclassifyStore {
   constructor(@Inject(TransactionRunner) private readonly tx: TransactionRunner) {}
 
-  /** Served by the (project_id, log_type, discipline) index. */
   async disciplinesInUse(): Promise<DisciplineInUse[]> {
     const groups = await this.tx.current().submittalRow.groupBy({
       by: ['projectId', 'logType', 'discipline'],

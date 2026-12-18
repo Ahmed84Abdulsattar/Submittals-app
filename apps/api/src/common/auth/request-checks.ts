@@ -7,7 +7,7 @@ const SAFE_METHODS: readonly string[] = ['GET', 'HEAD', 'OPTIONS'];
 
 export const isWrite = (request: Request): boolean => !SAFE_METHODS.includes(request.method);
 
-/** Routes a user with a temporary password may still call (ADR-0013); the mock uses the same list. */
+/** Routes a user with a temporary password may still call (ADR-0013). */
 const PASSWORD_CHANGE_ROUTES: readonly string[] = [
   'GET /api/me',
   'POST /api/auth/change-password',

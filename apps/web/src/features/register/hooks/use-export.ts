@@ -3,7 +3,8 @@
 import type { SubmittalFilters, SubmittalListQuery } from '@innovo/contracts';
 import { useMutation, type UseMutationResult } from '@tanstack/react-query';
 import { useApiClient } from '@/shared/api';
-import { downloadBlob, exportFileName } from '../lib/download';
+import { downloadBlob } from '@/shared/download';
+import { exportFileName } from '../lib/export-file-name';
 
 /** The export has no paging: every filter and the sort of the current view are sent, page and page size are not. */
 export function filtersOf(query: SubmittalListQuery): SubmittalFilters {

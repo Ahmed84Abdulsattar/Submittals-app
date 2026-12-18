@@ -44,13 +44,6 @@ export const STATUSES: readonly Status[] = ['A', 'B', 'C', 'D', 'E', 'TR', 'UR',
  * unified v1: A+B APPROVED, UR UNDER_REVIEW, C+D REJECTED (Revise / Rejected), NS NOT_SUBMITTED, E+TR OTHER.
  */
 export type KpiCategory = 'APPROVED' | 'UNDER_REVIEW' | 'REJECTED' | 'NOT_SUBMITTED' | 'OTHER';
-export const KPI_CATEGORIES: readonly KpiCategory[] = [
-  'APPROVED',
-  'UNDER_REVIEW',
-  'REJECTED',
-  'NOT_SUBMITTED',
-  'OTHER',
-];
 
 /** Where a row came from: the unified template or a transitional legacy log (ADR-0011). */
 export type RowSource = 'UNIFIED' | 'LEGACY';

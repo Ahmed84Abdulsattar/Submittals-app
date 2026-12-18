@@ -9,7 +9,7 @@ import { chooseOption, optionsOf } from '@/shared/test/choose-option';
 
 const replace = vi.fn();
 const push = vi.fn();
-vi.mock('next/navigation', () => ({ usePathname: () => '/import', useRouter: () => ({ replace, push }) }));
+vi.mock('next/navigation', () => ({ usePathname: () => '/import', useSearchParams: () => new URLSearchParams(), useRouter: () => ({ replace, push }) }));
 
 afterEach(() => {
   cleanup();

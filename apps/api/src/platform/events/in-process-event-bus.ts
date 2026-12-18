@@ -45,6 +45,23 @@ export class InProcessEventBus implements EventBus {
     event: EventDefinition<TPayload>,
     payload: TPayload,
   ): Promise<void> {
+    await this.dispatch(event, payload);
+  }
+
+  async publishOrFail<TPayload extends JsonObject>(
+    event: EventDefinition<TPayload>,
+    payload: TPayload,
+  ): Promise<void> {
+    const [first] = await this.dispatch(event, payload);
+    if (first !== undefined) throw first;
+  }
+
+  /** Runs every handler, whatever the others do; returns what failed (already reported). */
+  private async dispatch<TPayload extends JsonObject>(
+    event: EventDefinition<TPayload>,
+    payload: TPayload,
+  ): Promise<readonly Error[]> {
+    const failures: Error[] = [];
     const envelope: DomainEvent<JsonObject> = Object.freeze({
       eventId: randomUUID(),
       name: event.name,
@@ -56,7 +73,9 @@ export class InProcessEventBus implements EventBus {
         await handler(envelope);
       } catch (error) {
         this.errors.handlerFailed(envelope.name, envelope.eventId, error);
+        failures.push(error instanceof Error ? error : new Error(String(error)));
       }
     }
+    return failures;
   }
 }

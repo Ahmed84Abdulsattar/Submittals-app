@@ -29,6 +29,21 @@ export const hubMessages = {
     monthLink: (code: string, month: string, logs: string) => `Close ${month} for ${code}, ${logs}`,
     monthsError: 'The months to close could not be loaded',
   },
+  /** SharePoint files that name no project. */
+  unmatched: {
+    title: (n: number) => (n === 1 ? '1 file without a project' : `${n} files without a project`),
+    hint: 'Correct the Project Code (cell C4) in SharePoint; the file is read again at the next check. A new code adds its project by itself, active at once.',
+    more: (n: number) => `and ${n} more`,
+    delete: 'Delete',
+    deleteFor: (name: string) => `Delete ${name}`,
+    dialogTitle: 'Delete this file?',
+    consequence: 'It leaves this list. No submittal came from it, so no figure changes.',
+    comesBack: 'The file in SharePoint is not touched. If it stays in the watched folder, it is listed here again within a day: correct it or move it out there.',
+    cancel: 'Cancel',
+    confirm: 'Delete file',
+    deleted: 'File deleted',
+    failed: 'The file could not be deleted. Please try again.',
+  },
   /** Who cannot upload or manage files has nothing to do here (the menu leaves the page out). */
   noAccess: {
     title: 'Nothing to do here for you',

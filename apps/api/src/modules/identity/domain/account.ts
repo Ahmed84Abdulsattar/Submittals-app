@@ -20,7 +20,3 @@ export interface Account {
 
 /** True for an account that may sign in: active, i.e. not disabled. */
 export const isActive = (account: Pick<Account, 'status'>): boolean => account.status === 'ACTIVE';
-
-/** True when the account is (or would become, after a patch) an active admin. */
-export const isActiveAdmin = (account: Pick<Account, 'role' | 'status'>): boolean =>
-  account.role === 'ADMIN' && account.status === 'ACTIVE';

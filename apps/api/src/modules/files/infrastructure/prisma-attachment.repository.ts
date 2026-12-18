@@ -1,12 +1,10 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { TransactionRunner } from '../../../database';
+import { TransactionRunner, isUuid } from '../../../database';
 import type {
   AttachmentRecord,
   AttachmentRepository,
   NewAttachment,
 } from '../application/ports';
-
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 interface Row {
   id: string;
@@ -25,7 +23,7 @@ export class PrismaAttachmentRepository implements AttachmentRepository {
   constructor(@Inject(TransactionRunner) private readonly tx: TransactionRunner) {}
 
   async submittalExists(projectId: string, submittalId: string): Promise<boolean> {
-    if (!UUID.test(submittalId)) return false;
+    if (!isUuid(submittalId)) return false;
     const row = await this.tx
       .current()
       .submittalRow.findFirst({ where: { id: submittalId, projectId }, select: { id: true } });
@@ -33,7 +31,7 @@ export class PrismaAttachmentRepository implements AttachmentRepository {
   }
 
   async list(projectId: string, submittalId: string): Promise<AttachmentRecord[]> {
-    if (!UUID.test(submittalId)) return [];
+    if (!isUuid(submittalId)) return [];
     const rows = await this.tx.current().attachment.findMany({
       where: { projectId, submittalId },
       orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
@@ -46,7 +44,7 @@ export class PrismaAttachmentRepository implements AttachmentRepository {
     submittalId: string,
     attachmentId: string,
   ): Promise<AttachmentRecord | null> {
-    if (!UUID.test(submittalId) || !UUID.test(attachmentId)) return null;
+    if (!isUuid(submittalId) || !isUuid(attachmentId)) return null;
     const row = await this.tx
       .current()
       .attachment.findFirst({ where: { id: attachmentId, projectId, submittalId } });

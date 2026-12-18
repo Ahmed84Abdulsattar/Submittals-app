@@ -36,7 +36,7 @@ describe('data integrity: business rules after real syncs (D63)', () => {
     Object.fromEntries((await q<{ s: string; n: number }>(`SELECT revision_state::text AS s, count(*)::int AS n FROM submittal_rows
       WHERE project_id = $1::uuid AND removed_at IS NULL GROUP BY 1 ORDER BY 1`, [projectId])).map((r) => [r.s, r.n]));
   const kpiTotal = async () =>
-    (await q<{ n: number }>(`SELECT coalesce(sum(rows), 0)::int AS n FROM mv_kpi_latest WHERE project_id = $1::uuid`, [projectId]))[0]?.n;
+    (await q<{ n: number }>(`SELECT coalesce(sum(rows), 0)::int AS n FROM kpi_latest_counts WHERE project_id = $1::uuid`, [projectId]))[0]?.n;
 
   it('first sync: all 51 rows stored, L/S/X exactly as the domain rule, KPI view = live L rows', async () => {
     expect(await db.prisma.submittalRow.count({ where: { projectId } })).toBe(51);
@@ -85,18 +85,16 @@ describe('data integrity: business rules after real syncs (D63)', () => {
     expect(await q(REVISION_RULE_VIOLATIONS)).toEqual([]);
   });
 
-  it('the KPI materialized views equal a fresh aggregation of the effective rows (no stale refresh)', async () => {
+  it('the KPI counts equal a fresh aggregation of the effective rows (no stale count)', async () => {
     const drift = await q(`
       SELECT 'latest' AS view, * FROM (
-        (SELECT project_id, log_type, discipline, group_name, subcontractor, status, rows FROM mv_kpi_latest
+        (SELECT project_id, log_type, discipline, group_name, subcontractor, status, rows FROM kpi_latest_counts
          EXCEPT SELECT e.project_id, e.log_type, coalesce(e.discipline, ''), coalesce(e.group_name, ''), coalesce(e.subcontractor, ''),
            coalesce(e.status, ''), count(*)::int FROM v_submittal_effective e WHERE e.revision_state = 'L' GROUP BY 1, 2, 3, 4, 5, 6)
         UNION ALL
         (SELECT e.project_id, e.log_type, coalesce(e.discipline, ''), coalesce(e.group_name, ''), coalesce(e.subcontractor, ''),
            coalesce(e.status, ''), count(*)::int FROM v_submittal_effective e WHERE e.revision_state = 'L' GROUP BY 1, 2, 3, 4, 5, 6
-         EXCEPT SELECT project_id, log_type, discipline, group_name, subcontractor, status, rows FROM mv_kpi_latest)) d`);
+         EXCEPT SELECT project_id, log_type, discipline, group_name, subcontractor, status, rows FROM kpi_latest_counts)) d`);
     expect(drift).toEqual([]);
-    const monthly = await q<{ n: number }>(`SELECT count(*)::int AS n FROM mv_kpi_monthly WHERE project_id = $1::uuid`, [projectId]);
-    expect(monthly[0]?.n).toBeGreaterThan(0);
   });
 });

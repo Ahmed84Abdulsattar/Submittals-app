@@ -1,6 +1,7 @@
-import { useEffect, useId, useRef, useState, type RefObject } from 'react';
+import { useId, useRef, useState } from 'react';
 import { Icon } from '../../icons/icon';
 import { cx } from '../../lib/cx';
+import { useDismiss } from '../../lib/use-dismiss';
 import { StatusChip } from '../status-chip/status-chip';
 
 export interface StatusKeyItem {
@@ -16,27 +17,6 @@ export interface StatusKeyProps {
   /** Button text (default "Key"). */
   label?: string;
   className?: string;
-}
-
-/** Closes on Esc and on a tap or click outside, returning focus to the button after Esc. */
-function useDismiss(open: boolean, close: () => void, root: RefObject<HTMLElement | null>) {
-  useEffect(() => {
-    if (!open) return undefined;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return;
-      close();
-      root.current?.querySelector('button')?.focus();
-    };
-    const onOutside = (e: PointerEvent) => {
-      if (!root.current?.contains(e.target as Node)) close();
-    };
-    document.addEventListener('keydown', onKey);
-    document.addEventListener('pointerdown', onOutside);
-    return () => {
-      document.removeEventListener('keydown', onKey);
-      document.removeEventListener('pointerdown', onOutside);
-    };
-  }, [open, close, root]);
 }
 
 /**

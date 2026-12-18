@@ -10,7 +10,7 @@ import {
 import { Controller, Get, Inject, Param, Query, Res, StreamableFile, UseInterceptors } from '@nestjs/common';
 import type { Response } from 'express';
 import { Auth, RequirePermission, ZodQuery, type RequestAuth } from '../../../common';
-import { contentDisposition } from '../../files';
+import { contentDisposition } from '../../../platform/file-name';
 import type { RegisterExport } from '../application/export-register';
 import { ExportCorrections, ListCorrections } from '../application/list-corrections';
 import { assertMayReview } from './may-review-conflicts';

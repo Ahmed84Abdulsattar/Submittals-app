@@ -1,6 +1,7 @@
 import { PgBoss, type Job, type QueuePolicy } from 'pg-boss';
 import type { JsonObject } from '../../json';
 import type { JobCatalog, RegisteredHandler } from '../job-catalog';
+import type { JobFailure } from '../job-failure';
 import type {
   JobConcurrency,
   JobDefinition,
@@ -23,6 +24,8 @@ export interface PgBossSettings {
   readonly role: ProcessRole;
   readonly timeZone: string;
   readonly onError: (error: Error) => void;
+  /** A handler threw: pg-boss only marks the job failed (or to retry) and says nothing, so it is reported here. */
+  readonly onJobFailed: (failure: JobFailure) => void;
   /** Graceful stop: how long running jobs may take to finish (SHUTDOWN_GRACE_SECONDS). */
   readonly stopTimeoutMs?: number;
   /**
@@ -95,10 +98,19 @@ export class PgBossJobQueue implements JobQueue, JobRegistry {
   private async consume({ job, handler }: RegisteredHandler): Promise<void> {
     await this.ensureQueue(job);
     await this.boss.work<JsonObject>(job.name, async (jobs: Job<JsonObject>[]) => {
-      for (const item of jobs) {
-        await handler(item.data, { jobId: item.id, retryCount: item.retryCount });
-      }
+      for (const item of jobs) await this.runOne(job.name, handler, item);
     });
+  }
+
+  /** Reports a failure and passes it on: pg-boss must still see it, to retry the job. */
+  private async runOne(name: string, handler: JobHandler<JsonObject>, item: Job<JsonObject>): Promise<void> {
+    const { id: jobId, retryCount } = item;
+    try {
+      await handler(item.data, { jobId, retryCount });
+    } catch (error) {
+      this.settings.onJobFailed({ job: name, jobId, retryCount, error });
+      throw error;
+    }
   }
 
   private async ensureQueue(job: JobDefinition<JsonObject>): Promise<void> {

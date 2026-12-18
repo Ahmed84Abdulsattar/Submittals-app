@@ -1,13 +1,3 @@
-/** Shell wording for the demo-mode (mock API) failure banner (ADR-0004). */
-export const mockUnavailableMessages = {
-  title: 'Demo mode could not start',
-  INSECURE_CONTEXT: 'Demo mode needs HTTPS or localhost. Open the app at https://… or http://localhost:3000.',
-  NO_SERVICE_WORKER:
-    'This browser does not support service workers, which demo mode needs. Use a current version of Edge, Chrome or Firefox.',
-  START_FAILED:
-    'The demo data service could not be started. Reload the page; if it keeps failing, clear this site’s data in the browser and try again.',
-} as const;
-
 /** A link to a project the user cannot see. It must not say which project, nor whether it exists. */
 export const linkMessages = {
   missing: (shown: string) => `This link is for a project you do not have access to, or that no longer exists. Showing ${shown} instead.`,

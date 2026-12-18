@@ -20,7 +20,7 @@ import { DownloadAttachment } from '../application/download-attachment';
 import { ListAttachments } from '../application/list-attachments';
 import type { Actor } from '../application/ports';
 import { UploadAttachment, type UploadedFile as Upload } from '../application/upload-attachment';
-import { contentDisposition } from '../domain/file-names';
+import { contentDisposition } from '../../../platform/file-name';
 import { FilesErrorInterceptor } from './files-error.interceptor';
 
 /** The part of a multer file the controller reads (multer keeps uploads in memory when no destination is set). */

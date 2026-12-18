@@ -16,7 +16,7 @@ export interface ProjectOptions {
 
 /**
  * The projects to pick from: `portfolio` lists the ACTIVE projects (the portfolio dashboard), otherwise every project
- * the caller may see (the same list the current-project provider uses, so the cache is shared).
+ * the caller may see (the list the side panel reads too, so the answer is shared).
  */
 export function useProjectOptions(portfolio: boolean): ProjectOptions {
   const client = useApiClient();

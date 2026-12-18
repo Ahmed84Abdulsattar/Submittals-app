@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import type { FileStatus, FileSummary, MonthAwaitingClose } from '@innovo/contracts';
 import { ErrorState, formatDateTime, inlineLinkClass, linkClass } from '@innovo/ui';
+import { monthEndHref } from '@/shared/filters';
 import { formatMonth } from '@/shared/kpi';
 import { hubLogNames, hubMessages } from '../hub-messages';
 
@@ -51,12 +52,6 @@ export function FailedSyncs({ count, files }: { count: number; files: readonly F
   );
 }
 
-/** Month-end opened on that project and month: where it is closed. */
-function monthEndHref({ project, month }: MonthAwaitingClose): string {
-  const params = new URLSearchParams({ project: project.id, month });
-  return `/month-end?${params.toString()}`;
-}
-
 interface MonthsToCloseProps {
   months: readonly MonthAwaitingClose[] | undefined;
   failed: boolean;
@@ -79,7 +74,7 @@ export function MonthsToClose({ months, failed, onRetry }: MonthsToCloseProps) {
           const logs = item.logTypes.map((t) => hubLogNames[t]).join(', ');
           return (
             <li key={`${item.project.id}-${item.month}`} className="text-sm">
-              <Link href={monthEndHref(item)} className={inlineLinkClass}>
+              <Link href={monthEndHref(item.project.id, item.month)} className={inlineLinkClass}>
                 {m.monthLink(item.project.code, formatMonth(item.month), logs)}
               </Link>
             </li>

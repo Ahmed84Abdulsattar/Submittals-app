@@ -1,13 +1,13 @@
 # 05 — Unified template brief (replaces the i128-only rules)
 
-**Status: source of truth from 20 Oct 2026.** Where this file disagrees with `docs/01-domain-brief.md`, **this file wins**.
+**Status: source of truth from 20 Oct 2026.**
 Source: Technical Department email (17 Oct 2026) + the two templates in `source-data/unified/`.
 
 ## 1. What changed
 The Technical Department reviewed all project logs (i120, i121, i125, i128, i129, i134, Watermaster) and produced **one unified
 structure, one set of codes and one calculation method** for every project, feeding one live dashboard.
 
-| Topic | OLD (i128 log, docs/01) | NEW (unified template) |
+| Topic | OLD (i128 log) | NEW (unified template) |
 |---|---|---|
 | Scope | one project (i-128) | **all projects** in one app; one SD file + one MS file per project |
 | What is counted | every row | **latest revision only** (`L`); superseded (`S`) and terminated (`X`) excluded |
@@ -40,7 +40,7 @@ Lists (categories, material items, codes, disciplines, level codes): `docs/data/
 - Required columns (must exist in the header row): Submittal Ref. No., Rev., Consultant Code, Date Submitted, Date Returned, Planned Submission Date, Overdue Days, and Category (SD) / Material Item (MS).
 - Mandatory per row (must be filled, otherwise the row is skipped and listed in the import report) — **confirmed by the Technical Department (Q4)**: Submittal Ref. No., Rev., Category (SD) / Material Item (MS), and Planned Submission Date or Date Submitted.
 
-## 4. Business rules (implement once in `packages/domain`, re-used by mock API and backend)
+## 4. Business rules (implement once in `packages/domain`, used by the backend)
 Let `today` = report date (the app's current date, injectable for tests); `p0` = review days Rev 0; `pR` = review days resubmission.
 1. **Revision state** `L / S / X`: `X` if consultant code = TR; else `S` if another row with the **same Ref. No.** has a **higher Rev.**; else `L`.
    (Legacy Shop Drawing drawing rows are first combined into one record per Ref. No. + Rev. — §11.1, ADR-0011 A2.)
@@ -127,7 +127,8 @@ No MEP (still excluded). Excel file is imported, never written back. Branding an
    in `NEEDS_CONFIRMATION`; the last good data stays live until a user confirms or rejects it. Thresholds are configuration.
 7. **Auto-created projects:** a file with a Project Code the app doesn't know creates the project with status **pending**:
    its data is synced and stored, but the project is **visible to admins only** and is left out of the portfolio KPIs until
-   an admin **approves** it and **assigns users**.
+   an admin **approves** it and **assigns users**. *(D70, 17 Dec 2026: from SharePoint the project is live at once, without
+   approval; an admin only adds its members. A file whose code matches a project replaces that project's data.)*
 8. **Frozen month-end snapshots** (ADR-0010):
    - **Closing is always manual, by an admin** (decision D10, replaces the automatic close and the Technical Manager close
      of D8): the admin closes a finished month when its logs are final, from the latest synced data (the last good data; a
@@ -145,7 +146,6 @@ No MEP (still excluded). Excel file is imported, never written back. Branding an
      **"live"**, ended months not yet closed are labelled **"not closed"**. The portfolio figure for a closed month = sum of
      the project snapshots of that month (rates recomputed).
    - **Export** a closed month as **Excel and PDF in Innovo branding** (fonts and logos bundled, no CDN — CONTRIBUTING.md §2b).
-   - Frontend phase: implemented in the **mock API (IndexedDB)** with the same contract; the backend later stores it in PostgreSQL.
 9. **Percentages in summaries, Excel values in detailed tabs** (decisions D11 + D12–D14). In **summaries** — the portfolio
    and project dashboards and any summary tile strip at the top of another tab — every figure that can be a percentage is
    **shown as a percentage, with the count as secondary text** (e.g. "62.5 %" large, "25 of 40" small). Percentages are computed in `packages/domain` and returned by
@@ -213,7 +213,7 @@ Q6 asks for the full history. Q5, Q9 and Q10 add the rules below.
   variants (same value maps as above). If a required column can't be recognised (or two candidates tie), nothing is
   imported and the upload waits with `LEGACY_MAPPING_REQUIRED`: an admin matches the columns **once** in the app, the
   mapping is saved (audited, versioned) as that project's legacy profile, and later uploads of the same format import
-  automatically. Unknown project codes start as **pending** projects (D7). Everything else in this section is unchanged.
+  automatically. Unknown project codes start as **pending** projects (D7); from SharePoint they are live at once (D70). Everything else in this section is unchanged.
 
 ### 11.2 Technical Manager corrections (Q9 — ADR-0012)
 - **Excel stays the master record.** For unexpected errors, **only the Technical Manager** may correct log data in the app

@@ -2,8 +2,7 @@
  * The web server's own settings (D58, agreed with devops). Pure and dependency-free: used by next.config.ts (build),
  * src/proxy.ts, the /api forwarder and src/instrumentation.ts (runtime).
  *
- * Build time:  NEXT_PUBLIC_API_MODE (mock | live); a production build must be live unless ALLOW_DEMO_BUILD=1 (e2e and
- *              demo builds on the mock API); INNOVO_RELEASE_BUILD=true (the release image) is live only, flag or not.
+ * Build time:  NEXT_PUBLIC_API_BASE_URL (where the browser calls the API; default the same origin `/api`).
  * Run time:    API_PROXY_TARGET (where /api/* is forwarded, e.g. the API container's internal URL),
  *              WEB_ENFORCE_HTTPS=true (HSTS + upgrade-insecure-requests; off for http://localhost runs).
  */
@@ -24,29 +23,10 @@ export class WebConfigError extends Error {
 
 const isTrue = (value: string | undefined): boolean => ['true', '1'].includes(value?.trim().toLowerCase() ?? '');
 
-export const isReleaseBuild = (env: WebEnv): boolean => isTrue(env.INNOVO_RELEASE_BUILD);
-export const isLiveMode = (env: WebEnv): boolean => env.NEXT_PUBLIC_API_MODE === 'live';
 export const isHttpsEnforced = (env: WebEnv): boolean => isTrue(env.WEB_ENFORCE_HTTPS);
-export const isDemoBuildAllowed = (env: WebEnv): boolean => isTrue(env.ALLOW_DEMO_BUILD);
 
-/**
- * Checks of `next build` (security review W2 and S1): a production build is live, so the demo data
- * service, the demo accounts and the dev helpers are never shipped by accident. A build on the mock API needs the
- * explicit ALLOW_DEMO_BUILD=1 (e2e, stakeholder demos); the release image (INNOVO_RELEASE_BUILD=true) never allows it.
- */
+/** Check of `next build`: the address of the API is inlined in the browser's code, so a wrong one fails here. */
 export function assertBuildConfig(env: WebEnv): void {
-  if (!isLiveMode(env)) {
-    const got = `got NEXT_PUBLIC_API_MODE="${env.NEXT_PUBLIC_API_MODE ?? ''}"`;
-    if (isReleaseBuild(env)) {
-      throw new WebConfigError('NEXT_PUBLIC_API_MODE', `a release build (INNOVO_RELEASE_BUILD=true) must be live, ${got}.`);
-    }
-    if (env.NODE_ENV === 'production' && !isDemoBuildAllowed(env)) {
-      throw new WebConfigError(
-        'NEXT_PUBLIC_API_MODE',
-        `a production build must be live, ${got}. For an e2e or demo build on the mock API set ALLOW_DEMO_BUILD=1.`,
-      );
-    }
-  }
   const base = env.NEXT_PUBLIC_API_BASE_URL;
   if (base && !base.startsWith('/') && !isHttpUrl(base)) {
     throw new WebConfigError('NEXT_PUBLIC_API_BASE_URL', 'must be a path ("/api") or an http(s) URL.');

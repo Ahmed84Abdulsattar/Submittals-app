@@ -37,8 +37,10 @@ export class GraphRequestError extends DomainError {
   constructor(
     readonly status: number,
     readonly what: string,
+    /** The error code in Graph's answer (e.g. resyncRequired), when it gave one. */
+    readonly graphCode: string | null = null,
   ) {
-    super(`Microsoft Graph request failed (${status}): ${what}`);
+    super(`Microsoft Graph request failed (${status}${graphCode === null ? '' : ` ${graphCode}`}): ${what}`);
     this.name = 'GraphRequestError';
   }
 }
@@ -70,6 +72,16 @@ export class SignInNotRequiredError extends DomainError {
   constructor() {
     super('This server signs in with application permissions; no device-code sign-in is needed');
     this.name = 'SignInNotRequiredError';
+  }
+}
+
+/** The file is larger than an import may be; it is not downloaded (or the download was stopped at the limit). */
+export class SourceFileTooLargeError extends DomainError {
+  readonly code = 'SOURCE_FILE_TOO_LARGE';
+
+  constructor(readonly maxBytes: number) {
+    super(`The file is larger than ${Math.floor(maxBytes / (1024 * 1024))} MB, so it was not read`);
+    this.name = 'SourceFileTooLargeError';
   }
 }
 

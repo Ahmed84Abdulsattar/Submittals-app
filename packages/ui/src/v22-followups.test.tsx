@@ -4,32 +4,11 @@ import { describe, expect, it } from 'vitest';
 import { Card } from './components/card/card';
 import { CheckboxGroup } from './components/checkbox-group/checkbox-group';
 import { DataTable } from './components/data-table/data-table';
-import { KpiTile } from './components/kpi-tile/kpi-tile';
 import { Sidebar } from './components/sidebar/sidebar';
 import { SidebarItem, SidebarSection } from './components/sidebar/sidebar-item';
 import { Tabs } from './components/tabs/tabs';
 
 describe('v2.2 follow-ups', () => {
-  it('a clickable KpiTile never nests an interactive element and describes its chips', () => {
-    render(
-      <KpiTile
-        label="Approved"
-        rate={0.5}
-        onClick={() => undefined}
-        codes={[
-          { code: 'A', description: 'Approved' },
-          { code: 'B', description: 'Approved as noted' },
-        ]}
-      />,
-    );
-    const tile = screen.getByRole('button', { name: /Approved/ });
-    expect(tile.querySelectorAll('button, a')).toHaveLength(0);
-    const described = tile.getAttribute('aria-describedby');
-    expect(document.getElementById(described ?? '')).toHaveTextContent(
-      'A: Approved, B: Approved as noted',
-    );
-  });
-
   it('an interactive Card takes an accessible label instead of its whole text', () => {
     render(
       <Card title="Long title" interactive href="/l" label="Open lesson Long title">

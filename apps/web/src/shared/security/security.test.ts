@@ -2,8 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildCsp, createNonce } from './csp';
 import { HSTS_VALUE, PAGE_HEADERS_SOURCE, STATIC_SECURITY_HEADERS } from './headers';
-import { decideRequest, MOCK_WORKER_PATH, pageSecurityHeaders } from './page-security';
-import { checkRuntimeConfig } from './runtime-check';
+import { decideRequest, pageSecurityHeaders } from './page-security';
 import { apiConnectOrigins, apiProxyTarget, assertBuildConfig, WebConfigError } from './web-env';
 
 const directive = (csp: string, name: string) => csp.split('; ').find((d) => d.split(' ')[0] === name);
@@ -75,33 +74,14 @@ describe('static and per-request headers', () => {
     expect(pageSecurityHeaders('n', {})['Content-Security-Policy']).toContain("'nonce-n'");
   });
 
-  it('hides source maps in production and the mock worker in a live build', () => {
+  it('hides source maps in production', () => {
     expect(decideRequest('/_next/static/chunks/a.js.map', { NODE_ENV: 'production' })).toBe('not-found');
     expect(decideRequest('/_next/static/chunks/a.js.map', { NODE_ENV: 'development' })).toBe('page');
-    expect(decideRequest(MOCK_WORKER_PATH, { NEXT_PUBLIC_API_MODE: 'live' })).toBe('not-found');
-    expect(decideRequest(MOCK_WORKER_PATH, { NEXT_PUBLIC_API_MODE: 'mock' })).toBe('page');
-    expect(decideRequest('/submittals', { NODE_ENV: 'production', NEXT_PUBLIC_API_MODE: 'live' })).toBe('page');
+    expect(decideRequest('/submittals', { NODE_ENV: 'production' })).toBe('page');
   });
 });
 
 describe('web settings', () => {
-  it('refuses a release build that is not live (the mock is never shipped)', () => {
-    expect(() => assertBuildConfig({ INNOVO_RELEASE_BUILD: 'true' })).toThrow(WebConfigError);
-    expect(() => assertBuildConfig({ INNOVO_RELEASE_BUILD: 'true', NEXT_PUBLIC_API_MODE: 'mock' })).toThrow(/must be live/);
-    expect(() => assertBuildConfig({ INNOVO_RELEASE_BUILD: 'true', NEXT_PUBLIC_API_MODE: 'live' })).not.toThrow();
-    // Even the demo flag cannot turn the release image into a mock build.
-    expect(() => assertBuildConfig({ INNOVO_RELEASE_BUILD: 'true', NEXT_PUBLIC_API_MODE: 'mock', ALLOW_DEMO_BUILD: '1' })).toThrow();
-  });
-
-  it('fails any production build that is not live, unless ALLOW_DEMO_BUILD=1 says it is a demo / e2e build', () => {
-    const production = { NODE_ENV: 'production' };
-    expect(() => assertBuildConfig(production)).toThrow(/ALLOW_DEMO_BUILD=1/);
-    expect(() => assertBuildConfig({ ...production, NEXT_PUBLIC_API_MODE: 'mock' })).toThrow(WebConfigError);
-    expect(() => assertBuildConfig({ ...production, NEXT_PUBLIC_API_MODE: 'mock', ALLOW_DEMO_BUILD: '1' })).not.toThrow();
-    expect(() => assertBuildConfig({ ...production, NEXT_PUBLIC_API_MODE: 'mock', ALLOW_DEMO_BUILD: 'true' })).not.toThrow();
-    expect(() => assertBuildConfig({ ...production, NEXT_PUBLIC_API_MODE: 'live' })).not.toThrow();
-  });
-
   it('rejects an API base URL that is neither a path nor http(s)', () => {
     expect(() => assertBuildConfig({ NEXT_PUBLIC_API_BASE_URL: 'javascript:alert(1)' })).toThrow(WebConfigError);
     expect(() => assertBuildConfig({ NEXT_PUBLIC_API_BASE_URL: '/api' })).not.toThrow();
@@ -113,10 +93,5 @@ describe('web settings', () => {
     expect(() => apiProxyTarget({ NODE_ENV: 'production' })).toThrow(/required in production/);
     expect(() => apiProxyTarget({ API_PROXY_TARGET: 'ftp://x' })).toThrow(WebConfigError);
     expect(() => apiProxyTarget({ API_PROXY_TARGET: 'http://u:p@api' })).toThrow(/credentials/);
-  });
-
-  it('stops a live production server without an API target at start-up, not a mock one', () => {
-    expect(() => checkRuntimeConfig({ NODE_ENV: 'production', NEXT_PUBLIC_API_MODE: 'live' })).toThrow(WebConfigError);
-    expect(() => checkRuntimeConfig({ NODE_ENV: 'production', NEXT_PUBLIC_API_MODE: 'mock' })).not.toThrow();
   });
 });

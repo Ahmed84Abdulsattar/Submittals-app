@@ -12,7 +12,7 @@ import { IsoDateTimeSchema } from './common';
  * PATCH  /projects/{projectId}/image   ProjectImageFocal -> ProjectImage. Bytes and `v` stay the same.
  * DELETE /projects/{projectId}/image   204. 404 when there is no photo.
  * GET    /projects/{projectId}/image?size=banner|thumb&v=...   the bytes (any signed-in user who can see the project).
- *        Content-Type image/webp (the mock may answer the uploaded jpeg / png), `X-Content-Type-Options: nosniff`,
+ *        Content-Type image/webp, `X-Content-Type-Options: nosniff`,
  *        `Content-Disposition: inline`, a strong `ETag`; `If-None-Match` -> 304. `Cache-Control: private,
  *        max-age=31536000, immutable` when `v` names the current version, else `private, no-cache`.
  *
@@ -74,7 +74,6 @@ export function projectImagePath(
   return `/api/projects/${encodeURIComponent(projectId)}/image?${query.toString()}`;
 }
 
-export type ProjectImageType = z.infer<typeof ProjectImageTypeSchema>;
 export type ProjectImageSize = z.infer<typeof ProjectImageSizeSchema>;
 export type ProjectImage = z.infer<typeof ProjectImageSchema>;
 export type ProjectImageFocal = z.infer<typeof ProjectImageFocalSchema>;

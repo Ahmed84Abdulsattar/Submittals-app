@@ -1,11 +1,11 @@
 import Link from 'next/link';
 import { linkClass } from '@innovo/ui';
 import type { MonthStatus } from '@innovo/contracts';
+import { monthEndHref } from '@/shared/filters';
 import { useCan } from '@/shared/session';
 import type { ProgressUrl } from '../hooks/use-progress-state';
 import { notClosedCount } from '../lib/month-state';
 import { progressMessages as text } from '../messages';
-import { monthEndHref } from '../month-end/month-end-link';
 import { MonthChart } from './month-chart';
 import { MonthDetail, MonthHead } from './month-detail';
 import { MonthPicker } from './month-picker';

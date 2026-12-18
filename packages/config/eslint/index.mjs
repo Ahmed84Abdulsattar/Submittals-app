@@ -5,7 +5,7 @@ import reactHooks from 'eslint-plugin-react-hooks';
 import jsxA11y from 'eslint-plugin-jsx-a11y';
 import globals from 'globals';
 
-/** Features of apps/web (docs/04 screen list). A feature may not import any other one. */
+/** Features of apps/web (docs/design/screens.md). A feature may not import any other one. */
 export const FEATURES = [
   'dashboard',
   'progress',
@@ -24,7 +24,6 @@ const ignores = [
   '**/storybook-static/**',
   '**/.turbo/**',
   '**/next-env.d.ts',
-  '**/public/mockServiceWorker.js',
 ];
 
 /** Patterns that point at the feature folder `name`, however it is imported. */
@@ -90,8 +89,8 @@ export const base = tseslint.config(
     },
   },
   {
-    // Documented override: the only places allowed to call fetch.
-    files: ['src/shared/api/**', 'src/mocks/**'],
+    // Documented override: the only place allowed to call fetch.
+    files: ['src/shared/api/**'],
     rules: { 'no-restricted-globals': 'off', 'no-restricted-properties': 'off' },
   },
   {

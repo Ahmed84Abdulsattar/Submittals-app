@@ -53,46 +53,6 @@ export class ApiError extends Error {
   }
 }
 
-/** The operation is not available in the current API mode (e.g. live mode before the backend exists). */
-export class NotImplementedError extends Error {
-  readonly code = 'NOT_IMPLEMENTED';
-
-  constructor(readonly operation: string) {
-    super(`${operation} is not implemented in this API mode yet.`);
-    this.name = 'NotImplementedError';
-  }
-}
-
-/**
- * The browser cannot run the mock API (no secure context, or no service worker support).
- * The app shell shows `reason`-specific guidance instead of a blank screen.
- */
-export class MockApiUnavailableError extends Error {
-  readonly code = 'MOCK_API_UNAVAILABLE';
-
-  constructor(readonly reason: 'INSECURE_CONTEXT' | 'NO_SERVICE_WORKER' | 'START_FAILED') {
-    super(
-      reason === 'INSECURE_CONTEXT'
-        ? 'The demo data service needs a secure context: open the app over https:// or http://localhost.'
-        : reason === 'NO_SERVICE_WORKER'
-          ? 'This browser does not support service workers, which the demo data service needs.'
-          : 'The demo data service could not be started.',
-    );
-    this.name = 'MockApiUnavailableError';
-  }
-}
-
-/** An environment variable has a value the app does not understand. */
-export class InvalidConfigError extends Error {
-  constructor(
-    readonly variable: string,
-    readonly value: string,
-  ) {
-    super(`${variable} has an unsupported value "${value}".`);
-    this.name = 'InvalidConfigError';
-  }
-}
-
 /** Statuses the web server's /api forwarder (or a gateway in front of it) answers when the API itself is not there. */
 const UNREACHABLE_STATUSES = new Set([502, 503, 504]);
 

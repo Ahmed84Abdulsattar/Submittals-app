@@ -45,8 +45,7 @@ describeApiContract('live API', {
   baseUrl,
   reportDate: required('CONTRACT_REPORT_DATE'),
   expected,
-  runtimeConfig: false,
-  anonymous: () => new HttpApiClient(baseUrl, undefined, {}, cookieJarFetch()),
+  anonymous: () => new HttpApiClient(baseUrl, {}, cookieJarFetch()),
   roles: {
     admin: admin.headers,
     technicalManager: tm.headers,

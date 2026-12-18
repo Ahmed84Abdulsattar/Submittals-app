@@ -1,6 +1,6 @@
 # Import mapping: unified Shop Drawing / Material Submittal / As Built templates (profile v1)
 
-Status: current from 20 Oct 2026. Replaces `import-mapping-i128-sep-log.md` (history only).
+Status: current from 20 Oct 2026.
 Sources: `docs/05-unified-template-brief.md` (rules), ADR-0007 (import contract), ADR-0008 (SharePoint sync),
 `docs/data/unified-template-spec.md` (column dictionary and formulas), `docs/data/reference/*.csv` (Lists), `docs/diagrams/12-column-mapping.mmd`.
 Open-question defaults are used everywhere below; each one is marked **[Qn]** so it can be changed when the answer arrives.

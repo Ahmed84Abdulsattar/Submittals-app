@@ -62,7 +62,7 @@ Triggered by an upload commit (api process) or by the `importing.sync-file` job 
    `TOO_MANY_SKIPPED` (>25 %), `LEGACY_SWITCH` → run `NEEDS_CONFIRMATION`, nothing applied.
 4. One transaction: `submittals` upsert (`UNIQUE (project_id, row_key)`), soft-remove, retire legacy rows on switch,
    `reconcile-corrections.ts` (match → resolved; Excel changed → conflict), sync run + warnings + skipped rows.
-5. After commit: `LogSynced` → reporting refreshes `refresh_kpi_views()`.
+5. Same transaction: `refresh_log_kpis` counts the log again. After commit: `LogSynced`.
 Tests: `apps/api/test/importing/*.int.test.ts` (sync acceptance, holds, legacy switch, upload guards, SharePoint sync).
 
 ### 4.3 SharePoint sync (ADR-0008, ADR-0009)
@@ -74,9 +74,9 @@ client only in `integrations/sharepoint/infrastructure/graph/`; `SHAREPOINT_AUTH
 ### 4.4 KPI calculation
 `reporting/application/get-kpis.ts` → `kpi-summary.ts` loads the effective rows (TM corrections applied) of one log type
 for the project or the portfolio and calls `@innovo/domain` (`computePortfolioKpis`, `computeSubcontractorKpis`,
-`computeMonthlyProgress`); counts are summed across projects and rates recomputed, never averaged. The SQL materialized
-views `mv_kpi_latest` / `mv_kpi_monthly` (project-list figures, refreshed by `read-model-refresher.ts` after a sync) are
-reachable only through the filtering `security_barrier` views `v_kpi_latest` / `v_kpi_monthly` (ADR-0019 option 3).
+`computeMonthlyProgress`); counts are summed across projects and rates recomputed, never averaged. The table
+`kpi_latest_counts` (project-list figures, written by `read-model-refresher.ts` with each sync) is read through `v_kpi_latest`
+under row-level security (ADR-0020, amendment A1).
 Rates are `number | null`, unrounded; the UI only formats.
 Acceptance: `docs/data/fixtures/ms-sample-expected.json`.
 

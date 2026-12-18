@@ -33,6 +33,13 @@ describe('report filters in the URL', () => {
     expect(parseReportFilters(new URLSearchParams('logType=MS&from=2026-03-01&to=2026-01-01'))).toEqual({ logType: 'MS' });
   });
 
+  it('drops only the parameter that is wrong, never the other filters', () => {
+    const link = 'discipline=ARC&from=2026-13-40&to=2026-02-01&category=Doors';
+    expect(parseReportFilters(new URLSearchParams(link))).toEqual({ logType: 'SD', discipline: ['ARC'], to: '2026-02-01', category: ['Doors'] });
+    // A range the wrong way round is no range.
+    expect(parseReportFilters(new URLSearchParams('discipline=ARC&from=2026-03-01&to=2026-01-01'))).toEqual({ logType: 'SD', discipline: ['ARC'] });
+  });
+
   it('drops Location 2 for the Material log only (As Built has the Shop Drawing columns)', () => {
     const filters = parseReportFilters(new URLSearchParams('logType=MS&location2=Block%20A'));
     expect(filters).toEqual({ logType: 'MS' });

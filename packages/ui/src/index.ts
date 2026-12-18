@@ -7,13 +7,10 @@ export {
   chartColors,
   colors,
   fontSizes,
-  fontSizesV4,
   fontWeights,
-  glassRadii,
   motion,
   motionV4,
   radii,
-  seriesColors,
   statusCodes,
   statusPalette,
 } from './tokens';
@@ -36,8 +33,7 @@ export type { IconName, IconProps } from './icons/icon';
 
 export { IconButton } from './components/button/icon-button';
 export type { IconButtonProps } from './components/button/icon-button';
-export { TextLink, inlineLinkClass, linkClass } from './components/button/text-link';
-export type { TextLinkProps } from './components/button/text-link';
+export { inlineLinkClass, linkClass } from './components/button/text-link';
 export { Disclosure } from './components/disclosure/disclosure';
 export type { DisclosureProps } from './components/disclosure/disclosure';
 export { Button } from './components/button/button';
@@ -77,15 +73,6 @@ export { toneStyles } from './components/badge/status';
 export type { StatusDescriptor, ToneStyle } from './components/badge/status';
 export { Tabs } from './components/tabs/tabs';
 export type { TabItem, TabsProps } from './components/tabs/tabs';
-export { KpiTile } from './components/kpi-tile/kpi-tile';
-export type {
-  KpiCode,
-  KpiCountTileProps,
-  KpiMeterColor,
-  KpiSplitPart,
-  KpiSummaryTileProps,
-  KpiTileProps,
-} from './components/kpi-tile/kpi-tile';
 export { Tag } from './components/tags/tag';
 export type { TagProps } from './components/tags/tag';
 export {
@@ -140,8 +127,6 @@ export { DonutChart } from './charts/donut-chart';
 export type { DonutChartProps, DonutSlice } from './charts/donut-chart';
 export { BarChart } from './charts/bar-chart';
 export type { BarChartProps, ChartRow } from './charts/bar-chart';
-export { LineChart } from './charts/line-chart';
-export type { LineChartProps } from './charts/line-chart';
 export { PercentBarChart } from './charts/percent-bar-chart';
 export type { PercentBarChartProps } from './charts/percent-bar-chart';
 export { ProgressChart } from './charts/progress-chart';
@@ -153,7 +138,6 @@ export type { LegendItem } from './charts/chart-legend';
 export type { PercentBarSort } from './charts/percent-bar-data';
 export type { PercentLabels } from './charts/percent-bar-row';
 export {
-  categoricalOrder,
   chartColor,
   chartEdge,
   chartInk,
@@ -163,10 +147,11 @@ export type { ChartColorKey, ChartSeries, ChartTarget, ValueFormatter } from './
 
 export { Reveal } from './components/reveal/reveal';
 export type { RevealProps } from './components/reveal/reveal';
-export { PageHero } from './components/page-hero/page-hero';
-export type { PageHeroProps } from './components/page-hero/page-hero';
 export { canAnimate } from './lib/motion';
-export { useCountUp } from './lib/use-count-up';
+export { layerStyle, useAnchoredLayer } from './lib/use-anchored-layer';
+export type { LayerPlace, LayerRules } from './lib/use-anchored-layer';
+export { useDismiss } from './lib/use-dismiss';
+export { useLastPage } from './lib/use-last-page';
 
 export { Sidebar } from './components/sidebar/sidebar';
 export type { SidebarProps } from './components/sidebar/sidebar';
@@ -204,8 +189,6 @@ export { RingsMark } from './components/canvas/rings-mark';
 export type { RingsMarkProps } from './components/canvas/rings-mark';
 export { PageHeader } from './components/page-header/page-header';
 export type { PageHeaderProps } from './components/page-header/page-header';
-export { KpiHero } from './components/kpi-tile/kpi-hero';
-export type { KpiHeroColumn, KpiHeroProps } from './components/kpi-tile/kpi-hero';
 export { SegmentedControl, nextIndex } from './components/segmented-control/segmented-control';
 export type {
   SegmentedControlProps,

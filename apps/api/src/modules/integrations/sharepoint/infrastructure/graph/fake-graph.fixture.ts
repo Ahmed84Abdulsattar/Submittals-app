@@ -82,6 +82,12 @@ export class FakeGraphTenant {
     this.failures = { status, remaining: count, retryAfter };
   }
 
+  /** Graph forgets every delta link it gave so far. */
+  expireDeltaLinks(status = 410, code = 'resyncRequired'): void {
+    this.expired = { upTo: this.seq, status, code };
+    this.seq += 1;
+  }
+
   /** The signed-in admin finishes the device-code page. */
   approveDeviceCode(): void {
     this.deviceApproved = true;
@@ -144,6 +150,8 @@ export class FakeGraphTenant {
     return token;
   }
 
+  private expired: { upTo: number; status: number; code: string } | null = null;
+
   private graph(path: string): Response {
     const [route = '', query = ''] = path.split('?');
     if (route === '/sites/contoso.sharepoint.com:/sites/Projects') return json(200, { id: SITE_ID });
@@ -165,6 +173,7 @@ export class FakeGraphTenant {
     const base = `${GRAPH_ROOT}/drives/${DRIVE_ID}/root/delta`;
     if (token === 'latest') return json(200, { value: [], '@odata.deltaLink': `${base}?token=${this.seq}` });
     const after = Number(token);
+    if (this.expired !== null && after <= this.expired.upTo) return json(this.expired.status, { error: { code: this.expired.code } });
     const latest = new Map<string, FakeItem>();
     for (const change of this.log.filter((c) => c.seq > after)) {
       const item = this.items.get(change.id);

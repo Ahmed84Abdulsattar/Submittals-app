@@ -24,6 +24,7 @@ export const deleteMessages = {
     loading: 'Counting what will be removed…',
     previewError: 'What will be removed could not be counted.',
     after: 'Uploading a file with this Project Code later starts a new, empty project.',
+    sharePoint: 'If its logs are still in SharePoint, the project comes back by itself within a day. Remove or move the files there first.',
     confirmLabel: (code: string) => `Type ${code} to confirm`,
     confirmHint: 'Exactly as shown, to make sure you mean this project.',
     mismatch: 'This does not match the Project Code.',

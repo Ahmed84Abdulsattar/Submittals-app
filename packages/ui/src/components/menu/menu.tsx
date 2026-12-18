@@ -1,7 +1,9 @@
-import { useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon, type IconName } from '../../icons/icon';
 import { cx } from '../../lib/cx';
+import { layerStyle, useAnchoredLayer, type LayerPlace } from '../../lib/use-anchored-layer';
+import { useDismiss } from '../../lib/use-dismiss';
 import { useSlidingHighlight } from '../../lib/use-sliding-highlight';
 import { Kbd } from '../kbd/kbd';
 import { usePresence } from '../overlay/dialog-motion';
@@ -14,6 +16,8 @@ export interface MenuItem {
   /** Destructive entry (Delete file): rejected-colour text. */
   tone?: 'default' | 'danger';
   disabled?: boolean;
+  /** A line above it sets the entry apart from the ones before. */
+  separated?: boolean;
   /** Key hint at the row end. */
   shortcut?: string;
 }
@@ -22,50 +26,35 @@ export interface MenuProps {
   /** Accessible name of the button, e.g. "Actions for i128" or "More". */
   label: string;
   items: readonly MenuItem[];
-  /** Button content; default a chevron icon (the button is then icon-only and `label` is its name). */
+  /** Button content: a text, which is then the button's name, or a drawing (default a chevron), which `label` names. */
   trigger?: ReactNode;
+  /** Shown on hover of the button. */
+  title?: string;
+  /** The menu's last line, e.g. why an action is missing; read out when the menu opens. */
+  note?: string;
   /** Which edge of the button the menu lines up with. Default end. */
   align?: 'start' | 'end';
   triggerClassName?: string;
+  /** Replaces the look of the panel (width, corners, surface). */
+  panelClassName?: string;
 }
 
 const EXIT_MS = 120;
-const GAP = 4;
+const PANEL = 'glass-overlay min-w-44 rounded-xl p-1 font-medium shadow-overlay';
 
-interface Place {
-  top: number;
-  left?: number;
-  right?: number;
-  /** Opens upwards when there is no room below. */
-  up: boolean;
-}
-
-function placeOf(button: HTMLElement, align: 'start' | 'end', estimate: number): Place {
-  const r = button.getBoundingClientRect();
-  const up = r.bottom + GAP + estimate > window.innerHeight && r.top - GAP - estimate > 0;
-  const top = up ? r.top - GAP : r.bottom + GAP;
-  return align === 'end' ? { top, right: Math.max(8, window.innerWidth - r.right), up } : { top, left: Math.max(8, r.left), up };
-}
-
-function useOutside(open: boolean, close: () => void, inside: readonly RefObject<HTMLElement | null>[]) {
-  useEffect(() => {
-    if (!open) return undefined;
-    const onDown = (e: MouseEvent) => !inside.some((r) => r.current?.contains(e.target as Node)) && close();
-    document.addEventListener('mousedown', onDown);
-    window.addEventListener('resize', close);
-    return () => {
-      document.removeEventListener('mousedown', onDown);
-      window.removeEventListener('resize', close);
-    };
-  }, [open, close, inside]);
-}
+/** Height of an item, the panel's padding and a note of four lines: enough to know on which side it fits. */
+const heightOf = (items: number, note: boolean): number => items * 44 + 8 + (note ? 96 : 0);
 
 /** Arrows, Home / End move the focus (and the one highlight); a letter jumps to the next item starting with it. */
 function moveKey(e: KeyboardEvent<HTMLDivElement>, close: (refocus: boolean) => void) {
   const items = [...e.currentTarget.querySelectorAll<HTMLButtonElement>('[role="menuitem"]:not([disabled])')];
   const at = items.indexOf(document.activeElement as HTMLButtonElement);
   if (e.key === 'Escape' || e.key === 'Tab') {
-    if (e.key === 'Escape') e.preventDefault();
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      // The menu closes, not the drawer or dialog around it.
+      e.stopPropagation();
+    }
     close(e.key === 'Escape');
     return;
   }
@@ -81,44 +70,68 @@ function moveKey(e: KeyboardEvent<HTMLDivElement>, close: (refocus: boolean) => 
   items[(next + items.length) % items.length]?.focus();
 }
 
-interface PanelProps extends Pick<MenuProps, 'label' | 'items'> {
-  place: Place;
+interface PanelProps extends Pick<MenuProps, 'label' | 'items' | 'note' | 'panelClassName'> {
+  place: LayerPlace;
   panel: RefObject<HTMLDivElement | null>;
   leaving: boolean;
   close: (refocus: boolean) => void;
 }
 
-function MenuPanel({ label, items, place, panel, leaving, close }: PanelProps) {
+function MenuEntry({ id, item, close }: { id: string; item: MenuItem; close: (refocus: boolean) => void }) {
+  return (
+    <button
+      id={id}
+      type="button"
+      role="menuitem"
+      tabIndex={-1}
+      disabled={item.disabled}
+      onPointerMove={(e) => e.currentTarget !== document.activeElement && e.currentTarget.focus()}
+      onClick={() => {
+        close(true);
+        item.onSelect();
+      }}
+      className={cx(
+        'ui-focus relative z-10 flex min-h-11 w-full cursor-pointer items-center gap-2.5 rounded-md px-3 text-start text-sm outline-none disabled:cursor-not-allowed disabled:text-fg-disabled',
+        item.tone === 'danger' && 'text-rejected',
+        item.separated && 'mt-1 border-t border-row pt-1',
+      )}
+    >
+      {item.icon && <Icon name={item.icon} size={18} />}
+      <span className="flex-1">{item.label}</span>
+      {item.shortcut && <Kbd shortcut={item.shortcut} />}
+    </button>
+  );
+}
+
+function MenuPanel({ label, items, note, place, panel, leaving, panelClassName = PANEL, close }: PanelProps) {
   const base = useId();
   const [active, setActive] = useState<string | null>(null);
   const highlight = useSlidingHighlight(panel, active);
-  const style: CSSProperties = { top: place.top, left: place.left, right: place.right, ...(place.up ? { translate: '0 -100%' } : null) };
   return (
-    <div ref={panel} role="menu" aria-label={label} tabIndex={-1} data-up={place.up || undefined} data-leaving={leaving || undefined} onKeyDown={(e) => moveKey(e, close)} onFocus={(e) => setActive(e.target.id || null)} style={style} className="ui-menu glass-overlay fixed z-60 min-w-44 rounded-xl p-1 text-fg shadow-overlay">
+    <div
+      ref={panel}
+      role="menu"
+      aria-label={label}
+      aria-describedby={note === undefined ? undefined : `${base}-note`}
+      tabIndex={-1}
+      data-up={place.up || undefined}
+      data-leaving={leaving || undefined}
+      onKeyDown={(e) => moveKey(e, close)}
+      // React passes the clicks of a portal on to the row the button stands in, which would open it.
+      onClick={(e) => e.stopPropagation()}
+      onFocus={(e) => setActive(e.target.id || null)}
+      style={layerStyle(place)}
+      className={cx('ui-menu fixed z-60 text-fg', panelClassName)}
+    >
       <span ref={highlight} aria-hidden="true" className="ui-slide-hl" />
       {items.map((item) => (
-        <button
-          key={item.id}
-          id={`${base}-${item.id}`}
-          type="button"
-          role="menuitem"
-          tabIndex={-1}
-          disabled={item.disabled}
-          onPointerMove={(e) => e.currentTarget !== document.activeElement && e.currentTarget.focus()}
-          onClick={() => {
-            close(true);
-            item.onSelect();
-          }}
-          className={cx(
-            'ui-focus relative z-10 flex min-h-11 w-full cursor-pointer items-center gap-2.5 rounded-md px-3 text-start text-sm font-medium outline-none disabled:cursor-not-allowed disabled:text-fg-disabled',
-            item.tone === 'danger' && 'text-rejected',
-          )}
-        >
-          {item.icon && <Icon name={item.icon} size={18} />}
-          <span className="flex-1">{item.label}</span>
-          {item.shortcut && <Kbd shortcut={item.shortcut} />}
-        </button>
+        <MenuEntry key={item.id} id={`${base}-${item.id}`} item={item} close={close} />
       ))}
+      {note !== undefined && (
+        <p id={`${base}-note`} className="m-0 mt-1 max-w-56 border-t border-row px-3 py-2 text-caption font-normal text-fg-muted">
+          {note}
+        </p>
+      )}
     </div>
   );
 }
@@ -127,22 +140,22 @@ function MenuPanel({ label, items, place, panel, leaving, close }: PanelProps) {
  * Menu button (WAI-ARIA menu pattern, v2-direction section 14.4.7): opens from its anchor side (scale 0.96 +
  * translateY 4 px, 180 ms in / 120 ms out), one highlight slides to the focused or hovered item (translateY 120 ms
  * quart) instead of per-item backgrounds. Arrows, Home / End and first letters move; Esc closes and refocuses the
- * button; Tab and a click outside close it. Portal + fixed position, so a table's scroll area never clips it.
+ * button; Tab and a click outside close it. Portal + fixed position, so a table's scroll area never clips it; it follows its
+ * button while the page scrolls.
  */
-export function Menu({ label, items, trigger, align = 'end', triggerClassName }: MenuProps) {
+export function Menu({ label, items, trigger, title, note, align = 'end', triggerClassName, panelClassName }: MenuProps) {
   const [open, setOpen] = useState(false);
-  const [place, setPlace] = useState<Place>({ top: 0, up: false });
   const button = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDivElement>(null);
-  const [inside] = useState(() => [button, panel] as const);
-  const [dismiss] = useState(() => () => setOpen(false));
+  const dismiss = () => setOpen(false);
+  const { place, measure } = useAnchoredLayer(open, button, { align, need: heightOf(items.length, note !== undefined) }, dismiss);
   const { mounted, leaving } = usePresence(open, EXIT_MS);
-  useOutside(open, dismiss, inside);
+  useDismiss(open, dismiss, button, panel);
   useEffect(() => {
     if (open) panel.current?.querySelector<HTMLButtonElement>('[role="menuitem"]:not([disabled])')?.focus();
   }, [open]);
   const toggle = () => {
-    if (button.current) setPlace(placeOf(button.current, align, items.length * 44 + 8));
+    measure();
     setOpen((v) => !v);
   };
   const close = (refocus: boolean) => {
@@ -151,10 +164,10 @@ export function Menu({ label, items, trigger, align = 'end', triggerClassName }:
   };
   return (
     <>
-      <button ref={button} type="button" aria-label={trigger ? undefined : label} aria-haspopup="menu" aria-expanded={open} onClick={toggle} className={triggerClassName ?? 'ui-focus ui-press ui-pop inline-grid size-11 cursor-pointer place-items-center rounded-full aria-expanded:bg-hover'}>
+      <button ref={button} type="button" aria-label={typeof trigger === 'string' ? undefined : label} title={title} aria-haspopup="menu" aria-expanded={open} onClick={toggle} className={triggerClassName ?? 'ui-focus ui-press ui-pop inline-grid size-11 cursor-pointer place-items-center rounded-full aria-expanded:bg-hover'}>
         {trigger ?? <Icon name="chevron-down" size={18} className="ui-nudge-down" />}
       </button>
-      {mounted && createPortal(<MenuPanel label={label} items={items} place={place} panel={panel} leaving={leaving} close={close} />, document.body)}
+      {mounted && place && createPortal(<MenuPanel label={label} items={items} note={note} place={place} panel={panel} leaving={leaving} panelClassName={panelClassName} close={close} />, document.body)}
     </>
   );
 }

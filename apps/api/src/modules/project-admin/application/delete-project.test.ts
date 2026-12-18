@@ -36,7 +36,6 @@ function build(options: { readonly syncRunning?: boolean } = {}) {
   };
   const after = {
     removeStoredBytes: async (keys: readonly string[]) => void removed.push([...keys]),
-    refreshReadModels: async () => void steps.push('refresh'),
   };
   const clock = new FixedClock(new Date('2026-11-19T08:00:00Z'));
   const remove = new DeleteProject(parts, transaction, { recordDeleted: async (e) => void audit.push(e) }, after, clock);
@@ -57,11 +56,11 @@ describe('PreviewProjectDeletion', () => {
 });
 
 describe('DeleteProject', () => {
-  it('purges children first in one transaction, audits, then removes stored bytes (photo too) and refreshes', async () => {
+  it('purges children first in one transaction, audits, then removes stored bytes (photo too)', async () => {
     const { remove, steps, audit, removed } = build();
     await remove.execute('p1', 'admin');
     expect(steps).toEqual([
-      'begin', 'lock', 'submittals', 'reporting', 'issues', 'lessons', 'importing', 'projects', 'commit', 'refresh',
+      'begin', 'lock', 'submittals', 'reporting', 'issues', 'lessons', 'importing', 'projects', 'commit',
     ]);
     expect(audit).toEqual([
       { actorId: 'admin', projectId: 'p1', after: { code: 'i121', name: 'Marina', at: '2026-11-19T08:00:00.000Z', counts: COUNTS } },

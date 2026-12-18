@@ -93,20 +93,6 @@ export function chartKeyOf(code: string): ChartColorKey | undefined {
   return statusKeyOf(code);
 }
 
-/**
- * Colour order for unnamed categories (e.g. disciplines). Neighbouring entries differ in lightness
- * so the chart still reads in greyscale; data labels / the table fallback carry the exact values.
- */
-export const categoricalOrder: readonly ChartColorKey[] = [
-  'shopDrawings',
-  'ocean',
-  'sand',
-  'teal',
-  'periwinkle',
-  'sky',
-  'cream',
-];
-
 export const axisStyle = {
   tick: { fill: 'var(--fg-muted)', fontSize: 12 },
   line: { stroke: 'var(--line)' },
@@ -134,9 +120,6 @@ export const tooltipStyle = {
   labelStyle: { color: 'var(--fg)', fontWeight: 600 },
   itemStyle: { color: 'var(--fg)' },
 } as const;
-
-/** Dash patterns so line series differ by more than colour (the target line stays the only dashed one in single-series charts). */
-export const lineDashes = ['0', '6 3', '2 3'] as const;
 
 export interface ChartSeries {
   /** Key of the value in each data row. */
@@ -189,13 +172,5 @@ export function useChartMotion(kind: 'bar' | 'line' = 'bar'): ChartMotion {
     isAnimationActive: canAnimate(),
     animationDuration: settled ? motionV4.morph : first,
     animationEasing: settled ? 'ease-in-out' : 'ease-out',
-  };
-}
-
-export function chartMotion() {
-  return {
-    isAnimationActive: canAnimate(),
-    animationDuration: 600,
-    animationEasing: 'ease-out' as const,
   };
 }

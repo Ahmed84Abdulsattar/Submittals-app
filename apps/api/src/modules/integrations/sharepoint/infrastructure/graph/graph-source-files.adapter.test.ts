@@ -1,10 +1,11 @@
-import { describe, expect, it } from 'vitest';
-import { GraphRequestError, WatchedFolderNotFoundError } from '../../domain/errors';
+import { Logger } from '@nestjs/common';
+import { describe, expect, it, vi } from 'vitest';
+import { GraphRequestError, SourceFileTooLargeError, WatchedFolderNotFoundError } from '../../domain/errors';
 import { MemoryStateStore } from '../memory-state.store';
 import { TokenCipher } from '../token-cipher';
 import { EntraClient } from './entra-client';
 import { FakeGraphTenant } from './fake-graph.fixture';
-import { GraphHttp } from './graph-http';
+import { GRAPH_ROOT, GraphHttp } from './graph-http';
 import { GraphSourceFilesAdapter } from './graph-source-files.adapter';
 import { AppTokenProvider, DelegatedTokenProvider, REFRESH_TOKEN_KEY } from './token-providers';
 
@@ -66,6 +67,30 @@ describe('GraphSourceFilesAdapter', () => {
     expect((await adapter.pollChanges(first.nextToken)).files.map((f) => f.name)).toEqual(['late.xlsx']);
   });
 
+  it.each([[410, 'itemNotFound'], [400, 'resyncRequired']])('lists the folders again when Graph refuses the delta link (%i %s)', async (status, code) => {
+    const warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    const { tenant, adapter } = setup();
+    tenant.put('SD', 'a.xlsx', bytes('1'));
+    const { nextToken: old } = await adapter.pollChanges(null);
+    tenant.put('MS', 'b.xlsx', bytes('2'));
+    tenant.expireDeltaLinks(status, code);
+    const again = await adapter.pollChanges(old);
+    expect(again.files.map((f) => f.name).sort()).toEqual(['a.xlsx', 'b.xlsx']);
+    expect(again.nextToken).not.toBe(old);
+    expect(warn).toHaveBeenCalledOnce();
+    // The new link works: only later changes are reported.
+    tenant.put('SD', 'c.xlsx', bytes('3'));
+    expect((await adapter.pollChanges(again.nextToken)).files.map((f) => f.name)).toEqual(['c.xlsx']);
+    warn.mockRestore();
+  });
+
+  it('any other refusal of the delta link still fails the poll', async () => {
+    const { tenant, adapter } = setup();
+    const { nextToken } = await adapter.pollChanges(null);
+    tenant.expireDeltaLinks(400, 'invalidRequest');
+    await expect(adapter.pollChanges(nextToken)).rejects.toMatchObject({ status: 400, graphCode: 'invalidRequest' });
+  });
+
   it('follows delta pages, ignores other folders, non-workbooks and Office lock files, and reports deletions', async () => {
     const { tenant, adapter } = setup();
     const start = (await adapter.pollChanges(null)).nextToken;
@@ -104,6 +129,26 @@ describe('GraphSourceFilesAdapter', () => {
     const id = tenant.put('MS', 'm.xlsx', bytes('hello'));
     expect(new TextDecoder().decode(await adapter.download(`sp:${id}`))).toBe('hello');
     await expect(adapter.download('upload:abc')).rejects.toBeInstanceOf(GraphRequestError);
+  });
+
+  it('never holds more of a download than allowed, whatever size the server declares', async () => {
+    const tokens = { accessToken: () => Promise.resolve('t') };
+    let sent = 0;
+    const endless = () =>
+      new ReadableStream<Uint8Array>({
+        pull: (controller) => {
+          sent += 1;
+          controller.enqueue(new Uint8Array(4));
+        },
+      });
+    const http = (headers: Record<string, string>) => new GraphHttp(() => Promise.resolve(new Response(endless(), { headers })), tokens, noSleep);
+    await expect(http({}).bytes(`${GRAPH_ROOT}/x`, 10)).rejects.toBeInstanceOf(SourceFileTooLargeError);
+    expect(sent).toBeLessThan(6);
+    sent = 0;
+    await expect(http({ 'content-length': '11' }).bytes(`${GRAPH_ROOT}/x`, 10)).rejects.toMatchObject({ code: 'SOURCE_FILE_TOO_LARGE' });
+    expect(sent).toBeLessThan(2);
+    const exact = new GraphHttp(() => Promise.resolve(new Response(new Uint8Array(10))), tokens, noSleep);
+    expect((await exact.bytes(`${GRAPH_ROOT}/x`, 10)).byteLength).toBe(10);
   });
 
   it('reports a watched folder that does not exist', async () => {

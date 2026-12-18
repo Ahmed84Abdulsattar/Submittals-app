@@ -16,7 +16,7 @@ import {
   type UseQueryResult,
 } from '@tanstack/react-query';
 import { queryKeys, useApiClient, useInvalidateProject, useSingleMutation } from '@/shared/api';
-import { downloadBlob } from '../lib/download';
+import { downloadBlob } from '@/shared/download';
 
 /** The audit trail of one row, newest first, including resolved and withdrawn corrections. */
 export function useRowCorrections(projectId: string, submittalId: string): UseQueryResult<CorrectionPage> {

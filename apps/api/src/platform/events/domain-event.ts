@@ -44,6 +44,14 @@ export interface EventBus {
     event: EventDefinition<TPayload>,
     payload: TPayload,
   ): Promise<void>;
+  /**
+   * Like `publish`, but rejects when a handler failed, after every handler ran. For a publisher that announces the same
+   * thing again after a failure (the SharePoint poll keeps its place), so its handlers must bear a repeat.
+   */
+  publishOrFail<TPayload extends JsonObject>(
+    event: EventDefinition<TPayload>,
+    payload: TPayload,
+  ): Promise<void>;
   subscribe<TPayload extends JsonObject>(
     event: EventDefinition<TPayload>,
     handler: EventHandler<TPayload>,

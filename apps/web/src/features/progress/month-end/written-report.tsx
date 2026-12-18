@@ -5,11 +5,11 @@ import { useState } from 'react';
 import type { MonthReport } from '@innovo/contracts';
 import { hasReportText } from '@innovo/domain';
 import { Button, Card, inlineLinkClass } from '@innovo/ui';
+import { monthEndHref } from '@/shared/filters';
 import { formatDateTime } from '@/shared/kpi';
 import { useCan } from '@/shared/session';
 import { EditNotes } from './edit-notes';
 import { monthEndMessages } from './messages';
-import { monthEndHref } from './month-end-link';
 import { IssueLines, WrittenText } from './report-parts';
 import { useMonthReport } from './use-month-report';
 

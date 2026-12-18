@@ -5,6 +5,7 @@ import { ADMIN, ENGINEER, VIEWER, attention, fileSummary, renderImport, run, spy
 
 vi.mock('next/navigation', () => ({
   usePathname: () => '/import',
+  useSearchParams: () => new URLSearchParams(),
   useRouter: () => ({ replace: vi.fn(), push: vi.fn() }),
 }));
 
@@ -169,28 +170,5 @@ describe('Import hub', () => {
   it('shows an error with a retry when the hub cannot load', async () => {
     renderImport(ADMIN, { getImportAttention: () => Promise.reject(new Error('down')) });
     expect((await screen.findAllByText('The list could not be loaded')).length).toBeGreaterThan(0);
-  });
-});
-
-describe('Reset demo data', () => {
-  it('is not offered when the app talks to the real API', async () => {
-    mockMode.value = false;
-    renderImport(VIEWER);
-    await screen.findByRole('heading', { name: 'Import' });
-    expect(screen.queryByRole('button', { name: 'Reset demo data' })).toBeNull();
-  });
-
-  it('asks in the page first and only resets after confirmation', async () => {
-    const resetDemoData = spy({ status: 'ok' });
-    renderImport(VIEWER, { resetDemoData });
-    fireEvent.click(await screen.findByRole('button', { name: 'Reset demo data' }));
-    expect(resetDemoData).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
-    expect(screen.queryByRole('group', { name: 'Confirm reset' })).toBeNull();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Reset demo data' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm reset' }));
-    await waitFor(() => expect(resetDemoData).toHaveBeenCalledTimes(1));
-    await waitFor(() => expect(screen.queryByRole('group', { name: 'Confirm reset' })).toBeNull());
   });
 });

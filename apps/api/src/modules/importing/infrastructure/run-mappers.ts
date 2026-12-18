@@ -9,8 +9,6 @@ export type RunRow = Prisma.SyncRunGetPayload<{ include: typeof WITH_HOLDS }>;
 /** JSON column to a typed value: the application wrote it, so the shape is its own. */
 const jsonAs = <T>(value: Prisma.JsonValue): T => value as unknown as T;
 
-export const toJson = (value: unknown): Prisma.InputJsonValue => JSON.parse(JSON.stringify(value)) as Prisma.InputJsonValue;
-
 const isHoldCode = (code: string): code is SyncRun['holds'][number]['code'] =>
   code === 'MANY_ROWS_REMOVED' || code === 'EMPTY_FILE_WOULD_REMOVE_ALL' || code === 'TOO_MANY_SKIPPED' || code === 'LEGACY_SWITCH';
 

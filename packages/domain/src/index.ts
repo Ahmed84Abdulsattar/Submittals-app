@@ -1,5 +1,5 @@
 /**
- * @innovo/domain — pure business rules shared by the importer, the mock API (now) and the backend (later).
+ * @innovo/domain — pure business rules shared by the importer and the backend.
  * Rule: imports nothing outside this package (no npm packages, no other workspace packages). ADR-0005 (A5–A7).
  * Every rule takes the project settings and the report date (`today`) as parameters.
  */
@@ -44,7 +44,6 @@ export type { IsoDate, IsoMonth } from './dates';
 
 export {
   CONSULTANT_CODES,
-  KPI_CATEGORIES,
   LOCATION_NOT_SET,
   LOG_TYPES,
   NO_SUBCONTRACTOR,
@@ -67,9 +66,7 @@ export type {
 export {
   categoryOf,
   hasLocations,
-  isConsultantCode,
   statusDefinition,
-  statusesIn,
 } from './project';
 export type {
   CategoryDefinition,
@@ -94,7 +91,6 @@ export { ROW_WARNING_CODES } from './warnings';
 export type { RowWarning, RowWarningCode } from './warnings';
 
 // Corrections (ADR-0012)
-export { CORRECTION_STATUSES } from './corrections/types';
 export type {
   CorrectedField,
   Correction,
@@ -108,7 +104,6 @@ export type {
 export type { Classification, DateRange, EvaluatedRow, KpiFilter } from './evaluate/types';
 export type {
   BreakdownBar,
-  CategoryCounts,
   CountWithRate,
   KpiSummary,
   KpiTiles,
@@ -126,7 +121,6 @@ export type {
 export type {
   MonthCloseTrigger,
   MonthEndSnapshot,
-  MonthEndSnapshotVersion,
   SnapshotRow,
   SourceFileStamp,
 } from './snapshot/types';
@@ -264,7 +258,7 @@ export type {
   PlannedClose,
 } from './snapshot/month-close';
 
-// Seed: unified v1 defaults for the mock API, new projects and tests (rules never import it)
+// Seed: unified v1 defaults for new projects and tests (rules never import it)
 export {
   DEFAULT_REJECTION_TARGET,
   NEW_PROJECT_REVIEW_DAYS,
@@ -293,7 +287,7 @@ export * from './workflows';
 export * from './insights';
 
 // How current the figures are: age of the Excel, health of the SharePoint sync
-export { DEFAULT_EXCEL_AGE_WARNING_DAYS, LATE_POLL_INTERVALS, excelAgeOf, syncHealthOf } from './file-health';
+export { LATE_POLL_INTERVALS, excelAgeOf, syncHealthOf } from './file-health';
 export type { ExcelAge, SyncHealth, SyncHealthInput } from './file-health';
 
 // The figures Excel saved on its Dashboard sheet beside the app's own (ADR-0027)
@@ -302,7 +296,7 @@ export type {
   DashboardCheck, DashboardComparison, DashboardFigure, DashboardFigures, DashboardResult, DashboardValues,
 } from './dashboard-check';
 
-// Attachments (security review M3): the bytes must really be the type of the extension (API and mock API)
+// Attachments (security review M3): the bytes must really be the type of the extension
 export { checkFileContent, isUtf8, zipPartNames } from './file-content';
 export type { ContentRefusal } from './file-content';
 export { fieldChangesOf } from './history/field-changes';

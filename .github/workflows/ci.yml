@@ -61,15 +61,10 @@ jobs:
         run: pnpm --filter @innovo/api test:int
 
   e2e:
-    name: Build + e2e (demo mode, part ${{ matrix.shard }} of 3)
+    name: Real app in the browser (contract + e2e)
     runs-on: ubuntu-latest
     timeout-minutes: 40
-    # The suite is split over 3 machines (Playwright shards, about a third of the tests each) so the job takes about
-    # 10 minutes instead of 18; every part builds the app itself.
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: [1, 2, 3]
+    # Web, API, worker and PostgreSQL on an empty database (scripts/dev/live-stack.mjs); no demo data, no mock (ADR-0028).
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
@@ -79,21 +74,17 @@ jobs:
           cache: pnpm
       - name: Install
         run: pnpm install --frozen-lockfile
-      # The e2e suite runs on the mock API: a demo build must be allowed explicitly (D58; the release image refuses it).
-      - name: Build (demo mode)
-        run: pnpm build
-        env:
-          ALLOW_DEMO_BUILD: "1"
+      - name: Contract suite (the web app's API client against the API)
+        run: pnpm --filter @innovo/web test:contract:live
       - name: Install Playwright Chromium
         run: pnpm exec playwright install --with-deps chromium
-      # Demo mode = the web app on its mock API (NEXT_PUBLIC_API_MODE unset), served by `next start` (playwright.config.ts).
-      - name: E2E
-        run: pnpm test:e2e --workers=2 --shard=${{ matrix.shard }}/3
+      - name: Browser checks (main path, then every page)
+        run: pnpm test:e2e
       - name: Upload Playwright report
         if: failure()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: playwright-report-${{ matrix.shard }}
+          name: playwright-report
           path: |
             playwright-report/
             test-results/

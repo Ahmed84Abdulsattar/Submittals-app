@@ -12,7 +12,6 @@ export function proxy(request: NextRequest): NextResponse {
   const env: WebEnv = {
     NODE_ENV: process.env.NODE_ENV,
     // NEXT_PUBLIC_* as built (inlined), so the proxy agrees with the browser bundle.
-    NEXT_PUBLIC_API_MODE: process.env.NEXT_PUBLIC_API_MODE,
     NEXT_PUBLIC_API_BASE_URL: process.env.NEXT_PUBLIC_API_BASE_URL,
     WEB_ENFORCE_HTTPS: process.env.WEB_ENFORCE_HTTPS,
   };

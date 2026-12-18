@@ -1,9 +1,10 @@
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import type { SharePointStatus } from '@innovo/contracts';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ADMIN, ENGINEER, attention, renderImport, sharePointOff, spy } from './test-utils';
+import { project, projectMethods } from '@/shared/project/test-utils';
+import { ADMIN, ENGINEER, attention, renderImport, sharePointOff, sourceFile, spy } from './test-utils';
 
-vi.mock('next/navigation', () => ({ usePathname: () => '/import', useRouter: () => ({ replace: vi.fn(), push: vi.fn() }) }));
+vi.mock('next/navigation', () => ({ usePathname: () => '/import', useSearchParams: () => new URLSearchParams(), useRouter: () => ({ replace: vi.fn(), push: vi.fn() }) }));
 
 afterEach(cleanup);
 
@@ -31,6 +32,32 @@ const pending: SharePointStatus = {
   signIn: { state: 'PENDING', challenge },
   account: null,
 };
+
+describe('The project of the Import page', () => {
+  const file = sourceFile;
+  const projects = [
+    { ...project, id: 'materials', sourceFiles: { ...project.sourceFiles, MS: file } },
+    { ...project, id: 'drawings', sourceFiles: { ...project.sourceFiles, SD: file } },
+  ];
+  const show = () => {
+    const listSourceFiles = spy({ items: [] });
+    renderImport(ADMIN, { ...projectMethods(projects), listSourceFiles, getSharePointStatus: () => Promise.resolve(signedIn) });
+    return listSourceFiles;
+  };
+
+  it('is the first with a Shop Drawing log until one is chosen', async () => {
+    const asked = show();
+    await waitFor(() => expect(asked).toHaveBeenCalledWith('drawings'));
+    expect(asked).not.toHaveBeenCalledWith('materials');
+  });
+
+  it('is the one chosen earlier in this tab', async () => {
+    window.sessionStorage.setItem('innovo.project', 'materials');
+    const asked = show();
+    await waitFor(() => expect(asked).toHaveBeenCalledWith('materials'));
+    window.sessionStorage.clear();
+  });
+});
 
 describe('SharePoint in "Needs your attention"', () => {
   const show = (status: Partial<SharePointStatus>, notices: Parameters<typeof attention>[0] = {}) =>

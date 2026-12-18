@@ -6,6 +6,7 @@ import { ADMIN, attention, fileSummary, renderImport } from './test-utils';
 
 vi.mock('next/navigation', () => ({
   usePathname: () => '/import',
+  useSearchParams: () => new URLSearchParams(),
   useRouter: () => ({ replace: vi.fn(), push: vi.fn() }),
 }));
 
@@ -50,6 +51,56 @@ describe('Needs your attention: the notices that used to come by e-mail (D62)', 
     // No number: the page it opens lists older refused files too.
     const failed = screen.getByRole('region', { name: '6 logs could not be read' });
     expect(within(failed).getByRole('link', { name: 'All refused files' }).getAttribute('href')).toBe('/import/files?status=REFUSED');
+  });
+
+  it('lists a SharePoint file without a project: name, folder, when and why, and what to do', async () => {
+    const file = { id: 'u1', fileName: 'New tower.xlsx', path: '/Submittals/SD/New tower.xlsx', logType: 'SD' as const, reason: 'The Project Code cell (C4) is empty.', uploadedAt: '2026-11-20T07:30:00.000Z' };
+    renderImport(ADMIN, { getImportAttention: () => Promise.resolve(attention({ unmatchedCount: 1, unmatchedFiles: [file] })) });
+    const section = await screen.findByRole('region', { name: '1 file without a project' });
+    expect(within(section).getByText(/New tower\.xlsx/)).toBeTruthy();
+    expect(within(section).getByText(/^\/Submittals\/SD · Tried 20 Nov 2026/)).toBeTruthy();
+    expect(within(section).getByText('The Project Code cell (C4) is empty.')).toBeTruthy();
+    expect(within(section).getByText(hubMessages.unmatched.hint)).toBeTruthy();
+    expect(screen.queryByText('All clear')).toBeNull();
+  });
+
+  it('deletes a file without a project after a question that says it can come back', async () => {
+    const file = { id: 'u1', fileName: 'New tower.xlsx', path: '/SD/New tower.xlsx', logType: 'SD' as const, reason: 'No code.', uploadedAt: '2026-11-20T07:30:00.000Z' };
+    let there = true;
+    const runFileAction = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('down'))
+      .mockImplementation(() => {
+        there = false;
+        return Promise.resolve({ action: 'DELETE', file: null, nowInUse: null });
+      });
+    renderImport(ADMIN, {
+      getImportAttention: () => Promise.resolve(attention(there ? { unmatchedCount: 1, unmatchedFiles: [file] } : {})),
+      runFileAction,
+    });
+    fireEvent.click(await screen.findByRole('button', { name: 'Delete New tower.xlsx' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Delete this file?' });
+    expect(within(dialog).getByText(hubMessages.unmatched.comesBack)).toBeTruthy();
+    expect(runFileAction).not.toHaveBeenCalled();
+
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Delete file' }));
+    expect((await within(dialog).findByRole('alert')).textContent).toBe(hubMessages.unmatched.failed);
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Delete file' }));
+    expect(await screen.findByText('All clear')).toBeTruthy();
+    expect(runFileAction).toHaveBeenLastCalledWith('u1', 'DELETE');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByText('File deleted')).toBeTruthy();
+  });
+
+  it('counts the files without a project that are not listed, and shows nothing when there are none', async () => {
+    const files = ['a', 'b', 'c', 'd', 'e'].map((id) => ({ id, fileName: `${id}.xlsx`, path: `/SD/${id}.xlsx`, logType: 'SD' as const, reason: 'Not a log.', uploadedAt: '2026-11-20T07:30:00.000Z' }));
+    renderImport(ADMIN, { getImportAttention: () => Promise.resolve(attention({ unmatchedCount: 7, unmatchedFiles: files })) });
+    const section = await screen.findByRole('region', { name: '7 files without a project' });
+    expect(within(section).getByText('and 2 more')).toBeTruthy();
+    cleanup();
+    renderImport(ADMIN, { getImportAttention: () => Promise.resolve(attention({ unmatchedCount: 0, unmatchedFiles: [] })) });
+    expect(await screen.findByText('All clear')).toBeTruthy();
+    expect(screen.queryByRole('region', { name: /without a project/ })).toBeNull();
   });
 
   it('has no such link when every file is listed', async () => {

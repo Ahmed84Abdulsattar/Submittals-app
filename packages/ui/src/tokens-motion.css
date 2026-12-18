@@ -129,14 +129,6 @@
     transform: translateX(100%);
   }
 }
-@keyframes ui-sweep {
-  from {
-    transform: translateX(-120%);
-  }
-  to {
-    transform: translateX(120%);
-  }
-}
 
 /* Hover lift for cards (A): 2px up and the hover shadow, D36 hover timing. Reduced motion keeps the shadow only. */
 .ui-lift {
@@ -269,66 +261,6 @@
   animation: ui-shimmer 1.4s linear infinite;
 }
 
-/*
- * Hero glass plate. A machined top edge, a static sheen (at most +6 % white where text sits) and an
- * aqua glare that follows the pointer (fine pointers only; --mx / --my are written by KpiTile in rAF).
- * The glare sits on a negative z-index layer inside the isolated tile: above the tile background,
- * below its text. Never use this on chart plots, tables or text-heavy cards.
- */
-.ui-hero-tile {
-  position: relative;
-  isolation: isolate;
-  /* A plate: white 7 % on the glass hero, no blur of its own (no nested glass). */
-  background-color: var(--glass-hero-tile);
-  box-shadow: inset 0 1px 0 var(--highlight-top);
-  transition:
-    transform var(--motion-fast) var(--ease-out),
-    box-shadow var(--motion-fast) var(--ease-out);
-}
-.ui-hero-tile::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  border-radius: inherit;
-  pointer-events: none;
-  opacity: 0;
-  background: radial-gradient(
-    240px circle at var(--mx, 50%) var(--my, 0%),
-    #9ef3ee1f,
-    transparent 60%
-  );
-  transition: opacity var(--motion-fast) var(--ease-out);
-}
-@media (hover: hover) and (pointer: fine) {
-  .ui-hero-tile:hover::before,
-  .ui-hero-tile:focus-visible::before {
-    opacity: 1;
-  }
-}
-.ui-hero-tile[data-interactive='true']:hover {
-  transform: translateY(-2px);
-  box-shadow: inset 0 1px 0 #9ef3ee52;
-}
-
-/* Soft aqua light source behind the hero graphic: the glow the tiles reflect. One radial, not a gradient mesh. */
-.ui-hero-glow {
-  inline-size: 480px;
-  block-size: 480px;
-  border-radius: 9999px;
-  background: radial-gradient(closest-side, #9ef3ee14, transparent);
-}
-
-/* One light band crossing the hero panel once per session. */
-.ui-hero-sweep {
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  pointer-events: none;
-  background: linear-gradient(105deg, transparent 40%, #ffffff14 50%, transparent 60%);
-  animation: ui-sweep 1200ms var(--ease-out-expo) 700ms both;
-}
-
 /* Side navigation. The rail background is revealed with clip-path, labels fade and slide 8px. */
 .ui-rail-bg {
   clip-path: inset(0 calc(100% - var(--nav-w, var(--nav-w-expanded))) 0 0 round 24px);
@@ -431,12 +363,9 @@
   .ui-marker-pop,
   .ui-skeleton,
   .ui-skeleton::after,
-  .ui-donut-sweep,
-  .ui-hero-sweep {
+  .ui-donut-sweep {
     animation: none;
   }
-  .ui-hero-tile,
-  .ui-hero-tile::before,
   .ui-glare::after,
   .ui-clickable,
   .ui-clickable::before {
@@ -450,12 +379,6 @@
   }
   .ui-clickable:hover,
   .ui-clickable:active {
-    transform: none;
-  }
-  .ui-hero-tile::before {
-    display: none;
-  }
-  .ui-hero-tile[data-interactive='true']:hover {
     transform: none;
   }
   .ui-rail-bg {

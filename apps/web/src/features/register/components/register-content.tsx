@@ -1,6 +1,6 @@
 import type { Submittal } from '@innovo/contracts';
 import { useState } from 'react';
-import type { RegisterScope } from '../hooks/use-register-scope';
+import { useRowProjects, type RegisterScope } from '../hooks/use-register-scope';
 import type { RegisterState } from '../hooks/use-register-state';
 import { useDrawerTransition } from '../hooks/use-drawer-transition';
 import { useRegisterRows } from '../hooks/use-submittals';
@@ -25,8 +25,9 @@ function useOpenProject(scope: RegisterScope, rows: readonly Submittal[], openId
   const [last, setLast] = useState<string | null>(null);
   if (onPage !== null && onPage !== last) setLast(onPage);
   const projectId = onPage ?? last;
-  const fromList = projectId === null ? undefined : scope.projects.get(projectId);
-  return { project: scope.projectId === null ? fromList : (scope.project ?? undefined), remember: setLast };
+  const projects = useRowProjects(scope, rows, projectId);
+  const fromList = projectId === null ? undefined : projects.get(projectId);
+  return { projects, project: scope.projectId === null ? fromList : (scope.project ?? undefined), remember: setLast };
 }
 
 /**
@@ -48,9 +49,10 @@ export function RegisterContent({ scope, state }: RegisterContentProps) {
     <div className="flex flex-col gap-4">
       <RegisterTable
         scope={scope}
+        projects={open.projects}
         state={state}
         onOpenRow={openFrom}
-        toolbar={<RegisterToolbar query={state.query} scope={scope} onFilters={state.setFilters} onProject={state.selectProject} />}
+        toolbar={<RegisterToolbar query={state.query} scope={scope} projects={open.projects} onFilters={state.setFilters} onProject={state.selectProject} />}
       />
       {open.project && (
         <SubmittalDrawer

@@ -7,6 +7,7 @@ import type {
   ImportHistoryEntry,
   MissingFile,
   ReviewRow,
+  UnmatchedFile,
 } from '@innovo/contracts';
 import type { DashboardCheck, LogType } from '@innovo/domain';
 import type { FileHistoryEntry } from '../application/file-catalog';
@@ -47,6 +48,16 @@ export const missingFilesOf = (views: readonly FileView[]): MissingFile[] =>
     if (s === null || v.missingSince === null) return [];
     return [{ id: s.id, fileName: s.fileName, project: s.project, logType: s.logType, missingSince: v.missingSince }];
   });
+
+/** A refused SharePoint file that names no project: the folder and name are what the admin can look for. */
+export const unmatchedFileOf = (v: FileView): UnmatchedFile => ({
+  id: v.id,
+  fileName: v.fileName,
+  path: v.path,
+  logType: v.logType,
+  reason: v.refusedReason ?? '',
+  uploadedAt: v.uploadedAt,
+});
 
 export const summaries = (views: readonly FileView[]): FileSummary[] => views.flatMap((v) => summaryOf(v) ?? []);
 

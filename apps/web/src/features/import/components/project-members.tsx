@@ -2,17 +2,18 @@
 
 import { useState } from 'react';
 import { Button, MultiPick, useToast } from '@innovo/ui';
+import { usePossibleMembers } from '@/shared/users';
 import { flowMessages } from '../flow-messages';
-import { useSetProjectMembers, useUsers } from '../hooks/use-pending-projects';
+import { useSetProjectMembers } from '../hooks/use-project-members';
 
 const m = flowMessages.done.members;
 
 /** The people to choose from, the chosen ones and Save. */
 function MembersForm({ projectId, onSaved }: { projectId: string; onSaved: () => void }) {
   const [userIds, setUserIds] = useState<string[]>([]);
-  const users = useUsers(true);
+  const users = usePossibleMembers();
   const save = useSetProjectMembers();
-  const options = (users.data ?? []).filter((u) => u.role !== 'ADMIN').map((u) => ({ value: u.id, label: `${u.name} (${u.email})`, chip: u.name }));
+  const options = (users.data ?? []).map((u) => ({ value: u.id, label: `${u.name} (${u.email})`, chip: u.name }));
   return (
     <section aria-label={m.legend} className="space-y-3">
       <MultiPick

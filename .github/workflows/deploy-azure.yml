@@ -17,7 +17,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: Release tag to deploy (e.g. v1.2.0). An older tag rolls back.
+        description: Release tag to deploy (e.g. v1.2.1). An older tag rolls back.
         required: true
         type: string
       environment:

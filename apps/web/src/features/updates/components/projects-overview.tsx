@@ -8,7 +8,7 @@ import { DataTable, EmptyState, Figure, Input, inlineLinkClass, type Column, typ
 import { PROJECT_PARAM, logTypeLabel } from '@/shared/filters';
 import { useFirstRows } from '@/shared/lists';
 import { matchesText } from '@/shared/search';
-import { PERIOD_PARAM } from '../hooks/use-period';
+import { PERIOD_PARAM } from '../lib/url-view';
 import { updatesMessages } from '../messages';
 
 const text = updatesMessages.all;

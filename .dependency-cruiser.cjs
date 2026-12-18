@@ -59,20 +59,6 @@ module.exports = {
       to: { path: ['^apps/', '(^|/)node_modules/(@prisma|prisma|pg|react|next)(/|$)'] },
     },
     {
-      name: 'app-routes-no-mocks',
-      severity: 'error',
-      comment: 'src/app must not reach into src/mocks internals; use src/shared/api.',
-      from: { path: '^apps/web/src/app/' },
-      to: { path: '^apps/web/src/mocks/' },
-    },
-    {
-      name: 'mocks-only-via-shared-api',
-      severity: 'error',
-      comment: 'Nothing imports src/mocks except src/shared/api (mock -> live is one setting).',
-      from: { path: '^apps/web/src/', pathNot: ['^apps/web/src/(shared/api|mocks)/', NOT_TESTS] },
-      to: { path: '^apps/web/src/mocks/' },
-    },
-    {
       name: 'contract-suite-only-from-tests',
       severity: 'error',
       comment:

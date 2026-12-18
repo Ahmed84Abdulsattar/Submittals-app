@@ -51,8 +51,6 @@ export { RevisionRibbon } from './components/revision-ribbon/revision-ribbon';
 export type { RevisionRibbonProps, RibbonRevision } from './components/revision-ribbon/revision-ribbon';
 export { LifecycleTrack } from './components/lifecycle-track/lifecycle-track';
 export type { LifecycleNode, LifecycleTrackProps } from './components/lifecycle-track/lifecycle-track';
-export { EmptyLine } from './components/empty-state/empty-state';
-export type { EmptyLineProps } from './components/empty-state/empty-state';
 export { ChartSkeleton, LedgerSkeleton, useLoadingGate } from './components/feedback/skeleton-layouts';
 export type { LoadingGateOptions } from './components/feedback/skeleton-layouts';
 export type { ChartSkeletonKind } from './charts/chart-container';

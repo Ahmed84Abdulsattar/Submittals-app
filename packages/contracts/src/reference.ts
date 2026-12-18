@@ -97,15 +97,6 @@ export const MeSchema = z.object({
   mustChangePassword: z.boolean(),
 });
 
-/** GET /dev/demo-accounts (mock only): the seeded logins, so the login page can offer them. Never exists in live mode. */
-export const DemoAccountSchema = z.object({
-  name: z.string(),
-  email: z.string(),
-  role: RoleSchema,
-  password: z.string(),
-});
-export const DemoAccountListSchema = z.array(DemoAccountSchema);
-
 /** GET /app-config. `correctableFields` is the single list the UI and the server share (ADR-0012). */
 export const AppConfigSchema = z.object({
   allowLogEdits: z.boolean(),
@@ -124,12 +115,7 @@ export type FilterOptions = z.infer<typeof FilterOptionsSchema>;
 export type Permission = z.infer<typeof PermissionSchema>;
 export type Role = z.infer<typeof RoleSchema>;
 export type Me = z.infer<typeof MeSchema>;
-export type DemoAccount = z.infer<typeof DemoAccountSchema>;
 export type AppConfig = z.infer<typeof AppConfigSchema>;
-
-/** POST /dev/config (mock only): flips the corrections kill switch at runtime. */
-export const DemoConfigSchema = z.strictObject({ allowLogEdits: z.boolean() });
-export type DemoConfig = z.infer<typeof DemoConfigSchema>;
 
 const READ_PERMISSIONS: readonly Permission[] = [
   'projects:read',

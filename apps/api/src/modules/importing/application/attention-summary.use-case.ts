@@ -17,6 +17,8 @@ export interface AttentionSummary {
   readonly recentFiles: readonly FileView[];
   /** Failed syncs (D62: shown here instead of an e-mail): the newest file of a log could not be read. Newest first. */
   readonly failedFiles: readonly FileView[];
+  /** Refused SharePoint files that belong to no project, newest first. */
+  readonly unmatchedFiles: readonly FileView[];
   /** Files in use that are no longer in their watched SharePoint folder, longest gone first. */
   readonly missingFiles: readonly FileView[];
   readonly allClear: boolean;
@@ -27,18 +29,34 @@ const readFailed = (entry: FileEntry): boolean => entry.lastRun?.status === 'FAI
 
 /**
  * Files whose log's newest file failed to be read: the last good data of that log stays live until a newer file is in use.
- * `entries` are newest first; a file without a project is its own log.
+ * `entries` are newest first; a file without a project is no log (see `unmatchedEntries`).
  */
 export function failedSyncEntries(entries: readonly FileEntry[]): FileEntry[] {
   const seen = new Set<string>();
   const failed: FileEntry[] = [];
   for (const entry of entries) {
-    const log = `${entry.file.projectId ?? entry.file.id}:${entry.file.logType}`;
+    if (entry.file.projectId === null) continue;
+    const log = `${entry.file.projectId}:${entry.file.logType}`;
     if (seen.has(log)) continue;
     seen.add(log);
     if (entry.file.status === 'REJECTED' && entry.undoneAt === null && readFailed(entry)) failed.push(entry);
   }
   return failed;
+}
+
+/**
+ * SharePoint files that were refused and name no project. One clears when a later version of it is read, or when it leaves
+ * the watched folder. `entries` are newest first.
+ */
+export function unmatchedEntries(entries: readonly FileEntry[]): FileEntry[] {
+  const inUse = new Set(entries.filter((e) => e.file.status === 'ACTIVE').map((e) => e.file.sharepointItemId));
+  const seen = new Set<string>();
+  return entries.filter((entry) => {
+    const itemId = entry.file.sharepointItemId;
+    if (itemId === null || seen.has(itemId)) return false;
+    seen.add(itemId);
+    return entry.file.projectId === null && entry.missingSince === null && !inUse.has(itemId) && readFailed(entry);
+  });
 }
 
 /**
@@ -62,14 +80,15 @@ export class GetAttentionSummary {
     if (!actor.isAdmin) throw new NotPermittedError('sync:manage');
     const counts = await this.reviews.countsByFile(null);
     const entries = await this.catalog.list({});
-    const views = entries.map((e) => viewOf(e, counts.get(e.file.id)));
+    const unmatchedFiles = unmatchedEntries(entries).map((e) => viewOf(e, undefined));
+    const views = entries.filter((e) => e.file.projectId !== null).map((e) => viewOf(e, counts.get(e.file.id)));
     const failedFiles = failedSyncEntries(entries).map((e) => viewOf(e, counts.get(e.file.id)));
     const missingFiles = missingEntries(entries).map((e) => viewOf(e, counts.get(e.file.id)));
     const waitingFiles = views.filter((v) => v.status === 'WAITING');
     // Rows of a replaced, undone or refused file no longer reach the dashboards, so they need no decision now.
     const filesWithRowsToReview = views.filter((v) => (v.status === 'IN_USE' || v.status === 'WAITING') && v.rowsToReview > 0);
     const rowsToReview = filesWithRowsToReview.reduce((sum, v) => sum + v.rowsToReview, 0);
-    const allClear = waitingFiles.length === 0 && rowsToReview === 0 && failedFiles.length === 0 && missingFiles.length === 0;
-    return { waitingFiles, filesWithRowsToReview, rowsToReview, recentFiles: views.slice(0, 5), failedFiles, missingFiles, allClear };
+    const allClear = waitingFiles.length === 0 && rowsToReview === 0 && failedFiles.length === 0 && missingFiles.length === 0 && unmatchedFiles.length === 0;
+    return { waitingFiles, filesWithRowsToReview, rowsToReview, recentFiles: views.slice(0, 5), failedFiles, missingFiles, unmatchedFiles, allClear };
   }
 }

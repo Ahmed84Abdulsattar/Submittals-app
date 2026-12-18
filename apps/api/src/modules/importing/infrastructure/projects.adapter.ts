@@ -1,9 +1,9 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type { ReferenceLists, ProjectHeader } from '@innovo/importer';
 import { ProjectRegistry } from '../../projects';
 import type {
   Actor,
   ImportedProjectPatch,
+  NewProjectFromFile,
   ProjectRef,
   ProjectVisibility,
   ProjectsDirectory,
@@ -22,13 +22,12 @@ export class ProjectsAdapter implements ProjectsDirectory, ProjectVisibility {
     return this.registry.findById(projectId);
   }
 
-  createPending(
-    header: ProjectHeader | null,
-    code: string,
-    lists: ReferenceLists | null,
-    templateVersion: string | null,
-  ): Promise<ProjectRef> {
-    return this.registry.createPending(header, code, lists, templateVersion);
+  registerFromFile(input: NewProjectFromFile): Promise<ProjectRef> {
+    return this.registry.registerFromFile(input);
+  }
+
+  activateFromSharePoint(projectId: string): Promise<void> {
+    return this.registry.activateFromSharePoint(projectId);
   }
 
   async ensureFromFile(input: { readonly code: string; readonly name: string | null; readonly actor: Actor }) {

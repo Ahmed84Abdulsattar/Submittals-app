@@ -46,6 +46,7 @@ Option 2.
   kept (owned by `reporting`; computed by `packages/domain`). Live monthly progress is still derived from row dates.
 - A project created from an unknown Project Code (C4) gets status **pending**: `importing` stores its data, but the project is
   visible to admins only and left out of the portfolio until an admin approves it and assigns users (`projects` / `identity`).
+  *(17 Dec 2026, D70)* A SharePoint file creates the project **ACTIVE**, and makes a pending project of its code active.
 
 ## Amendment A2 (2026-10-20, Q9 answer; ADR-0012)
 - `ALLOW_LOG_EDITS` is now a **deployment kill switch for Technical Manager corrections, default `true`** (mock:

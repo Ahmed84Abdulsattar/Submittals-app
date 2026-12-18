@@ -7,6 +7,7 @@ import type {
   ApplyRowsInput,
   ApplyRowsResult,
   ImportedProjectPatch,
+  NewProjectFromFile,
   PlanScope,
   OldFormatCounts,
   ProjectRef,
@@ -40,8 +41,16 @@ export class FakeProjects implements ProjectsDirectory, ProjectVisibility {
     return Promise.resolve(this.projects.get(projectId) ?? null);
   }
 
-  createPending(_header: unknown, code: string): Promise<ProjectRef> {
-    return Promise.resolve(this.add(code, 'PENDING'));
+  /** Looks and adds in one step, as the unique code does in the database. */
+  registerFromFile({ code, fromSharePoint }: NewProjectFromFile): Promise<ProjectRef> {
+    const known = [...this.projects.values()].find((p) => p.code.toLowerCase() === code.toLowerCase());
+    return Promise.resolve(known ?? this.add(code, fromSharePoint ? 'ACTIVE' : 'PENDING'));
+  }
+
+  activateFromSharePoint(projectId: string): Promise<void> {
+    const project = this.projects.get(projectId);
+    if (project?.status === 'PENDING') this.projects.set(projectId, { ...project, status: 'ACTIVE' });
+    return Promise.resolve();
   }
 
   ensureFromFile(input: { code: string; name: string | null; actor: Actor }): Promise<{ project: ProjectRef; created: boolean }> {
@@ -265,6 +274,10 @@ export class RecordingBus implements EventBus {
   publish<T extends JsonObject>(event: EventDefinition<T>, payload: T): Promise<void> {
     this.events.push({ name: event.name, payload });
     return Promise.resolve();
+  }
+
+  publishOrFail<T extends JsonObject>(event: EventDefinition<T>, payload: T): Promise<void> {
+    return this.publish(event, payload);
   }
 
   subscribe(): () => void {

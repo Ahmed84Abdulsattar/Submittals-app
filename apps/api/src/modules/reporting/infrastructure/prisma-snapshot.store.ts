@@ -11,6 +11,8 @@ import { MonthAlreadyClosedError } from '@innovo/domain';
 import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
 import { Prisma, TransactionRunner, type DbClient } from '../../../database';
+import { dateColumnOf, dayOfDateColumn } from '../../../platform/clock';
+import { plainJson } from '../../../platform/json';
 import type {
   RowWindow,
   SnapshotKey,
@@ -20,13 +22,16 @@ import type {
   StoredVersion,
 } from '../application/ports';
 
-const toJson = (value: unknown): Prisma.InputJsonValue => JSON.parse(JSON.stringify(value)) as Prisma.InputJsonValue;
-const isoDate = (date: Date): string => date.toISOString().slice(0, 10);
 const SourceFilesSchema = MonthEndSnapshotSchema.shape.sourceFiles;
 
 type SnapshotRecord = Prisma.MonthSnapshotGetPayload<Record<string, never>>;
 
-const toVersion = (r: SnapshotRecord): StoredVersion => ({
+/** Without the figures: they are large JSON columns a list of versions never shows. */
+const VERSION_COLUMNS = {
+  projectId: true, logType: true, month: true, version: true, trigger: true, reason: true, closedAt: true, closedBy: true,
+} as const;
+
+const toVersion = (r: Pick<SnapshotRecord, keyof typeof VERSION_COLUMNS>): StoredVersion => ({
   projectId: r.projectId,
   logType: r.logType,
   month: r.month,
@@ -40,7 +45,7 @@ const toVersion = (r: SnapshotRecord): StoredVersion => ({
 function toSnapshot(r: SnapshotRecord): StoredSnapshot {
   return {
     ...toVersion(r),
-    reportDate: isoDate(r.reportDate),
+    reportDate: dayOfDateColumn(r.reportDate),
     rejectionTarget: r.rejectionTarget.toNumber(),
     reviewDaysRev0: r.reviewDaysRev0,
     reviewDaysResubmission: r.reviewDaysResubmission,
@@ -88,14 +93,14 @@ export class PrismaSnapshotStore implements SnapshotStore {
         reason: s.reason,
         closedAt: new Date(s.closedAt),
         closedBy: s.closedById,
-        reportDate: new Date(`${s.reportDate}T00:00:00Z`),
+        reportDate: dateColumnOf(s.reportDate),
         rejectionTarget: s.rejectionTarget,
         reviewDaysRev0: s.reviewDaysRev0,
         reviewDaysResubmission: s.reviewDaysResubmission,
-        kpis: toJson(s.kpis),
-        subcontractors: toJson(s.subcontractors),
-        monthlyProgress: toJson(s.monthlyProgress),
-        sourceFiles: toJson(s.sourceFiles),
+        kpis: plainJson(s.kpis),
+        subcontractors: plainJson(s.subcontractors),
+        monthlyProgress: plainJson(s.monthlyProgress),
+        sourceFiles: plainJson(s.sourceFiles),
       },
       select: { id: true },
     });
@@ -109,7 +114,7 @@ export class PrismaSnapshotStore implements SnapshotStore {
         status: row.status,
         discipline: row.discipline,
         subcontractor: row.subcontractor,
-        data: toJson(row),
+        data: plainJson(row),
       })),
     });
   }
@@ -128,6 +133,7 @@ export class PrismaSnapshotStore implements SnapshotStore {
   ): Promise<readonly StoredVersion[]> {
     const found = await this.db.monthSnapshot.findMany({
       where: { projectId, month: filter.month, logType: filter.logType },
+      select: VERSION_COLUMNS,
       orderBy: [{ month: 'asc' }, { logType: 'asc' }, { version: 'asc' }],
     });
     return found.map(toVersion);

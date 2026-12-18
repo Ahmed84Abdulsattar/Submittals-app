@@ -1,4 +1,4 @@
-import type { ChartColorKey, StatusDescriptor, StatusTone } from '@innovo/ui';
+import type { StatusDescriptor, StatusTone } from '@innovo/ui';
 import type { Project, Status, StatusGroup } from '@innovo/contracts';
 import { projectMessages } from './messages';
 
@@ -10,14 +10,6 @@ export function categoryLabel(category: ReviewBucket): string {
   return projectMessages.categoryFallback[category];
 }
 
-export const categoryChartColor: Record<StatusGroup, ChartColorKey> = {
-  APPROVED: 'approved',
-  REJECTED: 'rejected',
-  UNDER_REVIEW: 'underReview',
-  NOT_SUBMITTED: 'notSubmitted',
-  OTHER: 'sand',
-};
-
 const toneByGroup: Record<StatusGroup, StatusTone> = {
   APPROVED: 'approved',
   REJECTED: 'rejected',
@@ -25,11 +17,6 @@ const toneByGroup: Record<StatusGroup, StatusTone> = {
   NOT_SUBMITTED: 'notSubmitted',
   OTHER: 'information',
 };
-
-/** KPI bucket of a status, from the project's status code list (data, never fixed here). */
-export function statusGroupOf(project: Project | undefined, status: Status): StatusGroup | undefined {
-  return project?.settings.statusCodes.find((s) => s.code === status)?.category;
-}
 
 /** Badge descriptor for a row status, built from the project's status code list. */
 export function statusDescriptor(project: Project | undefined, status: Status | null): StatusDescriptor {

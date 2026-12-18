@@ -38,7 +38,7 @@ describe('PrismaCorrectionRepository reads', () => {
   it('no corrections: one statement, no read of submittal_rows', async () => {
     const { reads, repo } = repository([]);
     expect(await repo.inEffect(P1)).toEqual([]);
-    expect(await repo.allOfProject(P1)).toEqual([]);
+    expect((await repo.allOfProjects([P1])).get(P1) ?? []).toEqual([]);
     expect(await repo.inEffectForRow(ROW)).toEqual([]);
     expect(reads).toEqual(['corrections', 'corrections', 'corrections']);
   });

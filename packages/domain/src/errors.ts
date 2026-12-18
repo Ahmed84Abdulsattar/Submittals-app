@@ -1,6 +1,6 @@
 /**
  * Typed domain errors (CONTRIBUTING.md section 5). Callers map them by `code`
- * (HTTP problem+json in the backend, error envelope in the mock API).
+ * (HTTP problem+json in the backend).
  */
 export abstract class DomainError extends Error {
   abstract readonly code: string;

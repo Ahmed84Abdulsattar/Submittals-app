@@ -1,4 +1,4 @@
-import type { Submittal, SubmittalPage } from '@innovo/contracts';
+import type { Project, Submittal, SubmittalPage } from '@innovo/contracts';
 import { Button, DataTable, EmptyState, ErrorState, type PaginationState, type SortState, cx, linkClass } from '@innovo/ui';
 import Link from 'next/link';
 import { useMemo, type ReactNode } from 'react';
@@ -18,6 +18,8 @@ const text = registerMessages.table;
 
 interface RegisterTableProps {
   scope: RegisterScope;
+  /** The projects of the rows, as they load: an open revision ribbon needs its project's settings. */
+  projects: ReadonlyMap<string, Project>;
   state: RegisterState;
   toolbar: ReactNode;
   /** Opens a row in the drawer (with the row → drawer transition); a revision from a row's ribbon names its project. */
@@ -62,14 +64,14 @@ function paginationOf(data: SubmittalPage | undefined, state: RegisterState): Pa
 }
 
 /** Columns that fit the table's width, the open revision ribbons, and the row keys (all on the wrapper element). */
-function useRegisterColumns(scope: RegisterScope, onOpenRow: RegisterTableProps['onOpenRow']) {
+function useRegisterColumns({ scope, projects, onOpenRow }: Pick<RegisterTableProps, 'scope' | 'projects' | 'onOpenRow'>) {
   const { ref, wide } = useWide<HTMLDivElement>();
   const revisions = useExpanded();
-  const { projects } = scope;
+  const { names } = scope;
   const allProjects = scope.projectId === null;
   const columns = useMemo(
-    () => registerColumns(projects, { allProjects, wide, expanded: revisions.expanded, onToggleRevisions: revisions.toggle }),
-    [projects, allProjects, wide, revisions.expanded, revisions.toggle],
+    () => registerColumns(names, { allProjects, wide, expanded: revisions.expanded, onToggleRevisions: revisions.toggle }),
+    [names, allProjects, wide, revisions.expanded, revisions.toggle],
   );
   useTableKeys(ref);
   const expansion = {
@@ -91,13 +93,13 @@ const DIM = 'transition-opacity duration-(--motion-base)';
  * The register table: server-side sort, filter and pagination; loading, empty and error states. Its columns fit the
  * width it has (no sideways scroll at 1440); `j` / `k` move between rows, Enter opens one, `→` opens its revisions.
  */
-export function RegisterTable({ scope, state, toolbar, onOpenRow }: RegisterTableProps) {
+export function RegisterTable({ scope, projects, state, toolbar, onOpenRow }: RegisterTableProps) {
   const { query, openId } = state;
   const { data, isPending, isPlaceholderData, isError, error, refetch } = useRegisterRows(scope.projectId, query);
   const items = data?.items;
   // Rows kept from another project while this project's rows load cannot be opened.
   const stale = isPlaceholderData && scope.projectId !== null && (items ?? []).some((r) => r.projectId !== scope.projectId);
-  const { ref, columns, expansion } = useRegisterColumns(scope, onOpenRow);
+  const { ref, columns, expansion } = useRegisterColumns({ scope, projects, onOpenRow });
   const sort: SortState | null = query.sort ? { columnId: query.sort.field, direction: query.sort.direction } : null;
   return (
     <div className="flex flex-col gap-3">

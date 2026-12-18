@@ -107,7 +107,7 @@ GitHub (repository settings):
    post-deploy production smoke, e2e/smoke). The smoke account is a **Viewer of one real project**, never an admin
    (security review I2), created after the first real import (uat-checklist H5).
 2. **Branch protection on `main`**: require a PR, require the CI checks (`Lint, typecheck, unit, architecture`,
-   `API integration ...`, `Build + e2e (demo mode)`, `Docker images build + smoke test`, `Bicep, shell and workflow lint`).
+   `API integration ...`, `Real app in the browser (contract + e2e)`, `Docker images build + smoke test`, `Bicep, shell and workflow lint`).
 3. **Tag protection** (rulesets): only maintainers may create `v*` tags. Enable Dependabot alerts and updates.
 4. **Registry pull token for Azure**: a classic personal access token of a service account with only `read:packages`
    (GHCR does not accept fine-grained tokens), kept in the company password vault, passed as `GHCR_READ_TOKEN` and
@@ -186,8 +186,7 @@ placeholders and weak values; exit code 78 with the variable names). "Secret" = 
 Web app (`<prefix>-web`), **no secrets**:
 - run time: `API_PROXY_TARGET=http://<prefix>-api`, `WEB_ENFORCE_HTTPS=true` (HSTS + CSP upgrade-insecure-requests);
   the image sets `PORT=3000`, `HOSTNAME=0.0.0.0`. Probes: `/healthz` (no API call).
-- build time (release.yml / Dockerfile): `NEXT_PUBLIC_API_MODE=live`, `INNOVO_RELEASE_BUILD=true` (build fails otherwise,
-  mock API left out), `NEXT_PUBLIC_ALLOWED_EMAIL_DOMAIN=innovogroup.com`. No public source maps, no mock service worker.
+- build time (release.yml / Dockerfile): `NEXT_PUBLIC_ALLOWED_EMAIL_DOMAIN=innovogroup.com`. No public source maps.
 
 Registry: secret `registry-password` on every app and job (`registryPassword`, env `GHCR_READ_TOKEN`).
 

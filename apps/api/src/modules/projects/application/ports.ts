@@ -132,8 +132,13 @@ export interface ImportedProjectData {
 
 /** Write side of what a unified file says about its project. */
 export interface ProjectImportStore {
-  /** Idempotent per code (case-insensitive): returns the existing project when the code is already known. */
-  createPending(code: string, data: ImportedProjectData): Promise<ProjectHeader>;
+  /**
+   * Idempotent per code (case-insensitive): returns the existing project, unchanged, when the code is already known. A new
+   * one has no members; it is ACTIVE when `approvedAt` is given, else PENDING.
+   */
+  register(code: string, approvedAt: Date | null, data: ImportedProjectData): Promise<{ readonly project: ProjectHeader; readonly created: boolean }>;
+  /** PENDING -> ACTIVE; false (and no change) for any other status. */
+  activatePending(projectId: string, at: Date): Promise<boolean>;
   applyImported(projectId: string, data: ImportedProjectData): Promise<void>;
   /** Sets the name only while the project is named by its code (or has no name). */
   nameIfUnnamed(projectId: string, name: string): Promise<void>;

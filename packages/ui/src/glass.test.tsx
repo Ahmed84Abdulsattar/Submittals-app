@@ -11,8 +11,6 @@ import { SidebarItem, SidebarSection } from './components/sidebar/sidebar-item';
 import { StatusKey } from './components/status-key/status-key';
 import { Tabs } from './components/tabs/tabs';
 import { DatePicker } from './components/date-picker/date-picker';
-import { KpiTile } from './components/kpi-tile/kpi-tile';
-import { PageHero } from './components/page-hero/page-hero';
 import { SegmentedControl } from './components/segmented-control/segmented-control';
 import { ChartLegend } from './charts/chart-legend';
 import { Tooltip } from './components/tooltip/tooltip';
@@ -136,30 +134,6 @@ describe('collapsed rail (D18)', () => {
 });
 
 describe('v2.1 visual fixes', () => {
-  it('D1: KPI chips wrap to their own line instead of clipping', () => {
-    render(
-      <KpiTile
-        variant="hero"
-        label="Approved"
-        rate={0.563}
-        codes={[{ code: 'A' }, { code: 'B' }]}
-        valueTestId="v"
-      />,
-    );
-    const row = screen.getByTestId('v').parentElement;
-    expect(row).toHaveClass('flex-wrap');
-    expect(screen.getByRole('img', { name: 'B' }).parentElement).toHaveClass('flex-wrap');
-  });
-
-  it('D3: the hero circles fade out with a mask and stay at 10 % or less', () => {
-    const { container } = render(<PageHero title="T">tiles</PageHero>);
-    const fade = container.querySelector<HTMLElement>('div[aria-hidden][style]');
-    expect(
-      fade?.style.maskImage || fade?.style.webkitMaskImage || fade?.getAttribute('style'),
-    ).toMatch(/linear-gradient/);
-    expect(container.querySelector('svg')).toHaveClass('opacity-10');
-  });
-
   it('D4: the segmented track has a fill and a 1 px edge, the thumb a highlight', () => {
     const { container } = render(
       <SegmentedControl label="Log" options={[{ value: 'a', label: 'A' }]} />,

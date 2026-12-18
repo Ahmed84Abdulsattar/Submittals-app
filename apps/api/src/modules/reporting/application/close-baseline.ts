@@ -49,7 +49,7 @@ export class CloseBaseline {
     const waiting = waitingMonths(input, versions, today);
     const months = baselineMonths([...waiting.keys()], upTo, today);
     for (const month of months)
-      await this.closer.close(project, { month, trigger: 'BASELINE', reason, closedById, logTypes: waiting.get(month) ?? [] }, input);
+      await this.closer.close(projectId, { month, trigger: 'BASELINE', reason, closedById, logTypes: waiting.get(month) ?? [] });
     return { months };
   }
 }

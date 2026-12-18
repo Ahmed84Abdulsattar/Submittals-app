@@ -95,7 +95,7 @@ export const correctionMessages = {
       closed: 'How it ended',
       actions: 'Action',
     },
-    openSubmittal: (ref: string) => `Open ${ref} in the register`,
+    openInRegister: ', open in the register',
     place: (sheet: string, row: number) => `${sheet}, row ${row}`,
     noPlace: 'No longer in the Excel',
     withdraw: 'Withdraw',

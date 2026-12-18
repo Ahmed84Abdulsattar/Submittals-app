@@ -40,6 +40,12 @@ describe('DataTable stacked rows (phones)', () => {
     expect(cells[4]).toHaveClass('ui-stack-chevron');
   });
 
+  it('shows only the empty state when there is no row (its head is hidden, so a table would hold no row)', () => {
+    render(<DataTable {...base} rows={[]} stacked />);
+    expect(screen.queryByRole('table')).toBeNull();
+    expect(screen.getByText('No results')).toBeTruthy();
+  });
+
   it('heads the block with the first column when none is marked, and says when nothing can be sorted', () => {
     const plain: Column<Row>[] = columns.map((c) => ({ id: c.id, header: c.header, cell: c.cell }));
     render(<DataTable {...base} columns={plain} stacked />);

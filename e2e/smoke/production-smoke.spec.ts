@@ -5,7 +5,7 @@ import { HEALTH_PATHS, smokeEnv } from './smoke-env';
  * Production smoke (D58): a short, read-only check of a deployed instance after every deploy. Runs against SMOKE_BASE_URL
  * as the smoke user from SMOKE_USER_EMAIL / SMOKE_USER_PASSWORD: a read-only VIEWER who is a member of exactly one smoke
  * project (security review I2: least privilege; the suite fails if the account has more). Skips when they are not set (so the regular
- * `pnpm test:e2e` run on the mock API never runs it). Nothing is created, changed or deleted: one sign-in, page loads, sign out.
+ * `pnpm test:e2e` never runs it). Nothing is created, changed or deleted: one sign-in, page loads, sign out.
  * Run: `pnpm exec playwright test -c e2e/smoke/playwright.smoke.config.ts` (see e2e/README.md, "Production smoke").
  */
 const env = smokeEnv();

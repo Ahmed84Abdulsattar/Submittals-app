@@ -164,7 +164,6 @@ export type PortfolioUpdatesQuery = z.infer<typeof PortfolioUpdatesQuerySchema>;
 export type PortfolioUpdates = z.infer<typeof PortfolioUpdatesSchema>;
 export type DataCheckId = z.infer<typeof DataCheckIdSchema>;
 export type DataCheckItem = z.infer<typeof DataCheckItemSchema>;
-export type DataCheckGroup = z.infer<typeof DataCheckGroupSchema>;
 export type LookAlike = z.infer<typeof LookAlikeSchema>;
 export type DataChecksQuery = z.infer<typeof DataChecksQuerySchema>;
 export type DataChecks = z.infer<typeof DataChecksSchema>;

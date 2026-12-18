@@ -74,7 +74,7 @@ function endSession(client: QueryClient, error: unknown, api: SignOut | undefine
 
 interface ApiProviderProps {
   children: ReactNode;
-  /** Override for tests; defaults to the client for NEXT_PUBLIC_API_MODE. */
+  /** Override for tests; defaults to the client of the real API. */
   client?: ApiClient;
 }
 

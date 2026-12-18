@@ -55,6 +55,5 @@ export class DeleteProject {
       return keys;
     });
     await this.after.removeStoredBytes(storageKeys);
-    await this.after.refreshReadModels();
   }
 }

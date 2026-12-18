@@ -2,9 +2,11 @@ import { fallbackDiscipline, type LogType } from '@innovo/domain';
 import { Inject, Injectable } from '@nestjs/common';
 import { logsToReclassify, reclassificationsOf, type DisciplineInUse, type Reclassification } from '../domain/reclassify';
 import {
+  LOG_LOCK,
   PROJECT_SETTINGS_READER,
   ROW_REPOSITORY,
   UNIT_OF_WORK,
+  type LogLock,
   type ProjectSettingsReader,
   type RowRepository,
   type UnitOfWork,
@@ -22,8 +24,8 @@ export const RECLASSIFY_STORE = Symbol('RECLASSIFY_STORE');
 
 /**
  * Re-runs the classification over the stored inputs of one log (ADR-0017 A7) and rewrites the rows whose discipline or
- * classification warnings changed, in one transaction, then rebuilds the KPI read models. Idempotent: a second run
- * writes nothing. Returns how many rows changed.
+ * classification warnings changed, in one transaction under the lock of the log, then counts the log again. Idempotent:
+ * a second run writes nothing. Returns how many rows changed.
  */
 @Injectable()
 export class ReclassifyLog {
@@ -32,15 +34,16 @@ export class ReclassifyLog {
     @Inject(RECLASSIFY_STORE) private readonly store: ReclassifyStore,
     @Inject(ROW_REPOSITORY) private readonly rows: RowRepository,
     @Inject(UNIT_OF_WORK) private readonly unitOfWork: UnitOfWork,
+    @Inject(LOG_LOCK) private readonly lock: LogLock,
   ) {}
 
   execute(projectId: string, logType: LogType): Promise<number> {
     return this.unitOfWork.run(async () => {
-      const { views } = await this.loader.forProject(projectId, { retired: true, removed: true, logType });
-      const changes = reclassificationsOf(views);
+      await this.lock.acquire(projectId, logType);
+      const changes = reclassificationsOf(await this.loader.fresh(projectId, logType));
       if (changes.length === 0) return 0;
       await this.store.writeClassifications(changes);
-      await this.rows.refreshKpiReadModels();
+      await this.rows.refreshLogKpis(projectId, logType);
       return changes.length;
     });
   }

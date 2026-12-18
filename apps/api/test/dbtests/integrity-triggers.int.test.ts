@@ -10,12 +10,14 @@ import { failureOf, ID, insertWorld } from './world';
  * is rolled back, so the world stays as inserted and no client holds locks another one waits for.
  */
 const TESTED_TRIGGERS = [
-  'audit_log.audit_log_append_only', 'corrections.corrections_no_delete', 'discipline_variants.discipline_variants_check',
+  'audit_log.audit_log_append_only', 'corrections.corrections_bump_delete', 'corrections.corrections_bump_insert',
+  'corrections.corrections_bump_update', 'corrections.corrections_no_delete', 'discipline_variants.discipline_variants_check',
   'disciplines.disciplines_code_not_variant', 'lessons.lessons_search_text',
   'month_report_versions.month_report_versions_append_only', 'month_snapshot_rows.month_snapshot_rows_append_only',
   'month_snapshots.month_snapshots_append_only', 'project_images.project_images_version',
   'projects.projects_guard_privileged_columns', 'subcontractor_aliases.subcontractor_aliases_one_step', 'submittal_changes.submittal_changes_append_only',
-  'submittal_rows.submittal_rows_search_text', 'users.users_clear_principals',
+  'submittal_rows.submittal_rows_bump_delete', 'submittal_rows.submittal_rows_bump_insert', 'submittal_rows.submittal_rows_bump_update',
+  'users.users_clear_principals',
   'users.users_guard_privileged_columns', 'users.users_sync_principal',
 ];
 
@@ -102,12 +104,8 @@ describe('data integrity: every trigger and the append-only tables (D63)', () =>
     expect(await rowCount('migrator', 'DELETE FROM corrections')).toBe(1);
   });
 
-  it('search text triggers keep the trigram columns of submittal rows and lessons in step', async () => {
+  it('the search text trigger keeps the trigram column of lessons in step', async () => {
     await inTx('su', async (c) => {
-      await c.query(`UPDATE submittal_rows SET title = 'Chiller plant', subcontractor = 'Acme MEP' WHERE id = $1`, [ID.row]);
-      const text = (await c.query(`SELECT search_text FROM submittal_rows WHERE id = $1`, [ID.row])).rows[0].search_text as string;
-      expect(text).toContain('Chiller plant');
-      expect(text).toContain('Acme MEP');
       await c.query(`UPDATE lessons SET recommendation = 'Order cranes early'`);
       expect((await c.query(`SELECT search_text FROM lessons`)).rows[0].search_text).toContain('Order cranes early');
     });

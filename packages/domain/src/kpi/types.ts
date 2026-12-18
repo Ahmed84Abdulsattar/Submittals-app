@@ -1,4 +1,4 @@
-import type { KpiCategory, RevisionState, Status } from '../codes';
+import type { RevisionState, Status } from '../codes';
 import type { IsoDate, IsoMonth } from '../dates';
 import type { OverdueAge } from '../rules/overdue-age';
 
@@ -158,6 +158,3 @@ export interface MonthlyProgress {
   readonly reportMonth: IsoMonth;
   readonly months: readonly MonthlyProgressPoint[];
 }
-
-/** KPI bucket counts of one population (internal tally, also handy for consumers that need raw counts). */
-export type CategoryCounts = Readonly<Record<KpiCategory, number>>;

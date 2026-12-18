@@ -96,6 +96,7 @@ export function DeleteProjectDialog({ project, onClose, onDeleted }: Props) {
       <div className="space-y-4 text-sm">
         <p className="font-medium">{m.intro(project.name)}</p>
         <Preview preview={preview} />
+        <p>{m.sharePoint}</p>
         <p className="text-fg-muted">{m.after}</p>
         <CodeField code={project.code} typed={typed} onChange={setTyped} />
         {remove.isError && (

@@ -6,6 +6,7 @@ import { ADMIN, chooseFile, openUpload, ready, renderImport, run, spy } from './
 
 vi.mock('next/navigation', () => ({
   usePathname: () => '/import',
+  useSearchParams: () => new URLSearchParams(),
   useRouter: () => ({ replace: vi.fn(), push: vi.fn() }),
 }));
 

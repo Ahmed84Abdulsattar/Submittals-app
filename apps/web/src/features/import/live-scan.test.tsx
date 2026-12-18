@@ -5,7 +5,7 @@ import { useScanReveal } from './hooks/use-scan-reveal';
 import { SCAN_BUDGET_MS, scanStages } from './lib/scan';
 import { ENGINEER, chooseFile, openUpload, ready, renderImport, spy } from './test-utils';
 
-vi.mock('next/navigation', () => ({ usePathname: () => '/import', useRouter: () => ({ replace: vi.fn(), push: vi.fn() }) }));
+vi.mock('next/navigation', () => ({ usePathname: () => '/import', useSearchParams: () => new URLSearchParams(), useRouter: () => ({ replace: vi.fn(), push: vi.fn() }) }));
 
 const original = window.matchMedia;
 afterEach(() => {

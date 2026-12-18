@@ -24,7 +24,7 @@ describe('toProblem', () => {
     expect(serverFault).toBe(false);
   });
 
-  it('maps domain errors like the mock does', () => {
+  it('maps domain errors', () => {
     expect(toProblem(new FieldNotCorrectableError('submittalRef')).body).toMatchObject({
       status: 400,
       code: 'FIELD_NOT_CORRECTABLE',

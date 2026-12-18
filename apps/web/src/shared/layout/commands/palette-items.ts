@@ -41,7 +41,6 @@ export const paletteGroups = (newestFiles: number | null): readonly CommandGroup
 
 /** Where each item goes, or which shell action it runs. Kept beside the items (CommandItem has no href). */
 export type PaletteTarget = { href: string } | { action: PaletteAction };
-export type PaletteTargets = ReadonlyMap<string, PaletteTarget>;
 
 export interface PaletteData {
   items: CommandItem[];

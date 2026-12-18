@@ -5,6 +5,7 @@ import {
   type LogType,
   type PortfolioFilters,
 } from '@innovo/contracts';
+import { readParams } from './read-params';
 
 /**
  * The filters of the report screens (dashboards, subcontractors, register), kept in the URL so a filtered view can be
@@ -21,9 +22,6 @@ export type ReportFilterPatch = Partial<ReportFilters>;
 /** The log shown when none is chosen (D40). */
 export const DEFAULT_LOG_TYPE: LogType = 'SD';
 
-/** No filter, the default log. */
-export const NO_REPORT_FILTERS: ReportFilters = { logType: DEFAULT_LOG_TYPE };
-
 /** Query parameters this module owns; every other one (e.g. `project`) is left untouched. */
 const OWNED_KEYS = [
   'projectIds',
@@ -37,9 +35,7 @@ const OWNED_KEYS = [
   'to',
 ] as const satisfies readonly ReportFilterKey[];
 
-function isLogType(value: string): value is LogType {
-  return (LOG_TYPES as readonly string[]).includes(value);
-}
+export const isLogType = (value: unknown): value is LogType => (LOG_TYPES as readonly unknown[]).includes(value);
 
 /**
  * The log named in a query string, else Shop Drawings. Lenient on purpose: a bookmark from before D40 (`logType=SD,MS`)
@@ -72,7 +68,7 @@ export function normaliseFilters(filters: ReportFilters): ReportFilters {
   return isMaterialOnly(clean) ? { ...omit(clean, 'location2'), logType: clean.logType } : clean;
 }
 
-/** Reads the filters from the query string; values the contract rejects are ignored. The log is always set. */
+/** Reads the filters from the query string; a value the contract rejects is ignored, the others still count. The log is always set. */
 export function parseReportFilters(params: URLSearchParams): ReportFilters {
   const logType = logTypeFromParams(params);
   const own = new URLSearchParams();
@@ -83,8 +79,8 @@ export function parseReportFilters(params: URLSearchParams): ReportFilters {
   own.set('logType', logType);
   // The contract refuses location filters with the Material log; drop them here so the rest of the URL still counts.
   if (logType === 'MS') own.delete('location2');
-  const parsed = portfolioFiltersFromParams(own);
-  return parsed.success ? normaliseFilters(omit(parsed.data, 'sort')) : { logType };
+  const read = readParams(own, portfolioFiltersFromParams);
+  return read === null ? { logType } : normaliseFilters(omit(read, 'sort'));
 }
 
 /** Writes the filters into `current`, leaving the parameters it does not own as they are (the default log is left out). */

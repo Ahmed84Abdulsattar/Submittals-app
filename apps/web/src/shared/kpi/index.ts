@@ -1,5 +1,4 @@
-export { SummaryTiles } from './summary-tiles';
-export type { SummaryTilesProps, TileTarget } from './summary-tiles';
+export type { TileTarget } from './tile-target';
 export { BreakdownChart, breakdownRows, breakdownSeries, openBar } from './breakdown-chart';
 export { figureHref } from './figure-link';
 export { displayLabel } from './display-label';

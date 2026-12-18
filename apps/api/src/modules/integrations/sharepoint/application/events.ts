@@ -18,6 +18,8 @@ export type SourceFileChangedPayload = {
   readonly folderPath: string;
   /** ISO 8601 UTC: the file's last-saved time ("Overdue Days as of ..."). */
   readonly lastModifiedAt: string;
+  /** As SharePoint reports it, before the download; null when unknown. */
+  readonly sizeBytes: number | null;
   readonly origin: 'sharepoint' | 'upload';
   /** User id for uploads, null for SharePoint. */
   readonly uploadedBy: string | null;

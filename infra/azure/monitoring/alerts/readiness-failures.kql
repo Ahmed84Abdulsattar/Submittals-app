@@ -1,5 +1,5 @@
-// Probe failures reported by Container Apps (web, api, worker) plus /api/ready answers other than 200 (database or
-// file storage not answering). A few 503 are normal while a replica drains on shutdown (rollout, scale-in).
+// Probe failures reported by Container Apps (web, api, worker) plus /api/ready answers other than 200 (database not
+// answering). File storage down is a 200 with "degraded" and an error line of the api (alert app-errors). A few 503 are normal while a replica drains on shutdown (rollout, scale-in).
 union isfuzzy=true
   (ContainerAppSystemLogs_CL
   | where ContainerAppName_s in ("__WEB__", "__API__", "__WORKER__")

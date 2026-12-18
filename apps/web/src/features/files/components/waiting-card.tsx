@@ -1,24 +1,15 @@
 'use client';
 
 import type { FileDetail } from '@innovo/contracts';
-import { WaitingDecision, waitingLine, type DecisionKind } from '@/shared/import';
-import { useDecideWaitingFile } from '../hooks/use-files';
+import { WaitingDecision, useDecideWaitingFile, waitingLine } from '@/shared/import';
 import { detailMessages } from '../messages';
 
 const m = detailMessages.waiting;
 
 /** A file that needs an administrator: what confirming does, why it waits, and Confirm (uses it) or Refuse (keeps the current data). */
 export function WaitingCard({ file }: { file: FileDetail }) {
-  const { confirm, reject } = useDecideWaitingFile(file.project.id);
+  const decide = useDecideWaitingFile(file.project.id);
   const runId = file.latestRunId;
-  const saving: DecisionKind | null = reject.isPending ? 'reject' : null;
-  const decide = (kind: DecisionKind, onSuccess: () => void) => {
-    if (runId !== null) (kind === 'confirm' ? confirm : reject).mutate(runId, { onSuccess });
-  };
-  const reset = () => {
-    confirm.reset();
-    reject.reset();
-  };
   // The switch from an old-format log is told by the line above, with its figures; the other reasons are the server's.
   const reasons = file.holds.filter((h) => h.code !== 'LEGACY_SWITCH');
   return (
@@ -35,11 +26,11 @@ export function WaitingCard({ file }: { file: FileDetail }) {
       )}
       <WaitingDecision
         file={file}
-        pending={confirm.isPending ? 'confirm' : saving}
-        error={confirm.error ?? reject.error}
+        pending={decide.isPending ? decide.variables.kind : null}
+        error={decide.error}
         disabled={runId === null}
-        onReset={reset}
-        onDecide={decide}
+        onReset={decide.reset}
+        onDecide={(kind, onSuccess) => decide.mutate({ runId, kind }, { onSuccess })}
       />
     </section>
   );

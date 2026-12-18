@@ -103,5 +103,3 @@ export function applyDbRoles(pgBin, superUrl, passwords) {
   return psql(pgBin, superUrl, ['-v', `migrator_password=${passwords.migrator}`, '-v', `api_password=${passwords.api}`,
     '-v', `worker_password=${passwords.worker}`, '-f', resolve(ROOT, 'docs/ops/db-roles.sql')]);
 }
-
-export const exeOf = (pgBin, name) => join(pgBin, exe(name));

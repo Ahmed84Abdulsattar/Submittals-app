@@ -1,6 +1,6 @@
 name: Release
 
-# A tag v* (e.g. v1.2.0) on a commit of main: run the full CI, build the two images (the worker and the migrate job use
+# A tag v* (e.g. v1.2.1) on a commit of main: run the full CI, build the two images (the worker and the migrate job use
 # the api image), smoke-test them, push to GitHub Container Registry with the tag and the commit sha, attach SBOM and
 # provenance, then publish a GitHub release with the deployment files and an offline image bundle (ADR-0018).
 #   ghcr.io/<owner>/innovo-submittals-api:<tag> | :sha-<short>

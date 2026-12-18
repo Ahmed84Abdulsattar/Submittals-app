@@ -25,7 +25,7 @@ export interface Clients {
 
 export function makeClients(target: ContractTarget): Clients {
   const make = (headers: Readonly<Record<string, string>>) =>
-    new HttpApiClient(target.baseUrl, target.beforeRequest, headers);
+    new HttpApiClient(target.baseUrl, headers);
   return {
     admin: make(target.roles.admin),
     tm: make(target.roles.technicalManager),
@@ -127,7 +127,7 @@ export async function expectProblem(
   return api;
 }
 
-/** Polls a run until it has left RUNNING (the mock finishes at once; a real backend takes a moment). */
+/** Polls a run until it has left RUNNING. */
 export async function settled(
   client: HttpApiClient,
   projectId: string,

@@ -4,13 +4,8 @@ import { PAGE_HEADERS_SOURCE, STATIC_SECURITY_HEADERS } from './src/shared/secur
 import { assertBuildConfig } from './src/shared/security/web-env';
 
 /**
- * D58: `next build` must be live (the mock API, the demo accounts and the dev helpers are never shipped by accident);
- * an e2e or demo build on the mock API needs ALLOW_DEMO_BUILD=1, and the release image (INNOVO_RELEASE_BUILD=true) can
- * never be one. Checked only while building: `next start` / `next dev` load this file too.
- *
- * Live mode: the browser calls the same origin `/api`; the route `src/app/api/[...path]` streams it to the NestJS API
- * at API_PROXY_TARGET, read at run time (one image for every environment). Mock mode: the mock service worker answers
- * `/api` in the browser.
+ * The browser calls the same origin `/api`; the route `src/app/api/[...path]` streams it to the NestJS API at
+ * API_PROXY_TARGET, read at run time (one image for every environment).
  */
 const config: NextConfig = {
   // Self-contained server bundle for the Docker image (ADR-0002).
@@ -28,16 +23,6 @@ const config: NextConfig = {
   async headers() {
     // Pages and static assets, not /api (the API sends its own); the CSP (per-request nonce) and HSTS: src/proxy.ts.
     return [{ source: PAGE_HEADERS_SOURCE, headers: [...STATIC_SECURITY_HEADERS] }];
-  },
-  turbopack: {
-    resolveAlias: {
-      // msw/browser has no Node build. The mock API only starts in the browser, so server
-      // bundles get a stub that is never called (src/mocks/msw-browser.server-stub.ts).
-      'msw/browser': {
-        browser: 'msw/browser',
-        default: './src/mocks/msw-browser.server-stub.ts',
-      },
-    },
   },
 };
 

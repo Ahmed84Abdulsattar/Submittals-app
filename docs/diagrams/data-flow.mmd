@@ -14,7 +14,7 @@ flowchart LR
   subgraph APIP["api process"]
     UPL["POST imports/analyse + commit,<br/>source-files/upload, legacy-files (admin)<br/>size, type and archive checks"]
     COR["corrections<br/>(submittal:correct, reason, audit)"]
-    KPI["reporting<br/>refresh_kpi_views(), KPIs via packages/domain"]
+    KPI["reporting<br/>KPIs via packages/domain, evaluated logs cached per version"]
     SNAP["month close (admin)<br/>buildMonthEndSnapshot, append-only versions"]
   end
   subgraph PIPE["SyncFile pipeline (same code in both processes)"]

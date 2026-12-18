@@ -15,6 +15,7 @@ import {
   type FileRepository,
   type ImportAudit,
   type ProjectsDirectory,
+  type StoredFile,
   type SyncRows,
   type UnitOfWork,
 } from './ports';
@@ -61,8 +62,9 @@ export class DeleteFile {
     const entry = await this.catalog.get(fileId);
     if (entry === null) throw new SourceFileNotFoundError(fileId);
     const { file } = entry;
+    if (file.projectId === null) return this.deleteUnmatched(actor, file);
     const inUse = plainStatusOf({ status: file.status, undoneAt: entry.undoneAt }) === 'IN_USE';
-    const project = file.projectId === null ? null : await this.projects.findById(file.projectId);
+    const project = await this.projects.findById(file.projectId);
     if (inUse && project?.status === 'ARCHIVED') throw new ProjectArchivedError(project.code);
     const previous = inUse && project !== null ? await this.previousOf.of(file) : null;
     const bytes = previous === null ? null : await this.restorer.copyOf(previous);
@@ -79,7 +81,7 @@ export class DeleteFile {
       if (oldLog !== null) await this.oldFormat.bringBack(oldLog, actor.userId);
       if (!(await this.files.deleteWithRuns(file.id))) throw new FileNotDeletableError('Something still depends on this file, so it was kept.');
       await this.audit.record({
-        projectId: file.projectId ?? '',
+        projectId: file.projectId,
         actorId: actor.userId,
         action: 'source-file.deleted',
         runId: file.id,
@@ -90,5 +92,22 @@ export class DeleteFile {
     await out.restored?.afterCommit();
     if (out.restored !== null) await this.events.announce(out.restored.write);
     return { restoredFileId, submittalsDeleted: out.deleted };
+  }
+
+  /**
+   * A refused file that belongs to no project has no submittals and nothing to put back. Its earlier versions go with it,
+   * or the admins would see one of those in its place.
+   */
+  private async deleteUnmatched(actor: Actor, file: StoredFile): Promise<{ restoredFileId: string | null; submittalsDeleted: number }> {
+    const sameItem = (f: StoredFile): boolean => f.projectId === null && f.sharepointItemId !== null && f.sharepointItemId === file.sharepointItemId;
+    const versions = (await this.catalog.list({})).map((e) => e.file).filter((f) => f.id === file.id || sameItem(f));
+    await this.uow.run(async () => {
+      for (const { id } of versions) {
+        if (!(await this.files.deleteWithRuns(id))) throw new FileNotDeletableError('Something still depends on this file, so it was kept.');
+      }
+      const detail = { fileName: file.fileName, status: file.status, submittalsDeleted: 0, restoredFileId: null };
+      await this.audit.record({ projectId: null, actorId: actor.userId, action: 'source-file.deleted', runId: file.id, detail });
+    });
+    return { restoredFileId: null, submittalsDeleted: 0 };
   }
 }

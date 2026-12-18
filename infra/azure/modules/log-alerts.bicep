@@ -37,7 +37,7 @@ var rules = [
   }
   {
     name: '${namePrefix}-readiness-failures'
-    text: 'Probe failures or /api/ready not 200 (database or file storage not answering), more than ${readinessFailures} in 15 minutes.'
+    text: 'Probe failures or /api/ready not 200 (database not answering), more than ${readinessFailures} in 15 minutes.'
     sev: 1
     threshold: readinessFailures
     query: fill(loadTextContent('../monitoring/alerts/readiness-failures.kql'), webAppName, apiAppName, workerAppName)

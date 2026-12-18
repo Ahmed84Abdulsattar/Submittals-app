@@ -5,41 +5,16 @@ import {
   ProjectSchema,
   ReferenceListsSchema,
 } from '@innovo/contracts';
-import type { ReferenceLists } from '@innovo/importer';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { PROJECT_CONFIG, ProjectRegistry, type ProjectConfigReader } from '../../src/modules/projects';
-import { refreshKpiViews, type PrismaClient } from '../../src/database';
+import { ProjectRegistry } from '../../src/modules/projects';
+import { refreshLogKpis } from '../../src/database';
 import { createProject, createRow, createSourceFile } from '../db/factories';
 import { asSystem } from '../db/system-actor';
 import { startTestDatabase, type TestDatabase } from '../db/test-database';
+import { seedReference } from './reference-seed';
 import { NEW_PASSWORD, adminClient, startTestApp, type TestApp, type TestClient } from './test-app';
 
 const DOMAIN = 'innovogroup.com';
-
-/** A template reference set with the 8 status codes and one of each list, as the seed would load. */
-async function seedReference(prisma: PrismaClient): Promise<string> {
-  const template = await prisma.templateVersion.create({ data: { code: 'unified-v1', name: 'T' } });
-  const set = await prisma.referenceSet.create({
-    data: { templateVersionId: template.id, scopeKey: 'TEMPLATE' },
-  });
-  const codes: [string, 'APPROVED' | 'REJECTED' | 'OTHER' | 'UNDER_REVIEW' | 'NOT_SUBMITTED'][] = [
-    ['A', 'APPROVED'], ['B', 'APPROVED'], ['C', 'REJECTED'], ['D', 'REJECTED'],
-    ['E', 'OTHER'], ['TR', 'OTHER'], ['UR', 'UNDER_REVIEW'], ['NS', 'NOT_SUBMITTED'],
-  ];
-  await prisma.statusCode.createMany({
-    data: codes.map(([code, category], seq) => ({ referenceSetId: set.id, code, description: code, category, seq })),
-  });
-  // Canonical disciplines (D48): STU with its old code STR as a variant, OT the fallback.
-  const discipline = await prisma.discipline.create({ data: { referenceSetId: set.id, code: 'STU', name: 'Structural', seq: 0 } });
-  await prisma.discipline.create({ data: { referenceSetId: set.id, code: 'OT', name: 'Others', seq: 1, isFallback: true } });
-  await prisma.disciplineVariant.create({ data: { referenceSetId: set.id, disciplineId: discipline.id, code: 'STR' } });
-  const group = await prisma.categoryGroup.create({ data: { referenceSetId: set.id, code: 'S', name: '1. Structure' } });
-  const category = await prisma.category.create({
-    data: { referenceSetId: set.id, seqCode: '1.04', name: '1.04 Concrete Works', groupId: group.id, defaultDisciplineId: discipline.id },
-  });
-  await prisma.materialItem.create({ data: { referenceSetId: set.id, name: 'Cement', categoryId: category.id } });
-  return template.id;
-}
 
 describe('projects (HTTP, PostgreSQL)', () => {
   let db: TestDatabase;
@@ -99,12 +74,12 @@ describe('projects (HTTP, PostgreSQL)', () => {
     await createRow(db.prisma, base, { ref: 'SD-4', status: 'C', dateSubmitted: '2026-09-01', dateReturned: '2026-09-12' });
     await createRow(db.prisma, base, { ref: 'SD-5', status: 'NS' });
     await createRow(db.prisma, base, { ref: 'SD-2', rev: 0, revisionState: 'S', status: 'C', dateSubmitted: '2026-08-01' });
-    await refreshKpiViews(db.prisma);
+    await refreshLogKpis(db.prisma, base);
 
     const abFile = await createSourceFile(db.prisma, project.id, 'AB');
     const ab = { projectId: project.id, sourceFileId: abFile.id, logType: 'AB' as const };
     await createRow(db.prisma, ab, { ref: 'SD-1', status: 'C', dateSubmitted: '2026-09-01', dateReturned: '2026-09-10' });
-    await refreshKpiViews(db.prisma);
+    await refreshLogKpis(db.prisma, ab);
 
     const [summary] = ProjectListSchema.parse((await admin.get('/portfolio/projects')).body).items;
     expect(summary).toMatchObject({
@@ -189,87 +164,6 @@ describe('projects (HTTP, PostgreSQL)', () => {
   });
 });
 
-describe('project registry and config (what importing and submittals use)', () => {
-  let db: TestDatabase;
-  let testApp: TestApp;
-
-  beforeAll(async () => {
-    db = await startTestDatabase();
-    testApp = await startTestApp(db.url);
-  });
-  afterAll(async () => {
-    await testApp?.close();
-    await db?.stop();
-  });
-  beforeEach(() => db.reset());
-
-  const lists = (location: string): ReferenceLists => ({
-    categories: [{ name: '1.04 Concrete Works', group: '1. Structure', groupCode: 'S', defaultDiscipline: 'STR' }],
-    materialItems: [{ name: 'Cement', category: '1.04 Concrete Works' }],
-    disciplines: [{ code: 'STR', name: 'Structural' }],
-    locations: { location1: [location], location2: [], location3: [] },
-    statuses: [{ code: 'A', description: 'Approved', nextAction: 'Proceed' }],
-    latestSuperseded: [], yesNo: [], sustainability: [], levelCodes: [],
-  });
-  const header = { name: 'Tower One', code: 'i999', client: 'Acme', consultant: null, mainContractor: null, reviewDays: { rev0: 21, resubmission: 7 } };
-
-  it('registers an unknown Project Code as PENDING once, whatever the case, with its own Lists', async () => {
-    await seedReference(db.prisma);
-    const registry = asSystem(testApp.app.get(ProjectRegistry));
-    const first = await registry.createPending(header, 'i999', lists('Phase 1'), 'unified-v1');
-    const again = await registry.createPending(null, 'I999', null, null);
-    expect(first).toMatchObject({ code: 'i999', status: 'PENDING' });
-    expect(again.id).toBe(first.id);
-    expect(await registry.findByCode('I999')).toEqual(first);
-    expect(await registry.findByCode('nope')).toBeNull();
-
-    const config = await asSystem(testApp.app.get<ProjectConfigReader>(PROJECT_CONFIG)).getProjectConfig(first.id);
-    expect(config).toMatchObject({ name: 'Tower One', status: 'PENDING' });
-    expect(config?.settings).toMatchObject({ reviewDaysRev0: 21, reviewDaysResubmission: 7, rejectionTarget: 0.1 });
-    expect(config?.settings.statusCodes.map((s) => s.code)).toEqual(['A', 'B', 'C', 'D', 'E', 'TR', 'UR', 'NS']);
-    // The file's Default Discipline STR is stored as the canonical STU of the template set (D48); its own table is ignored.
-    expect(config?.settings.categories[0]).toMatchObject({ group: '1. Structure', defaultDiscipline: 'STU' });
-    expect(config?.settings.disciplines.map((d) => d.code)).toEqual(['STU', 'OT']);
-    expect(config?.settings.locations.location1).toEqual(['Phase 1']);
-    expect(await asSystem(testApp.app.get<ProjectConfigReader>(PROJECT_CONFIG)).getProjectConfig('not-a-uuid')).toBeNull();
-  });
-
-  it('applies a later file: header, review days, replaced Lists and the last synced time', async () => {
-    const registry = asSystem(testApp.app.get(ProjectRegistry));
-    const { id } = await registry.createPending(header, 'i999', lists('Phase 1'), 'unified-v1');
-    const at = new Date('2026-11-17T08:00:00Z');
-    await registry.applyImported(id, {
-      header: { ...header, name: 'Tower One (renamed)', reviewDays: { rev0: 10, resubmission: 5 } },
-      lists: lists('Phase 2'),
-      templateVersion: 'unified-v1',
-      at,
-    });
-    await registry.applyImported(id, { header: null, lists: null, templateVersion: null, at });
-    const config = await asSystem(testApp.app.get<ProjectConfigReader>(PROJECT_CONFIG)).getProjectConfig(id);
-    expect(config).toMatchObject({ name: 'Tower One (renamed)' });
-    expect(config?.settings).toMatchObject({ reviewDaysRev0: 10, reviewDaysResubmission: 5 });
-    expect(config?.settings.locations.location1).toEqual(['Phase 2']);
-    const row = await db.prisma.project.findUniqueOrThrow({ where: { id } });
-    expect(row.lastSyncedAt).toEqual(at);
-    expect(await db.prisma.referenceSet.count({ where: { projectId: id } })).toBe(1);
-    expect(await db.prisma.templateVersion.count()).toBe(1);
-  });
-
-  it('says who may see a project: admins any, members only when it is ACTIVE', async () => {
-    const registry = asSystem(testApp.app.get(ProjectRegistry));
-    const { id } = await registry.createPending(header, 'i999', null, null);
-    const user = await db.prisma.user.create({
-      data: { email: 'm@innovogroup.com', name: 'M', role: 'ENGINEER', passwordHash: 'x' },
-    });
-    await db.prisma.projectMember.create({ data: { projectId: id, userId: user.id } });
-    expect(await registry.canSee({ id: user.id, role: 'ADMIN' }, id)).toBe(true);
-    expect(await registry.canSee({ id: user.id, role: 'ENGINEER' }, id)).toBe(false);
-    await db.prisma.project.update({ where: { id }, data: { status: 'ACTIVE' } });
-    expect(await registry.canSee({ id: user.id, role: 'ENGINEER' }, id)).toBe(true);
-    expect(await registry.canSee({ id: user.id, role: 'ADMIN' }, 'not-a-uuid')).toBe(false);
-  });
-});
-
 describe('project creation (HTTP, PostgreSQL)', () => {
   let db: TestDatabase;
   let testApp: TestApp;
@@ -327,7 +221,7 @@ describe('project creation (HTTP, PostgreSQL)', () => {
     const created = ProjectSchema.parse((await admin.post('/projects', { code: 'i300', name: 'By hand' })).body);
     const registry = asSystem(testApp.app.get(ProjectRegistry));
     expect(await registry.findByCode('I300')).toMatchObject({ id: created.id, status: 'ACTIVE' });
-    const again = await registry.createPending(null, ' I300 ', null, null);
+    const again = await registry.registerFromFile({ code: ' I300 ', header: null, lists: null, templateVersion: null, fromSharePoint: false });
     expect(again.id).toBe(created.id);
     expect(again.status).toBe('ACTIVE');
     expect(await db.prisma.project.count()).toBe(1);

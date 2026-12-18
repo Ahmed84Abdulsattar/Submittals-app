@@ -12,7 +12,7 @@ import type { StoredRow } from '../domain/row-model';
 import type { FileRecord } from '../domain/sync-plan';
 
 /**
- * Columns no read needs: `search_text` is the trigram index source (the register searches the mapped values), about a fifth
+ * Columns no read needs: `search_text` is no longer filled (the register searches the mapped values); dropped in the next release, about a fifth
  * of a row's bytes. Every read of `submittal_rows` omits it (D52).
  */
 export const ROW_OMIT = { searchText: true } as const;

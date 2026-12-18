@@ -5,7 +5,7 @@ import { Inject, Injectable, Logger } from '@nestjs/common';
 import { CLOCK, type Clock } from '../../../platform/clock';
 import { RegisterUpload } from '../../integrations/sharepoint';
 import { isPlaceholderProjectCode } from '@innovo/domain';
-import { NewProjectNeedsAdminError, PlaceholderProjectCodeError, ProjectNotFoundError, SyncInProgressError } from '../domain/errors';
+import { NewProjectNeedsAdminError, ProjectNotFoundError, SyncInProgressError } from '../domain/errors';
 import { causeOf, failedRunMessage, failureLogLine, type FailureCause } from './failure-cause';
 import { assertNotSwitched, checkLegacyParse } from './legacy-checks';
 import type { ParsedFile } from './parse-file';
@@ -24,6 +24,7 @@ import {
   type RunWrite,
   type UnitOfWork,
 } from './ports';
+import { refusePlaceholderCode } from './placeholder-code';
 import { fileWriteOf, runView, type RunContext } from './run-context';
 import { RunApplier, type RunResult } from './run-applier';
 import { RunEvents } from './run-events';
@@ -61,8 +62,7 @@ export class SyncFile {
     if (reused !== null) return reused;
     const fileId = randomUUID();
     const target = await this.target(req);
-    const parsed = await this.parse(req, fileId, target);
-    assertRealProjectCode(req, parsed);
+    const parsed = refusePlaceholderCode(await this.parse(req, fileId, target), req.origin);
     const project = target ?? (await this.byCode(parsed));
     this.assertAccess(req.actor, project, parsed);
     await this.assertVisible(req.actor, project);
@@ -107,10 +107,10 @@ export class SyncFile {
 
   private async byCode(parsed: ParsedFile): Promise<ProjectRef | null> {
     const code = parsed.project?.code;
-    return code === undefined || code === null ? null : this.projects.findByCode(code);
+    return code === undefined || code === null || isPlaceholderProjectCode(code) ? null : this.projects.findByCode(code);
   }
 
-  /** An unknown Project Code creates a pending project, which only an admin may do (dry runs included). */
+  /** An unknown Project Code creates a project, which only an admin (or the SharePoint sync) may do (dry runs included). */
   private assertAccess(actor: Actor, project: ProjectRef | null, parsed: ParsedFile): void {
     if (project === null && parsed.rejection === null && actor.userId !== null && !actor.isAdmin) {
       throw new NewProjectNeedsAdminError();
@@ -169,14 +169,20 @@ export class SyncFile {
     };
   }
 
-  /** A refused file: recorded when its project is known (so the sync status shows it), announced, never applied. */
+  /** A refused file: recorded (an upload only when its project is known), announced, never applied. */
   private async reject(req: SyncRequest, found: Found): Promise<SyncOutcome> {
-    const { parsed, project } = found;
+    const { parsed } = found;
+    const project = found.project ?? (await this.projectOfItem(req));
     const rejection = parsed.rejection;
     if (rejection === null) throw new TypeError('reject() needs a rejection');
     const ctx = this.context(req, found, null);
     const write = this.rejectedWrite(ctx, project, { code: rejection.code, message: rejection.message });
-    if (project !== null && !req.dryRun) {
+    // Nobody waits for the answer of a background sync: a file that names no project is kept for the admins to see.
+    const unmatched = project === null && req.origin === 'SHAREPOINT';
+    if (unmatched && !req.dryRun) {
+      this.logger.warn(`"${req.sharepoint?.path ?? req.fileName}" was refused and belongs to no known project: ${rejection.code}: ${rejection.message}`);
+    }
+    if ((project !== null || unmatched) && !req.dryRun) {
       await this.uow.run(async () => {
         await this.files.save(fileWriteOf({ ...ctx, storageKey: null }, project, 'REJECTED'));
         await this.runs.save(write);
@@ -184,6 +190,12 @@ export class SyncFile {
     }
     await this.events.announce(write);
     return { run: runView(write), reused: false, rejection: { code: rejection.code, message: rejection.message } };
+  }
+
+  /** A new version of a log whose Project Code cannot be read (or is the example code) is still that project's log. */
+  private async projectOfItem(req: SyncRequest): Promise<ProjectRef | null> {
+    const projectId = req.sharepoint === null ? null : (await this.files.newestOfItem(req.sharepoint.itemId))?.projectId;
+    return projectId === undefined || projectId === null ? null : this.projects.findById(projectId);
   }
 
   /** The cause of a failed apply goes to the log (a rule at warn, a server fault at error with its stack). */
@@ -208,7 +220,7 @@ export class SyncFile {
   private async recordFailure(ctx: RunContext, cause: FailureCause): Promise<void> {
     const project = ctx.project;
     const write = this.rejectedWrite(ctx, project, { code: 'FILE_UNREADABLE', message: failedRunMessage(cause) }, 'FAILED');
-    if (project !== null && !ctx.dryRun) {
+    if ((project !== null || ctx.origin === 'SHAREPOINT') && !ctx.dryRun) {
       await this.uow.run(async () => {
         await this.files.save(fileWriteOf({ ...ctx, storageKey: null }, project, 'REJECTED'));
         await this.runs.save(write);
@@ -249,12 +261,6 @@ export class SyncFile {
     };
   }
 
-}
-
-/** An uploaded unified file with the template placeholder (iXXX) as its Project Code is refused (D30); SharePoint keeps the warning. */
-function assertRealProjectCode(req: SyncRequest, parsed: ParsedFile): void {
-  const code = parsed.project?.code ?? null;
-  if (req.origin !== 'SHAREPOINT' && code !== null && isPlaceholderProjectCode(code)) throw new PlaceholderProjectCodeError(code);
 }
 
 interface Found {

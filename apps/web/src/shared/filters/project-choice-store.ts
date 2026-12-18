@@ -8,11 +8,6 @@ export const PROJECT_PARAM = 'project';
 /** Where the side panel keeps the project and log in view for this tab (shared/layout/nav-scope.ts, ADR-0026). */
 export const SCOPE_KEY = 'innovo.scope';
 
-/** The chosen project id from the URL, else the one remembered for this tab, else null. */
-export function readProjectChoice(): string | null {
-  return new URLSearchParams(window.location.search).get(PROJECT_PARAM) ?? readStoredProject();
-}
-
 /** The project remembered for this tab, whatever the URL says. */
 export function readStoredProject(): string | null {
   return window.sessionStorage.getItem(STORED_KEY);

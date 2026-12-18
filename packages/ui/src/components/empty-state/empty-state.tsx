@@ -1,5 +1,4 @@
 import type { ReactNode } from 'react';
-import { Icon } from '../../icons/icon';
 import { cx } from '../../lib/cx';
 import { ConcentricCircles } from './concentric-circles';
 
@@ -47,21 +46,5 @@ export function EmptyState(props: EmptyStateProps) {
         </div>
       )}
     </div>
-  );
-}
-
-export interface EmptyLineProps {
-  /** "No rows to review · every row was read". */
-  children: ReactNode;
-  className?: string;
-}
-
-/** A section that has nothing to show collapses into one line with a check (section 14.3 Rows to review). */
-export function EmptyLine({ children, className }: EmptyLineProps) {
-  return (
-    <p className={cx('m-0 flex items-center gap-2 py-3 text-sm text-fg-muted', className)}>
-      <Icon name="check-circle" size={20} className="shrink-0 text-approved" />
-      <span>{children}</span>
-    </p>
   );
 }

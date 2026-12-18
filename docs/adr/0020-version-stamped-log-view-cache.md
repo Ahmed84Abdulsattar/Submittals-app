@@ -1,5 +1,5 @@
 # ADR-0020: Version-stamped cache of computed log views
-- Status: Accepted (26 Nov 2026; implementation in the next iteration)
+- Status: Accepted (26 Nov 2026); implemented in 1.2.1 as written in amendment A1 (17 Dec 2026)
 - Date: 2026-11-26
 - Deciders: architect; backend engineer (author); database engineer for the migration
 
@@ -65,3 +65,24 @@ by the architect (26 Nov 2026):
 - Each api replica has its own cache, so the hit rate is per replica; acceptable at a maximum of 2 replicas.
 - Later and separate: paging the project register in SQL (it loads the whole log to show 50 rows) needs its own note,
   because filters on derived values must still match packages/domain.
+
+## Amendment A1 (17 Dec 2026): as built in 1.2.1
+Where this differs from the text above, this amendment applies.
+1. **The stamp is the log version, the project settings and the business day together.** Only `submittal_rows` and
+   `corrections` bump `log_versions`. The settings (reference lists, locations, review days) are read for every request
+   anyway, so a hash of them is part of the stamp instead of triggers on every reference table: nothing can be forgotten
+   when a table is added.
+2. **A version comes from a sequence**, so a number is never given twice, not even after a rollback.
+3. **One evaluated copy per log**, with every row of it (live, retired, removed), and not one per load scope: the groups are
+   evaluated apart, so a screen only selects. The same copy answers the register, the exports, the KPIs and the reports.
+4. **The right to see a log is checked on every request**: a caller reads the versions of the logs under row-level
+   security. No version, no answer from the cache.
+5. **No environment variable.** 120,000 rows per process and 10 minutes are constants in `log-cache.ts`; no metric was added.
+6. **A sync, a correction and the reclassification never use the cache** (`RowViewLoader.fresh`, `forRef`): they compare
+   rows they have not committed yet.
+7. **KPI counts per log.** The table `kpi_latest_counts` replaces `mv_kpi_latest`; `mv_kpi_monthly` had no reader and is
+   gone. `refresh_log_kpis(project, log type)` counts one log again in the transaction that changed it, so an import no
+   longer grows with the number of projects and two projects never wait for each other. Condition 1 above is relaxed: the
+   counts keep the SQL grouping of the view they replace. It groups columns that packages/domain already calculated and
+   stored (status, latest revision, overdue days) and applies no rule of its own; the rate is still calculated in
+   packages/domain. `v_kpi_latest` is a `security_invoker` view, so the policies of the table decide.

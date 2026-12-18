@@ -3,7 +3,7 @@ import type { LogType } from '@innovo/domain';
 import { customProfileId, type LegacyMapping } from '@innovo/importer';
 import { TransactionRunner } from '../../../database';
 import type { LegacyMappings } from '../application/ports';
-import { toJson } from './run-mappers';
+import { plainJson } from '../../../platform/json';
 
 const isMapping = (value: unknown): value is LegacyMapping =>
   typeof value === 'object' && value !== null && 'sheet' in value && 'headerRow' in value && 'columns' in value && 'logType' in value;
@@ -30,7 +30,7 @@ export class PrismaLegacyMappings implements LegacyMappings {
 
   async save(projectCode: string, mapping: LegacyMapping, userId: string | null): Promise<{ profileId: string; version: number }> {
     const code = customProfileId(projectCode, mapping.logType);
-    const definition = toJson({ mapping });
+    const definition = plainJson({ mapping });
     const row = await this.tx.current().mappingProfile.upsert({
       where: { code },
       create: { code, kind: 'LEGACY', name: `${projectCode} ${mapping.logType} legacy mapping`, logType: mapping.logType, projectCode, definition, createdBy: userId },

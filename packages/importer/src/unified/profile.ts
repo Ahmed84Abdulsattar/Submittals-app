@@ -118,5 +118,3 @@ export function fieldsFromTable(table: readonly Spec[]): FieldSpec[] {
     aliases: aliases === '' ? [] : aliases.split(',').map((a) => a.trim()),
   }));
 }
-
-export type { Spec as FieldTableRow };

@@ -2,10 +2,9 @@ import Link from 'next/link';
 import type { MonthAwaitingClose } from '@innovo/contracts';
 import { lastConfirmDayOf } from '@innovo/domain';
 import { Icon, Tag, cx } from '@innovo/ui';
-import { logTypeLabel } from '@/shared/filters';
+import { logTypeLabel, monthEndHref } from '@/shared/filters';
 import { formatDate, formatMonth } from '@/shared/kpi';
 import { monthEndMessages } from './messages';
-import { monthEndHref } from './month-end-link';
 import { isLate } from './waiting-months';
 
 const m = monthEndMessages.waiting;

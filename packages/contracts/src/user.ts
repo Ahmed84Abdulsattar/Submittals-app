@@ -9,7 +9,6 @@ import { RoleSchema } from './reference';
  * once; the user must change it at the first login. Passwords are never part of a user and never listed.
  */
 
-export const DEFAULT_ALLOWED_EMAIL_DOMAIN = 'innovogroup.com';
 /** Failed sign-ins in a row that lock the account (423 ACCOUNT_LOCKED) for `LOCKOUT_MINUTES`; an admin reset unlocks at once. */
 export const MAX_FAILED_LOGINS = 5;
 export const LOCKOUT_MINUTES = 15;
@@ -71,7 +70,6 @@ export const ChangePasswordSchema = z.strictObject({
   newPassword: z.string().min(1).max(MAX_PASSWORD_LENGTH),
 });
 
-export type UserStatus = z.infer<typeof UserStatusSchema>;
 export type User = z.infer<typeof UserSchema>;
 export type UserList = z.infer<typeof UserListSchema>;
 export type CreateUser = z.input<typeof CreateUserSchema>;

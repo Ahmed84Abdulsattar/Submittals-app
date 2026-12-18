@@ -2,7 +2,7 @@ import { filtersFromParams, type SubmittalFilters } from '@innovo/contracts';
 import { Controller, Get, Inject, Param, Query, Res, StreamableFile, UseInterceptors } from '@nestjs/common';
 import type { Response } from 'express';
 import { RequirePermission, ZodQuery } from '../../../common';
-import { contentDisposition } from '../../files';
+import { contentDisposition } from '../../../platform/file-name';
 import { ExportRegister } from '../application/export-register';
 import { SubmittalsErrorInterceptor } from './submittals-error.interceptor';
 

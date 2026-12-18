@@ -1,9 +1,8 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { projectCodeKey } from '@innovo/domain';
-import { Prisma, TransactionRunner, type DbClient } from '../../../database';
+import { Prisma, TransactionRunner, type DbClient, isUuid, onlyUuids } from '../../../database';
 import type { NewProject, ProjectHeader, ProjectPatch, ProjectRepository } from '../application';
 import { ProjectCodeTakenError, type ProjectStatus } from '../domain';
-import { onlyUuids, isUuid } from './uuid';
 
 type ProjectRow = Prisma.ProjectGetPayload<object>;
 
