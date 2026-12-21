@@ -135,7 +135,7 @@ Results and findings of the test campaigns: [docs/testing/](docs/testing/).
 ## Configuration
 Every setting is an environment variable, validated with Zod before the API starts; a missing or invalid value stops the
 process with the list of variable names. [`.env.example`](.env.example) documents each variable and its default
-(`apps/web/.env.example` for the web build). Required in production: `DATABASE_URL` and `SESSION_SECRET`; production
+(the web build's settings in its "Web (Next.js)" section). Required in production: `DATABASE_URL` and `SESSION_SECRET`; production
 also refuses placeholder secrets and insecure cookies. The full table is in
 [docs/02-architecture.md §7](docs/02-architecture.md#7-cross-cutting).
 
