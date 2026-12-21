@@ -79,3 +79,9 @@ not connect as the schema owner (row-level security, D59 / ADR-0019).
 ## Amendment (2026-11-25, D62)
 The app sends no e-mail: there are no SMTP settings, secrets or parameters in the Bicep, compose, runbook or IT hand-off,
 and no e-mail step at go-live.
+
+## Amendment (2026-12-17, ADR-0028)
+The demo mode is removed. The web image has no build arguments for the API mode (`NEXT_PUBLIC_API_MODE`,
+`INNOVO_RELEASE_BUILD` and the mock service worker are gone), and the CI step "build + e2e in demo mode" is replaced by
+"Real app in the browser (contract + e2e)": the API contract suite and the browser checks on web, API, worker and
+PostgreSQL. Branch protection names that check.

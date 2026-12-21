@@ -1,13 +1,14 @@
 'use client';
 
-import type {
-  Correction,
-  CorrectionFilters,
-  CorrectionListQuery,
-  CorrectionPage,
-  CreateCorrection,
-  ResolveCorrection,
-  WithdrawCorrection,
+import {
+  correctionExportFileName,
+  type Correction,
+  type CorrectionExportQuery,
+  type CorrectionListQuery,
+  type CorrectionPage,
+  type CreateCorrection,
+  type ResolveCorrection,
+  type WithdrawCorrection,
 } from '@innovo/contracts';
 import {
   useMutation,
@@ -17,6 +18,7 @@ import {
 } from '@tanstack/react-query';
 import { queryKeys, useApiClient, useInvalidateProject, useSingleMutation } from '@/shared/api';
 import { downloadBlob } from '@/shared/download';
+import { periodParams, type PeriodChoice } from '../lib/export-period';
 
 /** The audit trail of one row, newest first, including resolved and withdrawn corrections. */
 export function useRowCorrections(projectId: string, submittalId: string): UseQueryResult<CorrectionPage> {
@@ -45,13 +47,26 @@ function sameList(key: readonly unknown[], projectId: string | null, query: Corr
   return key[0] === (projectId ?? 'portfolio') && String(last?.status) === String(query.status);
 }
 
-/** The .xlsx of the list in view (every match, not the page). */
-export function useCorrectionsExport(projectId: string | null): UseMutationResult<void, Error, CorrectionFilters> {
+export interface CorrectionsExportInput {
+  projectId: string;
+  /** For the file name. */
+  projectCode: string;
+  /** The list in view (its tab's statuses); the period is added. */
+  filters: Omit<CorrectionExportQuery, 'fromMonth' | 'toMonth'>;
+  period: PeriodChoice;
+}
+
+/**
+ * The .xlsx of the list in view (every match, not the page) of ONE project and the chosen period, named as the contract
+ * says (`i128-corrections-all.xlsx`, `i128-corrections-2026-01.xlsx`; product owner, 18 Dec 2026: no All-projects export).
+ */
+export function useCorrectionsExport(): UseMutationResult<void, Error, CorrectionsExportInput> {
   const api = useApiClient();
   return useMutation({
-    mutationFn: async (filters) => {
-      const blob = projectId === null ? await api.exportPortfolioCorrections(filters) : await api.exportCorrections(projectId, filters);
-      downloadBlob(blob, `corrections-${new Date().toISOString().slice(0, 10)}.xlsx`);
+    mutationFn: async ({ projectId, projectCode, filters, period }: CorrectionsExportInput) => {
+      const exportQuery: CorrectionExportQuery = { ...filters, ...periodParams(period) };
+      const blob = await api.exportCorrections(projectId, exportQuery);
+      downloadBlob(blob, correctionExportFileName(projectCode, filters.logType, exportQuery));
     },
   });
 }

@@ -33,7 +33,7 @@ const detected: AnalysisMappingRequired = {
 };
 
 async function upload(methods = {}) {
-  renderImport(ADMIN, { listMappingProfiles: () => Promise.resolve({ items: [] }), listUsers: () => Promise.resolve({ items: [] }), ...methods });
+  renderImport(ADMIN, { listUsers: () => Promise.resolve({ items: [] }), ...methods });
   await openUpload();
   chooseFile();
 }

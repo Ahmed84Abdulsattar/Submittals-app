@@ -1,6 +1,6 @@
+import { formatDate, formatDateTime } from '@innovo/ui';
 import { useId } from 'react';
 import type { Lesson, LessonChange } from '@innovo/contracts';
-import { formatDate, formatDateTime } from '@/shared/kpi';
 import { changedFields, type FieldChange } from '../lib/review';
 import { lessonsMessages as m } from '../messages';
 import { LessonStatusTag } from './lesson-status-tag';

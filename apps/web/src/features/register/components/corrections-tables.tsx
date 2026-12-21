@@ -1,6 +1,5 @@
 import type { Correction } from '@innovo/contracts';
-import { Button, DataTable, type Column, type PaginationState } from '@innovo/ui';
-import { formatDateTime } from '../lib/labels';
+import { Button, DataTable, formatDateTime, type Column, type PaginationState } from '@innovo/ui';
 import { registerMessages } from '../messages';
 import { correctionValue, fieldLabel, originColumns, projectColumns, reasonColumn, subjectColumns } from './correction-columns';
 

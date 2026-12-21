@@ -43,7 +43,6 @@ export interface ProjectRepository {
   findByCode(code: string): Promise<ProjectHeader | null>;
   /** Sorted by code. `ids` limits the list; `status` limits it to one status. */
   list(filter: { readonly ids?: readonly string[]; readonly status?: ProjectStatus }): Promise<ProjectHeader[]>;
-  activate(id: string, approvedBy: string, at: Date): Promise<void>;
   /** Applies the given fields (D34). */
   update(id: string, patch: ProjectPatch): Promise<void>;
   /** An ACTIVE project made by an admin. Throws `ProjectCodeTakenError` when the code exists (any case). */
@@ -134,11 +133,9 @@ export interface ImportedProjectData {
 export interface ProjectImportStore {
   /**
    * Idempotent per code (case-insensitive): returns the existing project, unchanged, when the code is already known. A new
-   * one has no members; it is ACTIVE when `approvedAt` is given, else PENDING.
+   * one is ACTIVE from `at` and has no members (there is no approval step, product owner 18 Dec 2026).
    */
-  register(code: string, approvedAt: Date | null, data: ImportedProjectData): Promise<{ readonly project: ProjectHeader; readonly created: boolean }>;
-  /** PENDING -> ACTIVE; false (and no change) for any other status. */
-  activatePending(projectId: string, at: Date): Promise<boolean>;
+  register(code: string, at: Date, data: ImportedProjectData): Promise<{ readonly project: ProjectHeader; readonly created: boolean }>;
   applyImported(projectId: string, data: ImportedProjectData): Promise<void>;
   /** Sets the name only while the project is named by its code (or has no name). */
   nameIfUnnamed(projectId: string, name: string): Promise<void>;

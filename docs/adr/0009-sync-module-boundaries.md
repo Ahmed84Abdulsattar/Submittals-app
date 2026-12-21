@@ -47,6 +47,8 @@ Option 2.
 - A project created from an unknown Project Code (C4) gets status **pending**: `importing` stores its data, but the project is
   visible to admins only and left out of the portfolio until an admin approves it and assigns users (`projects` / `identity`).
   *(17 Dec 2026, D70)* A SharePoint file creates the project **ACTIVE**, and makes a pending project of its code active.
+  *(18 Dec 2026)* No pending step any more: every new project is ACTIVE (an upload of an unknown code is for admins only), and
+  a SharePoint file no longer changes the status of a project left pending from before (an admin activates it).
 
 ## Amendment A2 (2026-10-20, Q9 answer; ADR-0012)
 - `ALLOW_LOG_EDITS` is now a **deployment kill switch for Technical Manager corrections, default `true`** (mock:

@@ -48,7 +48,7 @@ async function seedTemplate(prisma: PrismaClient): Promise<string> {
   return template.id;
 }
 
-/** The transitional legacy importer (ADR-0011): manual upload, all revisions, then the held switch to the unified file. */
+/** The transitional legacy importer (ADR-0011): import on the Import page, all revisions, then the held switch to the unified file. */
 describe('legacy import and LEGACY_SWITCH (HTTP, PostgreSQL)', () => {
   let db: TestDatabase;
   let testApp: TestApp;
@@ -68,9 +68,13 @@ describe('legacy import and LEGACY_SWITCH (HTTP, PostgreSQL)', () => {
     admin = await UploadClient.signIn(testApp, 'admin@innovogroup.com');
   });
 
+  /** The Import page (D30): an old-format log of the project (its registered profile is found by itself, D23). */
+  const importLegacy = (projectCode: string, fileName = 'old.xlsx') => admin.importLog(legacyFile(), { logType: 'MS', projectCode }, fileName);
+  const importUnified = (projectCode: string) => admin.importLog(unifiedFile(projectCode), {}, 'unified.xlsx');
+
   it('imports every revision of the legacy log, holds the first unified file, and retires the legacy rows on confirmation', async () => {
     const project = await createProject(db.prisma, { code: profile.project, templateVersionId: await seedTemplate(db.prisma) });
-    const legacy = await admin.upload(`/projects/${project.id}/legacy-files`, legacyFile(), { logType: 'MS', profileId: profile.id });
+    const legacy = await importLegacy(project.code);
     expect(legacy.status, JSON.stringify(legacy.body)).toBe(202);
     expect(legacy.body).toMatchObject({ source: 'LEGACY', logType: 'MS' });
     expect(String(legacy.body['status'])).toMatch(/SUCCEEDED/);
@@ -80,7 +84,7 @@ describe('legacy import and LEGACY_SWITCH (HTTP, PostgreSQL)', () => {
     const file = await db.prisma.sourceFile.findFirstOrThrow({ where: { projectId: project.id } });
     expect(file).toMatchObject({ origin: 'LEGACY_UPLOAD', source: 'LEGACY', status: 'ACTIVE' });
 
-    const held = await admin.upload(`/projects/${project.id}/source-files/upload`, unifiedFile(project.code));
+    const held = await importUnified(project.code);
     expect(held.body).toMatchObject({ status: 'NEEDS_CONFIRMATION', holds: [{ code: 'LEGACY_SWITCH', legacyRowsToRetire: 3 }] });
     expect(await db.prisma.submittalRow.count({ where: { projectId: project.id, source: 'UNIFIED' } })).toBe(0);
     expect(await db.prisma.submittalRow.count({ where: { projectId: project.id, source: 'LEGACY', retiredAt: null } })).toBe(3);
@@ -92,7 +96,7 @@ describe('legacy import and LEGACY_SWITCH (HTTP, PostgreSQL)', () => {
     const files = await db.prisma.sourceFile.findMany({ where: { projectId: project.id }, orderBy: { createdAt: 'asc' } });
     expect(files.map((f) => `${f.source}:${f.status}`)).toEqual(['LEGACY:SUPERSEDED', 'UNIFIED:ACTIVE']);
 
-    const again = await admin.upload(`/projects/${project.id}/legacy-files`, legacyFile(), { logType: 'MS', profileId: profile.id });
+    const again = await importLegacy(project.code, 'again.xlsx');
     expect(again.status).toBe(409);
     expect(again.body).toMatchObject({ code: 'CONFLICT', errors: [{ code: 'LEGACY_UPLOAD_REFUSED' }] });
   });
@@ -100,8 +104,8 @@ describe('legacy import and LEGACY_SWITCH (HTTP, PostgreSQL)', () => {
   /** A project on an old-format log, and its first current-template file, held. */
   const heldSwitch = async () => {
     const project = await createProject(db.prisma, { code: profile.project, templateVersionId: await seedTemplate(db.prisma) });
-    await admin.upload(`/projects/${project.id}/legacy-files`, legacyFile(), { logType: 'MS', profileId: profile.id });
-    const held = await admin.upload(`/projects/${project.id}/source-files/upload`, unifiedFile(project.code));
+    await importLegacy(project.code);
+    const held = await importUnified(project.code);
     return { project, runId: String(held.body['id']), fileId: String(held.body['fileId']) };
   };
   const live = (projectId: string, source: 'LEGACY' | 'UNIFIED') =>
@@ -133,7 +137,7 @@ describe('legacy import and LEGACY_SWITCH (HTTP, PostgreSQL)', () => {
     expect(await db.prisma.auditLog.count({ where: { projectId: project.id, action: 'legacy.restored' } })).toBe(1);
 
     // Old-format uploads are open again, and the undone file can be used again.
-    expect((await admin.upload(`/projects/${project.id}/legacy-files`, legacyFile(), { logType: 'MS', profileId: profile.id })).status).toBe(202);
+    expect((await importLegacy(project.code, 'again.xlsx')).status).toBe(202);
     expect((await admin.send('post', `/files/${fileId}/reuse`)).status).toBe(200);
     expect([await live(project.id, 'LEGACY'), await live(project.id, 'UNIFIED')]).toEqual([0, 20]);
   });
@@ -149,22 +153,19 @@ describe('legacy import and LEGACY_SWITCH (HTTP, PostgreSQL)', () => {
     expect(await fileStates(project.id)).toEqual(['LEGACY:ACTIVE']);
   });
 
-  it('rejecting the switch keeps the legacy rows live; the profile is found by itself without an id; another project profile is a 422', async () => {
+  it('rejecting the switch keeps the legacy rows live, and old-format imports stay open', async () => {
     const project = await createProject(db.prisma, { code: profile.project, templateVersionId: await seedTemplate(db.prisma) });
-    await admin.upload(`/projects/${project.id}/legacy-files`, legacyFile(), { logType: 'MS', profileId: profile.id });
-    const held = await admin.upload(`/projects/${project.id}/source-files/upload`, unifiedFile(project.code));
+    await importLegacy(project.code);
+    const held = await importUnified(project.code);
     const rejected = await admin.send('post', `/projects/${project.id}/sync-runs/${String(held.body['id'])}/reject`);
     expect(rejected.body).toMatchObject({ status: 'DISCARDED' });
     expect(await db.prisma.submittalRow.count({ where: { projectId: project.id, source: 'LEGACY', retiredAt: null } })).toBe(3);
 
-    // Without a profile id the project's registered profile is found by itself (D23).
-    const auto = await admin.upload(`/projects/${project.id}/legacy-files`, legacyFile(), { logType: 'MS' });
-    expect(auto.status).toBe(202);
-    expect(auto.body).toMatchObject({ source: 'LEGACY' });
-
-    const other = await createProject(db.prisma, { code: 'someone-else', templateVersionId: (await db.prisma.templateVersion.findFirstOrThrow()).id });
-    const mismatch = await admin.upload(`/projects/${other.id}/legacy-files`, legacyFile(), { logType: 'MS', profileId: profile.id });
-    expect(mismatch.status).toBe(422);
-    expect(mismatch.body).toMatchObject({ code: 'IMPORT_FILE_INVALID', errors: [{ code: 'PROJECT_CODE_MISMATCH' }] });
+    const again = await importLegacy(project.code, 'again.xlsx');
+    expect(again.status, JSON.stringify(again.body)).toBe(202);
+    expect(again.body).toMatchObject({ source: 'LEGACY' });
+    const read = await db.prisma.sourceFile.findUniqueOrThrow({ where: { id: String(again.body['fileId']) }, include: { profile: true } });
+    // The project's registered profile is found by itself (D23).
+    expect(read.profile?.code).toBe(profile.id);
   });
 });

@@ -1,8 +1,7 @@
 import Link from 'next/link';
-import { Button, EmptyState, MonthStateTag, cx, linkClass } from '@innovo/ui';
+import { Button, EmptyState, MonthStateTag, cx, formatMonth, linkClass } from '@innovo/ui';
 import type { MonthStatus } from '@innovo/contracts';
 import { monthEndHref } from '@/shared/filters';
-import { formatMonth } from '@/shared/kpi';
 import { tagState } from '../lib/month-state';
 import { progressMessages } from '../messages';
 

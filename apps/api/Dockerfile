@@ -3,7 +3,7 @@
 # One image for the API, the worker and the database jobs (ADR-0002, ADR-0014, ADR-0018, ADR-0019).
 # Build from the repo root:   docker build -f apps/api/Dockerfile -t submittals-api .
 # Commands (docker/api-entrypoint.sh):
-#   api (default) | worker | migrate | db-roles | admin-create | admin-reset | sharepoint-check | clean-start | sh
+#   api (default) | worker | migrate | db-roles | admin-create | admin-reset | sharepoint-check | register-index | clean-start | sh
 # No secret is baked in: every setting comes from the environment at run time (apps/api/src/platform/config).
 # Base images are pinned by digest (security review D3); Dependabot (.github/dependabot.yml) proposes the bumps.
 

@@ -41,7 +41,7 @@ describe('log upload guards (HTTP, PostgreSQL, worker threads)', () => {
     const fields = post('/imports/analyse');
     for (const name of ['a', 'b', 'c', 'd']) void fields.field(name, 'x');
     const manyFields = await fields.attach('file', workbook, 'a.xlsx');
-    const longField = await post('/source-files/upload').field('logType', 'M'.repeat(500)).attach('file', workbook, 'a.xlsx');
+    const longField = await post('/imports/analyse').field('note', 'M'.repeat(500)).attach('file', workbook, 'a.xlsx');
     const expected: [typeof twoFiles, string][] = [[twoFiles, 'LIMIT_FILE_COUNT'], [manyFields, 'LIMIT_FIELD_COUNT'], [longField, 'LIMIT_FIELD_VALUE']];
     for (const [reply, rule] of expected) {
       expect(reply.status, rule).toBe(400);

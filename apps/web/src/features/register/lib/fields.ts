@@ -1,8 +1,9 @@
+import { formatDate } from '@innovo/ui';
 import type { AbSubmittal, CorrectionValue, MsSubmittal, SdSubmittal, Submittal } from '@innovo/contracts';
 
 /** Shop Drawing and As Built rows: the same template columns (D41). */
 type DrawingSubmittal = SdSubmittal | AbSubmittal;
-import { formatDate, formatValue } from './labels';
+import { formatValue } from './labels';
 
 /** How a field is typed in the correction form (the server validates the value again). */
 export type FieldKind = 'text' | 'date' | 'count' | 'code';

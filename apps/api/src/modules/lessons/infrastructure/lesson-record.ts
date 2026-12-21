@@ -1,6 +1,7 @@
 import type { CreateLesson, LessonChange } from '@innovo/contracts';
 import type { LessonActor } from '@innovo/domain';
 import type { Prisma } from '../../../database';
+import { dateColumnOf, dayOfDateColumn } from '../../../platform/clock';
 import type { LessonChangeWrite, LessonQuery, LessonWrite, StoredLesson } from '../application/ports';
 
 /** Mapping between the `lessons` table and the module's types, and the list's WHERE clause (pure, unit tested). */
@@ -13,8 +14,6 @@ export const WITH_PEOPLE = {
 } satisfies Prisma.LessonInclude;
 export type LessonRecord = Prisma.LessonGetPayload<{ include: typeof WITH_PEOPLE }>;
 
-const toDate = (day: string): Date => new Date(`${day}T00:00:00Z`);
-const toDay = (date: Date): string => date.toISOString().slice(0, 10);
 const person = (p: { id: string; name: string }) => ({ id: p.id, name: p.name });
 
 /** The proposed change; null when there is none (the change_* columns are set together, CHECK in the migration). */
@@ -23,14 +22,14 @@ function toChange(r: LessonRecord): LessonChange | null {
   const { changeDescription: description, changeRecommendation: recommendation } = r;
   if (status === null || title === null || date === null || description === null) return null;
   if (recommendation === null || at === null || by === null) return null;
-  const text = { title, date: toDay(date), description, recommendation };
+  const text = { title, date: dayOfDateColumn(date), description, recommendation };
   return { ...text, status, proposedBy: person(by), proposedAt: at.toISOString(), reviewNote: r.changeNote };
 }
 
 export const toStoredLesson = (r: LessonRecord): StoredLesson => ({
   id: r.id,
   title: r.title,
-  date: toDay(r.date),
+  date: dayOfDateColumn(r.date),
   description: r.description,
   recommendation: r.recommendation,
   author: person(r.author),
@@ -44,7 +43,7 @@ export const toStoredLesson = (r: LessonRecord): StoredLesson => ({
   updatedAt: r.updatedAt.toISOString(),
 });
 
-export const textData = (input: CreateLesson) => ({ ...input, date: toDate(input.date) });
+export const textData = (input: CreateLesson) => ({ ...input, date: dateColumnOf(input.date) });
 
 const NO_CHANGE = {
   changeTitle: null,
@@ -61,7 +60,7 @@ function changeData(change: LessonChangeWrite | null) {
   if (change === null) return NO_CHANGE;
   return {
     changeTitle: change.title,
-    changeDate: toDate(change.date),
+    changeDate: dateColumnOf(change.date),
     changeDescription: change.description,
     changeRecommendation: change.recommendation,
     changeStatus: change.status,
@@ -75,7 +74,7 @@ export function writeData(write: LessonWrite): Prisma.LessonUncheckedUpdateManyI
   const { date, submittedAt, reviewedAt, change, ...plain } = write;
   return {
     ...plain,
-    ...(date === undefined ? {} : { date: toDate(date) }),
+    ...(date === undefined ? {} : { date: dateColumnOf(date) }),
     ...(submittedAt === undefined ? {} : { submittedAt: new Date(submittedAt) }),
     ...(reviewedAt === undefined ? {} : { reviewedAt: new Date(reviewedAt) }),
     ...(change === undefined ? {} : changeData(change)),
@@ -107,8 +106,8 @@ const waitingFor = (viewer: LessonActor): Prisma.LessonWhereInput => ({
 export function filterOf(q: LessonQuery, viewer: LessonActor): Prisma.LessonWhereInput {
   const text = q.q?.trim();
   const range = {
-    ...(q.dateFrom === undefined ? {} : { gte: toDate(q.dateFrom) }),
-    ...(q.dateTo === undefined ? {} : { lte: toDate(q.dateTo) }),
+    ...(q.dateFrom === undefined ? {} : { gte: dateColumnOf(q.dateFrom) }),
+    ...(q.dateTo === undefined ? {} : { lte: dateColumnOf(q.dateTo) }),
   };
   return {
     AND: [visibleTo(viewer), ...(q.review === 'waiting' ? [waitingFor(viewer)] : [])],

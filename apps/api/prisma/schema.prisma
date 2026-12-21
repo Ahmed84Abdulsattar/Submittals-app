@@ -472,6 +472,8 @@ model Project {
   monthReportVersions MonthReportVersion[]
   logVersions         LogVersion[]
   kpiLatestCounts     KpiLatestCount[]
+  registerRows        RegisterRow[]
+  registerLogs        RegisterLog[]
   image               ProjectImage?
 
   @@index([status])
@@ -634,6 +636,8 @@ model SyncRun {
   @@index([fileId, startedAt(sort: Desc)])
   @@index([projectId, startedAt(sort: Desc)])
   @@index([status])
+  // SQL only (partial, Prisma cannot express it): sync_runs_newest_real_run_idx (project_id, log_type, source,
+  // started_at DESC, id DESC) WHERE dry_run = false, the newest real run of each log (migration 20261224100000).
   @@map("sync_runs")
 }
 
@@ -836,6 +840,7 @@ model SubmittalRow {
   comments    Comment[]
   attachments Attachment[]
   changes     SubmittalChange[]
+  registerRow RegisterRow?
 
   @@unique([projectId, rowKey])
   // Revision history of a Ref. and the sync diff.
@@ -872,6 +877,86 @@ model KpiLatestCount {
 
   @@id([projectId, logType, discipline, groupName, subcontractor, status])
   @@map("kpi_latest_counts")
+}
+
+/// ADR-0029: what the register filters and sorts one row by, written by the application from packages/domain
+/// (`registerIndexOf`); SQL only compares. One per submittal_rows row (live, retired and removed). The *_sort columns are
+/// sort keys built in packages/domain and ordered with COLLATE "C" (R1: no ICU collation). NOT NULL of the three lists,
+/// the RLS policy and the grants live in migration 20261225100000.
+model RegisterRow {
+  id                    String        @id @db.Uuid
+  projectId             String        @map("project_id") @db.Uuid
+  /// TEXT, not the LogType enum: equality on it may be an index condition under row-level security (enum = is not
+  /// LEAKPROOF). The migration restricts it to the enum's values (register_rows_log_type_check).
+  logType               String        @map("log_type")
+  removed               Boolean
+  retired               Boolean
+  revisionState         RevisionState @map("revision_state")
+  /// A B C D E TR UR NS or null: the exact status filter.
+  status                String?
+  statusSort            String?       @map("status_sort")
+  /// Null only for an empty Ref. (sortKeyOf('')): last, as an empty value.
+  submittalRefSort      String?       @map("submittal_ref_sort")
+  refKey                String        @map("ref_key")
+  rev                   Int
+  disciplineSort        String?       @map("discipline_sort")
+  categorySort          String?       @map("category_sort")
+  /// Null unless MS (the Group column of the register).
+  groupSort             String?       @map("group_sort")
+  subcontractorSort     String?       @map("subcontractor_sort")
+  disciplineKey         String        @map("discipline_key")
+  categoryKey           String        @map("category_key")
+  groupKey              String        @map("group_key")
+  subcontractorKeys     String[]      @map("subcontractor_keys")
+  /// Null for a log type without locations (MS): a location filter never matches it.
+  location1Key          String?       @map("location1_key")
+  location2Key          String?       @map("location2_key")
+  location3Key          String?       @map("location3_key")
+  rangeDate             DateTime?     @map("range_date") @db.Date
+  plannedSubmissionDate DateTime?     @map("planned_submission_date") @db.Date
+  dateSubmitted         DateTime?     @map("date_submitted") @db.Date
+  dateReturned          DateTime?     @map("date_returned") @db.Date
+  dueDate               DateTime?     @map("due_date") @db.Date
+  daysUnderReview       Int?          @map("days_under_review")
+  submissionDelayDays   Int?          @map("submission_delay_days")
+  overdueDays           Int           @map("overdue_days")
+  /// Overdue Days when the row counts as overdue, else null.
+  overdueAgeDays        Int?          @map("overdue_age_days")
+  lateVsPlan            Boolean       @map("late_vs_plan")
+  rejectedTwice         Boolean       @map("rejected_twice")
+  lookAhead             String[]      @map("look_ahead")
+  /// The searched fields, lower-cased in TypeScript, blanks left out.
+  searchValues          String[]      @map("search_values")
+  contentHash           String        @map("content_hash")
+
+  submittal SubmittalRow @relation(fields: [id], references: [id], onDelete: Cascade)
+  project   Project      @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([projectId, logType, refKey])
+  // Migration only (a partial index): register_rows_live_latest_order_idx, the latest live rows in the default order.
+  @@map("register_rows")
+}
+
+/// ADR-0029: the stamp a log's register index was built for (fresh when all four equal the current ones) and the
+/// filter option values of its live rows. logVersion 0 = the log had no log_versions row. ADR-0030: the KPI digest of the
+/// log (opaque, from packages/domain `digestOf`; SQL NULL until built) and the KPI_DIGEST_REVISION it was built with.
+model RegisterLog {
+  projectId      String   @map("project_id") @db.Uuid
+  logType        LogType  @map("log_type")
+  logVersion     BigInt   @map("log_version")
+  settingsHash   String   @map("settings_hash")
+  businessDay    DateTime @map("business_day") @db.Date
+  rulesRevision  Int      @map("rules_revision")
+  filterValues   Json     @map("filter_values")
+  rowCount       Int      @map("row_count")
+  kpiDigest      Json?    @map("kpi_digest")
+  digestRevision Int      @default(0) @map("digest_revision")
+  rebuiltAt      DateTime @default(now()) @map("rebuilt_at") @db.Timestamptz(3)
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@id([projectId, logType])
+  @@map("register_logs")
 }
 
 // ---------------------------------------------------------------------------------------------------------------------

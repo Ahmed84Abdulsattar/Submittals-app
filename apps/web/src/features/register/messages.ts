@@ -1,5 +1,6 @@
 import { correctionMessages } from './messages-corrections';
 import { detailMessages } from './messages-detail';
+import { exportMessages } from './messages-export';
 
 /** Register wording (ADR-0004). Functions take the values that are interpolated into the text. */
 export const registerMessages = {
@@ -7,13 +8,7 @@ export const registerMessages = {
   noProjectDescription: 'Upload a log on the Import page to see its submittals here.',
   submittalCount: (formattedTotal: string, total: number) =>
     `${formattedTotal} ${total === 1 ? 'submittal' : 'submittals'}`,
-  export: {
-    button: 'Export to Excel',
-    short: 'Export',
-    failedTitle: 'Export failed',
-    failedDescription: 'The file could not be created. Try again.',
-    allProjects: 'Every project you can see, in one sheet with a Project column.',
-  },
+  export: exportMessages,
   table: {
     caption: 'Submittal register',
     filteredEmptyTitle: 'No submittals match these filters',
@@ -107,7 +102,6 @@ export const registerMessages = {
     includeRetired: 'Include legacy history',
     includeRemoved: 'Include rows removed from the file',
   },
-  monthNames: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
   markers: {
     removed: 'Removed from file',
     removedHint: 'The row is no longer in the Excel file (history only).',

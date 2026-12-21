@@ -157,8 +157,6 @@ describe.skipIf(SOURCE === undefined)('D52 endpoint response times on a copy of 
       `/portfolio/subcontractors/${subKey}?logType=SD`,
       `${p}/months?logType=SD`,
       `${p}/source-files`,
-      `${p}/sync-runs`,
-      `${p}/row-warnings`,
       `${p}/corrections`,
       '/files',
       '/review-rows',

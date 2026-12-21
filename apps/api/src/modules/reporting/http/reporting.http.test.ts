@@ -2,6 +2,7 @@ import {
   KpiSummarySchema,
   MonthAwaitingCloseListSchema,
   MonthEndSnapshotSchema,
+  PortfolioCloseQueuedSchema,
   PortfolioSnapshotSchema,
   type ProblemDetails,
 } from '@innovo/contracts';
@@ -161,9 +162,11 @@ describe('reporting HTTP', () => {
     });
 
     it('closes the month for every project and reads the portfolio snapshot', async () => {
+      // M4: 202 with what was queued; the worker's jobs close the months.
       const done = await http().post(`/api/portfolio/snapshots/${month}/close`).set(as('admin', true));
-      expect(done.status).toBe(201);
-      expect((done.body as { items: { projectId: string }[] }).items.map((s) => s.projectId)).toEqual(['p2']);
+      expect(done.status).toBe(202);
+      expect(PortfolioCloseQueuedSchema.parse(done.body)).toEqual({ month, queued: [{ projectId: 'p2', code: 'P2' }] });
+      expect(await world.jobs.drain()).toBe(1);
       const sum = await http().get(`/api/portfolio/snapshots/${month}?logType=MS`).set(as('viewer'));
       const parsed = PortfolioSnapshotSchema.parse(sum.body);
       expect(parsed.logType).toBe('MS');

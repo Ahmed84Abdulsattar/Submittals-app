@@ -1,4 +1,4 @@
-import { writeWorkbook } from '@innovo/importer';
+import { writePlainWorkbook } from '@innovo/importer';
 import { describe, expect, it } from 'vitest';
 import { ADMIN, buildWorld, type World } from './importing.fixture';
 import { msWorkbook, upload } from './workbooks.fixture';
@@ -7,7 +7,7 @@ const serial = (iso: string): number => Math.round((Date.parse(`${iso}T00:00:00Z
 
 /** An old-format Material log the generic detection reads (recognisable headers). */
 const oldMaterial = (): Uint8Array =>
-  writeWorkbook([{
+  writePlainWorkbook([{
     name: 'Log',
     header: ['Submittal Reference No', 'Rev', 'Material Description', 'Date Submitted', 'Reply Date', 'Consultant Code'],
     rows: [['P-1', 0, 'Paint', serial('2026-08-01'), serial('2026-08-10'), 'B']],

@@ -33,15 +33,6 @@ export function useUpdateProject(projectId: string) {
   });
 }
 
-export function useApproveProject(projectId: string) {
-  const client = useApiClient();
-  const refresh = useRefresh();
-  return useMutation({
-    mutationFn: (userIds: string[]) => client.approveProject(projectId, { userIds }),
-    onSettled: refresh,
-  });
-}
-
 export function useSetMembers(projectId: string) {
   const client = useApiClient();
   const refresh = useRefresh();

@@ -14,7 +14,7 @@ const withCode = (code: string, rows = 51, dashboard?: (typeof SAMPLE_DASHBOARDS
     ...(dashboard === undefined ? {} : { dashboard }),
   });
 
-/** D30/D31 end to end: analyse (nothing written) -> commit (project created) -> undo -> delete, real HTTP and PostgreSQL. */
+/** D30/D32 end to end: analyse (nothing written) -> commit (project created) -> undo -> delete, real HTTP and PostgreSQL. */
 describe('one-step import (HTTP, PostgreSQL)', () => {
   let db: TestDatabase;
   let testApp: TestApp;
@@ -62,22 +62,21 @@ describe('one-step import (HTTP, PostgreSQL)', () => {
     expect(run2.status).toBe(202);
     expect(await db.prisma.submittalRow.count({ where: { projectId: project.id, removedAt: null } })).toBe(51);
 
-    const undone = await admin.send('post', `/projects/${project.id}/sync-runs/${String(run2.body['id'])}/undo`);
+    // D32: Undo import on the Files page brings the previous file back.
+    const undone = await admin.send('post', `/files/${String(run2.body['fileId'])}/undo`);
     expect(undone.status).toBe(200);
-    expect(undone.body).toMatchObject({ run: { status: 'DISCARDED' }, restoredFileId: first.body['fileId'] });
+    expect(undone.body).toMatchObject({ action: 'UNDO', nowInUse: { id: first.body['fileId'] } });
     expect(await db.prisma.submittalRow.count({ where: { projectId: project.id, removedAt: null } })).toBe(40);
-    expect((await admin.send('post', `/projects/${project.id}/sync-runs/${String(run2.body['id'])}/undo`)).status).toBe(409);
+    expect((await admin.send('post', `/files/${String(run2.body['fileId'])}/undo`)).status).toBe(409);
 
-    expect((await admin.send('delete', `/projects/${project.id}/source-files/${String(first.body['fileId'])}`)).status).toBe(409);
     // D32: deleting a file purges its rows, an undone file too (its extra rows were kept soft-removed as history).
-    expect((await admin.send('delete', `/projects/${project.id}/source-files/${String(run2.body['fileId'])}`)).status).toBe(204);
+    expect((await admin.send('delete', `/files/${String(run2.body['fileId'])}`)).status).toBe(200);
     expect(await db.prisma.sourceFile.count({ where: { id: String(run2.body['fileId']) } })).toBe(0);
     expect(await db.prisma.submittalRow.count({ where: { projectId: project.id, removedAt: null } })).toBe(40);
-    // A refused upload (wrong project) leaves a REJECTED file with no rows: that one can be deleted.
-    expect((await admin.upload(`/projects/${project.id}/source-files/upload`, withCode('i999', 5), {}, 'wrong.xlsx')).status).toBe(422);
-    const rejected = await db.prisma.sourceFile.findFirstOrThrow({ where: { projectId: project.id, status: 'REJECTED', fileName: 'wrong.xlsx' } });
-    expect((await admin.send('delete', `/projects/${project.id}/source-files/${rejected.id}`)).status).toBe(204);
-    expect(await db.prisma.sourceFile.count({ where: { id: rejected.id } })).toBe(0);
+    // A file of another project is refused at the commit (PROJECT_CODE_MISMATCH); nothing is stored.
+    const wrong = await admin.importLog(withCode('i999', 5), { projectCode: 'i700' }, 'wrong.xlsx');
+    expect(wrong.status).toBe(422);
+    expect(await db.prisma.sourceFile.count({ where: { fileName: 'wrong.xlsx' } })).toBe(0);
   });
 
   it('keeps the Excel Dashboard beside the app figures and says whether they agree (ADR-0027)', async () => {

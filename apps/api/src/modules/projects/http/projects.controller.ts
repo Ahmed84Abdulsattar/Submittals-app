@@ -2,7 +2,6 @@ import {
   Body,
   Controller,
   Get,
-  HttpCode,
   Inject,
   Param,
   Patch,
@@ -27,7 +26,6 @@ import {
 } from '@innovo/contracts';
 import { Auth, RequirePermission, ZodBody, ZodQuery, type RequestAuth } from '../../../common';
 import {
-  ApproveProject,
   CreateProject,
   GetProject,
   GetReferenceLists,
@@ -40,7 +38,7 @@ import { ProjectsErrorFilter } from './projects-error.filter';
 
 const logTypeQuery = new ZodQuery<LogTypeQuery>(logTypeQueryFromParams);
 
-/** Project list, portfolio list, one project, approval, members and reference lists. Thin: validate, call, map. */
+/** Project list, portfolio list, one project, members and reference lists. Thin: validate, call, map. */
 @Controller()
 @UseFilters(ProjectsErrorFilter)
 export class ProjectsController {
@@ -49,7 +47,6 @@ export class ProjectsController {
     @Inject(GetProject) private readonly getProject: GetProject,
     @Inject(GetReferenceLists) private readonly getReferenceLists: GetReferenceLists,
     @Inject(CreateProject) private readonly createProject: CreateProject,
-    @Inject(ApproveProject) private readonly approveProject: ApproveProject,
     @Inject(ReplaceProjectMembers) private readonly replaceMembers: ReplaceProjectMembers,
     @Inject(ListAdminProjects) private readonly listAdmin: ListAdminProjects,
     @Inject(UpdateProject) private readonly updateProject: UpdateProject,
@@ -96,17 +93,6 @@ export class ProjectsController {
   @Get('projects/:projectId')
   get(@Param('projectId') projectId: string): Promise<Project> {
     return this.getProject.execute(projectId);
-  }
-
-  @RequirePermission('projects:approve')
-  @Post('projects/:projectId/approve')
-  @HttpCode(200)
-  approve(
-    @Auth() auth: RequestAuth,
-    @Param('projectId') projectId: string,
-    @Body(new ZodBody(ProjectMembersSchema)) body: ProjectMembers,
-  ): Promise<Project> {
-    return this.approveProject.execute(projectId, body, auth.user.id);
   }
 
   @RequirePermission('projects:approve')

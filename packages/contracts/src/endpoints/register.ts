@@ -1,14 +1,13 @@
-import { SubmittalFiltersSchema, SubmittalListQuerySchema } from '../submittal-query';
+import { SubmittalExportQuerySchema, SubmittalListQuerySchema } from '../submittal-query';
 import { DataChecksQuerySchema, DataChecksSchema, ProjectUpdatesSchema, UpdatesQuerySchema } from '../updates';
 import { SubmittalHistorySchema } from '../submittal-history';
 import { RevisionHistorySchema, SubmittalPageSchema, SubmittalSchema } from '../submittal';
 import {
-  CorrectionFiltersSchema,
+  CorrectionExportQuerySchema,
   CorrectionListQuerySchema,
   CorrectionPageSchema,
   CorrectionSchema,
   CreateCorrectionSchema,
-  PortfolioCorrectionFiltersSchema,
   PortfolioCorrectionQuerySchema,
   ResolveCorrectionSchema,
   WithdrawCorrectionSchema,
@@ -40,6 +39,8 @@ export const REGISTER_ENDPOINTS: readonly Endpoint[] = [
     access: 'submittals:read',
     query: SubmittalListQuerySchema,
     response: SubmittalPageSchema,
+    // D68 / ADR-0029: the concurrency cap of the heavy routes (503 + Retry-After).
+    problems: ['SERVICE_BUSY'],
   },
   {
     method: 'get',
@@ -87,10 +88,12 @@ export const REGISTER_ENDPOINTS: readonly Endpoint[] = [
     method: 'get',
     path: `${P}/exports/submittals`,
     tag: 'Register',
-    summary: 'Register as .xlsx',
+    summary: 'Register of one project as .xlsx: the list filters, the whole project or whole months (ADR-0031)',
     access: 'submittals:read',
-    query: SubmittalFiltersSchema,
+    query: SubmittalExportQuerySchema,
     file: true,
+    // D68 / ADR-0029 (the register index busy) and ADR-0031 (the Excel export gate): 503 + Retry-After.
+    problems: ['SERVICE_BUSY'],
   },
   {
     method: 'post',
@@ -125,10 +128,12 @@ export const REGISTER_ENDPOINTS: readonly Endpoint[] = [
     method: 'get',
     path: `${P}/exports/corrections`,
     tag: 'Corrections',
-    summary: 'Corrections of a project as .xlsx, with the filters of the list',
+    summary: 'Corrections of a project as .xlsx: the list filters, the whole project or whole months (ADR-0031)',
     access: 'submittals:read',
-    query: CorrectionFiltersSchema,
+    query: CorrectionExportQuerySchema,
     file: true,
+    // ADR-0031: the Excel export gate (503 + Retry-After).
+    problems: ['SERVICE_BUSY'],
   },
   {
     method: 'get',
@@ -138,15 +143,6 @@ export const REGISTER_ENDPOINTS: readonly Endpoint[] = [
     access: 'submittals:read',
     query: PortfolioCorrectionQuerySchema,
     response: CorrectionPageSchema,
-  },
-  {
-    method: 'get',
-    path: '/portfolio/exports/corrections',
-    tag: 'Corrections',
-    summary: 'Corrections across the visible active projects as .xlsx, with the filters of the list',
-    access: 'submittals:read',
-    query: PortfolioCorrectionFiltersSchema,
-    file: true,
   },
   {
     method: 'post',

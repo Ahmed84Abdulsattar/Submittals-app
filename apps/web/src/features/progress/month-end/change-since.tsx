@@ -1,8 +1,7 @@
 'use client';
 
 import type { LogType, MonthFigure } from '@innovo/contracts';
-import { Card, DataTable, type Column } from '@innovo/ui';
-import { formatMonth, formatMonthShort } from '@/shared/kpi';
+import { Card, DataTable, formatMonth, formatMonthShort, type Column } from '@innovo/ui';
 import { formatChange, formatFigure } from '../lib/month-change';
 import { monthEndMessages } from './messages';
 import { useMonthReport } from './use-month-report';

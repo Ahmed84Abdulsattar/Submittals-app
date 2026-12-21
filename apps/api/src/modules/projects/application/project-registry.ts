@@ -39,7 +39,6 @@ export interface RegisterProjectFromFile {
   readonly header: ImportedHeader | null;
   readonly lists: ReferenceLists | null;
   readonly templateVersion: string | null;
-  readonly fromSharePoint: boolean;
 }
 
 export interface EnsuredProject {
@@ -56,15 +55,13 @@ export abstract class ProjectRegistry {
   abstract findByCode(code: string): Promise<ProjectRef | null>;
   abstract findById(projectId: string): Promise<ProjectRef | null>;
   /**
-   * An unknown Project Code becomes a project without members (admins see it and add people): ACTIVE at once when the file
-   * came from SharePoint (decision of 17 Dec 2026), PENDING when somebody uploaded it. Idempotent per code.
+   * An unknown Project Code in a SharePoint file becomes an ACTIVE project without members (admins see it and add
+   * people; decision of 17 Dec 2026, no approval step since 18 Dec 2026). Idempotent per code. Audited.
    */
   abstract registerFromFile(input: RegisterProjectFromFile): Promise<ProjectRef>;
-  /** A log of the project arrived from SharePoint: PENDING becomes ACTIVE, any other status stays. Audited. */
-  abstract activateFromSharePoint(projectId: string): Promise<void>;
   /**
    * One-step import (D30): the project a file names. Code validated (placeholder refused with InvalidProjectCodeError),
-   * matched case-insensitively; a missing project is created ACTIVE for an ADMIN, PENDING otherwise (D7). Audited.
+   * matched case-insensitively; a missing project is created ACTIVE (only an admin's commit gets here). Audited.
    */
   abstract ensureProjectFromFile(input: EnsureProjectFromFile): Promise<EnsuredProject>;
   /** Header cells, review days (I4 / I5), the project's own Lists and the last synced time. Null parts stay as they are. */
@@ -130,11 +127,7 @@ export class ProjectRegistryService extends ProjectRegistry {
     }
   }
 
-  private async createFor(code: string, name: string, actor: { id: string; role: string }) {
-    if (actor.role !== 'ADMIN') {
-      const header = { name, code, client: null, consultant: null, mainContractor: null, reviewDays: null };
-      return (await this.store.register(code, null, { header, lists: null, templateVersion: null, at: null })).project;
-    }
+  private createFor(code: string, name: string, actor: { id: string }) {
     return this.projects.create(
       {
         code,
@@ -158,21 +151,12 @@ export class ProjectRegistryService extends ProjectRegistry {
     return found === null ? null : toProjectRef(found);
   }
 
-  registerFromFile({ code, header, lists, templateVersion, fromSharePoint }: RegisterProjectFromFile): Promise<ProjectRef> {
-    const approvedAt = fromSharePoint ? this.clock.now() : null;
+  registerFromFile({ code, header, lists, templateVersion }: RegisterProjectFromFile): Promise<ProjectRef> {
     return this.unitOfWork.run(async () => {
       const data = { header, lists: toData(lists), templateVersion, at: null };
-      const { project, created } = await this.store.register(normalizeProjectCode(code), approvedAt, data);
-      if (created && fromSharePoint) await this.auditSharePoint('project.created', project, 'created from SharePoint file');
+      const { project, created } = await this.store.register(normalizeProjectCode(code), this.clock.now(), data);
+      if (created) await this.auditSharePoint('project.created', project, 'created from SharePoint file');
       return toProjectRef(project);
-    });
-  }
-
-  activateFromSharePoint(projectId: string): Promise<void> {
-    return this.unitOfWork.run(async () => {
-      if (!(await this.store.activatePending(projectId, this.clock.now()))) return;
-      const project = await this.projects.findById(projectId);
-      if (project !== null) await this.auditSharePoint('project.approved', project, 'log read from SharePoint');
     });
   }
 

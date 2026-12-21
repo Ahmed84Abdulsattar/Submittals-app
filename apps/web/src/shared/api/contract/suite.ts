@@ -49,7 +49,7 @@ export function describeApiContract(name: string, target: ContractTarget): void 
     describeIssueSubmittals(clients, shared);
     describeIssueCategories(clients, target);
     describeSnapshots(clients, target, shared);
-    describeLegacy(clients, target, shared);
+    describeLegacy(clients, shared);
     describeImportFlow(clients, shared);
     describeImportProjectCode(clients);
     describeAsBuilt(clients);

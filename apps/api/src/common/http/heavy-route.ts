@@ -18,13 +18,16 @@ export const BUSY_PROBLEM: ProblemCode = 'SERVICE_BUSY';
 export const BUSY_RETRY_AFTER_SECONDS = 5;
 /** Default wait in a gate's queue (PORTFOLIO_QUEUE_WAIT_MS): served within ~8 s, or refused, never a client timeout. */
 export const DEFAULT_QUEUE_WAIT_MS = 5_000;
-/** Exports that may wait for the export slot (small: each holds every project's rows plus a workbook in memory). */
+/** Excel exports that may wait for the export slot (small: each builds its styled workbook whole in memory). */
 export const EXPORT_MAX_QUEUED = 2;
 
 /** The process-wide gate of the heavy portfolio routes (one instance in CommonModule, shared by every module). */
 export const PORTFOLIO_GATE = Symbol('PORTFOLIO_GATE');
-/** The process-wide gate of the portfolio export (D68: 2 exports at 40 projects reached 2.5 GB RSS). */
-export const PORTFOLIO_EXPORT_GATE = Symbol('PORTFOLIO_EXPORT_GATE');
+/**
+ * The process-wide gate of the Excel exports (D68: workbooks are built whole in memory; ADR-0031: the exports are one
+ * project each, register and corrections).
+ */
+export const EXPORT_GATE = Symbol('EXPORT_GATE');
 
 export function busyProblem(detail: string): ProblemException {
   return new ProblemException(BUSY_PROBLEM, detail, [{ path: '', message: detail, code: 'SERVER_BUSY' }]);
@@ -56,13 +59,13 @@ export class HeavyRouteInterceptor implements NestInterceptor {
   }
 }
 
-/** The export's own gate (PORTFOLIO_EXPORT_MAX_CONCURRENT, default 1), taken BEFORE the portfolio gate. */
+/** The Excel exports' gate: PORTFOLIO_EXPORT_MAX_CONCURRENT (concurrent Excel exports, default 1) run, EXPORT_MAX_QUEUED wait. */
 @Injectable()
-export class HeavyExportInterceptor implements NestInterceptor {
-  constructor(@Inject(PORTFOLIO_EXPORT_GATE) private readonly gate: ConcurrencyGate) {}
+export class ExportGateInterceptor implements NestInterceptor {
+  constructor(@Inject(EXPORT_GATE) private readonly gate: ConcurrencyGate) {}
 
   intercept(context: ExecutionContext, next: CallHandler): Observable<unknown> {
-    return throughGate(this.gate, context, next, 'Another portfolio export is being prepared. Try again in a few seconds.');
+    return throughGate(this.gate, context, next, 'Another Excel export is being prepared. Try again in a few seconds.');
   }
 }
 
@@ -70,7 +73,7 @@ export class HeavyExportInterceptor implements NestInterceptor {
 export const HeavyRoute = (): MethodDecorator & ClassDecorator => UseInterceptors(HeavyRouteInterceptor);
 
 /**
- * The portfolio export: first its own gate (one at a time), then the portfolio gate (so it also counts against
- * PORTFOLIO_MAX_CONCURRENT). Always in that order, so the two gates can never wait on each other.
+ * An Excel export of one project (ADR-0031): through the export gate only. It reads one project, so it does not count
+ * against the portfolio gate; the gate caps the workbooks held in memory at once (503 SERVICE_BUSY beyond it).
  */
-export const HeavyExportRoute = (): MethodDecorator & ClassDecorator => UseInterceptors(HeavyExportInterceptor, HeavyRouteInterceptor);
+export const ExcelExportRoute = (): MethodDecorator & ClassDecorator => UseInterceptors(ExportGateInterceptor);

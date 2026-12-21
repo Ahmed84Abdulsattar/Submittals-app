@@ -1,9 +1,8 @@
 'use client';
 
 import { useState } from 'react';
-import { Button, Card, DataTable, formatRate, type Column } from '@innovo/ui';
+import { Button, Card, DataTable, formatCount, formatRate, type Column } from '@innovo/ui';
 import type { ReviewTimes } from '@innovo/contracts';
-import { formatCount } from '@/shared/project';
 import { dashboardMessages } from '../messages';
 
 const text = dashboardMessages.review;

@@ -4,10 +4,10 @@ import { buildLegacyWorkbook } from './fixtures/build-legacy';
 import { buildMsSampleWorkbook } from './fixtures/ms-sample';
 import { importLegacy } from './legacy/import-legacy';
 import { LEGACY_PROFILES } from './legacy/profiles';
-import { writeWorkbook } from './write-sheets';
+import { writePlainWorkbook } from './write-sheets';
 
 const material = (outcomeHeader: string): Uint8Array =>
-  writeWorkbook([{ name: 'Log', header: ['Submittal Reference No', 'Rev', 'Material Description', 'Date Submitted', 'Reply Date', outcomeHeader], rows: [['P-1', 0, 'Paint', null, null, 'B']] }]);
+  writePlainWorkbook([{ name: 'Log', header: ['Submittal Reference No', 'Rev', 'Material Description', 'Date Submitted', 'Reply Date', outcomeHeader], rows: [['P-1', 0, 'Paint', null, null, 'B']] }]);
 
 describe('detectFile (D30)', () => {
   it('knows the unified template from its log sheet', () => {
@@ -43,14 +43,14 @@ describe('detectFile (D30)', () => {
 
   it('flags a layout that needs the admin\'s mapping, and refuses what is not a log or not a workbook', () => {
     expect(detectFile(material('Outcome'), 'a.xlsx')).toMatchObject({ kind: 'LEGACY', logType: 'MS', logTypeDetected: true, ready: false });
-    expect(detectFile(writeWorkbook([{ name: 'S', header: ['foo', 'bar'], rows: [] }]), 'a.xlsx')).toMatchObject({ kind: 'REFUSED', rejection: { code: 'LEGACY_PROFILE_NOT_RECOGNISED' } });
+    expect(detectFile(writePlainWorkbook([{ name: 'S', header: ['foo', 'bar'], rows: [] }]), 'a.xlsx')).toMatchObject({ kind: 'REFUSED', rejection: { code: 'LEGACY_PROFILE_NOT_RECOGNISED' } });
     expect(detectFile(new TextEncoder().encode('nope'), 'a.xlsx')).toMatchObject({ kind: 'REFUSED', rejection: { code: 'NOT_XLSX' } });
   });
 });
 
 describe('detectFile: columns that fit both logs (D30)', () => {
   const generic = (outcomeHeader: string): Uint8Array =>
-    writeWorkbook([{ name: 'Log', header: ['Transmittal No', 'Revision', 'Date Submitted', 'Subject', outcomeHeader], rows: [['SD-001', 0, '2026-01-12', 'Facade', 'A']] }]);
+    writePlainWorkbook([{ name: 'Log', header: ['Transmittal No', 'Revision', 'Date Submitted', 'Subject', outcomeHeader], rows: [['SD-001', 0, '2026-01-12', 'Facade', 'A']] }]);
 
   it('is not refused: SD is proposed and the mapping step asks the user (log type editable), even when every column is known', () => {
     for (const header of ['Outcome', 'Status']) {

@@ -1,4 +1,4 @@
-import { submittalQueryToParams, type FilterOptions, type Project, type SubmittalListQuery } from '@innovo/contracts';
+import type { FilterOptions, Project, SubmittalListQuery } from '@innovo/contracts';
 import { CheckboxGroup, Select, type SelectOption } from '@innovo/ui';
 import { registerChips, removeRegisterChip } from '../lib/chips';
 import {
@@ -8,19 +8,18 @@ import {
   isMaterialOnly,
   noValues,
   valueOptions,
-  parseReportFilters,
   useFilterOptions,
   useProjectLogTypes,
   useProjectOptions,
   type ProjectPicker,
-  type ReportFilters,
 } from '@/shared/filters';
 import type { RegisterScope } from '../hooks/use-register-scope';
 import { ALL_REVISIONS, type FilterPatch, activeToggles, pick, revisionFilter, revisionSelectValue, single, togglePatch } from '../lib/filters';
+import { REGISTER_FIELDS, sharedFilters } from '../lib/export-summary';
 import { statusOptions } from '../lib/labels';
 import { NO_FILTERS } from '../lib/url-state';
 import { registerMessages } from '../messages';
-import { RegisterExport } from './register-header-tools';
+import { RegisterExport } from './export/register-export';
 
 const labels = registerMessages.toolbar;
 
@@ -106,13 +105,6 @@ function RegisterOnlyFilters({ query, projects, onFilters, options }: RegisterTo
   );
 }
 
-/** The shared filters of the query (the bar owns these keys); the rest belongs to the register. */
-function sharedFilters(query: SubmittalListQuery): ReportFilters {
-  const { logType, discipline, group, category, subcontractor, location2, from, to } = query;
-  // The contract's writer escapes a comma inside a value ("Doors, windows" is one category).
-  return parseReportFilters(submittalQueryToParams({ logType, discipline, group, category, subcontractor, location2, from, to }));
-}
-
 /** The Project select: "All projects" (value "") first and the default, then every project the caller can see. */
 function useProjectPicker(scope: RegisterScope, onProject: (projectId: string) => void): ProjectPicker {
   const list = useProjectOptions(false);
@@ -146,7 +138,7 @@ export function RegisterToolbar(props: RegisterToolbarProps) {
         project={picker}
         logFit="content"
         logTypes={logTypes}
-        fields={['project', 'logType', 'discipline', 'group', 'category', 'subcontractor', 'location2', 'dateRange']}
+        fields={REGISTER_FIELDS}
         search={
           <SearchField
             value={query.q ?? ''}
@@ -155,7 +147,7 @@ export function RegisterToolbar(props: RegisterToolbarProps) {
             placeholder={labels.searchPlaceholder}
           />
         }
-        actions={<RegisterExport project={scope.project} allProjects={scope.projectId === null} query={query} />}
+        actions={<RegisterExport scope={scope} query={query} projects={[...props.projects.values()]} />}
         extraChips={extra.chips}
         extraCount={extra.panelCount}
         onRemoveExtra={(id) => onFilters(removeRegisterChip(id))}

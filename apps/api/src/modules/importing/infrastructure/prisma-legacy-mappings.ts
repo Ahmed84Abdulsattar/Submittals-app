@@ -20,14 +20,6 @@ export class PrismaLegacyMappings implements LegacyMappings {
     return row?.active === true && isMapping(mapping) ? mapping : null;
   }
 
-  async listFor(projectCode: string): Promise<{ mapping: LegacyMapping; savedAt: string }[]> {
-    const rows = await this.tx.current().mappingProfile.findMany({ where: { kind: 'LEGACY', projectCode, active: true, code: { startsWith: 'legacy-custom-' } }, orderBy: { code: 'asc' } });
-    return rows.flatMap((row) => {
-      const mapping = (row.definition as { mapping?: unknown } | null)?.mapping;
-      return isMapping(mapping) ? [{ mapping, savedAt: row.updatedAt.toISOString() }] : [];
-    });
-  }
-
   async save(projectCode: string, mapping: LegacyMapping, userId: string | null): Promise<{ profileId: string; version: number }> {
     const code = customProfileId(projectCode, mapping.logType);
     const definition = plainJson({ mapping });

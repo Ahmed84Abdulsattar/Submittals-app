@@ -201,14 +201,4 @@ describe('guards', () => {
     expect(w.rows.applyCalls).toBe(calls);
     expect(w.reviews.rows.every((r) => r.decision === 'PENDING' && r.fileId === run.fileId)).toBe(true);
   });
-
-  it('the older project route refuses the file in use but deletes a replaced one', async () => {
-    const w = buildWorld();
-    const p = w.projects.add('i631');
-    const one = await importFile(w, msWorkbook('i631', 40), 'i631', 'one.xlsx');
-    const two = await importFile(w, msWorkbook('i631'), 'i631', 'two.xlsx');
-    await expect(w.deleteFile.executeNotInUse(ADMIN, p.id, two.fileId)).rejects.toMatchObject({ code: 'FILE_NOT_DELETABLE' });
-    await w.deleteFile.executeNotInUse(ADMIN, p.id, one.fileId);
-    expect(w.files.files.has(one.fileId)).toBe(false);
-  });
 });

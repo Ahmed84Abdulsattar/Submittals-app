@@ -1,14 +1,17 @@
-import { assignRowKeys, type Correction, type LogType, type SubmittalRowData } from '@innovo/domain';
+import { assignRowKeys, digestOf, type Correction, type KpiDigest, type LogType, type SubmittalRowData } from '@innovo/domain';
 import { msSampleRows, row, unifiedSettings } from '../../../../../../packages/domain/src/__tests__/builders';
 import { FixedClock, isoDateIn, type Clock } from '../../../platform/clock';
 import type { EventBus } from '../../../platform/events';
+import { InMemoryJobQueue, JobCatalog } from '../../../platform/jobs/testing';
 import { CloseBaseline } from './close-baseline';
 import { CloseMonth, ClosePortfolioMonth, RecloseMonth } from './close-month';
+import { CloseMonthJobRegistration } from './close-month-job';
 import { ExportMonthReport } from './export-month-report';
 import { ExportSnapshot } from './export-snapshot';
 import { MonthDocuments } from './month-documents';
 import { GetPortfolioKpis, GetProjectKpis } from './get-kpis';
 import { GetProjectPackages } from './get-packages';
+import { effectiveRowsOf } from './kpi-summary';
 import { GetPortfolioSnapshot } from './get-portfolio-snapshot';
 import { ListMonths } from './list-months';
 import { MemoryStore } from './memory-store.fixture';
@@ -65,13 +68,32 @@ export interface WorldProject {
   files: SourceFileStamp[];
 }
 
-function createPorts(projects: Map<string, WorldProject>) {
+type RowsOf = (id: string, logType?: LogType) => { rows: LogRow[]; corrections: Correction[] };
+
+/** As `submittals` stores them (ADR-0030): the live rows, no filter but the log type, today; through JSON. */
+function storedDigests(projects: Map<string, WorldProject>, rowsOf: RowsOf, today: () => string): SubmittalReader['loadKpiDigests'] {
+  const digest = (p: WorldProject, logType: LogType): KpiDigest => {
+    const rows = effectiveRowsOf({ project: p.project, data: rowsOf(p.project.id, logType), files: [] });
+    return JSON.parse(JSON.stringify(digestOf(rows, { today: today(), filter: { logTypes: [logType] } }))) as KpiDigest;
+  };
+  return (ids, logType) =>
+    Promise.resolve(
+      new Map(
+        ids.flatMap((id) => {
+          const p = projects.get(id);
+          return p === undefined ? [] : [[id, digest(p, logType)] as const];
+        }),
+      ),
+    );
+}
+
+function createPorts(projects: Map<string, WorldProject>, today: () => string) {
   const directory: ProjectDirectory = {
     find: (id) => Promise.resolve(projects.get(id)?.project ?? null),
     listActive: () =>
       Promise.resolve([...projects.values()].map((p) => p.project).filter((p) => p.status === 'ACTIVE')),
   };
-  const rowsOf = (id: string, logType?: LogType) => {
+  const rowsOf: RowsOf = (id, logType) => {
     const p = projects.get(id);
     const rows = (p?.rows ?? []).filter((r) => logType === undefined || r.logType === logType);
     return { rows, corrections: p?.corrections ?? [] };
@@ -85,6 +107,7 @@ function createPorts(projects: Map<string, WorldProject>) {
       const data = { rows: p.rows, corrections: p.corrections };
       return Promise.resolve(presentLatest(id, data, p.project.settings, logType, asOf));
     },
+    loadKpiDigests: storedDigests(projects, rowsOf, today),
   };
   const filesOf = (id: string) => projects.get(id)?.files ?? [];
   const files: SourceFileDirectory = {
@@ -122,7 +145,7 @@ export function createWorld(today: string = FIXTURE_DATE) {
     projects.set(project.id, entry);
     return entry;
   };
-  const ports = createPorts(projects);
+  const ports = createPorts(projects, () => clock.today());
   return { clock, setToday, events, ports, store, projects, published, add, ...createUseCases(ports, store, events, clock) };
 }
 
@@ -146,6 +169,17 @@ function memoryPdf() {
   return { printed, pdf };
 }
 
+/** M4: the portfolio close queues one job per project; a test runs them with `jobs.drain()`. */
+const queues = new WeakMap<MonthCloser, InMemoryJobQueue>();
+function jobsOf(closer: MonthCloser): InMemoryJobQueue {
+  const existing = queues.get(closer);
+  if (existing !== undefined) return existing;
+  const jobs = new InMemoryJobQueue(new JobCatalog());
+  new CloseMonthJobRegistration(jobs, closer).onModuleInit();
+  queues.set(closer, jobs);
+  return jobs;
+}
+
 function createUseCases(ports: ReturnType<typeof createPorts>, store: MemoryStore, events: EventBus, clock: Clock) {
   const { directory, reader, files, users } = ports;
   const reports = new MemoryReportStore();
@@ -165,6 +199,7 @@ function createUseCases(ports: ReturnType<typeof createPorts>, store: MemoryStor
   const report = new GetMonthReport(directory, reader, files, store, reports, users, freezer, clock);
   const awaitingClose = new ListMonthsAwaitingClose(directory, reader, files, store, clock, reports);
   return {
+    jobs: jobsOf(closer),
     kpis: new GetProjectKpis(directory, reader, files, clock),
     portfolioKpis: new GetPortfolioKpis(directory, reader, files, clock),
     packages: new GetProjectPackages(directory, reader, files, clock),
@@ -172,12 +207,12 @@ function createUseCases(ports: ReturnType<typeof createPorts>, store: MemoryStor
     close: new CloseMonth(users, closer),
     baseline: new CloseBaseline(directory, reader, files, store, closer, clock),
     reclose: new RecloseMonth(users, closer),
-    closeAll: new ClosePortfolioMonth(directory, users, closer, clock),
+    closeAll: new ClosePortfolioMonth(directory, files, store, jobsOf(closer), clock),
     snapshot: new GetSnapshot(store, users, directory),
     versions: new ListSnapshotVersions(store, users),
     rowsPage: new ListSnapshotRows(store, directory),
     portfolioSnapshot: new GetPortfolioSnapshot(directory, store),
-    ...{ exporter: new ExportSnapshot(directory, store, documents, pdf), reportExporter: new ExportMonthReport(directory, documents, pdf) },
+    ...{ exporter: new ExportSnapshot(directory, store, documents, pdf, clock, { businessTimeZone: 'Asia/Dubai' }), reportExporter: new ExportMonthReport(directory, documents, pdf) },
     ...{ printed, reports, issues, imports, report, unitOfWork },
     saveReport: new SaveMonthReport(reports, report, freezer, unitOfWork, clock),
     monthEnd: new RunMonthEnd(awaitingClose, reports, directory, closer, clock),

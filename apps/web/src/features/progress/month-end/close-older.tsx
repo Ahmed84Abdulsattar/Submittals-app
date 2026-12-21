@@ -3,9 +3,8 @@
 import { useState } from 'react';
 import { CloseBaselineSchema, type MonthAwaitingClose } from '@innovo/contracts';
 import { addMonths, monthOf } from '@innovo/domain';
-import { Button, Input, Modal, Select, useToast } from '@innovo/ui';
+import { Button, Input, Modal, Select, formatMonth, useToast } from '@innovo/ui';
 import { logTypeLabel } from '@/shared/filters';
-import { formatMonth } from '@/shared/kpi';
 import { monthEndMessages } from './messages';
 import { useCloseOlder } from './use-month-report';
 

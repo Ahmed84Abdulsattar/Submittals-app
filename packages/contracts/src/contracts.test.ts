@@ -8,7 +8,6 @@ import { FileActionPreviewSchema } from './files';
 import { ProblemDetailsSchema } from './problem';
 import { ChangePasswordSchema, CreateUserSchema } from './user';
 import { RecloseSnapshotSchema } from './snapshot';
-import { LegacyUploadFieldsSchema } from './sync';
 import { UploadAnalysisSchema } from './import-flow';
 import { ROLE_PERMISSIONS } from './reference';
 
@@ -47,14 +46,6 @@ describe('write schemas', () => {
     expect(RecloseSnapshotSchema.safeParse({ reason: 'late fix' }).success).toBe(false);
     expect(
       RecloseSnapshotSchema.safeParse({ reason: 'Late correction by the consultant.' }).success,
-    ).toBe(true);
-  });
-
-  it('takes an optional legacy profile id on a legacy upload (none = detect the layout, D23)', () => {
-    expect(LegacyUploadFieldsSchema.safeParse({ logType: 'SD' }).success).toBe(true);
-    expect(LegacyUploadFieldsSchema.safeParse({}).success).toBe(false);
-    expect(
-      LegacyUploadFieldsSchema.safeParse({ logType: 'SD', profileId: 'legacy-i128-sd-v1' }).success,
     ).toBe(true);
   });
 });

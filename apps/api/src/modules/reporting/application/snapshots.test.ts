@@ -155,8 +155,10 @@ describe('portfolio close and portfolio snapshot', () => {
     const world = portfolio();
     await world.close.execute({ projectId: 'p1', month: MONTH, closedById: ADMIN_ID });
     const done = await world.closeAll.execute({ month: MONTH, closedById: ADMIN_ID, visibleProjectIds: visible });
-    expect(done.map((s) => s.projectId)).toEqual(['p2']);
-    expect(await world.closeAll.execute({ month: MONTH, closedById: ADMIN_ID, visibleProjectIds: visible })).toEqual([]);
+    expect(done).toEqual({ month: MONTH, queued: [{ projectId: 'p2', code: 'P2' }] });
+    expect(await world.jobs.drain()).toBe(1);
+    expect((await world.store.versionsOfMonth(['p1', 'p2', 'p3'], MONTH)).map((v) => v.projectId)).toEqual(['p1', 'p2']);
+    expect(await world.closeAll.execute({ month: MONTH, closedById: ADMIN_ID, visibleProjectIds: visible })).toEqual({ month: MONTH, queued: [] });
     await expect(
       world.closeAll.execute({ month: '2026-10', closedById: ADMIN_ID, visibleProjectIds: visible }),
     ).rejects.toMatchObject({ code: 'MONTH_NOT_ENDED' });

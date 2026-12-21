@@ -1,6 +1,5 @@
 import type { SubcontractorKpis } from '@innovo/contracts';
-import { statusColor, type StatusCode } from '@innovo/ui';
-import { formatCount } from '@/shared/project';
+import { formatCount, statusColor, type StatusCode } from '@innovo/ui';
 import { subcontractorsMessages } from '../messages';
 
 const text = subcontractorsMessages.table.distribution;

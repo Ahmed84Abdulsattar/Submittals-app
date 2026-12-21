@@ -3,7 +3,7 @@ import { CLOCK, type Clock } from '../../../../platform/clock';
 import { EVENT_BUS, type EventBus } from '../../../../platform/events';
 import { SourceFileChanged, SourceFilesGone } from './events';
 import { DELTA_STATE_KEY, INTEGRATION_STATE, LAST_LISTING_STATE_KEY, LAST_POLL_STATE_KEY, SOURCE_FILES } from './ports';
-import type { IntegrationStateStore, RemoteFile, SourceFilesPort } from './ports';
+import type { ChangeSet, IntegrationStateStore, RemoteFile, SourceFilesPort } from './ports';
 import { sharepointRef } from '../domain/source-ref';
 
 export interface PollResult {
@@ -22,6 +22,8 @@ const LISTING_INTERVAL_MS = 24 * 60 * 60 * 1000;
  * file version it already read (same eTag).
  * Once a day every file in the folders is announced: a version whose reading was lost is not a change any more, so the delta
  * query never names it again.
+ * A complete listing (first poll, expired delta link, daily listing) also announces what it found, so the files the app knows
+ * that are not in it are noted as gone: the delta query would never name a file deleted while its link was expired.
  */
 @Injectable()
 export class PollFolders {
@@ -34,17 +36,26 @@ export class PollFolders {
 
   async run(): Promise<PollResult> {
     const token = await this.state.get(DELTA_STATE_KEY);
+    const startedAt = this.clock.now();
     const changes = await this.files.pollChanges(token);
     for (let i = 0; i < changes.goneItemIds.length; i += GONE_CHUNK) {
       await this.bus.publishOrFail(SourceFilesGone, { itemIds: changes.goneItemIds.slice(i, i + GONE_CHUNK) });
     }
+    await this.announceListing(changes, startedAt);
     for (const file of changes.files) await this.announce(file);
     await this.state.set(DELTA_STATE_KEY, changes.nextToken);
     await this.state.set(LAST_POLL_STATE_KEY, this.clock.now().toISOString());
-    // The first poll is a full listing already.
-    if (token === null) await this.state.set(LAST_LISTING_STATE_KEY, this.clock.now().toISOString());
+    // The first poll, and one whose link had expired, is a full listing already.
+    if (token === null || changes.complete === true) await this.state.set(LAST_LISTING_STATE_KEY, this.clock.now().toISOString());
     else if (await this.listingDue()) await this.announceAll(changes.files);
     return { changed: changes.files.length, gone: changes.goneItemIds.length };
+  }
+
+  /** A complete listing names every log in the folders: the known files not among them left (importing notes them). */
+  private async announceListing(changes: ChangeSet, startedAt: Date): Promise<void> {
+    if (changes.complete !== true) return;
+    const listed = { itemIds: changes.files.map((f) => f.itemId), at: startedAt.toISOString() };
+    await this.bus.publishOrFail(SourceFilesGone, { itemIds: [], listed });
   }
 
   private async listingDue(): Promise<boolean> {
@@ -55,8 +66,10 @@ export class PollFolders {
   /** The listing's own delta link is not stored: it would skip what left the folders since the stored one. */
   private async announceAll(announced: readonly RemoteFile[]): Promise<void> {
     const done = new Set(announced.map((f) => `${f.itemId} ${f.eTag}`));
-    const { files } = await this.files.pollChanges(null);
-    for (const file of files) if (!done.has(`${file.itemId} ${file.eTag}`)) await this.announce(file);
+    const startedAt = this.clock.now();
+    const listing = await this.files.pollChanges(null);
+    await this.announceListing(listing, startedAt);
+    for (const file of listing.files) if (!done.has(`${file.itemId} ${file.eTag}`)) await this.announce(file);
     await this.state.set(LAST_LISTING_STATE_KEY, this.clock.now().toISOString());
   }
 

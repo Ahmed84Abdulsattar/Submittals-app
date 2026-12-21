@@ -15,7 +15,6 @@ import {
   ProjectCodeTakenError,
   ProjectNotFoundError,
   UnknownUsersError,
-  assertApprovable,
   lastUpdateOf,
   stripSurroundingQuotes,
   validateProjectCode,
@@ -146,40 +145,6 @@ abstract class MembersUseCase {
     const unknown = await this.memberships.unknownUserIds(unique);
     if (unknown.length > 0) throw new UnknownUsersError(unknown);
     return unique;
-  }
-}
-
-/** POST /projects/{projectId}/approve (admin): a PENDING project becomes ACTIVE and gets its members. */
-@Injectable()
-export class ApproveProject extends MembersUseCase {
-  constructor(
-    @Inject(PROJECT_REPOSITORY) projects: ProjectRepository,
-    @Inject(ProjectMemberships) memberships: ProjectMemberships,
-    @Inject(ProjectAssembler) assembler: ProjectAssembler,
-    @Inject(PROJECTS_AUDIT_TRAIL) audit: AuditTrail,
-    @Inject(PROJECTS_UNIT_OF_WORK) unitOfWork: UnitOfWork,
-    @Inject(CLOCK) clock: Clock,
-  ) {
-    super(projects, memberships, assembler, audit, unitOfWork, clock);
-  }
-
-  async execute(projectId: string, input: ProjectMembers, actorId: string): Promise<Project> {
-    const header = await requireProject(this.projects, projectId);
-    assertApprovable(header);
-    const userIds = await this.checkUsers(input.userIds);
-    await this.unitOfWork.run(async () => {
-      await this.projects.activate(projectId, actorId, this.clock.now());
-      await this.memberships.replaceProjectMembers(projectId, userIds, actorId);
-      await this.audit.record({
-        actorId,
-        action: 'project.approved',
-        entityType: 'project',
-        entityId: projectId,
-        projectId,
-        after: { code: header.code, memberIds: userIds },
-      });
-    });
-    return this.assembler.build(await requireProject(this.projects, projectId));
   }
 }
 

@@ -1,6 +1,6 @@
 import type { Submittal } from '@innovo/contracts';
 import { describe, expect, it } from 'vitest';
-import { editRow, expectProblem, logFile, type Clients, type Shared } from './helpers';
+import { editRow, expectProblem, importLog, logFile, type Clients, type Shared } from './helpers';
 import type { ContractTarget } from './target';
 
 const REASON = 'The consultant stamp was read from the wrong transmittal.';
@@ -24,7 +24,7 @@ export function describeReconciliation(
       const file = logFile({
         edit: editRow(row().submittalRef, row().rev, { remarks: 'Checked on site' }),
       });
-      const run = await admin.uploadLogFile(shared.projectId, file);
+      const run = await importLog(admin, file);
       expect(run.counts.correctionsResolved).toBe(1);
       const [fixed] = (await viewer.listRowCorrections(shared.projectId, row().id)).items;
       expect(fixed).toMatchObject({ status: 'RESOLVED', resolution: 'AUTO_MATCHED' });
@@ -37,8 +37,8 @@ export function describeReconciliation(
         value: 'Corrected in the app',
         reason: REASON,
       });
-      const run = await admin.uploadLogFile(
-        shared.projectId,
+      const run = await importLog(
+        admin,
         logFile({
           edit: editRow(row().submittalRef, row().rev, { remarks: 'Changed in Excel' }),
         }),
@@ -50,14 +50,6 @@ export function describeReconciliation(
       expect(remarks[0]).toBe('Changed in Excel');
       expect(remarks).toContain('Checked on site');
       expect(remarks).not.toContain('Corrected in the app');
-      const warnings = await admin.listRowWarnings(shared.projectId, {
-        syncRunId: run.id,
-        code: ['CORRECTION_CONFLICT'],
-      });
-      expect(warnings.items[0]?.details).toMatchObject({
-        field: 'remarks',
-        correctionValue: 'Corrected in the app',
-      });
       expect((await viewer.getSubmittal(shared.projectId, row().id)).remarks).toBe(
         'Corrected in the app',
       );
@@ -74,7 +66,7 @@ export function describeReconciliation(
       expect(everywhere.items.find((c) => c.id === created.id)).toMatchObject({ projectId: shared.projectId, sheet: 'MS Log' });
       expect(everywhere.items.find((c) => c.id === created.id)?.rowNumber).toBeGreaterThanOrEqual(10);
       await expectProblem(engineer.listPortfolioCorrections({ status: ['CONFLICT'] }), 403, 'FORBIDDEN');
-      await expectProblem(engineer.exportPortfolioCorrections({ status: ['CONFLICT'] }), 403, 'FORBIDDEN');
+      await expectProblem(engineer.exportCorrections(shared.projectId, { status: ['CONFLICT'] }), 403, 'FORBIDDEN');
       await expectProblem(
         tm.createCorrection(shared.projectId, row().id, {
           field: 'remarks',
@@ -105,8 +97,8 @@ export function describeReconciliation(
     });
 
     it('accepts the Excel value when the TM decides so', async () => {
-      const run = await admin.uploadLogFile(
-        shared.projectId,
+      const run = await importLog(
+        admin,
         logFile({
           edit: editRow(row().submittalRef, row().rev, {
             remarks: 'Changed again in Excel',
@@ -124,7 +116,7 @@ export function describeReconciliation(
       expect((await viewer.getSubmittal(shared.projectId, row().id)).remarks).toBe(
         'Changed again in Excel',
       );
-      await admin.uploadLogFile(shared.projectId, logFile());
+      await importLog(admin, logFile());
     });
   });
 }

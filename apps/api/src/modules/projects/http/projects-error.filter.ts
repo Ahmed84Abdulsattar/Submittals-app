@@ -6,7 +6,6 @@ import { InvalidProjectCodeError, ProjectsError, UnknownUsersError } from '../do
 
 const PROBLEM_OF: Readonly<Record<string, ProblemCode>> = {
   PROJECT_NOT_FOUND: 'NOT_FOUND',
-  PROJECT_ALREADY_APPROVED: 'CONFLICT',
   PROJECT_STATUS_CHANGE_NOT_ALLOWED: 'CONFLICT',
   PROJECT_CODE_TAKEN: 'PROJECT_CODE_TAKEN',
   INVALID_PROJECT_CODE: 'VALIDATION_FAILED',

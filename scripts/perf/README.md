@@ -65,7 +65,7 @@ node scripts/perf/stack.mjs down --name s4
 node scripts/perf/stack.mjs up --name x1
 node scripts/perf/run.mjs capacity --name x1 --connections 16,64 --duration 30s
 node scripts/perf/run.mjs scenarios --name x1 --only kpis.portfolio,register.portfolio,subcontractors --connections 1 --label x1-serial
-node scripts/perf/run.mjs scenarios --name x1 --only kpis.portfolio,register.portfolio,subcontractors,export.portfolio
+node scripts/perf/run.mjs scenarios --name x1 --only kpis.portfolio,register.portfolio,subcontractors,export.project
 node scripts/perf/run.mjs load --name x1 --duration 2m
 node scripts/perf/stack.mjs down --name x1
 ```
@@ -121,7 +121,7 @@ On Azure, read CPU, memory, replica count and restarts from the Container Apps m
 credits (Burstable B2s) and IOPS from the PostgreSQL Flexible Server metrics for the same time window (the local probe
 is not available there). Sessions idle out after 120 minutes and end after 12 hours (SESSION_ABSOLUTE_HOURS): the soak
 signs in again when a segment sees 401. Import cost on Azure: the duration of an admin's manual upload in Import /
-sync runs (`GET /projects/{id}/sync-runs`), with the same file as the laptop's `import` step.
+the run (`GET /projects/{id}/sync-runs/{runId}`, `startedAt` to `finishedAt`), with the same file as the laptop's `import` step.
 
 ## Measurement notes
 

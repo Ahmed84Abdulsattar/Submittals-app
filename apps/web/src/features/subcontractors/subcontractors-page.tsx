@@ -2,7 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import type { KpiSummary } from '@innovo/contracts';
-import { Reveal } from '@innovo/ui';
+import { Reveal, formatCount } from '@innovo/ui';
 import {
   ReportFilterBar,
   SearchField,
@@ -17,7 +17,7 @@ import {
 } from '@/shared/filters';
 import { KpiLedger, figureHref, ledgerOf } from '@/shared/kpi';
 import { Refreshing } from '@/shared/navigation';
-import { ReportBoundary, ScreenHeader, formatCount } from '@/shared/project';
+import { ReportBoundary, ScreenHeader } from '@/shared/project';
 import { MergedNames } from './components/merge/merged-names';
 import { SubcontractorsTable } from './components/subcontractors-table';
 import { useLeagueView, type LeagueView } from './hooks/use-league-view';

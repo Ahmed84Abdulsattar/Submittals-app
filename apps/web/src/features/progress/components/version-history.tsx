@@ -1,6 +1,5 @@
-import { Button, Card, DataTable, type Column } from '@innovo/ui';
+import { Button, Card, DataTable, formatDateTime, type Column } from '@innovo/ui';
 import type { SnapshotVersion } from '@innovo/contracts';
-import { formatDateTime } from '@/shared/kpi';
 import { progressMessages } from '../messages';
 
 const text = progressMessages.versions;

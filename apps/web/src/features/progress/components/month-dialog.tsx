@@ -1,10 +1,9 @@
 'use client';
 
 import { useState } from 'react';
-import { Button, Input, Modal } from '@innovo/ui';
+import { Button, Input, Modal, formatMonth } from '@innovo/ui';
 import { RecloseSnapshotSchema, type LogType } from '@innovo/contracts';
 import { logTypeLabel } from '@/shared/filters';
-import { formatMonth } from '@/shared/kpi';
 import { progressMessages } from '../messages';
 
 const text = progressMessages.dialog;

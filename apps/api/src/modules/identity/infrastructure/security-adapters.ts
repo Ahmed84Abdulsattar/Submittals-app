@@ -3,18 +3,15 @@ import { generateTemporaryPassword } from '@innovo/contracts';
 import { Inject, Injectable } from '@nestjs/common';
 import { hash, verify } from '@node-rs/argon2';
 import { SessionCookies } from '../../../common';
-import { TransactionRunner } from '../../../database';
+import { ARGON2_OPTIONS, TransactionRunner } from '../../../database';
 import type { PasswordGenerator, PasswordHasher, TokenIssuer, UnitOfWork } from '../application';
-
-/** argon2id with the OWASP minimum profile (19 MiB, 2 passes, 1 lane), the same parameters as the admin seed CLI. */
-const ARGON2 = { memoryCost: 19_456, timeCost: 2, parallelism: 1 } as const;
 
 @Injectable()
 export class Argon2PasswordHasher implements PasswordHasher {
   private dummy: Promise<string> | undefined;
 
   hash(password: string): Promise<string> {
-    return hash(password, ARGON2);
+    return hash(password, ARGON2_OPTIONS);
   }
 
   async verify(password: string, passwordHash: string): Promise<boolean> {
@@ -27,7 +24,7 @@ export class Argon2PasswordHasher implements PasswordHasher {
 
   /** Hash of a random password nobody knows: compared for unknown e-mails so the work does not reveal them. */
   dummyHash(): Promise<string> {
-    this.dummy ??= hash(`unknown-${Math.random()}-${Date.now()}`, ARGON2);
+    this.dummy ??= hash(`unknown-${Math.random()}-${Date.now()}`, ARGON2_OPTIONS);
     return this.dummy;
   }
 }

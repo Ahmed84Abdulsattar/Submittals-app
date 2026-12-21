@@ -152,24 +152,24 @@ export function describeFiles(clients: Clients): void {
 
   describe('file actions', () => {
     it('undoes the file in use: the previous file is used again', async () => {
-      const result = await admin.undoFile(second.id);
+      const result = await admin.runFileAction(second.id, 'UNDO');
       expect(result.file?.status).toBe('UNDONE');
       expect(result.nowInUse?.id).toBe(first.id);
       expect((await admin.getFile(first.id)).status).toBe('IN_USE');
-      await expectProblem(admin.undoFile(second.id), 409, 'FILE_ACTION_NOT_ALLOWED');
+      await expectProblem(admin.runFileAction(second.id, 'UNDO'), 409, 'FILE_ACTION_NOT_ALLOWED');
     });
 
     it('uses an undone file again; the file in use becomes Replaced', async () => {
-      const result = await admin.reuseFile(second.id);
+      const result = await admin.runFileAction(second.id, 'REUSE');
       expect(result.file?.status).toBe('IN_USE');
       expect((await admin.getFile(first.id)).status).toBe('REPLACED');
-      await expectProblem(admin.reuseFile(second.id), 409, 'FILE_ACTION_NOT_ALLOWED');
+      await expectProblem(admin.runFileAction(second.id, 'REUSE'), 409, 'FILE_ACTION_NOT_ALLOWED');
     });
 
     it('deletes a replaced file and its submittals for good', async () => {
       const preview = await admin.previewFileAction(first.id, 'DELETE');
       expect(preview).toMatchObject({ allowed: true, permanent: true });
-      const result = await admin.deleteFile(first.id);
+      const result = await admin.runFileAction(first.id, 'DELETE');
       expect(result.file).toBeNull();
       expect((await filesOf()).map((f) => f.id)).toEqual([second.id]);
     });
@@ -198,7 +198,7 @@ export function describeFiles(clients: Clients): void {
         correctionsAffected: 0,
         attachmentsAffected: 1,
       });
-      await admin.deleteFile(second.id);
+      await admin.runFileAction(second.id, 'DELETE');
       expect(await filesOf()).toHaveLength(0);
       expect(await total()).toBe(0);
     });
@@ -255,20 +255,21 @@ export function describeFiles(clients: Clients): void {
         },
       });
       const filesBefore = (await filesOf()).length;
-      const runsBefore = (await admin.listSyncRuns(projectId)).total;
+      const runsOf = async () => (await admin.listSourceFiles(projectId)).items.map((f) => f.lastSyncRunId);
+      const runsBefore = await runsOf();
       await archived(admin.commitImport(analysis.uploadId, { logType: 'MS', projectCode: CODE }));
       // Refused up front: no file and no run is stored.
       expect((await filesOf()).length).toBe(filesBefore);
-      expect((await admin.listSyncRuns(projectId)).total).toBe(runsBefore);
-      await archived(admin.undoFile(inUse.id));
-      await archived(admin.reuseFile(replaced.id));
-      await archived(admin.deleteFile(inUse.id));
+      expect(await runsOf()).toEqual(runsBefore);
+      await archived(admin.runFileAction(inUse.id, 'UNDO'));
+      await archived(admin.runFileAction(replaced.id, 'REUSE'));
+      await archived(admin.runFileAction(inUse.id, 'DELETE'));
       const undo = await admin.previewFileAction(inUse.id, 'UNDO');
       expect(undo.allowed).toBe(false);
       expect(undo.reason).toContain('archived');
-      expect((await admin.deleteFile(replaced.id)).file).toBeNull();
+      expect((await admin.runFileAction(replaced.id, 'DELETE')).file).toBeNull();
       await admin.updateProject(projectId, { status: 'ACTIVE' });
-      expect((await admin.deleteFile(inUse.id)).file).toBeNull();
+      expect((await admin.runFileAction(inUse.id, 'DELETE')).file).toBeNull();
     });
 
     it('refuses an empty change, a bad value and a non-admin', async () => {

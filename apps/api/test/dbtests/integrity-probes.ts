@@ -30,6 +30,7 @@ export const CHECK_PROBES: Readonly<Record<string, string>> = {
   projects_excel_age_warning_days_range: set('projects', 'excel_age_warning_days = 0', ID.project),
   projects_review_days_positive: set('projects', 'review_days_rev0 = 0', ID.project),
   location_values_line_range: firstOf('location_values', 'line = 4'),
+  register_rows_log_type_check: set('register_rows', `log_type = 'XX'`, ID.row),
   source_files_legacy_is_upload: set('source_files', `source = 'LEGACY'`, ID.file),
   source_files_dashboard_figures_unified: copyOf('source_files', `origin = 'UPLOAD'`, { source: 'LEGACY', origin: 'LEGACY_UPLOAD', dashboard_figures: {} }),
   source_files_missing_is_sharepoint: set('source_files', 'sharepoint_item_id = NULL, missing_since = now()', ID.file),

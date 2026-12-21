@@ -242,18 +242,18 @@ describe('Project page', () => {
     await waitFor(() => expect(updateProject).toHaveBeenCalledWith('p1', { status: 'ACTIVE' }));
   });
 
-  it('approves a pending project with its current members', async () => {
-    const approveProject = spy(project);
+  it('activates a project left pending from before; there is no Approve any more', async () => {
+    const updateProject = spy(project);
     renderSettings({
       getProject: () => Promise.resolve({ ...project, status: 'PENDING', memberIds: ['u2'] }),
       listAdminProjects: () => Promise.resolve({ items: [row({ status: 'PENDING' })] }),
-      approveProject,
+      updateProject,
     });
-    fireEvent.click(await screen.findByRole('button', { name: 'Approve' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Approve this project?' });
-    expect(within(dialog).getByText(/for 1 member and the administrators/)).toBeTruthy();
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Approve' }));
-    await waitFor(() => expect(approveProject).toHaveBeenCalledWith('p1', { userIds: ['u2'] }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Activate' }));
+    expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull();
+    const dialog = await screen.findByRole('dialog', { name: 'Activate this project?' });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Activate' }));
+    await waitFor(() => expect(updateProject).toHaveBeenCalledWith('p1', { status: 'ACTIVE' }));
   });
 
   it('picks the members from the users who are not administrators', async () => {

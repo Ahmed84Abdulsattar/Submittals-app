@@ -2,8 +2,7 @@
 
 import { useState } from 'react';
 import type { SubcontractorMerge } from '@innovo/contracts';
-import { Button, Disclosure, Skeleton } from '@innovo/ui';
-import { formatDate } from '@/shared/kpi';
+import { Button, Disclosure, Skeleton, formatDate } from '@innovo/ui';
 import { useFirstRows } from '@/shared/lists';
 import { useCan } from '@/shared/session';
 import { useMerges } from '../../hooks/use-merges';

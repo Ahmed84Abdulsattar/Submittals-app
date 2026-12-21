@@ -8,6 +8,7 @@ import {
   SortDirectionSchema,
 } from './common';
 import { LogTypeSchema, RevisionStateSchema } from './enums';
+import { checkExportPeriod, exportPeriodFields } from './export-period';
 import { queryFromParams, queryToParams, type QueryShape } from './query-string';
 
 /** The look-ahead windows of the register (docs/05 section 16). */
@@ -133,7 +134,19 @@ export const SubcontractorLogsQuerySchema = z
   })
   .superRefine((value, ctx) => checkFilters({ logType: 'SD', ...value }, ctx));
 
-/** Filters only (KPIs, export). */
+/**
+ * GET /projects/{projectId}/exports/submittals (ADR-0031): the register's filters and sort without paging, and the period
+ * as whole months (`fromMonth` / `toMonth`, both or none) instead of the days `from` / `to` (sent: 400).
+ */
+export const SubmittalExportQuerySchema = z
+  .strictObject({ ...filterFields, sort: sortField.optional(), ...exportPeriodFields })
+  .omit({ from: true, to: true })
+  .superRefine((value, ctx) => {
+    checkFilters(value, ctx);
+    checkExportPeriod(value, ctx);
+  });
+
+/** Filters only (KPIs). */
 export const SubmittalFiltersSchema = z
   .strictObject({ ...filterFields, sort: sortField.optional() })
   .superRefine(checkFilters);
@@ -163,6 +176,7 @@ export const PortfolioFiltersSchema = z
   .superRefine(checkFilters);
 
 export type SubmittalFilters = z.infer<typeof SubmittalFiltersSchema>;
+export type SubmittalExportQuery = z.infer<typeof SubmittalExportQuerySchema>;
 export type SubmittalListQuery = z.infer<typeof SubmittalListQuerySchema>;
 export type PortfolioSubmittalQuery = z.infer<typeof PortfolioSubmittalQuerySchema>;
 export type PortfolioFilters = z.infer<typeof PortfolioFiltersSchema>;
@@ -189,6 +203,7 @@ export const SUBMITTAL_QUERY_SHAPE: QueryShape = {
 type AnyFilters =
   | SubmittalListQuery
   | SubmittalFilters
+  | SubmittalExportQuery
   | PortfolioSubmittalQuery
   | PortfolioFilters
   | SubcontractorQuery
@@ -204,6 +219,10 @@ export function submittalQueryFromParams(params: URLSearchParams) {
 
 export function filtersFromParams(params: URLSearchParams) {
   return queryFromParams(params, SUBMITTAL_QUERY_SHAPE, SubmittalFiltersSchema);
+}
+
+export function exportQueryFromParams(params: URLSearchParams) {
+  return queryFromParams(params, SUBMITTAL_QUERY_SHAPE, SubmittalExportQuerySchema);
 }
 
 export function portfolioQueryFromParams(params: URLSearchParams) {

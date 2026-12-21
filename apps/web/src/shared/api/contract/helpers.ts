@@ -1,5 +1,5 @@
-import type { LogType, SyncRun } from '@innovo/contracts';
-import { UNIFIED_AB_V1, UNIFIED_MS_V1, UNIFIED_SD_V1, writeWorkbook } from '@innovo/importer';
+import type { CommitImport, LogType, SyncRun } from '@innovo/contracts';
+import { UNIFIED_AB_V1, UNIFIED_MS_V1, UNIFIED_SD_V1, writePlainWorkbook } from '@innovo/importer';
 import {
   abSyntheticRows,
   SAMPLE_DASHBOARDS,
@@ -127,6 +127,27 @@ export async function expectProblem(
   return api;
 }
 
+/**
+ * The Import page (D30): analyses the file, then commits it with the log type, Project Code and name the analysis read,
+ * edited by `edit` (e.g. the code of an old-format file, a `mapping`). A refused file throws.
+ */
+export async function importLog(
+  client: HttpApiClient,
+  file: File,
+  edit: Partial<CommitImport> = {},
+): Promise<SyncRun> {
+  const analysis = await client.analyseUpload(file);
+  if (analysis.outcome === 'REFUSED')
+    throw new TypeError(`${file.name} was refused: ${analysis.code} ${analysis.message}`);
+  const { project } = analysis;
+  return client.commitImport(analysis.uploadId, {
+    logType: analysis.logType,
+    projectCode: project?.code ?? '',
+    ...(project?.name ? { projectName: project.name } : {}),
+    ...edit,
+  });
+}
+
 /** Polls a run until it has left RUNNING. */
 export async function settled(
   client: HttpApiClient,
@@ -139,6 +160,19 @@ export async function settled(
     current = await client.getSyncRun(projectId, run.id);
   }
   return current;
+}
+
+/** Calls `read` until it resolves (work done by a background job), for at most `timeoutMs`; then its last error is thrown. */
+export async function eventually<T>(read: () => Promise<T>, timeoutMs: number, everyMs = 500): Promise<T> {
+  const deadline = Date.now() + timeoutMs;
+  for (;;) {
+    try {
+      return await read();
+    } catch (error) {
+      if (Date.now() >= deadline) throw error;
+      await new Promise((resolve) => setTimeout(resolve, everyMs));
+    }
+  }
 }
 
 /** The first bytes of a blob, to tell an xlsx (PK) from a PDF (%PDF). */
@@ -158,7 +192,7 @@ export const GENERIC_ROWS: readonly (readonly (string | number)[])[] = [
  * ("Outcome" is not a known spelling of the consultant status), so the importer must ask for a mapping (D23).
  */
 export function genericLogFile(name = 'old-sd-log.xlsx'): File {
-  const bytes = writeWorkbook([
+  const bytes = writePlainWorkbook([
     {
       name: 'Log',
       header: ['Transmittal No', 'Revision', 'Date Submitted', 'Subject', 'Outcome'],

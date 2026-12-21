@@ -23,16 +23,20 @@ function inList(
   return list.some((v) => keyOf(v) === key);
 }
 
+type RangeFields = Pick<EvaluatedRow['row'], 'dateSubmitted' | 'plannedSubmissionDate'>;
+
+/** The date a date range is compared with (D5): Date Submitted; without one (NS) Planned Submission Date; else none. */
+export function rangeDateOf(row: RangeFields): IsoDate | null {
+  return row.dateSubmitted ?? row.plannedSubmissionDate;
+}
+
 /**
- * Date-range rule D5 (docs/05 §10.5): a row matches on Date Submitted; without one (NS) on Planned Submission Date;
- * with neither date it is excluded while a range is set. Bounds are inclusive; an open bound is ignored.
+ * Date-range rule D5 (docs/05 §10.5): a row matches on `rangeDateOf`; with neither date it is excluded while a range is
+ * set. Bounds are inclusive; an open bound is ignored.
  */
-export function matchesDateRange(
-  row: Pick<EvaluatedRow['row'], 'dateSubmitted' | 'plannedSubmissionDate'>,
-  range: DateRange | undefined,
-): boolean {
+export function matchesDateRange(row: RangeFields, range: DateRange | undefined): boolean {
   if (range === undefined || (range.from === null && range.to === null)) return true;
-  const date: IsoDate | null = row.dateSubmitted ?? row.plannedSubmissionDate;
+  const date = rangeDateOf(row);
   if (date === null) return false;
   return (range.from === null || date >= range.from) && (range.to === null || date <= range.to);
 }

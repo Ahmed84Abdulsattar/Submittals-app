@@ -1,11 +1,11 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type { RowWarning, RowWarningListQuery, SkippedRow, SkippedRowListQuery, SyncRun, SyncRunListQuery } from '@innovo/contracts';
+import type { SyncRun } from '@innovo/contracts';
 import type { LogType, RowSource } from '@innovo/domain';
 import { reviewKeyOf } from '@innovo/importer';
-import { TransactionRunner, isUuid, type Prisma } from '../../../database';
+import { TransactionRunner, isUuid } from '../../../database';
 import { plainJson } from '../../../platform/json';
-import type { Page, RunRepository, RunWrite, Window } from '../application/ports';
-import { WITH_HOLDS, toRunView, toSkippedView, toWarningView } from './run-mappers';
+import type { RunRepository, RunWrite } from '../application/ports';
+import { WITH_HOLDS, toRunView } from './run-mappers';
 
 const CHUNK = 1000;
 
@@ -170,59 +170,5 @@ export class PrismaRunRepository implements RunRepository {
     if (!isUuid(runId)) return null;
     const row = await this.tx.current().syncRun.findUnique({ where: { id: runId }, include: WITH_HOLDS });
     return row === null ? null : toRunView(row);
-  }
-
-  async list(projectId: string, query: SyncRunListQuery, window: Window): Promise<Page<SyncRun>> {
-    if (query.fileId !== undefined && !isUuid(query.fileId)) return { items: [], total: 0 };
-    const where: Prisma.SyncRunWhereInput = {
-      projectId,
-      ...(query.fileId === undefined ? {} : { fileId: query.fileId }),
-      ...(query.status === undefined || query.status.length === 0 ? {} : { status: { in: query.status } }),
-    };
-    const db = this.tx.current();
-    const [rows, total] = await Promise.all([
-      db.syncRun.findMany({ where, include: WITH_HOLDS, orderBy: [{ startedAt: 'desc' }, { id: 'asc' }], skip: window.skip, take: window.take }),
-      db.syncRun.count({ where }),
-    ]);
-    return { items: rows.map(toRunView), total };
-  }
-
-  /** Without a run id: the newest run of each file (dry runs left out), as the register's warning badge shows. */
-  async listWarnings(projectId: string, query: RowWarningListQuery, window: Window): Promise<Page<RowWarning>> {
-    if (query.syncRunId !== undefined && !isUuid(query.syncRunId)) return { items: [], total: 0 };
-    const db = this.tx.current();
-    const runIds = query.syncRunId === undefined ? await this.latestRunIds(projectId) : [query.syncRunId];
-    const where: Prisma.RowWarningWhereInput = {
-      projectId,
-      syncRunId: { in: runIds },
-      ...(query.logType === undefined ? {} : { logType: query.logType }),
-      ...(query.code === undefined || query.code.length === 0 ? {} : { code: { in: query.code } }),
-    };
-    const [rows, total] = await Promise.all([
-      db.rowWarning.findMany({ where, orderBy: [{ rowNumber: 'asc' }, { id: 'asc' }], skip: window.skip, take: window.take }),
-      db.rowWarning.count({ where }),
-    ]);
-    return { items: rows.map(toWarningView), total };
-  }
-
-  private async latestRunIds(projectId: string): Promise<string[]> {
-    const rows = await this.tx.current().$queryRaw<{ id: string }[]>`
-      SELECT DISTINCT ON (file_id) id::text AS id FROM sync_runs
-      WHERE project_id = ${projectId}::uuid AND dry_run = false
-      ORDER BY file_id, started_at DESC, id`;
-    return rows.map((r) => r.id);
-  }
-
-  async listSkipped(runId: string, query: SkippedRowListQuery, window: Window): Promise<Page<SkippedRow>> {
-    const where: Prisma.SkippedRowWhereInput = {
-      syncRunId: runId,
-      ...(query.reason === undefined || query.reason.length === 0 ? {} : { reason: { in: query.reason } }),
-    };
-    const db = this.tx.current();
-    const [rows, total] = await Promise.all([
-      db.skippedRow.findMany({ where, orderBy: [{ rowNumber: 'asc' }, { id: 'asc' }], skip: window.skip, take: window.take }),
-      db.skippedRow.count({ where }),
-    ]);
-    return { items: rows.map(toSkippedView), total };
   }
 }

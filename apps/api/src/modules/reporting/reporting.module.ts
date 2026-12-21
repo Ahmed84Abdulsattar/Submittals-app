@@ -6,6 +6,7 @@ import { ProjectsModule } from '../projects';
 import { SubmittalsModule } from '../submittals';
 import { CloseBaseline } from './application/close-baseline';
 import { CloseMonth, ClosePortfolioMonth, RecloseMonth } from './application/close-month';
+import { CloseMonthJobRegistration } from './application/close-month-job';
 import { ExportMonthReport } from './application/export-month-report';
 import { ExportSnapshot } from './application/export-snapshot';
 import { MonthDocuments } from './application/month-documents';
@@ -96,6 +97,7 @@ import { SubmittalReaderAdapter } from './infrastructure/submittal-reader.adapte
     SaveMonthReport,
     RunMonthEnd,
     MonthEndJobRegistration,
+    CloseMonthJobRegistration,
     GetProjectKpis,
     GetPortfolioKpis,
     GetProjectPackages,

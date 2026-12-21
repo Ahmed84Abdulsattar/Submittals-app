@@ -76,6 +76,19 @@ describe('operations (PostgreSQL)', () => {
     expect(cli(['no-such-command'], db.ownerUrl).code).toBe(2);
   });
 
+  it('seed --admin (pnpm db:seed) creates the default first admin once and re-runs as nothing to do', async () => {
+    const first = cli(['seed', '--admin'], db.ownerUrl);
+    expect(first.code, first.out).toBe(0);
+    // scripts/dev/live-stack.mjs reads these two lines.
+    expect(/e-mail:\s+(\S+)/.exec(first.out)?.[1]).toBe('admin@innovogroup.com');
+    expect(/password:\s+(\S+)/.exec(first.out)?.[1]).toMatch(/^\S{16,}$/);
+    expect(await db.prisma.auditLog.count({ where: { action: 'user.created.cli' } })).toBe(1);
+    const again = cli(['seed', '--admin'], db.ownerUrl);
+    expect(again.code, again.out).toBe(0);
+    expect(again.out).not.toMatch(/password:/);
+    expect(await db.prisma.user.count()).toBe(1);
+  }, 240_000);
+
   it('migrate applies every migration to an empty database and migrate:status then reports up to date', async () => {
     const admin = new pg.Client({ connectionString: db.ownerUrl });
     await admin.connect();

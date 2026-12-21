@@ -2,10 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { LOG_TYPES, type LogType, type ProjectSyncStatus } from '@innovo/contracts';
 import { TransactionRunner, kpiLatestCountsOfProjects, type DbClient, onlyUuids } from '../../../database';
 import type { ProjectFigures } from '../application';
-import { summariseCounts, syncStateOf, type ProjectCounts, type RunState } from '../domain';
-
-/** Runs that do not describe the state of the data (see `syncStateOf`); left out of the query. */
-const IGNORED_RUNS: readonly RunState[] = ['DRY_RUN', 'DISCARDED', 'RUNNING'];
+import { IGNORED_RUN_STATES, summariseCounts, syncStateOf, type ProjectCounts, type RunState } from '../domain';
 
 /**
  * Figures of the project list: counts of latest rows from the KPI counts (`v_kpi_latest`, counts only; the rate
@@ -64,7 +61,7 @@ export class PrismaProjectFigures implements ProjectFigures {
     return this.db.$queryRaw<{ projectId: string; status: RunState }[]>`
       SELECT DISTINCT ON (project_id, log_type, source) project_id::text AS "projectId", status::text AS status
       FROM sync_runs
-      WHERE project_id = ANY(${[...ids]}::uuid[]) AND dry_run = false AND NOT (status::text = ANY(${[...IGNORED_RUNS]}::text[]))
+      WHERE project_id = ANY(${[...ids]}::uuid[]) AND dry_run = false AND NOT (status::text = ANY(${[...IGNORED_RUN_STATES]}::text[]))
       ORDER BY project_id, log_type, source, started_at DESC, id DESC`;
   }
 }

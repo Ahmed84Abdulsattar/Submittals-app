@@ -1,5 +1,5 @@
 import type { Attachment } from '@innovo/contracts';
-import { Button, ErrorState, Spinner, useToast } from '@innovo/ui';
+import { Button, ErrorState, Spinner, formatDateTime, useToast } from '@innovo/ui';
 import { useRef } from 'react';
 import type { RegisterAccess } from '../hooks/use-access';
 import {
@@ -9,7 +9,6 @@ import {
   useUploadAttachment,
 } from '../hooks/use-collaboration';
 import { downloadBlob } from '@/shared/download';
-import { formatDateTime } from '../lib/labels';
 import { registerMessages } from '../messages';
 import { busyMessageOf } from '@/shared/api';
 

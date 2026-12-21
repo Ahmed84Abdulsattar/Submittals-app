@@ -36,6 +36,7 @@ not in Log Analytics. Access: give Log Analytics Reader on `$P-logs` to the team
 | `$P-sign-in-failures` | log: 401 / 423 / 429 on sign-in + any 429 | > 25 in 15 min | 2 | "Security events" below |
 | `$P-permission-denied` | log: `permission denied` / row-level security in api or worker | > 0 | 1 | a migration missed a GRANT, or code ran outside its RLS context (ADR-0019) |
 | `$P-app-errors` | log: `level` error / fatal in api + worker | > 5 in 15 min | 2 | "Errors of the last hour" below |
+| `$P-sharepoint-poll-failures` | log: failed job `integrations/sharepoint.poll` in the worker | > 1 in 15 min | 2 | Import page "Needs your attention"; runbook "SharePoint sync stopped" |
 | `$P-availability` (optional) | standard test `GET https://<site>/api/ready` from 3 locations | 2 locations failing | 0 | the site is down from the internet (DNS, certificate, ingress) |
 
 Log alerts run every 5 minutes over the last 15 minutes and resolve themselves. Thresholds are parameters of the two

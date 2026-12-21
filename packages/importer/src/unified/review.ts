@@ -1,4 +1,5 @@
 import type { RowWarning, SubmittalRowData } from '@innovo/domain';
+import { rowContentKey } from '../sync/diff-rows';
 import { withRowKeys } from './duplicates';
 
 /**
@@ -36,14 +37,9 @@ function cyrb53(text: string): string {
   return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(16);
 }
 
-function sortedKeys(_key: string, value: unknown): unknown {
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) return value;
-  return Object.fromEntries(Object.entries(value).sort(([a], [b]) => a.localeCompare(b)));
-}
-
 /** Fingerprint of the values of a row, whatever its position in the file. */
 export function payloadHashOf(data: SubmittalRowData): string {
-  return cyrb53(JSON.stringify({ ...data, sourceRow: null, sourceFileId: null }, sortedKeys));
+  return cyrb53(rowContentKey(data));
 }
 
 /** The key a stored decision is found by: Ref (case-insensitive) + Rev + fingerprint. */

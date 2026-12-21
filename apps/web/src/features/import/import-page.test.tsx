@@ -1,6 +1,5 @@
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type * as sharedApi from '@/shared/api';
 import { ADMIN, ENGINEER, VIEWER, attention, fileSummary, renderImport, run, spy } from './test-utils';
 
 vi.mock('next/navigation', () => ({
@@ -9,16 +8,7 @@ vi.mock('next/navigation', () => ({
   useRouter: () => ({ replace: vi.fn(), push: vi.fn() }),
 }));
 
-const mockMode = vi.hoisted(() => ({ value: true }));
-vi.mock('@/shared/api', async (importOriginal) => ({
-  ...(await importOriginal<typeof sharedApi>()),
-  isMockMode: () => mockMode.value,
-}));
-
-afterEach(() => {
-  cleanup();
-  mockMode.value = true;
-});
+afterEach(cleanup);
 
 describe('Import hub', () => {
   it('opens the upload dialog from ?upload=1 (the palette action) and drops the parameter', async () => {

@@ -14,7 +14,8 @@ import {
   type ReviewRowListQuery,
   type ReviewRowPage,
 } from '@innovo/contracts';
-import { Auth, ProblemException, RequirePermission, ZodBody, ZodQuery, pageWindow, toPage, type RequestAuth } from '../../../common';
+import { Auth, ProblemException, RequirePermission, ZodBody, ZodQuery, type RequestAuth } from '../../../common';
+import { pageOf, pageWindow, slicePage } from '../../../platform/paging';
 import { GetAttentionSummary } from '../application/attention-summary.use-case';
 import { DecideReviewRows } from '../application/decide-review-rows.use-case';
 import { DeleteFile } from '../application/delete-file.use-case';
@@ -59,7 +60,7 @@ export class FilesController {
         ...(query.to === undefined ? {} : { to: new Date(Date.parse(`${query.to}T00:00:00.000Z`) + DAY_MS - 1) }),
       }),
     );
-    return toPage(all.slice(window.skip, window.skip + window.take), all.length, window);
+    return slicePage(all, window);
   }
 
   @Get('files/:fileId')
@@ -164,7 +165,7 @@ export class FilesController {
     };
     const page = await this.reviewRows.execute(actorOf(auth), filter, query.decision, window);
     const items = page.items.flatMap((r) => reviewRowOf(r) ?? []);
-    return { ...toPage(items, page.total, window), counts: page.counts };
+    return { ...pageOf(items, page.total, window), counts: page.counts };
   }
 
   private async summary(auth: RequestAuth, fileId: string) {

@@ -38,9 +38,10 @@ Tests: `packages/contracts/src/problem.test.ts`, `apps/api/src/common/http/commo
 
 ## 5. Pagination, filtering, sorting
 `page` (1-based), `pageSize` (default 50, max 200), `sort=field|-field`, `q` (substring), list filters as comma lists;
-envelope `{ items, page, pageSize, total, totalPages }`. 12 list endpoints are paginated (register, portfolio submittals,
-sync runs, row warnings, skipped rows, corrections, files, review rows, issues, lessons, snapshot rows). **Unknown query
-parameters are rejected with 400**, never ignored. Code: `apps/api/src/common/http/pagination.ts` (+ test).
+envelope `{ items, page, pageSize, total, totalPages }`. The list endpoints are paginated (register, portfolio submittals,
+corrections, files, review rows, issues, lessons, snapshot rows; the sync-run, row-warning and skipped-row lists were removed
+2026-12-18). **Unknown query parameters are rejected with 400**, never ignored. Code: `apps/api/src/platform/paging/paging.ts`
+(+ test), the one paging helper both the HTTP layer and the use cases import.
 
 ## 6. Security at the API edge
 | Control | Implementation |

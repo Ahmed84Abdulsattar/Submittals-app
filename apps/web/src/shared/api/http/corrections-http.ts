@@ -3,11 +3,10 @@ import {
   CorrectionSchema,
   correctionQueryToParams,
   type Correction,
-  type CorrectionFilters,
+  type CorrectionExportQuery,
   type CorrectionListQuery,
   type CorrectionPage,
   type CreateCorrection,
-  type PortfolioCorrectionFilters,
   type PortfolioCorrectionQuery,
   type ResolveCorrection,
   type WithdrawCorrection,
@@ -90,15 +89,9 @@ export abstract class CorrectionsHttp extends SyncHttp {
     });
   }
 
-  exportCorrections(projectId: string, filters: CorrectionFilters): Promise<Blob> {
+  exportCorrections(projectId: string, query: CorrectionExportQuery): Promise<Blob> {
     return this.transport.blob('GET', `${projectPath(projectId)}/exports/corrections`, {
-      params: correctionQueryToParams(filters),
-    });
-  }
-
-  exportPortfolioCorrections(filters: PortfolioCorrectionFilters): Promise<Blob> {
-    return this.transport.blob('GET', '/portfolio/exports/corrections', {
-      params: correctionQueryToParams(filters),
+      params: correctionQueryToParams(query),
     });
   }
 }

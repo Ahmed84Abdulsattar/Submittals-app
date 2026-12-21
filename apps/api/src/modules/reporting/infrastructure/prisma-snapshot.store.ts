@@ -10,7 +10,7 @@ import {
 import { MonthAlreadyClosedError } from '@innovo/domain';
 import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
-import { Prisma, TransactionRunner, type DbClient } from '../../../database';
+import { Prisma, TransactionRunner, onlyUuids, type DbClient } from '../../../database';
 import { dateColumnOf, dayOfDateColumn } from '../../../platform/clock';
 import { plainJson } from '../../../platform/json';
 import type {
@@ -136,6 +136,13 @@ export class PrismaSnapshotStore implements SnapshotStore {
       select: VERSION_COLUMNS,
       orderBy: [{ month: 'asc' }, { logType: 'asc' }, { version: 'asc' }],
     });
+    return found.map(toVersion);
+  }
+
+  async versionsOfMonth(projectIds: readonly string[], month: string): Promise<readonly StoredVersion[]> {
+    const ids = onlyUuids(projectIds);
+    if (ids.length === 0) return [];
+    const found = await this.db.monthSnapshot.findMany({ where: { projectId: { in: ids }, month }, select: VERSION_COLUMNS });
     return found.map(toVersion);
   }
 

@@ -16,6 +16,7 @@ export {
 export type { ReportFilterKey, ReportFilterPatch, ReportFilters } from './report-filters';
 export { readParams } from './read-params';
 export { filterMessages, logTypeLabel } from './messages';
+export { filterChips } from './filter-chips';
 export { useFilterOptions } from './use-filter-options';
 export { useProjectChoice, useProjectOrAll } from './use-project-choice';
 export type { ProjectChoice } from './use-project-choice';

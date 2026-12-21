@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { MonthAwaitingClose } from '@innovo/contracts';
+import { ApiError } from '@/shared/api';
 import { hubMessages } from './hub-messages';
 import { ADMIN, attention, fileSummary, renderImport } from './test-utils';
 
@@ -90,6 +91,23 @@ describe('Needs your attention: the notices that used to come by e-mail (D62)', 
     expect(runFileAction).toHaveBeenLastCalledWith('u1', 'DELETE');
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(screen.getByText('File deleted')).toBeTruthy();
+  });
+
+  it('closes the question when another administrator deleted the file first (404 counts as deleted)', async () => {
+    const file = { id: 'u1', fileName: 'New tower.xlsx', path: '/SD/New tower.xlsx', logType: 'SD' as const, reason: 'No code.', uploadedAt: '2026-11-20T07:30:00.000Z' };
+    let there = true;
+    const runFileAction = vi.fn(() => {
+      there = false;
+      return Promise.reject(new ApiError(404, '/files/u1'));
+    });
+    renderImport(ADMIN, {
+      getImportAttention: () => Promise.resolve(attention(there ? { unmatchedCount: 1, unmatchedFiles: [file] } : {})),
+      runFileAction,
+    });
+    fireEvent.click(await screen.findByRole('button', { name: 'Delete New tower.xlsx' }));
+    fireEvent.click(within(await screen.findByRole('dialog', { name: 'Delete this file?' })).getByRole('button', { name: 'Delete file' }));
+    expect(await screen.findByText('All clear')).toBeTruthy();
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
   it('counts the files without a project that are not listed, and shows nothing when there are none', async () => {

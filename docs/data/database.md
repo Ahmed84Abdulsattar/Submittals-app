@@ -99,6 +99,7 @@ codes, disciplines, categories, material items, warning / skip / hold codes are 
 | Reference lists | `template_versions`, `reference_sets` (scope `TEMPLATE` or a project), `disciplines` (`is_fallback`), `discipline_variants` (D48), `category_groups`, `categories`, `material_items`, `status_codes` (code, description, next action, KPI bucket) |
 | Import | `mapping_profiles`, `source_files`, `sync_runs`, `sync_holds`, `row_warnings`, `skipped_rows`, `review_rows` (D49), `integration_state` (SharePoint) |
 | Log rows | `submittal_rows` (every log type), `log_versions` (ADR-0020), `submittal_changes` (history of a submittal) |
+| Register index (ADR-0029, ADR-0030) | `register_rows` (filter and sort keys of every row), `register_logs` (stamp, filter option values and KPI digest per log) |
 | Overrides and app data | `corrections`, `comments`, `attachments`, `issues`, `issue_submittals` (links), `lessons` (company-wide, D46), `subcontractor_aliases` (merged names) |
 | Reporting | `month_snapshots`, `month_snapshot_rows`, `month_reports`, `month_report_versions`, `kpi_latest_counts`, views `v_project_status_codes`, `v_submittal_effective`, `v_kpi_latest` |
 | Audit | `audit_log` |
@@ -183,6 +184,49 @@ codes, disciplines, categories, material items, warning / skip / hold codes are 
 17. **Review of lessons (ADR-0022, migration 20261214120000).** `lessons.status` (`LessonStatus`), `review_note`, `submitted_at`,
    `reviewed_by`, `reviewed_at`, and the one pending change of an approved lesson in `change_*`. CHECKs: the change columns are
    set together or all empty; a returned lesson or change has a note. Who sees which lesson is a filter of the API's queries.
+18. **File history retention (N2 / M5, no migration).** Every SharePoint version is a `source_files` row with its own
+   `sync_runs`. The nightly `importing.prune-file-history` job (03:25, SYSTEM) deletes a `SUPERSEDED` or `REJECTED` file whose last
+   change and every run is more than 90 days old (`FILE_HISTORY_KEEP_DAYS`). It deletes the file's runs, holds, row warnings,
+   skipped rows and review rows, children first, in one transaction per file under the log's advisory lock. A file is never deleted
+   when it is legacy, the newest of its log or SharePoint item, the file of a log's newest real run, one of the two newest applied
+   files of its log (undo target), undecided, or still named by `submittal_rows` (source file, or last / removed-by / retired-by
+   run), by another file, or by the only copy of an accept / reject decision. Its selection SQL is `queries/file-retention.queries.ts`
+   (rule: `importing/domain/file-retention.ts`). An uploaded file's copy is noted for `importing.sweep-uploads` (as on an admin delete: `importing/infrastructure/sweep-note.ts`), which deletes it once
+   the note is 48 hours old (the third night) if no file names it. One `source-file.pruned` audit entry is written per file. `submittal_changes.sync_run_id`,
+   `month_snapshots.source_files` and older `audit_log` entries keep the ids as plain values (no foreign key), with the file name
+   stored as text.
+
+**Register index (ADR-0029, migration 20261225100000).** `register_rows` holds, per `submittal_rows` row (FK on the same id,
+ON DELETE CASCADE), only what the register filters and sorts by, written by the application from `registerIndexOf` in the
+submittals domain: SQL compares these values and never derives them. `register_logs` holds the stamp a log was built for
+(`log_version`, 0 = no `log_versions` row; `settings_hash`; `business_day`; `rules_revision`) and the filter option values of
+its live rows, and (ADR-0030) the log's KPI digest: `kpi_digest` jsonb (opaque, from `digestOf`; SQL NULL until built) with the
+`digest_revision` it was built with, read by `kpiDigestsOf` for the unfiltered portfolio KPIs and subcontractor pages. A log is
+fresh when the stamp equals the current one (for the digest also `digest_revision` and a stored digest); a scan job and a guard before each read rebuild stale
+logs. No backfill in SQL: empty tables are stale and filled by the worker's start-up scan or the guard. Text is ordered by
+**sort keys** built by `sortKeyOf` in `packages/domain` (`*_sort` columns; null = empty = last, also for the Ref. tie-break) with
+`COLLATE "C"` (code point order), never by an ICU collation. A key holds up to four parts separated by U+0001 (letters,
+accents, case, and the text itself when not plain ASCII), with punctuation ranked U+0002 to U+0022; never U+0000. Equal keys
+mean equal text, but nothing may assume a sort column is unique (two rows can carry the same text): the next ORDER BY key
+(Ref., Rev., id) decides. Why no collation:
+on 18 Dec 2026 the embedded PostgreSQL's ICU 67 and Node's ICU 78 ordered 17,272 of 3.2M character pairs differently (curly
+quotes against `'` and `"`, a few Arabic and currency signs), and every ICU upgrade would move the order again (ADR-0029 R1).
+`COLLATE "C"` is written in each ORDER BY because the database default differs (C in the embedded server, en_US.utf8 in the
+image). Both tables have the member policy of `log_versions`; the runtime role reads and writes them (a sync as SYSTEM, a
+correction as the Technical Manager, the read guard as the reader). SQL: `queries/register-index.queries.ts` (stamps, hashes,
+batch upsert of 1,000 rows per jsonb parameter, delete, stamp, filter values) and `queries/register-read.queries.ts` (count +
+page ids in one statement, all ids for the export, the ids of whole Refs). The page statement has two shapes with the same
+result: for the latest live rows with nothing else asked, the count and the page are two subqueries (each uses the partial
+index of section 4); for any other filter the matched rows (id, Rev., Ref. key, sort column) are read once, then counted
+and sorted. `q` is searched in the values joined by `chr(1)` (no subquery per row, so the scan runs in parallel workers);
+a needle holding `chr(1)` keeps the per-value form. One value of a list filter (and one project) is written as `=`, which
+lets the planner use an index's order (an `= ANY` does not in PostgreSQL 16). `register_rows.log_type` is TEXT limited to
+the enum's values by `register_rows_log_type_check`, not the `LogType` enum: under row-level security only a LEAKPROOF
+operator may be an index condition, and enum `=` is not, so with the enum every register query read the index entries of
+all three log types (measured in WP-D3). A new log type therefore needs the enum value AND a new migration widening
+`register_rows_log_type_check` (the upsert reads the value as the enum, so a value missing from either is refused). The page's output column is `page_id`, never `id`: an ORDER BY name binds to an
+output column first, and `id::text AS id` made the order a text sort that no index can give. An anonymised copy keeps the index: it holds only
+refs, titles, descriptions and subcontractors, which the copy keeps anyway.
 
 ## 4. Indexes
 
@@ -197,6 +241,18 @@ the table has only the indexes a read or a sync uses:
 
 Migration 20261223100000 removed the 18 filter, date, location and text indexes: no query read them and each one cost a write
 per row on every sync. `search_text` is no longer filled; the column is dropped in the release after 1.2.1.
+
+`register_rows` has its primary key, `(project_id, log_type, ref_key)` (the rows of a log, the rows of a whole Ref.) and,
+since the measurement of ADR-0029 WP-D3 (18 Dec 2026: on 100 projects x 3 logs x 5,000 rows the portfolio page 1 read the
+whole 627 MB table to count and sort), the partial index `register_rows_live_latest_order_idx` on
+`(log_type, submittal_ref_sort COLLATE "C", rev, id) INCLUDE (project_id) WHERE revision_state = 'L' AND NOT removed AND NOT
+retired` (migration only; Prisma cannot write a partial index). Page 1 in the default order stops after one page, and the
+total of the latest live rows is an index-only count. Other filters and sort fields are not indexed: they read the rows of
+the scope once. None of the indexed columns is day-dependent, so the daily refresh changes no indexed value. The table vacuums
+after 5 % of its rows changed (`autovacuum_*_scale_factor = 0.05`), so the visibility map that index-only scans need catches
+up soon after a sync or the daily refresh. `fillfactor = 90` leaves a tenth of each heap page free, so those day-dependent
+updates (no indexed column changes) can stay heap-only (HOT, no new index entries); the price is a larger heap and a longer
+first fill, both measured in the WP-D3 bench (80 made the scanning reads about 25 % slower for little rebuild gain, so 90).
 
 ## 5. Reporting SQL
 
@@ -220,15 +276,19 @@ it exists. Until then the views are verified on hand-built rows in `apps/api/tes
 
 ## 6. Seed
 
-`pnpm db:seed` (`apps/api/src/database/seed/run.ts`), idempotent:
+`pnpm db:seed` = `seed --admin` of the one database CLI (`apps/api/src/database/seed/cli.ts`, `node dist/db.js` in the
+image, where `seed` runs without `--admin`), idempotent:
 1. Template version `unified-v1` and its `TEMPLATE` reference set from `docs/data/reference/sd-lists.csv`, `ms-lists.csv` and
    `disciplines.csv` (code, name, `;`-separated variants, fallback Y/N): 9 disciplines with 10 variants and the OT fallback,
    6 groups, 46 categories (Default Discipline resolved through the variants, so STR is stored as STU), 191 material items,
    8 status codes with their KPI bucket. The Lists sheet's own discipline block is not read. A variant that the CSV no longer
    lists for its discipline is deleted, and a discipline it no longer lists is kept. The Docker image copies
    the CSV folder and sets `REFERENCE_DATA_DIR`.
-2. The first administrator **only if no ADMIN exists**: e-mail `admin@<ALLOWED_EMAIL_DOMAIN>` (override `SEED_ADMIN_EMAIL`), a
-   generated 20-character password printed once, `must_change_password = true` (ADR-0013). Re-running never resets it.
+2. With `--admin`, the first administrator **only if no ADMIN exists**, through the same `createFirstAdmin` as `admin:create`
+   (domain check, advisory lock, `user.created.cli` audit entry): e-mail `admin@<ALLOWED_EMAIL_DOMAIN>` (override
+   `SEED_ADMIN_EMAIL`), a generated 20-character password printed once, `must_change_password = true` (ADR-0013).
+   Re-running never resets it and exits 0. A lost password: `pnpm --filter @innovo/api db:reset-admin [--email <a>]`
+   (= `admin:reset`).
 No project is seeded: projects are created from the Project Code of the uploaded / synced files. Locations are project data
 and are not seeded. Dev data (the MS sample and the synthetic SD fixture) will be loaded through the importer, not by SQL.
 
@@ -247,7 +307,11 @@ there: the whole suite on one server instead of one embedded cluster per file. `
 (`applyRemainingMigrations()`). `disciplines-migration.int.test.ts` does that for D46 / D48, `issue-status-migration.int.test.ts` for D57, and `disciplines.int.test.ts` covers the
 seeded disciplines, the variant triggers and company-wide issues / lessons. `schema.int.test.ts` covers seed idempotency, the row key, the CHECKs, append-only tables, effective
 values and the KPI views, and text search. `rls.int.test.ts` (raw SQL on the restricted login), `rls-runtime.int.test.ts`
-(Prisma client + actor context, overhead) and `rls-http.int.test.ts` (API end to end) cover ADR-0019. Pure seed tests (CSV parsing, counts, password generator) run in `pnpm test`.
+(Prisma client + actor context, overhead) and `rls-http.int.test.ts` (API end to end) cover ADR-0019. The register index:
+`dbtests/register-index.int.test.ts` (values stored as given, hash guard, deletes and cascades, stamps, filter values, row-level
+security through the query functions) and `dbtests/register-read.int.test.ts` (every sort field both ways, paging, every
+filter and the whole Refs against a TypeScript reference over the same rows); the SQL builders also have a unit test
+(`src/database/queries/register-queries.test.ts`). Pure seed tests (CSV parsing, counts, password generator) run in `pnpm test`.
 
 ## 8. Backup and restore
 

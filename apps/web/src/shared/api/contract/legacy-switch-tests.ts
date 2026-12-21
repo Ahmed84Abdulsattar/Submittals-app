@@ -1,6 +1,6 @@
-import { writeWorkbook } from '@innovo/importer';
+import { writePlainWorkbook } from '@innovo/importer';
 import { afterAll, describe, expect, it } from 'vitest';
-import { logFile, MS, type Clients } from './helpers';
+import { expectProblem, logFile, MS, type Clients } from './helpers';
 
 const CODE = 'ctr-switch';
 const OLD = 'old-ms-log.xlsx';
@@ -13,7 +13,7 @@ function oldMaterialLog(): File {
     ['P-1', 1, 'Paint', '2026-08-15', '2026-08-25', 'B'],
     ['P-2', 0, 'Tiles', '2026-08-02', '2026-08-12', 'A'],
   ];
-  return new File([writeWorkbook([{ name: 'Log', header, rows }]) as BlobPart], OLD);
+  return new File([writePlainWorkbook([{ name: 'Log', header, rows }]) as BlobPart], OLD);
 }
 
 /** The switch to the current template and its undo (ADR-0011 A4): real figures before, nothing lost after. */
@@ -50,6 +50,15 @@ export function describeLegacySwitch(clients: Clients): void {
       expect(row?.lastSyncedAt).not.toBeNull();
       const legacy = (await admin.getProject(projectId)).sourceFiles.legacy;
       expect(legacy).toMatchObject([{ id: oldFile, logType: 'MS', status: 'ACTIVE' }]);
+    });
+
+    it('a held switch can be rejected: the run is DISCARDED and the old-format figures stay', async () => {
+      const run = await importFile(logFile({ code: CODE }));
+      expect(run.status).toBe('NEEDS_CONFIRMATION');
+      const rejected = await admin.rejectSyncRun(projectId, run.id);
+      expect(rejected.status).toBe('DISCARDED');
+      await expectProblem(admin.confirmSyncRun(projectId, run.id), 409, 'CONFLICT');
+      expect(await total()).toBe(2);
     });
 
     it('holds the first current-template file with the figures of both logs', async () => {

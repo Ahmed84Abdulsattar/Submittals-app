@@ -31,7 +31,7 @@ export interface CommonOptions {
   readonly portfolioMaxQueued?: number;
   /** D68: how long a queued heavy request waits for a slot before 503 (PORTFOLIO_QUEUE_WAIT_MS). Unset = 5000. */
   readonly portfolioQueueWaitMs?: number;
-  /** D68: portfolio exports one process prepares at once (PORTFOLIO_EXPORT_MAX_CONCURRENT). Unset = 1. */
+  /** D68: concurrent Excel exports one process prepares (PORTFOLIO_EXPORT_MAX_CONCURRENT, name kept). Unset = 1. */
   readonly portfolioExportMaxConcurrent?: number;
   /** pino level. */
   readonly logLevel: 'fatal' | 'error' | 'warn' | 'info' | 'debug' | 'trace' | 'silent';

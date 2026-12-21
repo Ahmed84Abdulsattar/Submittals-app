@@ -186,10 +186,15 @@ export function describeRegister(clients: Clients, target: ContractTarget, share
       expect(blob.size).toBeGreaterThan(500);
     });
 
-    it('exports the register of every visible project as one .xlsx file (All projects)', async () => {
-      const blob = await engineer.exportPortfolioSubmittals({ logType: 'SD' });
+    it('exports whole months of one project (ADR-0031): both months or none, in order, never days', async () => {
+      const blob = await engineer.exportSubmittals(shared.projectId, { logType: 'MS', fromMonth: '2025-01', toMonth: '2026-12' });
       expect(await magic(blob)).toMatch(/^PK/);
-      expect(blob.size).toBeGreaterThan(500);
+      await expectProblem(
+        engineer.exportSubmittals(shared.projectId, { logType: 'MS', fromMonth: '2026-03', toMonth: '2026-01' }),
+        400,
+        'VALIDATION_FAILED',
+      );
+      await expectProblem(engineer.exportSubmittals(shared.projectId, { logType: 'MS', fromMonth: '2026-03' }), 400, 'VALIDATION_FAILED');
     });
 
     it('serves reference lists and filter options', async () => {

@@ -1,6 +1,5 @@
 import { STATUS_CODES, type ProjectUpdates, type UpdateGroupId, type UpdateItem } from '@innovo/contracts';
-import { EmptyState, StatusChip, type Column } from '@innovo/ui';
-import { formatDate, formatSavedAt } from '@/shared/kpi';
+import { EmptyState, StatusChip, formatDate, formatDateTime, type Column } from '@innovo/ui';
 import { updatesMessages as text } from '../messages';
 import { firstPageOf, placeIn, type GroupView } from '../lib/group-view';
 import { GroupList, rowColumns } from './group-list';
@@ -64,7 +63,7 @@ export function WhatChanged({ data, projectId, view, onView, busy }: WhatChanged
   const group = data.groups.find((g) => g.id === view.id) ?? data.groups[0];
   return (
     <div className="space-y-5">
-      <p className="text-sm text-fg-muted wrap-anywhere">{text.changed.file(data.lastFile.name, formatSavedAt(data.lastFile.readAt))}</p>
+      <p className="text-sm text-fg-muted wrap-anywhere">{text.changed.file(data.lastFile.name, formatDateTime(data.lastFile.readAt))}</p>
       {group === undefined ? (
         <EmptyState title={text.changed.empty} description={text.changed.emptyHint} graphic={false} />
       ) : (

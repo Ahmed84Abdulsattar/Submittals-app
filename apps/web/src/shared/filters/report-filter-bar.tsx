@@ -5,6 +5,7 @@ import type { FilterOptions, LogType } from '@innovo/contracts';
 import { FilterChips, FilterPanel, FilterRow, FilterToggle, Select, type FilterChip, type SelectOption } from '@innovo/ui';
 import { CONTROL_ROW_BOX } from './control-row';
 import { DateRange, DateRangeButton } from './date-range-filter';
+import { FilterOptionsNotice } from './filter-options-notice';
 import { LogSwitch } from './log-switch';
 import { ProjectSelect, type ProjectSelectProps } from './project-select';
 import { displayLabel } from '../kpi/display-label';
@@ -226,6 +227,7 @@ export function ReportFilterBar(props: ReportFilterBarProps) {
         {children}
       </FilterPanel>
       <FilterChips chips={chips} onRemove={remove} onClearAll={onClear} clearAllLabel={text.clear} />
+      <FilterOptionsNotice />
     </div>
     </>
   );

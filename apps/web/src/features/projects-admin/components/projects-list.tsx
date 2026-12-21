@@ -54,7 +54,7 @@ function FilteredProjects({ projects, onDelete }: { projects: readonly ProjectAd
   );
 }
 
-/** Every project (Active, Pending, Archived) as a large card (D47); a card opens the project page. */
+/** Every project (Active, Archived) as a large card (D47); a card opens the project page. */
 export function ProjectsList() {
   const projects = useAdminProjects();
   const [target, setTarget] = useState<ProjectAdminRow | null>(null);

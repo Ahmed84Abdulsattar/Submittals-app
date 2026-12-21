@@ -70,7 +70,6 @@ export const correctionMessages = {
     tabsLabel: 'Corrections',
     tabs: { conflicts: 'Conflicts', inForce: 'In force', history: 'History' },
     export: 'Export to Excel',
-    exportFailed: 'The Excel file could not be made. Try again.',
     loadFailedTitle: 'Could not load the corrections',
     loadFailedMessage: 'Check your connection and try again.',
     /** The zone once for the table's times (audit A15). */

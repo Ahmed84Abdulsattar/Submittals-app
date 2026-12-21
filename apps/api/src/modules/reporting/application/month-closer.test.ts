@@ -49,15 +49,33 @@ describe('MonthCloser: one state of the database', () => {
     ]);
   });
 
-  it('the portfolio close reads each project once and gives each its own transaction', async () => {
+  it('the portfolio close reads each project once and gives each its own transaction (each in its own job, M4)', async () => {
     const { world, calls } = watched();
     const closeAll = () => world.closeAll.execute({ month: MONTH, closedById: ADMIN_ID, visibleProjectIds: ['p1', 'p2'] });
-    expect((await closeAll()).map((s) => s.projectId)).toEqual(['p1', 'p2']);
+    expect((await closeAll()).queued.map((q) => q.projectId)).toEqual(['p1', 'p2']);
+    expect(calls.filter((c) => c.endsWith('loadProjectRows'))).toEqual([]);
+    expect(await world.jobs.drain()).toBe(2);
     expect(calls.filter((c) => c.endsWith('loadProjectRows'))).toEqual(['in loadProjectRows', 'in loadProjectRows']);
     expect(world.unitOfWork.runConsistent).toHaveBeenCalledTimes(2);
     calls.length = 0;
-    expect(await closeAll()).toEqual([]);
+    expect((await closeAll()).queued).toEqual([]);
+    expect(await world.jobs.drain()).toBe(0);
     expect(calls.filter((c) => /saveAll|addVersion|publish/.test(c))).toEqual([]);
+  });
+
+  it('reads every row fresh, never through the log cache: the cache may hold rows newer than its snapshot (N4)', async () => {
+    const world = createWorld();
+    world.add(projectOf('p1'));
+    world.add(projectOf('p2'));
+    const load = vi.spyOn(world.ports.reader, 'loadProjectRows');
+    const present = vi.spyOn(world.ports.reader, 'presentLatestRows');
+    await world.close.execute({ projectId: 'p1', month: MONTH, closedById: ADMIN_ID });
+    await world.closeAll.execute({ month: MONTH, closedById: ADMIN_ID, visibleProjectIds: ['p1', 'p2'] });
+    expect(await world.jobs.drain()).toBe(1);
+    expect(load.mock.calls.length).toBeGreaterThan(0);
+    expect(present.mock.calls.length).toBeGreaterThan(0);
+    expect(load.mock.calls.map((call) => call[2])).toEqual(load.mock.calls.map(() => 'fresh'));
+    expect(present.mock.calls.map((call) => call[3])).toEqual(present.mock.calls.map(() => 'fresh'));
   });
 
   it('asks PostgreSQL for a transaction that keeps its first view of the data', async () => {

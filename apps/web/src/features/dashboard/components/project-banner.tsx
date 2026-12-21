@@ -1,7 +1,6 @@
 import type { ReactNode } from 'react';
-import { ProjectHero } from '@innovo/ui';
+import { ProjectHero, formatMonth } from '@innovo/ui';
 import type { KpiSummary, LogType, Project, ProjectSummary } from '@innovo/contracts';
-import { formatMonth } from '@/shared/kpi';
 import { dashboardMessages } from '../messages';
 import { ProjectFacts } from './project-facts';
 

@@ -53,6 +53,10 @@ Infrastructure details and the variable map: [infra/azure/README.md](../../infra
 3. **Deploy to Azure** workflow with `v1.3.0`, approved by a reviewer. Order: migrate job (stop on failure, nothing
    changed) -> api -> worker -> web -> health. Any failure after the migration puts the previous images back.
 4. Check: `/api/health`, sign in, open a project dashboard.
+5. After an upgrade that adds or changes the register index (ADR-0029, ADR-0030; first time with 1.2.1): the worker
+   rebuilds every stale log at start-up and every 10 minutes. Until a log is rebuilt, an "All projects" page may answer
+   "busy, try again" for a few seconds. To fill it at once: `az containerapp exec -g $RG -n $P-worker --command sh`, then
+   `submittals register-index rebuild --all` (on-prem: `docker compose run --rm worker register-index rebuild --all`).
 
 ## Rollback to the previous tag
 Run **Deploy to Azure** with the previous tag (e.g. `v1.2.0`). Migrations are forward-only and stay applied, so every
@@ -180,6 +184,12 @@ re-run the infrastructure deployment (current tag), restart api and worker. Chec
 SD / MS / As Built folders with file counts; exit 0 = all passed). Then in the app (admin): the sync status
 page shows the SharePoint sources; "Poll now" imports the logs. If the API refuses to start (exit 78), a required SharePoint
 variable is missing; its name is in the log. Rollback: `sharepointEnabled = false` (manual upload keeps working).
+
+**SharePoint sync stopped** (alert `$P-sharepoint-poll-failures`, or Import "Needs your attention"): the worker log line
+`Job integrations/sharepoint.poll failed` gives the reason. Run `submittals sharepoint-check` as above: a failed token
+step = expired or wrong client secret (rotate it, table above); a failed site step = the permission on the site was
+removed (IT grants `Sites.Selected` again). Nothing is lost while it is stopped: the next good poll picks up every change,
+and once a day the folders are read in full (ADR-0008 A4).
 
 ## Clean start after UAT
 There is no staging environment: UAT runs on production, then everything UAT created is deleted before users are invited

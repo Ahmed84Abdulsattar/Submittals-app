@@ -3,6 +3,7 @@ import {
   type BreakdownBar,
   type KpiSummary,
   type KpiTiles,
+  type MonthlyProgressPoint,
   type Project,
   type ProjectSummary,
   type StatusCodeDefinition,
@@ -111,6 +112,30 @@ const disciplineBar: BreakdownBar = {
   withConsultant: 5,
 };
 
+/** [month, submitted, approved, cumulative submitted, cumulative approved]: the API's 12-month window up to October 2026. */
+const PROGRESS: readonly (readonly [string, number, number, number, number])[] = [
+  ['2025-11', 3, 1, 3, 1],
+  ['2025-12', 5, 3, 8, 4],
+  ['2026-01', 4, 3, 12, 7],
+  ['2026-02', 6, 4, 18, 11],
+  ['2026-03', 8, 5, 26, 16],
+  ['2026-04', 5, 4, 31, 20],
+  ['2026-05', 7, 5, 38, 25],
+  ['2026-06', 6, 5, 44, 30],
+  ['2026-07', 9, 6, 53, 36],
+  ['2026-08', 4, 3, 57, 39],
+  ['2026-09', 6, 4, 63, 43],
+  ['2026-10', 5, 4, 68, 47],
+];
+const progressMonths: MonthlyProgressPoint[] = PROGRESS.map(([month, submitted, approved, cumulativeSubmitted, cumulativeApproved]) => ({
+  month,
+  submitted,
+  approved,
+  cumulativeSubmitted,
+  cumulativeApproved,
+  cumulativeApprovalRate: cumulativeApproved / cumulativeSubmitted,
+}));
+
 export const kpis: KpiSummary = {
   scope: { projectIds: ['p1'], filters: {} },
   reportDate: '2026-10-20',
@@ -155,7 +180,7 @@ export const kpis: KpiSummary = {
       approvalRate: null,
     },
   ],
-  monthlyProgress: { reportMonth: '2026-10', months: [] },
+  monthlyProgress: { reportMonth: '2026-10', months: progressMonths },
   reviewTimes: null,
   byProject: [],
   fileLastSavedAt: null,

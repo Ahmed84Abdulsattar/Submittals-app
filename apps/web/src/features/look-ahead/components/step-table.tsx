@@ -1,9 +1,9 @@
 import { useRouter } from 'next/navigation';
 import type { ProjectSummary, Submittal, SubmittalPage } from '@innovo/contracts';
-import { DataTable, EmptyState, type Column, type RowGroup } from '@innovo/ui';
+import { DataTable, EmptyState, formatDate, type Column, type RowGroup } from '@innovo/ui';
 import type { ReportFilters } from '@/shared/filters';
 import { SubmittalRef } from '@/shared/project';
-import { figureHref, formatDate } from '@/shared/kpi';
+import { figureHref } from '@/shared/kpi';
 import { PAGE_SIZE, dateOf, titleOf, weekStart, type Step } from '../lib/look-ahead';
 import { lookAheadMessages as text } from '../messages';
 

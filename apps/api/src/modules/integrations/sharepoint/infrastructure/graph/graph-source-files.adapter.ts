@@ -142,7 +142,8 @@ export class GraphSourceFilesAdapter implements SourceFilesPort {
       const url = `${GRAPH_ROOT}/drives/${layout.driveId}/items/${folderId}/children?${SELECT}`;
       items.push(...(await this.collect(url)).items);
     }
-    return { files: toRemoteFiles(layout, items), goneItemIds: [], nextToken };
+    // Every watched folder was read to its last page (`collect` throws otherwise): a complete listing.
+    return { files: toRemoteFiles(layout, items), goneItemIds: [], nextToken, complete: true };
   }
 
   private async deltaPoll(layout: Layout, link: string): Promise<ChangeSet> {

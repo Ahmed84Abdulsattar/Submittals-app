@@ -1,40 +1,36 @@
-import type { RevisionHistory, Submittal, SubmittalFilters, SubmittalListQuery, SubmittalPage } from '@innovo/contracts';
+import type { RevisionHistory, Submittal, SubmittalListQuery, SubmittalPage } from '@innovo/contracts';
 import { refKeyOf } from '@innovo/domain';
 import { Inject, Injectable } from '@nestjs/common';
 import { SubmittalNotFoundError } from '../domain/errors';
-import { registerPredicate } from '../domain/register';
+import { registerQueryOf } from '../domain/register-query';
 import { revisionCounter, revisionKeyOf } from '../domain/revision-count';
-import { sortViews } from '../domain/sort';
 import { criteriaOf, sortOf } from './criteria';
-import { pageWindow, slicePage } from './paging';
+import { pageOf, pageWindow } from '../../../platform/paging';
 import { ROW_REPOSITORY, type RowRepository } from './ports';
 import { presentSubmittal } from './present-submittal';
-import { RowViewLoader, type LoadedViews } from './row-view-loader';
+import { REGISTER_INDEX_READER, type RegisterIndexReader } from './register-index.port';
+import { RegisterPages } from './register-pages';
+import { RowViewLoader } from './row-view-loader';
 
-/** The register's visible rows (filtered, sorted) with the project they belong to. */
-export async function selectRegister(
-  loader: RowViewLoader,
-  projectId: string,
-  filters: SubmittalFilters,
-): Promise<LoadedViews> {
-  const { project, views, revisions } = await loader.forProject(projectId, {
-    retired: filters.includeRetired === true,
-    removed: filters.includeRemoved === true,
-    logType: filters.logType,
-  });
-  const visible = views.filter(registerPredicate(criteriaOf(filters)));
-  return { project, views: sortViews(visible, sortOf(filters)), revisions };
-}
-
-/** GET /projects/{id}/submittals: latest rows by default; filters, sort and page as the contract says. */
+/**
+ * GET /projects/{id}/submittals: latest rows by default; filters, sort and page as the contract says. The same path as
+ * the portfolio register with one project (ADR-0029 B6): filtered, sorted, counted and paged in SQL over the register
+ * index, the page's rows presented with their whole Ref.
+ */
 @Injectable()
 export class ListSubmittals {
-  constructor(@Inject(RowViewLoader) private readonly loader: RowViewLoader) {}
+  constructor(
+    @Inject(RegisterPages) private readonly pages: RegisterPages,
+    @Inject(REGISTER_INDEX_READER) private readonly index: RegisterIndexReader,
+  ) {}
 
   async execute(projectId: string, query: SubmittalListQuery): Promise<SubmittalPage> {
-    const { project, views, revisions } = await selectRegister(this.loader, projectId, query);
-    const page = slicePage(views, pageWindow(query));
-    return { ...page, items: page.items.map((v) => presentSubmittal(v, project.settings, revisions)) };
+    const projects = await this.pages.ready([projectId], query.logType);
+    const window = pageWindow(query);
+    const scope = { projectIds: projects.ids, logType: query.logType };
+    const { total, ids } = await this.index.page(scope, registerQueryOf(criteriaOf(query), sortOf(query)), window);
+    const items = await this.pages.present(ids, projects);
+    return pageOf(items.map((r) => r.submittal), total, window);
   }
 }
 

@@ -1,7 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import type { MonthAwaitingClose } from '@innovo/contracts';
-import { Button, Icon, cx } from '@innovo/ui';
-import { formatMonth } from '@/shared/kpi';
+import { Button, Icon, cx, formatMonth } from '@innovo/ui';
 import { CloseOlder } from './close-older';
 import { monthEndMessages } from './messages';
 import { isSame } from './waiting-months';

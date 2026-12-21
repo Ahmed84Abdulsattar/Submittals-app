@@ -33,10 +33,10 @@ describe('Projects page with many projects', () => {
     await screen.findByRole('list', { name: 'All projects' });
   };
 
-  it('starts with 24 cards, the pending one first; Show more adds 24 and moves to the first new card', async () => {
+  it('starts with 24 cards in the order given; Show more adds 24 and moves to the first new card', async () => {
     await open();
     expect(cards()).toHaveLength(24);
-    expect(within(cards()[0] as HTMLElement).getByRole('link').textContent).toBe('Project 40');
+    expect(within(cards()[0] as HTMLElement).getByRole('link').textContent).toBe('Project 0');
     expect(screen.getByText('Showing 24 of 60 projects')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Show more' }));
     expect(cards()).toHaveLength(48);
@@ -49,7 +49,8 @@ describe('Projects page with many projects', () => {
   it('narrows by status, each with its count, and by code or name', async () => {
     await open();
     const status = screen.getByRole('radiogroup', { name: 'Status' });
-    expect(within(status).getAllByRole('radio').map((r) => r.textContent)).toEqual(['All 60', 'Active 58', 'Pending 1', 'Archived 1']);
+    // No Pending segment (no approval step); a project left pending from before is counted under All.
+    expect(within(status).getAllByRole('radio').map((r) => r.textContent)).toEqual(['All 60', 'Active 58', 'Archived 1']);
     fireEvent.click(within(status).getByRole('radio', { name: 'Archived 1' }));
     expect(cards().map((c) => within(c).getByRole('link').textContent)).toEqual(['Project 41']);
     fireEvent.change(screen.getByRole('searchbox', { name: 'Search' }), { target: { value: 'i107' } });

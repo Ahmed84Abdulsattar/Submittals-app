@@ -1,10 +1,8 @@
 import Link from 'next/link';
 import type { MonthCheck, MonthFigure, MonthReport, MonthReportIssue, MonthReportLog, MonthReportText } from '@innovo/contracts';
 import { endOfMonth } from '@innovo/domain';
-import { Card, DataTable, Icon, formatRate, inlineLinkClass, type Column } from '@innovo/ui';
+import { Card, DataTable, Icon, formatCount, formatDate, formatMonth, formatRate, inlineLinkClass, type Column } from '@innovo/ui';
 import { logTypeLabel } from '@/shared/filters';
-import { formatDate, formatMonth } from '@/shared/kpi';
-import { formatCount } from '@/shared/project';
 import { formatChange } from '../lib/month-change';
 import { monthEndMessages } from './messages';
 

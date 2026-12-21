@@ -1,10 +1,9 @@
 import type { Correction, Submittal } from '@innovo/contracts';
-import { Button, ErrorState, Spinner, Tag } from '@innovo/ui';
+import { Button, ErrorState, Spinner, Tag, formatDateTime } from '@innovo/ui';
 import { useState } from 'react';
 import type { RegisterAccess } from '../hooks/use-access';
 import { useRowCorrections } from '../hooks/use-corrections';
 import { describeField, displayField } from '../lib/fields';
-import { formatDateTime } from '../lib/labels';
 import { registerMessages } from '../messages';
 import { WithdrawDialog } from './withdraw-dialog';
 import { busyMessageOf } from '@/shared/api';

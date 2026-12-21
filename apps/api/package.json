@@ -16,17 +16,18 @@
     "db:validate": "prisma validate",
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
-    "db:seed": "tsx --env-file-if-exists=../../.env src/database/seed/run.ts",
+    "db:seed": "tsx --env-file-if-exists=../../.env src/database/seed/cli.ts seed --admin",
     "db:studio": "prisma studio",
     "postinstall": "prisma generate",
     "test:int": "vitest run --config vitest.int.config.ts",
-    "db:reset-admin": "tsx --env-file-if-exists=../../.env src/database/seed/reset-admin.ts",
+    "db:reset-admin": "tsx --env-file-if-exists=../../.env src/database/seed/cli.ts admin:reset",
     "migrate": "node --env-file-if-exists=../../.env dist/db.js migrate",
     "migrate:status": "node --env-file-if-exists=../../.env dist/db.js migrate:status",
     "seed:reference": "node --env-file-if-exists=../../.env dist/db.js seed",
     "admin:create": "node --env-file-if-exists=../../.env dist/db.js admin:create",
     "admin:reset": "node --env-file-if-exists=../../.env dist/db.js admin:reset",
-    "sharepoint:check": "node --env-file-if-exists=../../.env dist/sharepoint-check.js"
+    "sharepoint:check": "node --env-file-if-exists=../../.env dist/sharepoint-check.js",
+    "register-index": "node --env-file-if-exists=../../.env dist/register-index.js"
   },
   "dependencies": {
     "@fontsource/poppins": "^5.3.0",

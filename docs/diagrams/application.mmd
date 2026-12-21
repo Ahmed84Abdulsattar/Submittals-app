@@ -10,7 +10,7 @@ flowchart TB
   subgraph APIAPP["apps/api - NestJS modular monolith (container api; worker = same image)"]
     CM["common: auth guard (session, CSRF, origin, RBAC, project scope),<br/>Zod pipes, problem+json filter, rate limit, OpenAPI, health"]
     MODS["modules/* - each with http, application, domain, infrastructure, index.ts<br/>identity · projects · submittals · importing · reporting · files<br/>subcontractors · issues · lessons · project-admin · integrations/sharepoint"]
-    JOBS["worker: pg-boss handlers<br/>integrations/sharepoint.poll, importing.sync-file"]
+    JOBS["worker: pg-boss handlers<br/>integrations/sharepoint.poll, importing.sync-file,<br/>submittals.register-index-scan"]
     PL["platform: config (Zod env), clock,<br/>events, jobs ports, actor-context"]
     DB["database: Prisma client,<br/>TransactionRunner (RLS settings)"]
     CM --> MODS
@@ -21,8 +21,8 @@ flowchart TB
   subgraph PKG["packages (pure TypeScript)"]
     direction LR
     CT["contracts<br/>Zod schemas, ENDPOINTS,<br/>openapi.json, password rule"]
-    DOM["domain<br/>KPI, L/S/X, status,<br/>corrections, snapshots"]
-    IMP["importer<br/>xlsx to records,<br/>mapping profiles"]
+    DOM["domain<br/>KPI, KPI digest, L/S/X, status,<br/>sort keys, corrections, snapshots"]
+    IMP["importer<br/>xlsx to records (SheetJS),<br/>mapping profiles,<br/>styled exports (exceljs)"]
     UI["ui<br/>brand tokens, components"]
   end
   PG[("PostgreSQL 16<br/>data + pg-boss queue, RLS on every table")]

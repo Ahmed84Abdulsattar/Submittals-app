@@ -1,7 +1,5 @@
-import { Card, DataTable, formatRate, type Column } from '@innovo/ui';
+import { Card, DataTable, formatCount, formatMonth, formatRate, type Column } from '@innovo/ui';
 import type { MonthlyProgress, MonthlyProgressPoint } from '@innovo/contracts';
-import { formatMonth } from '@/shared/kpi';
-import { formatCount } from '@/shared/project';
 import { progressMessages } from '../messages';
 
 const text = progressMessages.table;

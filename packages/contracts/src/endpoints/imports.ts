@@ -1,9 +1,7 @@
 import { z } from 'zod';
-import { CommitImportSchema, UndoImportResultSchema, UploadAnalysisSchema } from '../import-flow';
+import { CommitImportSchema, UploadAnalysisSchema } from '../import-flow';
 import { SyncRunSchema } from '../sync';
 import type { Endpoint } from './types';
-
-const P = '/projects/{projectId}';
 
 /** The analyse step has no text fields: the file is the only part. */
 const AnalyseFieldsSchema = z.strictObject({});
@@ -30,21 +28,5 @@ export const IMPORTS_ENDPOINTS: readonly Endpoint[] = [
     body: CommitImportSchema,
     response: SyncRunSchema,
     status: 202,
-  },
-  {
-    method: 'post',
-    path: `${P}/sync-runs/{runId}/undo`,
-    tag: 'Sync',
-    summary: 'Admin: undo an applied import; the previous file and its data come back',
-    access: 'sync:manage',
-    response: UndoImportResultSchema,
-  },
-  {
-    method: 'delete',
-    path: `${P}/source-files/{fileId}`,
-    tag: 'Sync',
-    summary: 'Admin: delete an uploaded file that is not the active one',
-    access: 'sync:manage',
-    status: 204,
   },
 ];

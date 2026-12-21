@@ -25,13 +25,15 @@ export { importLegacy } from './legacy/import-legacy';
 export type { LegacyImportOptions, LegacyImportResult, LegacyImportSummary } from './legacy/import-legacy';
 export { buildUnifiedWorkbook, asText } from './unified/write-workbook';
 export type { FixtureRow, FixtureValue, FixtureWorkbookSpec, TextCell } from './unified/write-workbook';
-export { writeWorkbook } from './write-sheets';
-export type { SheetSpec } from './write-sheets';
-export { columnTitleOf, correctionsSheet } from './corrections-sheet';
+export { writePlainWorkbook, writeWorkbook } from './write-sheets';
+export type { CellValue, ColumnKind, ColumnSpec, MetaLine, PlainSheet, PlainValue, SheetSpec, TypedCell, WorkbookOptions } from './write-sheets';
+export { CORRECTION_STATE_NAMES, columnTitleOf, correctionsSheet } from './corrections-sheet';
 export type { CorrectionLine } from './corrections-sheet';
 export { LEGACY_PROFILES } from './legacy/profiles';
 export type { LegacyProfile } from './legacy/legacy-types';
 export { planSync } from './sync/plan-sync';
+export { diffRows, rowContentKey } from './sync/diff-rows';
+export type { DiffRecord, RowDiff, RowPair } from './sync/diff-rows';
 export type {
   HoldThresholds, PlanInput, PlanOptions, PlannedChange, PlannedHold, PreviousRow, SyncHoldCode, SyncPlan,
 } from './sync/plan-sync';

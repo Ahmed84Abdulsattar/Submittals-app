@@ -9,6 +9,7 @@
 #   submittals admin-create --email <a> [--name "<n>"]   first administrator, one-time password printed ONCE here
 #   submittals admin-reset [--email <a>]                 break-glass reset of an administrator password, printed ONCE
 #   submittals sharepoint-check        read-only SharePoint app-mode check with this container's settings
+#   submittals register-index          rebuild the stored register index of every stale log (ADR-0029), then exit
 #   submittals clean-start             clean start after UAT: deletes ALL data (scripts/ops/clean-start.sh)
 #   submittals <anything else>         run that command as is (e.g. sh)
 # admin-create / admin-reset run as innovo_migrator and ask for its connection URL (hidden input) unless
@@ -75,6 +76,9 @@ case "$command" in
     ;;
   sharepoint-check)
     exec node --enable-source-maps dist/sharepoint-check.js "$@"
+    ;;
+  register-index)
+    exec node --enable-source-maps dist/register-index.js "$@"
     ;;
   clean-start)
     exec sh ops/clean-start.sh "$@"

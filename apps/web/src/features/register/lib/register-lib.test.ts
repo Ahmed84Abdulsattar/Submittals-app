@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { statusDescriptor } from '@/shared/project';
-import { exportFileName } from './export-file-name';
-import { formatDate, formatValue, titleOf } from './labels';
+import { formatValue, titleOf } from './labels';
 import { buildRegisterParams, hasActiveFilters, parseRegisterParams } from './url-state';
 import { project, row } from '../test/harness';
 
@@ -55,11 +54,6 @@ describe('url state', () => {
 });
 
 describe('labels', () => {
-  it('formats dates in UK order with fixed month names', () => {
-    expect(formatDate('2026-09-01')).toBe('1 Sep 2026');
-    expect(formatDate(null)).toBe('-');
-  });
-
   it('shows values as the API sent them, a dash when missing', () => {
     expect(formatValue(12)).toBe('12');
     expect(formatValue(0)).toBe('0');
@@ -72,9 +66,5 @@ describe('labels', () => {
     expect(statusDescriptor(project, 'C')).toEqual({ code: 'C', label: 'Revise and Resubmit', tone: 'rejected' });
     expect(statusDescriptor(project, null).tone).toBe('neutral');
     expect(statusDescriptor(project, 'TR').tone).toBe('neutral');
-  });
-
-  it('names the export file after the project, the log and the date', () => {
-    expect(exportFileName('i128', 'MS', new Date('2026-10-15T10:00:00Z'))).toBe('submittals-i128-ms-2026-10-15.xlsx');
   });
 });

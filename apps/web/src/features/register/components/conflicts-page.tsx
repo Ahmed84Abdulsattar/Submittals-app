@@ -1,18 +1,19 @@
 'use client';
 
 import type { Correction } from '@innovo/contracts';
-import { Button, Card, EmptyState, ErrorState, Skeleton, Tabs, formatTimeZone, linkClass, useToast } from '@innovo/ui';
+import { Card, EmptyState, ErrorState, Skeleton, Tabs, formatTimeZone, linkClass } from '@innovo/ui';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { ProjectSelect, filterMessages, useProjectOptions } from '@/shared/filters';
 import { NoProjectState, ReportBoundary, ScreenHeader } from '@/shared/project';
 import { busyMessageOf } from '@/shared/api';
 import { useRegisterAccess } from '../hooks/use-access';
-import { useCorrectionList, useCorrectionsExport } from '../hooks/use-corrections';
+import { useCorrectionList } from '../hooks/use-corrections';
 import { CORRECTION_TABS, TAB_STATUS, useCorrectionsView, type CorrectionTab } from '../hooks/use-corrections-view';
 import { registerMessages } from '../messages';
 import { ConflictDialog, type Decision } from './conflict-dialog';
 import { ConflictsTable } from './conflicts-table';
+import { CorrectionsExport } from './export/corrections-export';
 import { HistoryTable, InForceTable } from './corrections-tables';
 import { WithdrawDialog } from './withdraw-dialog';
 
@@ -83,18 +84,6 @@ function Panel(props: ListProps) {
   );
 }
 
-/** Every row of the list in view as .xlsx. */
-function ExportButton({ projectId, tab }: { projectId: string | null; tab: CorrectionTab }) {
-  const exporter = useCorrectionsExport(projectId);
-  const toast = useToast();
-  const run = () => exporter.mutate({ status: TAB_STATUS[tab] }, { onError: () => toast.show({ tone: 'error', title: text.exportFailed }) });
-  return (
-    <Button variant="secondary" icon="download" loading={exporter.isPending} onClick={run}>
-      {text.export}
-    </Button>
-  );
-}
-
 function CorrectionsContent({ projects }: { projects: ReturnType<typeof useProjectOptions> }) {
   const access = useRegisterAccess();
   const view = useCorrectionsView();
@@ -109,7 +98,7 @@ function CorrectionsContent({ projects }: { projects: ReturnType<typeof useProje
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <ProjectSelect options={projects.options} value={projectId ?? ''} allLabel={filterMessages.allProjects} onChange={view.selectProject} />
-        {(tab !== 'conflicts' || decides) && <ExportButton projectId={projectId} tab={tab} />}
+        {(tab !== 'conflicts' || decides) && <CorrectionsExport projectId={projectId} tab={tab} projects={projects} />}
       </div>
       <Tabs
         label={text.tabsLabel}

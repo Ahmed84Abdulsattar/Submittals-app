@@ -33,6 +33,16 @@ export function formatPercent(fraction: number | null | undefined, precision = 1
   return `${fixedFormat(precision).format(fraction * 100)}%`;
 }
 
+const percentTrim = new Intl.NumberFormat('en-GB', { style: 'percent', maximumFractionDigits: 1 });
+
+/**
+ * Up to one decimal, no forced zero: "10%", "60%", "95.2%"; null as "–". For a setting (the rejection target) and the
+ * Excel-style tables and checks, where the template itself shows "60%".
+ */
+export function formatPercentTrim(fraction: number | null | undefined): string {
+  return isNumber(fraction) ? percentTrim.format(fraction) : NO_RATE;
+}
+
 /** Kept name: a rate from the API (unrounded fraction) as "62.5%". */
 export const formatRate = (fraction: number | null | undefined): string => formatPercent(fraction, 1);
 
@@ -85,6 +95,7 @@ const timeParts = (zone: string) =>
   new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: zone });
 
 const toDate = (value: Date | string): Date => (value instanceof Date ? value : new Date(value));
+const isValid = (date: Date): boolean => !Number.isNaN(date.getTime());
 
 /**
  * en-GB CLDR writes September short as "Sept"; every other month is three letters. One width for axes and dates
@@ -92,21 +103,36 @@ const toDate = (value: Date | string): Date => (value instanceof Date ? value : 
  */
 export const threeLetterMonth = (text: string): string => text.replace(/\bSept\b/, 'Sep');
 
-/** "19 Oct 2026". */
+/** "19 Oct 2026". A text that is not a date is shown as given. */
 export function formatDate(value: Date | string, options: DateFormatOptions = {}): string {
-  return threeLetterMonth(dateParts(options.timeZone ?? 'UTC', true).format(toDate(value)));
+  const date = toDate(value);
+  return isValid(date) ? threeLetterMonth(dateParts(options.timeZone ?? 'UTC', true).format(date)) : String(value);
 }
 
 /** "25 May": dates inside one cell of a known year ("25 May · 15 Jun"). */
 export function formatShortDate(value: Date | string, options: DateFormatOptions = {}): string {
-  return threeLetterMonth(dateParts(options.timeZone ?? 'UTC', false).format(toDate(value)));
+  const date = toDate(value);
+  return isValid(date) ? threeLetterMonth(dateParts(options.timeZone ?? 'UTC', false).format(date)) : String(value);
 }
 
 /** "19 Oct 2026 · 09:00". */
 export function formatDateTime(value: Date | string, options: DateFormatOptions = {}): string {
   const zone = options.timeZone ?? 'UTC';
-  return `${formatDate(value, { timeZone: zone })}${DOT}${timeParts(zone).format(toDate(value))}`;
+  const date = toDate(value);
+  if (!isValid(date)) return String(value);
+  return `${formatDate(date, { timeZone: zone })}${DOT}${timeParts(zone).format(date)}`;
 }
+
+const monthLong = new Intl.DateTimeFormat('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+const monthShortYear = new Intl.DateTimeFormat('en-GB', { month: 'short', year: '2-digit', timeZone: 'UTC' });
+/** A calendar month "2026-10" is not a moment: it is read and printed in UTC, so no zone moves it. */
+const monthStart = (month: string): Date => new Date(`${month}-01T00:00:00Z`);
+
+/** "October 2026" from "2026-10". */
+export const formatMonth = (month: string): string => monthLong.format(monthStart(month));
+
+/** "Oct 26" from "2026-10", for chart axes and column heads. */
+export const formatMonthShort = (month: string): string => threeLetterMonth(monthShortYear.format(monthStart(month)));
 
 /** The page caption that names the zone once: "Times in UTC". */
 export const formatTimeZone = (zone = 'UTC'): string => `Times in ${zone}`;

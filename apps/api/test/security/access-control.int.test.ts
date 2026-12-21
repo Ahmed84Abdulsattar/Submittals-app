@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { AttackClient, Hit } from './attack-client';
-import { allowed, bodyOf, fillPath, multipartFieldsOf, operations, pathValues, type Operation } from './operations';
+import { allowed, bodyOf, fillPath, operations, pathValues, type Operation } from './operations';
 import { describeHit, fingerprint, leaksInternals, leaksOtherProject, type Fingerprint } from './probes';
 import { NON_ADMIN_ROLES, ROLE_KEYS, startWorld, workbookFor, type RoleKey, type World } from './world';
 
@@ -19,7 +19,7 @@ function call(client: AttackClient, op: Operation, path: string, options: { anon
   const headers = options.cookie === undefined ? undefined : { cookie: options.cookie };
   const base = { ...(options.anonymous === true ? { anonymous: true } : {}), ...(headers ? { headers } : {}) };
   if (op.multipart)
-    return client.send(op.method, path, { ...base, files: [{ name: 'log.xlsx', bytes: workbookFor('i901', 'Our Tower', 2) }], fields: multipartFieldsOf(op) });
+    return client.send(op.method, path, { ...base, files: [{ name: 'log.xlsx', bytes: workbookFor('i901', 'Our Tower', 2) }] });
   return client.send(op.method, path, op.method === 'get' || op.method === 'delete' ? base : { ...base, body: bodyOf(op) });
 }
 
@@ -101,7 +101,8 @@ describe('broken access control: every endpoint x role x project (A01)', () => {
     const attachmentOnly = { ...pathValues(world.ids, 'p1'), attachmentId: world.ids.p2Attachment };
     const failures: string[] = [];
     const scoped = ALL.filter((o) => o.path.includes('{projectId}') && /\{(submittalId|fileId|runId|attachmentId)\}/.test(o.path));
-    expect(scoped.length).toBeGreaterThan(15);
+    // 14 on 18 Dec 2026: submittal (11 incl. comments, corrections, attachments) and sync-run (get, confirm, reject) routes.
+    expect(scoped.length).toBeGreaterThanOrEqual(14);
     for (const values of [mixed, attachmentOnly]) {
       for (const op of scoped) {
         if (values === attachmentOnly && !op.path.includes('{attachmentId}')) continue;
@@ -124,10 +125,10 @@ describe('broken access control: every endpoint x role x project (A01)', () => {
     const probes = [
       '/projects', '/projects?logType=MS', '/portfolio/projects?logType=MS', '/portfolio/filter-options?logType=MS', '/portfolio/updates?logType=MS',
       `/portfolio/kpis?logType=MS&projectIds=${p2}`, `/portfolio/submittals?logType=MS&projectIds=${p2}&pageSize=200`,
-      `/portfolio/exports/submittals?logType=MS&projectIds=${p2}`, `/portfolio/corrections?projectIds=${p2}`, `/portfolio/exports/corrections?projectIds=${p2}`, `/portfolio/subcontractors?logType=MS&projectIds=${p2}`,
+      `/portfolio/corrections?projectIds=${p2}`, `/portfolio/subcontractors?logType=MS&projectIds=${p2}`,
       `/portfolio/subcontractors/${encodeURIComponent('secret-p2 subcon')}?logType=MS`, '/portfolio/snapshots/2026-09?logType=MS',
-      `/mapping-profiles?projectId=${p2}`, `/projects/${world.ids.p1}/sync-runs?fileId=${world.ids.p2File}`,
-      `/projects/${world.ids.p1}/row-warnings?syncRunId=${world.ids.p2Run}`, '/issues', '/lessons', '/me', '/app-config',
+      `/projects/${world.ids.p1}/sync-runs/${world.ids.p2Run}`, `/files?projectId=${p2}`, `/review-rows?projectId=${p2}`,
+      '/issues', '/lessons', '/me', '/app-config',
     ];
     const failures: string[] = [];
     for (const role of NON_ADMIN_ROLES) {
@@ -148,8 +149,6 @@ describe('broken access control: every endpoint x role x project (A01)', () => {
     expect(leaksOtherProject(analysed, world)).toBeNull();
     const uploadId = String((analysed.json as { uploadId: string }).uploadId);
     expect((await engineer.post(`/imports/${uploadId}/commit`, { logType: 'MS', projectCode: world.ids.p2Code })).status).toBe(403);
-    const byCode = await engineer.upload('/source-files/upload', [{ name: 'p2.xlsx', bytes: workbookFor(world.ids.p2Code, 'Hijack', 3) }]);
-    expect([403, 404, 422]).toContain(byCode.status);
 
     const ours = await engineer.upload('/imports/analyse', [{ name: 'p1.xlsx', bytes: workbookFor(world.ids.p1Code, 'Our Tower', 3) }]);
     const ourUpload = String((ours.json as { uploadId: string }).uploadId);

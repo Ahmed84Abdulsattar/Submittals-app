@@ -79,6 +79,14 @@ export interface JobRegistry {
   schedule<TData extends JsonObject>(job: JobDefinition<TData>, cron: string, data: TData): void;
 }
 
+/**
+ * What the worker's liveness check reads (worker-heartbeat.ts): when this process's queue last asked the database for
+ * jobs and got an answer (ms since the epoch), whether there was a job or not. Null: not yet, or nothing consumes.
+ */
+export interface QueueActivity {
+  lastFetchAt(): number | null;
+}
+
 export const JOB_QUEUE = Symbol('JOB_QUEUE');
 export const JOB_REGISTRY = Symbol('JOB_REGISTRY');
 

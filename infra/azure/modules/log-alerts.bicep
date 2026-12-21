@@ -21,6 +21,8 @@ param readinessFailures int = 5
 param signInFailures int = 25
 @description('Error / fatal log lines of api + worker in 15 minutes')
 param appErrors int = 5
+@description('Failed SharePoint polls of the worker in 15 minutes (polled every 5 minutes, not retried)')
+param sharePointPollFailures int = 1
 
 func fill(query string, web string, api string, worker string) string => replace(replace(replace(query, '__WEB__', web), '__API__', api), '__WORKER__', worker)
 
@@ -62,6 +64,13 @@ var rules = [
     sev: 2
     threshold: appErrors
     query: fill(loadTextContent('../monitoring/alerts/app-errors.kql'), webAppName, apiAppName, workerAppName)
+  }
+  {
+    name: '${namePrefix}-sharepoint-poll-failures'
+    text: 'The SharePoint poll failed more than ${sharePointPollFailures} times in 15 minutes: no log is synced (secret expired, permission removed or Microsoft Graph unreachable?).'
+    sev: 2
+    threshold: sharePointPollFailures
+    query: fill(loadTextContent('../monitoring/alerts/sharepoint-poll-failures.kql'), webAppName, apiAppName, workerAppName)
   }
 ]
 

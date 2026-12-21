@@ -1,15 +1,13 @@
 import {
-  correctionFiltersFromParams,
-  portfolioCorrectionFiltersFromParams,
+  correctionExportQueryFromParams,
   portfolioCorrectionQueryFromParams,
-  type CorrectionFilters,
+  type CorrectionExportQuery,
   type CorrectionPage,
-  type PortfolioCorrectionFilters,
   type PortfolioCorrectionQuery,
 } from '@innovo/contracts';
 import { Controller, Get, Inject, Param, Query, Res, StreamableFile, UseInterceptors } from '@nestjs/common';
 import type { Response } from 'express';
-import { Auth, RequirePermission, ZodQuery, type RequestAuth } from '../../../common';
+import { Auth, ExcelExportRoute, RequirePermission, ZodQuery, type RequestAuth } from '../../../common';
 import { contentDisposition } from '../../../platform/file-name';
 import type { RegisterExport } from '../application/export-register';
 import { ExportCorrections, ListCorrections } from '../application/list-corrections';
@@ -26,7 +24,7 @@ function download(file: RegisterExport, response: Response): StreamableFile {
   return new StreamableFile(file.bytes);
 }
 
-/** The Corrections page: the list across projects, and the .xlsx of one project or of all. */
+/** The Corrections page: the list across projects, and the .xlsx of one project (ADR-0031: exports are per project). */
 @Controller()
 @UseInterceptors(SubmittalsErrorInterceptor)
 export class CorrectionListsController {
@@ -45,26 +43,16 @@ export class CorrectionListsController {
     return this.list.execute(await auth.visibleProjectIds(), query);
   }
 
-  @Get('portfolio/exports/corrections')
-  @RequirePermission('submittals:read')
-  async exportPortfolio(
-    @Auth() auth: RequestAuth,
-    @Query(new ZodQuery(portfolioCorrectionFiltersFromParams)) filters: PortfolioCorrectionFilters,
-    @Res({ passthrough: true }) response: Response,
-  ): Promise<StreamableFile> {
-    assertMayReview(auth, filters.status);
-    return download(await this.exporter.execute(await auth.visibleProjectIds(), filters), response);
-  }
-
   @Get('projects/:projectId/exports/corrections')
   @RequirePermission('submittals:read')
+  @ExcelExportRoute()
   async exportProject(
     @Auth() auth: RequestAuth,
     @Param('projectId') projectId: string,
-    @Query(new ZodQuery(correctionFiltersFromParams)) filters: CorrectionFilters,
+    @Query(new ZodQuery(correctionExportQueryFromParams)) query: CorrectionExportQuery,
     @Res({ passthrough: true }) response: Response,
   ): Promise<StreamableFile> {
-    assertMayReview(auth, filters.status);
-    return download(await this.exporter.execute([projectId], filters), response);
+    assertMayReview(auth, query.status);
+    return download(await this.exporter.execute(projectId, query), response);
   }
 }

@@ -1,7 +1,7 @@
 'use client';
 
 import { Fragment, useEffect, useId, useRef, type ReactNode } from 'react';
-import { CountOf, Figure, Skeleton, StatusChip, canAnimateRich, cx, entranceStep, formatRate } from '@innovo/ui';
+import { CountOf, DOT, Figure, Skeleton, StatusChip, canAnimateRich, cx, entranceStep, formatRate } from '@innovo/ui';
 import { CountHelp } from './count-help';
 import { inLens, type Ledger, type LedgerFigure } from './ledger-model';
 import { kpiMessages as text } from './messages';
@@ -39,16 +39,31 @@ function Secondary({ figure }: { figure: LedgerFigure }) {
     <span data-testid={`${figure.id}-count`} className="block text-caption text-fg-muted">
       <CountOf value={figure.count} base={figure.base} className="text-fg" />
       {figure.extra.map((part) => (
-        // D54: each part on its own line, whole ("Excel 19 Oct 09:00"): in the narrow columns it wrapped and started the
-        // second line with a stray "·". The dot stays in the text (screen readers, copy) but is not drawn.
         <span key={part}>
           {' '}
-          <span className="block whitespace-nowrap">
-            <span className="hidden">· </span>
-            {part}
-          </span>
+          <ExtraPart part={part} />
         </span>
       ))}
+    </span>
+  );
+}
+
+/**
+ * D54: an extra part ("Excel 19 Oct 2026 · 09:30") sits on its own line. In a narrow column it may break only after a
+ * "·", never before one, so no line starts with a stray dot. Screen readers and copy get "12 of 50 (Excel …)".
+ */
+function ExtraPart({ part }: { part: string }) {
+  const pieces = part.split(DOT);
+  return (
+    <span className="block">
+      <span className="sr-only">(</span>
+      {pieces.map((piece, i) => (
+        <Fragment key={i}>
+          {i > 0 && ' '}
+          <span className="whitespace-nowrap">{i < pieces.length - 1 ? `${piece}${DOT.trimEnd()}` : piece}</span>
+        </Fragment>
+      ))}
+      <span className="sr-only">)</span>
     </span>
   );
 }

@@ -1,8 +1,9 @@
 import type { MonthChange, MonthFigure, MonthReportText } from '@innovo/contracts';
 import type { MonthFigureId } from '@innovo/domain';
-import type { SheetSpec } from '@innovo/importer';
+import type { CellValue, ColumnSpec, SheetSpec } from '@innovo/importer';
+import { dayCell } from '../../../submittals';
 import type { StoredReportVersion } from '../month-report.ports';
-import { changeText, percentText } from './format';
+import { changeText, monthText } from './format';
 
 export const MONTH_FIGURE_LABELS: Readonly<Record<MonthFigureId, string>> = {
   TOTAL: 'Total',
@@ -20,35 +21,49 @@ export const REPORT_PARTS: readonly (readonly [string, keyof MonthReportText])[]
   ['Impact notes', 'impactNotes'],
 ];
 
-const cellOf = (figure: MonthFigure, side: 'before' | 'now'): string | number =>
-  figure.id === 'APPROVAL_RATE' ? percentText(figure[side]) : (figure[side] ?? '');
+/** Counts as numbers; the approval rate as the frozen fraction in a percent cell, or the app's dash when there is none. */
+function cellOf(figure: MonthFigure, side: 'before' | 'now'): CellValue {
+  const value = figure[side];
+  if (value === null) return '–';
+  return figure.id === 'APPROVAL_RATE' ? { value, kind: 'percent' } : value;
+}
+
+const text: ColumnSpec = { kind: 'text' };
+const long: ColumnSpec = { kind: 'longText' };
+const day: ColumnSpec = { kind: 'date' };
 
 /** The month against the closed month before it (docs/05 section 17): counts stay numbers in Excel. */
 export const changeSheet = (month: string, { previousMonth, figures }: MonthChange): SheetSpec => ({
   name: 'Change',
-  header: ['Figure', previousMonth, month, 'Change'],
+  layout: 'summary',
+  header: ['Figure', monthText(previousMonth), monthText(month), 'Change'],
+  columns: [text, { kind: 'int' }, { kind: 'int' }, text],
   rows: figures.map((f) => [MONTH_FIGURE_LABELS[f.id], cellOf(f, 'before'), cellOf(f, 'now'), changeText(f)]),
 });
 
+/** The written report and the issues of the month, each on its own sheet. */
 export function reportSheets(report: StoredReportVersion): SheetSpec[] {
-  const { text, issues } = report;
+  const { text: written, issues } = report;
   return [
     {
       name: 'Written report',
+      layout: 'summary',
       header: ['Part', 'Text'],
-      rows: REPORT_PARTS.map(([title, key]) => [title, text[key]]),
+      columns: [text, { kind: 'longText', width: 80 }],
+      rows: REPORT_PARTS.map(([title, key]) => [title, written[key]]),
     },
     {
       name: 'Issues of the month',
       header: ['Issue', 'Type', 'Category', 'Raised', 'Closed', 'How it was solved', 'Actions taken'],
+      columns: [long, text, text, day, day, long, long],
       rows: issues.map((i) => [
         i.title,
         i.type === 'IMPACT' ? 'Impact' : 'Concern',
-        i.category ?? '',
-        i.raisedOn,
-        i.closedOn ?? '',
-        i.resolution ?? '',
-        i.actionsTaken ?? '',
+        i.category,
+        dayCell(i.raisedOn),
+        dayCell(i.closedOn),
+        i.resolution,
+        i.actionsTaken,
       ]),
     },
   ];

@@ -5,7 +5,7 @@ import type { Logger } from 'pino';
 import request from 'supertest';
 import { AppModule, toCommonOptions } from '../../src/app.module';
 import { LOGGER, configureApp } from '../../src/common';
-import { ensureFirstAdmin } from '../../src/database/seed/admin-seed';
+import { createFirstAdmin } from '../../src/database/seed/admin-create';
 import type { PrismaClient } from '../../src/database';
 import { loadConfig } from '../../src/platform/config';
 
@@ -90,10 +90,10 @@ export async function startTestApp(databaseUrl: string): Promise<TestApp> {
   return { app, client: () => new TestClient(server), close: () => app.close() };
 }
 
-/** Creates the first admin (as the seed CLI does) and returns the generated temporary password. */
+/** Creates the first admin (as the database CLI does) and returns the generated temporary password. */
 export async function seedAdmin(prisma: PrismaClient, email = 'admin@innovogroup.com'): Promise<string> {
-  const result = await ensureFirstAdmin(prisma, { email, name: 'Test Admin' });
-  if (!result.created) throw new Error('an admin already exists');
+  const result = await createFirstAdmin(prisma, { email, name: 'Test Admin', allowedDomain: 'innovogroup.com' });
+  if (!result.created) throw new Error(`no first admin: ${result.reason}`);
   return result.password;
 }
 

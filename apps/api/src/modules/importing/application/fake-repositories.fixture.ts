@@ -1,6 +1,6 @@
 import type { SourceFileRef } from '@innovo/contracts';
 import type { LogType, RowSource } from '@innovo/domain';
-import type { FileRepository, FileWrite, Page, RunRepository, RunWrite, SharePointItem, StoredFile } from './ports';
+import type { FileRepository, FileWrite, RunRepository, RunWrite, SharePointItem, StoredFile } from './ports';
 import { runView } from './run-context';
 
 export type Snapshot = () => () => void;
@@ -64,6 +64,19 @@ export class FakeFiles implements FileRepository {
   markGone(itemIds: readonly string[], at: Date): Promise<void> {
     const gone = (f: FakeFile): boolean => f.sharepointItemId !== null && itemIds.includes(f.sharepointItemId) && !f.missingSince;
     return this.patch(gone, { missingSince: at.toISOString() });
+  }
+
+  /** The fake keeps no write times: `listedAt` (files written after the listing are skipped) is checked by the integration test. */
+  markGoneExcept(listedItemIds: readonly string[], _listedAt: Date, at: Date): Promise<void> {
+    const gone = (f: FakeFile): boolean => f.sharepointItemId !== null && !listedItemIds.includes(f.sharepointItemId) && !f.missingSince;
+    return this.patch(gone, { missingSince: at.toISOString() });
+  }
+
+  failedSharePointVersion(itemId: string, eTag: string): Promise<{ fileId: string; runId: string } | null> {
+    const file = [...this.files.values()]
+      .filter((f) => f.sharepointItemId === itemId && f.eTag === eTag && f.status === 'REJECTED' && this.runs.runs.get(f.lastSyncRunId)?.status === 'FAILED')
+      .at(-1);
+    return Promise.resolve(file === undefined ? null : { fileId: file.id, runId: file.lastSyncRunId });
   }
 
   markFound(itemId: string): Promise<void> {
@@ -180,19 +193,6 @@ export class FakeRuns implements RunRepository {
   findAny(runId: string) {
     const run = this.runs.get(runId);
     return Promise.resolve(run === undefined ? null : runView(run));
-  }
-
-  list(projectId: string): Promise<Page<ReturnType<typeof runView>>> {
-    const items = [...this.runs.values()].filter((r) => r.projectId === projectId).map(runView);
-    return Promise.resolve({ items, total: items.length });
-  }
-
-  listWarnings(): Promise<Page<never>> {
-    return Promise.resolve({ items: [], total: 0 });
-  }
-
-  listSkipped(): Promise<Page<never>> {
-    return Promise.resolve({ items: [], total: 0 });
   }
 
   previousApplied(projectId: string, logType: LogType, source: RowSource, before: Date, exceptFileId: string) {

@@ -1,7 +1,6 @@
 import type { KpiSummary, Rate, Status, StatusByCategoryRow, StatusByGroupRow, StatusShare } from '@innovo/contracts';
-import type { ChartTable } from '@innovo/ui';
+import { formatCount, formatPercentTrim, type ChartTable } from '@innovo/ui';
 import { displayLabel } from '@/shared/kpi';
-import { formatCount, formatPercent } from '@/shared/project';
 import { dashboardMessages } from './messages';
 
 const text = dashboardMessages.charts.table;
@@ -22,7 +21,7 @@ const cellsOf = (line: Line): string[] => [
   formatCount(line.total),
   line.overdue === null ? '' : formatCount(line.overdue),
   // Blank for a line without submittals, as in the Excel.
-  line.approvalRate === null ? '' : formatPercent(line.approvalRate),
+  line.approvalRate === null ? '' : formatPercentTrim(line.approvalRate),
 ];
 
 /** The tables of the Excel's Dashboard: counts per status, Total, Overdue and % Approved, with the TOTAL line last. */

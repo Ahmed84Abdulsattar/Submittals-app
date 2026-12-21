@@ -1,3 +1,5 @@
+import { foldText } from '../../lib/fold-text';
+
 /** One choice of a Combobox. `keywords` are extra texts a query may match (e.g. a project's code), never shown. */
 export interface ComboboxOption {
   value: string;
@@ -8,12 +10,10 @@ export interface ComboboxOption {
   disabled?: boolean;
 }
 
-const fold = (text: string) => text.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().trim();
-
 /** 0 = a text starts with the query, 1 = a word of a text starts with it, 2 = a text contains it; undefined = no match. */
 function scoreOf(option: ComboboxOption, query: string): number | undefined {
   const full = option.hint ? `${option.hint} ${option.label}` : '';
-  const texts = [option.hint ?? '', option.label, full, ...(option.keywords ?? [])].map(fold).filter(Boolean);
+  const texts = [option.hint ?? '', option.label, full, ...(option.keywords ?? [])].map(foldText).filter(Boolean);
   if (texts.some((t) => t.startsWith(query))) return 0;
   if (texts.some((t) => t.split(/[\s\-_/.,()]+/).some((w) => w.startsWith(query)))) return 1;
   if (texts.some((t) => t.includes(query))) return 2;
@@ -26,7 +26,7 @@ function scoreOf(option: ComboboxOption, query: string): number | undefined {
  * query keeps every option.
  */
 export function rankOptions(options: readonly ComboboxOption[], rawQuery: string): ComboboxOption[] {
-  const query = fold(rawQuery);
+  const query = foldText(rawQuery);
   if (query === '') return [...options];
   return options
     .map((option, index) => ({ option, index, score: scoreOf(option, query) }))

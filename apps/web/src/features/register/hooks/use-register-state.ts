@@ -1,14 +1,14 @@
 'use client';
 
-import { SUBMITTAL_SORT_FIELDS, type SubmittalFilters, type SubmittalListQuery } from '@innovo/contracts';
+import type { SubmittalFilters, SubmittalListQuery } from '@innovo/contracts';
 import type { SortState } from '@innovo/ui';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { PROJECT_PARAM, writeProjectChoice } from '@/shared/filters';
 import { hrefOf, replaceUrl } from '@/shared/navigation';
+import { submittalSort } from '../lib/sort';
 import { buildRegisterParams, parseRegisterParams, type RegisterUrlState } from '../lib/url-state';
 
-type SortField = (typeof SUBMITTAL_SORT_FIELDS)[number];
 type FilterPatch = Partial<Omit<SubmittalFilters, 'sort'>>;
 
 export interface RegisterState {
@@ -27,10 +27,6 @@ export interface RegisterState {
    * the open row and the page.
    */
   selectProject: (projectId: string) => void;
-}
-
-function isSortField(value: string): value is SortField {
-  return (SUBMITTAL_SORT_FIELDS as readonly string[]).includes(value);
 }
 
 /**
@@ -102,7 +98,7 @@ export function useRegisterState(): RegisterState {
     openId,
     setFilters: (patch) => update((s) => ({ ...s, query: { ...s.query, ...patch, page: 1 } })),
     setSort: (sort) => {
-      const next = sort && isSortField(sort.columnId) ? { field: sort.columnId, direction: sort.direction } : undefined;
+      const next = submittalSort(sort);
       update((s) => ({ ...s, query: { ...s.query, sort: next, page: 1 } }));
     },
     setPage: (page) => update((s) => ({ ...s, query: { ...s.query, page } })),

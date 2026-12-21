@@ -2,11 +2,12 @@ import { fieldChangesOf, type LogType, type RowSource, type SubmittalRowData } f
 import { Inject, Injectable } from '@nestjs/common';
 import { CLOCK, type Clock } from '../../../platform/clock';
 import { EVENT_BUS, type EventBus } from '../../../platform/events';
-import { planSyncChanges, type FileRecord, type RowChange } from '../domain/sync-plan';
+import type { FileRecord, RowChange } from '../domain/sync-plan';
 import { CorrectionConflictRaised } from './events';
 import { ReadModelRefresher } from './read-model-refresher';
 import { CorrectionReconciler, type RaisedConflict } from './reconcile-corrections';
 import { SUBMITTAL_CHANGE_STORE, type RecordedChange, type SubmittalChangeStore } from './submittal-history';
+import { planSyncChanges } from './sync-changes';
 import {
   LOG_LOCK,
   LOG_ROW_WRITER,

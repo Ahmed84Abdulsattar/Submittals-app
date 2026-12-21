@@ -24,6 +24,11 @@ export interface ChangeSet {
   readonly goneItemIds: readonly string[];
   /** Store it and pass it to the next `pollChanges` (a Graph delta link). */
   readonly nextToken: string;
+  /**
+   * True only when `files` is a complete listing of every watched folder (each one read to its last page): then a known
+   * file that is not in it left the folders. A partial or failed listing is an error, never a ChangeSet.
+   */
+  readonly complete?: boolean;
 }
 
 /**

@@ -48,6 +48,7 @@ const EXPECTED_ON_DELETE: Readonly<Record<string, string>> = {
   subcontractor_aliases_created_by_fkey: 'r',
   issue_submittals_issue_id_fkey: 'c', issue_submittals_project_id_fkey: 'c',
   log_versions_project_id_fkey: 'c', kpi_latest_counts_project_id_fkey: 'c',
+  register_rows_id_fkey: 'c', register_rows_project_id_fkey: 'c', register_logs_project_id_fkey: 'c',
 };
 
 describe('data integrity: every foreign key, CHECK and unique index (catalog-driven, D63)', () => {
@@ -78,7 +79,7 @@ describe('data integrity: every foreign key, CHECK and unique index (catalog-dri
     const { rows } = await owner.query<{ table: string; n: number }>(`
       SELECT c.relname AS table, (xpath('/row/n/text()', query_to_xml(format('SELECT count(*) AS n FROM %I', c.relname), false, true, '')))[1]::text::int AS n
       FROM pg_class c WHERE c.relnamespace = 'public'::regnamespace AND c.relkind = 'r' AND c.relname NOT LIKE '\\_prisma%'`);
-    expect(rows.length).toBe(39);
+    expect(rows.length).toBe(41);
     expect(rows.filter((r) => r.n === 0).map((r) => r.table)).toEqual([]);
   });
 
@@ -114,7 +115,7 @@ describe('data integrity: every foreign key, CHECK and unique index (catalog-dri
     expect(deletable).toEqual([]);
   });
 
-  it('CASCADE and SET NULL behave: a user and a project without restricting children go with their dependants', async () => {
+  it('CASCADE and SET NULL behave: a user and a project without restricting children go with their dependants; an index row with its row', async () => {
     await owner.query('SAVEPOINT cascade');
     try {
       await cascadeAndSetNull();
@@ -139,12 +140,28 @@ describe('data integrity: every foreign key, CHECK and unique index (catalog-dri
     await owner.query(`INSERT INTO location_values (project_id, line, value) VALUES ($1, 2, 'L2')`, [project]);
     await owner.query(`INSERT INTO issues (project_id, type, title) VALUES ($1, 'IMPACT', 'kept')`, [project]);
     await owner.query(`INSERT INTO lessons (project_id, author_id, title, date, description, recommendation) VALUES ($1, $2, 'kept', '2026-10-01', 'd', 'r')`, [project, ID.author]);
+    await owner.query(`INSERT INTO register_logs (project_id, log_type, log_version, settings_hash, business_day, rules_revision,
+      filter_values, row_count) VALUES ($1, 'SD', 0, 's', '2026-10-19', 1, '{}', 0)`, [project]);
     await owner.query('DELETE FROM projects WHERE id = $1', [project]);
     const after = await owner.query(`SELECT (SELECT count(*) FROM reference_sets WHERE scope_key = $1)::int AS sets,
       (SELECT count(*) FROM location_values WHERE project_id = $1::uuid)::int AS locations,
       (SELECT count(*) FROM issues WHERE title = 'kept' AND project_id IS NULL)::int AS issues,
-      (SELECT count(*) FROM lessons WHERE title = 'kept' AND project_id IS NULL)::int AS lessons`, [project]);
-    expect(after.rows[0]).toEqual({ sets: 0, locations: 0, issues: 1, lessons: 1 });
+      (SELECT count(*) FROM lessons WHERE title = 'kept' AND project_id IS NULL)::int AS lessons,
+      (SELECT count(*) FROM register_logs WHERE project_id = $1::uuid)::int AS stamps`, [project]);
+    expect(after.rows[0]).toEqual({ sets: 0, locations: 0, issues: 1, lessons: 1, stamps: 0 });
+    await indexRowGoesWithItsRow();
+  }
+
+  /** ADR-0029: a submittal row deleted (a purge) takes its register index row with it. */
+  async function indexRowGoesWithItsRow(): Promise<void> {
+    const row = (await owner.query(`INSERT INTO submittal_rows (project_id, log_type, source_file_id, sheet, row_number, row_key,
+      submittal_ref, rev) VALUES ($1, 'MS', $2, 'MS Log', 30, 'MS|UNIFIED|MS-30|0', 'MS-30', 0) RETURNING id`, [ID.project, ID.file])).rows[0].id as string;
+    await owner.query(`INSERT INTO register_rows (id, project_id, log_type, removed, retired, revision_state, submittal_ref_sort,
+      ref_key, rev, discipline_key, category_key, group_key, subcontractor_keys, overdue_days, late_vs_plan, rejected_twice,
+      look_ahead, search_values, content_hash) SELECT id, project_id, log_type, false, false, 'L', 'ms-30', 'MS-30', 0, '', '', '',
+      '{}', 0, false, false, '{}', '{}', 'h' FROM submittal_rows WHERE id = $1`, [row]);
+    await owner.query('DELETE FROM submittal_rows WHERE id = $1', [row]);
+    expect((await owner.query('SELECT count(*)::int AS n FROM register_rows WHERE id = $1', [row])).rows[0]).toEqual({ n: 0 });
   }
 
   it('every CHECK constraint refuses a violating row with its own name', async () => {

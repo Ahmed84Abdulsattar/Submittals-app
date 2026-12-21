@@ -1,34 +1,34 @@
+import { writePlainWorkbook } from '@innovo/importer';
 import { describe, expect, it } from 'vitest';
-import {
-  isMappingRequired,
-  type ConfirmLegacyMapping,
-  type LegacyMappingRequired,
-} from '@innovo/contracts';
+import type { AnalysisMappingRequired, ImportMapping } from '@innovo/contracts';
 import {
   expectProblem,
   genericLogFile,
   GENERIC_ROWS,
-  logFile,
-  textFile,
+  importLog,
+  PROJECT_CODE,
+  settled,
   type Clients,
   type Shared,
 } from './helpers';
-import type { ContractTarget } from './target';
+
+/** An old-format Material log with recognised columns (the contract project's MS log is unified already). */
+function oldMaterialLog(): File {
+  const header = ['Submittal Reference No', 'Rev', 'Material Description', 'Date Submitted', 'Reply Date', 'Consultant Code'];
+  const rows = [['P-1', 0, 'Paint', '2026-08-01', '2026-08-10', 'C']];
+  return new File([writePlainWorkbook([{ name: 'Log', header, rows }]) as BlobPart], 'old-ms.xlsx');
+}
 
 /**
- * Legacy upload (ADR-0011): admin only, a profile is required, nothing is guessed. The rules that need a real legacy
- * workbook (rows counted per submittal, history left out of the KPIs, the LEGACY_SWITCH hold) are in legacy-flow-tests.
+ * Old-format logs on the Import page (ADR-0011, D23, D30): `legacy:import` only, refused once the log switched to the
+ * unified file, and a layout nobody registered is mapped once and recognised from then on. The rules that need a real
+ * legacy workbook (rows counted per submittal, the LEGACY_SWITCH hold) are in legacy-switch-tests.
  */
-export function describeLegacy(clients: Clients, target: ContractTarget, shared: Shared): void {
+export function describeLegacy(clients: Clients, shared: Shared): void {
   const { admin, tm, engineer } = clients;
-  const fields = { logType: 'MS' as const, profileId: 'legacy-i128-ms-v1' };
-  /** The Shop Drawing log of the contract project has no unified data yet, so a legacy file is still accepted there. */
-  const sdFields = { logType: 'SD' as const, profileId: 'legacy-i128-sd-v1' };
-
+  const SD = { logType: 'SD' as const, projectCode: PROJECT_CODE };
   /** The admin's answer to the detection: the proposal plus the header that holds the status. */
-  const confirmation = (uploadId: string): ConfirmLegacyMapping => ({
-    uploadId,
-    logType: 'SD',
+  const mapping: ImportMapping = {
     sheet: 'Log',
     headerRow: 1,
     columns: {
@@ -38,64 +38,40 @@ export function describeLegacy(clients: Clients, target: ContractTarget, shared:
       title: 'Subject',
       status: 'Outcome',
     },
-  });
+  };
 
-  describe('legacy upload', () => {
-    it('is admin only', async () => {
-      await expectProblem(
-        engineer.uploadLegacyFile(shared.projectId, textFile(), fields),
-        403,
-        'FORBIDDEN',
-      );
-      await expectProblem(
-        tm.uploadLegacyFile(shared.projectId, textFile(), fields),
-        403,
-        'FORBIDDEN',
-      );
+  describe('old-format import', () => {
+    it('is for admins only (legacy:import)', async () => {
+      for (const client of [tm, engineer]) {
+        const analysis = await client.analyseUpload(genericLogFile());
+        if (analysis.outcome === 'REFUSED') throw new TypeError(analysis.message);
+        expect(analysis.canCommit).toBe(false);
+        await expectProblem(
+          client.commitImport(analysis.uploadId, { ...SD, mapping }),
+          403,
+          'FORBIDDEN',
+        );
+      }
     });
 
-    it('without a profile the layout is detected: a file that is not a workbook is 422 IMPORT_FILE_INVALID', async () => {
-      const error = await expectProblem(
-        admin.uploadLegacyLog(shared.projectId, textFile(), { logType: 'SD' }),
-        422,
-        'IMPORT_FILE_INVALID',
-      );
-      expect(error.problem?.errors?.[0]?.code).toBe('NOT_XLSX');
-    });
-
-    it('refuses a legacy file once the log has switched to unified: 409 LEGACY_UPLOAD_REFUSED', async () => {
+    it('refuses an old-format file once the log has switched to unified: 409 LEGACY_UPLOAD_REFUSED', async () => {
       await expectProblem(
-        admin.uploadLegacyFile(shared.projectId, logFile(), fields),
+        importLog(admin, oldMaterialLog(), { logType: 'MS', projectCode: PROJECT_CODE }),
         409,
         'CONFLICT',
         'LEGACY_UPLOAD_REFUSED',
       );
     });
 
-    it('does not take a unified workbook for a legacy log: 422 IMPORT_FILE_INVALID', async () => {
-      const error = await expectProblem(
-        admin.uploadLegacyFile(shared.projectId, logFile(), sdFields),
-        422,
-        'IMPORT_FILE_INVALID',
-      );
-      expect([
-        'LEGACY_PROFILE_NOT_RECOGNISED',
-        'PROJECT_CODE_MISMATCH',
-        'SHEET_NOT_FOUND',
-      ]).toContain(error.problem?.errors?.[0]?.code);
-    });
-    describe('generic layout (D23): detect, map, confirm', () => {
-      let upload: LegacyMappingRequired;
+    describe('generic layout (D23): detect, map, import', () => {
+      let upload: AnalysisMappingRequired;
 
-      it('answers MAPPING_REQUIRED with the detection when a required field has no header, and writes nothing', async () => {
+      it('analyses MAPPING_REQUIRED with the detection when a required field has no header, and writes nothing', async () => {
         const before = (await admin.listSourceFiles(shared.projectId)).items.length;
-        const result = await admin.uploadLegacyLog(shared.projectId, genericLogFile(), {
-          logType: 'SD',
-        });
-        expect(isMappingRequired(result)).toBe(true);
-        if (!isMappingRequired(result)) return;
+        const result = await admin.analyseUpload(genericLogFile());
+        if (result.outcome !== 'MAPPING_REQUIRED') throw new TypeError(`got ${result.outcome}`);
         upload = result;
-        expect(result).toMatchObject({ outcome: 'MAPPING_REQUIRED', logType: 'SD', sheet: 'Log' });
+        expect(result).toMatchObject({ format: 'LEGACY', sheet: 'Log', canCommit: true });
         const sheet = result.sheets[0];
         expect(sheet?.headerRow).toBe(1);
         expect(sheet?.proposed['submittalRef']).toBe('Transmittal No');
@@ -113,68 +89,39 @@ export function describeLegacy(clients: Clients, target: ContractTarget, shared:
         expect((await admin.listSourceFiles(shared.projectId)).items).toHaveLength(before);
       });
 
-      it('is for admins only', async () => {
-        for (const client of [tm, engineer]) {
-          await expectProblem(
-            client.confirmLegacyMapping(shared.projectId, confirmation(upload.uploadId)),
-            403,
-            'FORBIDDEN',
-          );
-        }
-      });
-
-      it('refuses a bad mapping (400 LEGACY_MAPPING_INVALID) and an unknown upload (404)', async () => {
-        const columns = { ...confirmation(upload.uploadId).columns };
+      it('refuses a mapping without the status or with a header the file lacks (400 LEGACY_MAPPING_INVALID)', async () => {
+        const columns = { ...mapping.columns };
         delete columns['status'];
         await expectProblem(
-          admin.confirmLegacyMapping(shared.projectId, {
-            ...confirmation(upload.uploadId),
-            columns,
-          }),
+          admin.commitImport(upload.uploadId, { ...SD, mapping: { ...mapping, columns } }),
           400,
           'VALIDATION_FAILED',
           'LEGACY_MAPPING_INVALID',
         );
+        const wrong = { ...mapping.columns, status: 'No such header' };
         await expectProblem(
-          admin.confirmLegacyMapping(shared.projectId, {
-            ...confirmation(upload.uploadId),
-            columns: { ...confirmation(upload.uploadId).columns, status: 'No such header' },
-          }),
+          admin.commitImport(upload.uploadId, { ...SD, mapping: { ...mapping, columns: wrong } }),
           400,
           'VALIDATION_FAILED',
           'LEGACY_MAPPING_INVALID',
-        );
-        await expectProblem(
-          admin.confirmLegacyMapping(shared.projectId, confirmation('nope')),
-          404,
-          'NOT_FOUND',
         );
       });
 
-      it('saves the confirmed mapping as the project profile and imports the stored upload', async () => {
-        const run = await admin.confirmLegacyMapping(
-          shared.projectId,
-          confirmation(upload.uploadId),
-        );
+      it('imports with the mapping and saves it as the project profile; the upload is then used up', async () => {
+        const run = await admin.commitImport(upload.uploadId, { ...SD, mapping });
         expect(run.counts.new).toBe(GENERIC_ROWS.length);
-        const profiles = await admin.listMappingProfiles({
-          kind: 'LEGACY',
-          projectId: shared.projectId,
-          logType: 'SD',
-        });
-        expect(profiles.items.some((p) => p.id.startsWith('legacy-custom-'))).toBe(true);
         await expectProblem(
-          admin.confirmLegacyMapping(shared.projectId, confirmation(upload.uploadId)),
-          404,
-          'NOT_FOUND',
+          admin.commitImport(upload.uploadId, { ...SD, mapping }),
+          410,
+          'UPLOAD_EXPIRED',
         );
       });
 
-      it('recognises the same layout next time and imports without asking', async () => {
-        const again = await admin.uploadLegacyLog(shared.projectId, genericLogFile('again.xlsx'), {
-          logType: 'SD',
-        });
-        expect(isMappingRequired(again)).toBe(false);
+      it('recognises the same layout next time and imports without a mapping', async () => {
+        const run = await importLog(admin, genericLogFile('again.xlsx'), SD);
+      const again = await settled(admin, shared.projectId, run);
+        expect(again.status).toMatch(/SUCCEEDED/);
+        expect(again.source).toBe('LEGACY');
       });
     });
   });

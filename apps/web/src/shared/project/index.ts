@@ -1,4 +1,3 @@
-export { formatCount, formatPercent } from './format';
 export { differenceText, differencesOf, excelCheckText, formatExcelFigure } from './excel-check';
 export { categoryLabel, statusDescriptor } from './status';
 export type { ReviewBucket } from './status';

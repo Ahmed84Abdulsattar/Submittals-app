@@ -37,7 +37,6 @@ import {
   type IssuePage,
   type IssueType,
   type IssueUpdate,
-  type PortfolioFilters,
   type CreateLesson,
   type Lesson,
   type LessonListQuery,
@@ -51,7 +50,7 @@ import {
   type SubmittalHistory,
   type SubmittalComment,
   type SubmittalCommentPage,
-  type SubmittalFilters,
+  type SubmittalExportQuery,
   type SubmittalListQuery,
   type SubmittalPage,
 } from '@innovo/contracts';
@@ -101,14 +100,10 @@ export abstract class RegisterHttp extends CorrectionsHttp implements RegisterAp
     return this.transport.json('GET', `${projectPath(projectId)}/data-checks`, DataChecksSchema, { params: dataChecksQueryToParams(query) });
   }
 
-  exportSubmittals(projectId: string, filters: SubmittalFilters): Promise<Blob> {
+  exportSubmittals(projectId: string, query: SubmittalExportQuery): Promise<Blob> {
     return this.transport.blob('GET', `${projectPath(projectId)}/exports/submittals`, {
-      params: submittalQueryToParams(filters),
+      params: submittalQueryToParams(query),
     });
-  }
-
-  exportPortfolioSubmittals(filters: PortfolioFilters): Promise<Blob> {
-    return this.transport.blob('GET', '/portfolio/exports/submittals', { params: submittalQueryToParams(filters) });
   }
 
   listComments(projectId: string, submittalId: string): Promise<SubmittalCommentPage> {

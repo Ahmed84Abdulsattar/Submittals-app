@@ -114,21 +114,9 @@ describe('projects (HTTP, PostgreSQL)', () => {
     expect(body.sourceFiles.MS).toBeNull();
   });
 
-  it('approves a pending project with its members once, validating the users', async () => {
+  it('has no approval step any more (product owner, 18 Dec 2026): the approve route is gone', async () => {
     const pending = await createProject(db.prisma, { status: 'PENDING' });
-    const { client, id } = await member('ENGINEER', []);
-    expect((await client.get(`/projects/${pending.id}`)).status).toBe(404);
-    expect((await client.post(`/projects/${pending.id}/approve`, { userIds: [] })).body).toMatchObject({ code: 'FORBIDDEN' });
-
-    const bad = await admin.post(`/projects/${pending.id}/approve`, { userIds: ['00000000-0000-4000-8000-000000000000'] });
-    expect(bad.body).toMatchObject({ code: 'VALIDATION_FAILED', errors: [{ path: 'userIds' }] });
-    const approved = ProjectSchema.parse((await admin.post(`/projects/${pending.id}/approve`, { userIds: [id] })).body);
-    expect(approved).toMatchObject({ status: 'ACTIVE', memberIds: [id] });
-    expect((await client.get(`/projects/${pending.id}`)).status).toBe(200);
-    expect((await admin.post(`/projects/${pending.id}/approve`, { userIds: [] })).body).toMatchObject({ code: 'CONFLICT' });
-    const row = await db.prisma.project.findUniqueOrThrow({ where: { id: pending.id } });
-    expect(row.approvedAt).not.toBeNull();
-    expect(await db.prisma.auditLog.count({ where: { action: 'project.approved' } })).toBe(1);
+    expect((await admin.post(`/projects/${pending.id}/approve`, { userIds: [] })).status).toBe(404);
   });
 
   it('replaces the members, and removed members lose access at once', async () => {
@@ -221,7 +209,7 @@ describe('project creation (HTTP, PostgreSQL)', () => {
     const created = ProjectSchema.parse((await admin.post('/projects', { code: 'i300', name: 'By hand' })).body);
     const registry = asSystem(testApp.app.get(ProjectRegistry));
     expect(await registry.findByCode('I300')).toMatchObject({ id: created.id, status: 'ACTIVE' });
-    const again = await registry.registerFromFile({ code: ' I300 ', header: null, lists: null, templateVersion: null, fromSharePoint: false });
+    const again = await registry.registerFromFile({ code: ' I300 ', header: null, lists: null, templateVersion: null });
     expect(again.id).toBe(created.id);
     expect(again.status).toBe('ACTIVE');
     expect(await db.prisma.project.count()).toBe(1);

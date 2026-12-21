@@ -61,6 +61,9 @@ export interface LoadScope {
   readonly logType?: LogType;
 }
 
+/** `cached`: the log cache may answer (ADR-0020); `fresh`: as the open transaction sees the rows, nothing kept. */
+export type RowRead = 'cached' | 'fresh';
+
 export interface ReadModelUpdate {
   readonly id: string;
   readonly model: ReadModel;
@@ -72,6 +75,8 @@ export interface RowRepository {
   loadProjectsRows(projectIds: readonly string[], scope: LoadScope): Promise<StoredRow[]>;
   /** Every revision of one Submittal Ref. (any state), whatever the case of the Ref. */
   loadRefRows(projectId: string, logType: LogType, submittalRef: string): Promise<StoredRow[]>;
+  /** The rows of these ids that exist (any project the caller may see, any state), in no particular order. */
+  loadByIds(rowIds: readonly string[]): Promise<StoredRow[]>;
   findById(projectId: string, rowId: string): Promise<StoredRow | null>;
   updateReadModels(updates: readonly ReadModelUpdate[]): Promise<void>;
   /** Counts the latest rows of the log again, from the rows as written (the figures of the project list). */
@@ -183,6 +188,8 @@ export interface CorrectionRepository {
   /** Corrections in effect (ACTIVE, CONFLICT) of a project, optionally only those of the given row keys. */
   inEffect(projectId: string, rowKeys?: readonly string[]): Promise<CorrectionRecord[]>;
   inEffectForRow(rowId: string): Promise<Correction[]>;
+  /** The corrections in effect on these rows, oldest first, by project id (a page of the register, ADR-0029). */
+  inEffectForRows(rowIds: readonly string[]): Promise<Map<string, Correction[]>>;
   /** Every correction of the projects in every status, oldest first, in one statement (P1). */
   allOfProjects(projectIds: readonly string[]): Promise<Map<string, Correction[]>>;
   find(projectId: string, correctionId: string): Promise<CorrectionRecord | null>;

@@ -1,18 +1,14 @@
 import {
   type CreateProject,
   FilterOptionsSchema,
-  MappingProfileListSchema,
   ProjectAdminListSchema,
   ProjectDeletePreviewSchema,
   ProjectImageSchema,
   ProjectListSchema,
   ProjectSchema,
   ReferenceListsSchema,
-  mappingQueryToParams,
   type FilterOptions,
   type LogType,
-  type MappingProfileList,
-  type MappingProfileQuery,
   type Project,
   type ProjectAdminList,
   type ProjectDeletePreview,
@@ -62,12 +58,6 @@ export abstract class ProjectsHttp extends SessionHttp implements ProjectsApi {
 
   updateProject(projectId: string, input: UpdateProject): Promise<Project> {
     return this.transport.json('PATCH', projectPath(projectId), ProjectSchema, { json: input });
-  }
-
-  approveProject(projectId: string, input: ProjectMembers): Promise<Project> {
-    return this.transport.json('POST', `${projectPath(projectId)}/approve`, ProjectSchema, {
-      json: input,
-    });
   }
 
   setProjectMembers(projectId: string, input: ProjectMembers): Promise<Project> {
@@ -128,12 +118,6 @@ export abstract class ProjectsHttp extends SessionHttp implements ProjectsApi {
   getPortfolioFilterOptions(logType: LogType): Promise<FilterOptions> {
     return this.transport.json('GET', '/portfolio/filter-options', FilterOptionsSchema, {
       params: new URLSearchParams({ logType }),
-    });
-  }
-
-  listMappingProfiles(query: MappingProfileQuery = {}): Promise<MappingProfileList> {
-    return this.transport.json('GET', '/mapping-profiles', MappingProfileListSchema, {
-      params: mappingQueryToParams(query),
     });
   }
 }

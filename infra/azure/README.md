@@ -173,7 +173,7 @@ placeholders and weak values; exit code 78 with the variable names). "Secret" = 
 | `UPLOAD_MAX_MB` | `50` | plain | `uploadMaxMb` |
 | `DATABASE_POOL_MAX`, `DATABASE_POOL_WAIT_MS`, `JOBS_POOL_MAX` (D68) | api: `20` connections per process, `5000` ms wait for a free one (then 503 `SERVICE_BUSY`), `3` for pg-boss; worker: `10` and `8` (wait: API default) | plain | `capacity.api.poolMax`, `.poolWaitMs`, `.jobsPoolMax`; `capacity.worker.poolMax`, `.jobsPoolMax` |
 | `PORTFOLIO_MAX_CONCURRENT`, `PORTFOLIO_MAX_QUEUED` (D68, **api only**) | `2` heavy portfolio requests at once per replica, `4` waiting, then 503 `SERVICE_BUSY` | plain | `capacity.api.portfolioMaxConcurrent`, `.portfolioMaxQueued` |
-| `PORTFOLIO_QUEUE_WAIT_MS`, `PORTFOLIO_EXPORT_MAX_CONCURRENT` (D68, **api only**) | `5000` ms a queued portfolio request (or export) waits for a slot, then 503 `SERVICE_BUSY` + `Retry-After`; `1` portfolio export prepared at once per replica (export queue holds 2, fixed; an export also counts against `PORTFOLIO_MAX_CONCURRENT`) | plain | `capacity.api.portfolioQueueWaitMs`, `.portfolioExportMaxConcurrent` |
+| `PORTFOLIO_QUEUE_WAIT_MS`, `PORTFOLIO_EXPORT_MAX_CONCURRENT` (D68, **api only**) | `5000` ms a queued portfolio request (or export) waits for a slot, then 503 `SERVICE_BUSY` + `Retry-After`; `1` concurrent Excel export per replica (the two project exports, ADR-0031: one project by whole months; 2 more wait up to `PORTFOLIO_QUEUE_WAIT_MS`, then 503 `SERVICE_BUSY`; an export does not count against `PORTFOLIO_MAX_CONCURRENT`) | plain | `capacity.api.portfolioQueueWaitMs`, `.portfolioExportMaxConcurrent` |
 | `SHAREPOINT_ENABLED` | `false` until IT delivers the app registration, then `true` | plain | `sharepointEnabled` |
 | `SHAREPOINT_AUTH` | `app` | plain | fixed |
 | `SHAREPOINT_TENANT_ID`, `SHAREPOINT_CLIENT_ID`, `SHAREPOINT_SITE_URL` (https), `SHAREPOINT_SD_FOLDER`, `SHAREPOINT_MS_FOLDER`, `SHAREPOINT_AB_FOLDER` (required in app mode), `SHAREPOINT_POLL_MINUTES` | from IT | plain | `sharepoint*` |
@@ -207,9 +207,9 @@ under one replica's scale threshold (api 50, web 100 concurrent requests).
   `innovo_worker`'s 40 (`docs/ops/db-roles.sql`; with only the code defaults, 20 + 8 + 1, the worker would exceed it,
   so Bicep and compose set `DATABASE_POOL_MAX` 10 and `JOBS_POOL_MAX` 8 explicitly; ranges: pool 1-200, jobs pool 1-50). Before raising `apiMaxReplicas` or a pool, check
   `replicas x 2 x (pool + jobs pool + 1) <= limit` (or raise the role limit with the database engineer). Heavy portfolio
-  routes are capped per api replica (`PORTFOLIO_MAX_CONCURRENT` 2 running, of which at most
-  `PORTFOLIO_EXPORT_MAX_CONCURRENT` 1 export; `PORTFOLIO_MAX_QUEUED` 4 waiting up to `PORTFOLIO_QUEUE_WAIT_MS` 5 s, then 503
+  routes are capped per api replica (`PORTFOLIO_MAX_CONCURRENT` 2 running; `PORTFOLIO_MAX_QUEUED` 4 waiting up to `PORTFOLIO_QUEUE_WAIT_MS` 5 s, then 503
   `SERVICE_BUSY` with `Retry-After: 5`; a pool wait over `DATABASE_POOL_WAIT_MS` answers the same; health probes are
-  never limited), so one user's portfolio export cannot starve the pool.
+  never limited), so heavy portfolio reads cannot starve the pool. There is no portfolio export (ADR-0031): an export is
+  one project by whole months, and one Excel export is prepared at a time per replica (`PORTFOLIO_EXPORT_MAX_CONCURRENT`).
 Raise `apiMaxReplicas` / `webMaxReplicas` (`modules/apps.bicep`) or the SKU parameters if the CPU / memory / CPU-credit
 alerts fire, or if the concurrent-user limit of D66 changes.

@@ -1,7 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { evaluateLog, isInScope } from '../domain/evaluated-log';
 import { storedRow, testSettings } from '../domain/rows.fixture';
-import { LogCache } from './log-cache';
+import { LogCache, OVERFLOW_WARNING_EVERY_MS } from './log-cache';
 
 const DAY = '2026-10-19';
 
@@ -44,6 +44,31 @@ describe('LogCache', () => {
     for (const key of ['w', 'x', 'y', 'z']) cache.put(key, 'v', logOf(0), 0);
     expect(cache.get('w', 'v', 0)).toBeNull();
     expect(cache.get('z', 'v', 0)).not.toBeNull();
+  });
+});
+
+describe('LogCache: a request past the cache (M1)', () => {
+  it('warns with the row count and the cache size when one request needs more rows than it keeps', () => {
+    const warn = vi.fn();
+    const cache = new LogCache(5, warn);
+    cache.noteRequest([logOf(2), logOf(3)], 0);
+    expect(warn).not.toHaveBeenCalled();
+    cache.noteRequest([logOf(2), logOf(3), logOf(0)], 0);
+    expect(warn).toHaveBeenCalledExactlyOnceWith(6, 5);
+  });
+
+  it('once an hour per process at most, and changes nothing else', () => {
+    const warn = vi.fn();
+    const cache = new LogCache(5, warn);
+    const big = logOf(4);
+    cache.put('a', 'v', big, 0);
+    for (const now of [0, 1, OVERFLOW_WARNING_EVERY_MS - 1]) cache.noteRequest([logOf(6)], now);
+    expect(warn).toHaveBeenCalledTimes(1);
+    cache.noteRequest([logOf(7)], OVERFLOW_WARNING_EVERY_MS);
+    expect(warn).toHaveBeenLastCalledWith(7, 5);
+    expect(warn).toHaveBeenCalledTimes(2);
+    expect(cache.get('a', 'v', 1)).toBe(big);
+    expect(OVERFLOW_WARNING_EVERY_MS).toBe(60 * 60_000);
   });
 });
 

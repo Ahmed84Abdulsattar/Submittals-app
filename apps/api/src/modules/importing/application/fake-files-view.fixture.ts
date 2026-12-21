@@ -1,6 +1,6 @@
 import type { SyncCounts } from '@innovo/contracts';
 import { reviewKeyOf, type ReviewDecision } from '@innovo/importer';
-import type { FileCatalog, FileEntry, FileFilter, FileHistoryEntry } from './file-catalog';
+import type { FileCatalog, FileEntry, FileFilter, FileHistoryEntry, RelevantFiles } from './file-catalog';
 import type { FakeFiles, FakeRuns, Snapshot } from './fake-repositories.fixture';
 import type { FakeProjects } from './fake-rows.fixture';
 import type { RunWrite } from './ports';
@@ -145,13 +145,14 @@ export class FakeCatalog implements FileCatalog {
     };
   }
 
+  /** The catalog's order is the order the files were stored in; "newest" below means first in that order, as before. */
   list(filter: FileFilter): Promise<FileEntry[]> {
-    const entries = [...this.files.files.keys()].flatMap((id) => this.entryOf(id) ?? []);
-    return Promise.resolve(
-      entries.filter(
-        (e) => e.lastRun !== null && (filter.projectId === undefined || e.file.projectId === filter.projectId) && (filter.logType === undefined || e.file.logType === filter.logType),
-      ),
-    );
+    const listed = [...this.files.files.keys()].flatMap((id) => this.entryOf(id) ?? []).filter((e) => e.lastRun !== null);
+    return Promise.resolve(filterEntries(listed, filter));
+  }
+
+  async lastImportsOf(projectIds: readonly string[]): Promise<Map<string, Date>> {
+    return lastImportsOfEntries(await this.list({ projectIds }));
   }
 
   get(fileId: string): Promise<FileEntry | null> {
@@ -166,4 +167,49 @@ export class FakeCatalog implements FileCatalog {
         .map((r) => ({ run: runView(r), by: null })),
     );
   }
+}
+
+/** `FileCatalog.list` over listed entries in the catalog's order (newest first): what the database does in SQL. */
+export function filterEntries(listed: readonly FileEntry[], filter: FileFilter): FileEntry[] {
+  const relevant = filter.only === undefined ? null : relevantIds(listed, filter.only);
+  const found = listed.filter((e) => matches(e, filter) && (relevant === null || relevant.has(e.file.id)));
+  return filter.take === undefined ? found : found.slice(0, filter.take);
+}
+
+/** `FileCatalog.lastImportsOf` over the listed entries of the projects. */
+export function lastImportsOfEntries(entries: readonly FileEntry[]): Map<string, Date> {
+  const out = new Map<string, Date>();
+  for (const e of entries) {
+    const id = e.file.projectId;
+    const finished = e.lastRun?.finishedAt;
+    if (id === null || finished == null || e.lastRun?.status === 'DISCARDED') continue;
+    const at = new Date(finished);
+    if ((out.get(id)?.getTime() ?? -Infinity) < at.getTime()) out.set(id, at);
+  }
+  return out;
+}
+
+function matches(e: FileEntry, filter: FileFilter): boolean {
+  const { file } = e;
+  return (
+    (filter.projectId === undefined || file.projectId === filter.projectId) &&
+    (filter.projectIds === undefined || (file.projectId !== null && filter.projectIds.includes(file.projectId))) &&
+    (filter.hasProject === undefined || (file.projectId !== null) === filter.hasProject) &&
+    (filter.logType === undefined || file.logType === filter.logType) &&
+    (filter.sharepointItemId === undefined || file.sharepointItemId === filter.sharepointItemId) &&
+    (filter.ids === undefined || filter.ids.includes(file.id))
+  );
+}
+
+/** `RelevantFiles` over the listed entries: a status, the first file of each log, the first of each item that had an unmatched file. */
+function relevantIds(listed: readonly FileEntry[], only: RelevantFiles): Set<string> {
+  const unmatched = new Set(listed.filter((e) => e.file.projectId === null).map((e) => e.file.sharepointItemId));
+  const firsts = new Map<string, string>();
+  for (const { file } of listed) {
+    if (only.newestOfLog === true && file.projectId !== null && !firsts.has(`log:${file.projectId}:${file.logType}`)) firsts.set(`log:${file.projectId}:${file.logType}`, file.id);
+    const item = file.sharepointItemId;
+    if (only.newestOfUnmatchedItem === true && item !== null && unmatched.has(item) && !firsts.has(`item:${item}`)) firsts.set(`item:${item}`, file.id);
+  }
+  const ofStatus = listed.filter((e) => only.statuses?.includes(e.file.status) === true).map((e) => e.file.id);
+  return new Set([...firsts.values(), ...ofStatus]);
 }

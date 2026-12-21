@@ -56,7 +56,7 @@ Option 3.
 - `snapshot:close` and `snapshot:reclose` are both **admin** permissions; re-close still needs a reason and creates a new
   version. `trigger` is `CLOSE | RECLOSE`.
 - An admin can close a month only after it has ended, for one project (both log types) or for all active projects in one
-  action; pending projects are closed after approval.
+  action; pending projects are closed after approval (since 18 Dec 2026 no project is pending: no approval step).
 - Ended months that are not closed are computed live and labelled **"not closed"**; admins get a reminder per open ended month
   (in-app banner; e-mail reminder optional with the notifications module).
 - Consequence: no scheduler is needed for snapshots; a month can stay open if nobody closes it, which the reminder addresses.

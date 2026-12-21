@@ -7,7 +7,7 @@ import { resolve } from 'node:path';
 import { API_ROOT, ROOT, apiRequire, applyDbRoles, childEnv, psql, run, withClient } from './cluster.mjs';
 
 const argon2 = apiRequire('@node-rs/argon2');
-/** The parameters of the app (security-adapters.ts): argon2id (the library default), 19 MiB, 2 passes, 1 lane. */
+/** Copy of ARGON2_OPTIONS in apps/api/src/database/password-hash.ts (the source of truth; this .mjs cannot import TS). */
 const ARGON2 = { memoryCost: 19456, timeCost: 2, parallelism: 1 };
 const VOLUME_SQL = resolve(ROOT, 'apps/api/test/dbtests/volume.sql');
 export const ADMIN_EMAIL = 'drill.admin@innovogroup.com';

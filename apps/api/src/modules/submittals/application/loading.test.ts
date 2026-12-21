@@ -1,14 +1,13 @@
-import type { SubmittalListQuery } from '@innovo/contracts';
 import type { LogType } from '@innovo/domain';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { FixedClock } from '../../../platform/clock';
 import { ProjectNotFoundError } from '../domain/errors';
 import { storedRow, testSettings } from '../domain/rows.fixture';
 import { EvaluatedLogs } from './evaluated-logs';
+import type { KpiDigests } from './kpi-digests';
 import { LogCache } from './log-cache';
 import type { CorrectionRepository, LogVersionReader, ProjectContext, ProjectSettingsReader, RowRepository } from './ports';
-import { ListPortfolioSubmittals } from './portfolio-queries';
-import { ListSubmittals } from './register-queries';
+import { SubmittalReportsService } from './portfolio-queries';
 import { RowViewLoader } from './row-view-loader';
 
 /** D52: the reads a register answer needs start together; what did not change since the last answer is not read again. */
@@ -44,9 +43,10 @@ function gatedPorts(known: readonly string[]) {
     versionsOf: (ids) => after(`versions:${ids.join(',')}`, () => new Map([...versions].filter(([k]) => ids.includes(k.split(':')[0] ?? '')))),
   };
   const ticking = { now: () => clock.now, today: () => new FixedClock(clock.now).today() };
-  const logs = new EvaluatedLogs(rows, corrections, reader, new LogCache(), ticking);
+  const cache = new LogCache();
+  const logs = new EvaluatedLogs(rows, corrections, reader, cache, ticking);
   const bump = (id: string, version: string) => versions.set(`${id}:SD`, version);
-  return { started, open: () => release(), bump, clock, loader: new RowViewLoader(rows, corrections, settings, logs, ticking) };
+  return { started, open: () => release(), bump, clock, cache, loader: new RowViewLoader(rows, corrections, settings, logs, ticking) };
 }
 
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
@@ -106,26 +106,45 @@ describe('RowViewLoader.forProject', () => {
   });
 });
 
-describe('register answers', () => {
-  it('a project register counts the revisions from the rows it loaded', async () => {
-    const { open, loader } = gatedPorts(['p1']);
+describe('EvaluatedLogs: the rows of one request against the cache size (M1)', () => {
+  it('tells the cache every log a request needed, cached or evaluated; a fresh read is not counted', async () => {
+    const { open, bump, loader, cache } = gatedPorts(['p1', 'p2']);
+    const noted = vi.spyOn(cache, 'noteRequest');
     open();
-    const { items } = await new ListSubmittals(loader).execute('p1', { logType: 'SD' } as SubmittalListQuery);
-    expect(items.map((s) => s.revisionCount)).toEqual([1]);
-  });
-
-  it('the portfolio register loads every project in ONE batched read each of settings, rows and corrections (P1)', async () => {
-    const { started, open, loader } = gatedPorts(['p1', 'p2', 'p3']);
-    const listing = new ListPortfolioSubmittals(loader).execute(['p1', 'p2', 'p3'], { logType: 'SD' });
-    open();
-    expect((await listing).items.map((s) => s.projectId).sort()).toEqual(['p1', 'p2', 'p3']);
-    expect([...started].sort()).toEqual(['corrections:p1,p2,p3', 'projects:p1,p2,p3', 'rows:SD:p1,p2,p3', 'versions:p1,p2,p3']);
-  });
-
-  it('an unknown project among the portfolio ids answers ProjectNotFound, as the per-project load does', async () => {
-    const { open, loader } = gatedPorts(['p1']);
-    const listing = new ListPortfolioSubmittals(loader).execute(['p1', 'p9'], { logType: 'SD' });
-    open();
-    await expect(listing).rejects.toBeInstanceOf(ProjectNotFoundError);
+    bump('p1', '1');
+    await loader.forProject('p1', SCOPE);
+    await loader.forProjects(['p1', 'p2'], SCOPE);
+    expect(noted.mock.calls.map(([logs]) => logs.length)).toEqual([1, 2]);
+    await loader.fresh('p1', 'SD');
+    expect(noted).toHaveBeenCalledTimes(2);
   });
 });
+
+/** The month close reads no KPI digest. */
+const NO_DIGESTS = {} as KpiDigests;
+
+describe('SubmittalReports: what a month close reads (N4)', () => {
+  it('`fresh` rows and latest rows always read the database and keep nothing; the cached reads still use the cache', async () => {
+    const { started, open, bump, loader } = gatedPorts(['p1']);
+    const reports = new SubmittalReportsService(loader, NO_DIGESTS);
+    open();
+    bump('p1', '1');
+    expect((await reports.loadProjectRows('p1', 'SD')).rows).toHaveLength(1);
+    expect(readsOf(started)).toBe(1);
+    expect((await reports.loadProjectRows('p1', 'SD', 'fresh')).rows).toHaveLength(1);
+    expect(await reports.presentLatestRows('p1', 'SD', '2026-09-30', 'fresh')).toHaveLength(1);
+    expect(readsOf(started)).toBe(3);
+    expect(started.filter((s) => s.startsWith('versions:'))).toHaveLength(1);
+    await reports.loadProjectRows('p1', 'SD');
+    await reports.presentLatestRows('p1', 'SD', '2026-09-30');
+    expect(readsOf(started)).toBe(3);
+  });
+
+  it('`fresh` rows of a project that does not exist are none', async () => {
+    const { open, loader } = gatedPorts([]);
+    open();
+    expect(await new SubmittalReportsService(loader, NO_DIGESTS).loadProjectRows('p9', 'SD', 'fresh')).toEqual({ rows: [], corrections: [] });
+  });
+});
+
+// The project and portfolio registers read the register index (ADR-0029): see register-pages.test.ts.

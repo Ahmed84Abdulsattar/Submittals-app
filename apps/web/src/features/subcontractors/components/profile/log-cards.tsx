@@ -1,7 +1,6 @@
 import type { LogType, SubcontractorLog } from '@innovo/contracts';
-import { Icon, cx, formatRate } from '@innovo/ui';
+import { Icon, cx, formatCount, formatRate } from '@innovo/ui';
 import { logTypeLabel } from '@/shared/filters';
-import { formatCount } from '@/shared/project';
 import { profileMessages } from '../../messages-profile';
 
 const text = profileMessages.logs;

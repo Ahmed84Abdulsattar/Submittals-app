@@ -6,7 +6,7 @@ import type { FilesApi, SyncApi } from './client/sync-api';
 export type { ReportingApi } from './client/reporting-api';
 export type { RegisterApi } from './client/register-api';
 export type { ProjectsApi, SessionApi } from './client/session-api';
-export type { FilesApi, SyncApi, UploadOptions } from './client/sync-api';
+export type { FilesApi, SyncApi } from './client/sync-api';
 
 /**
  * Everything the web app can ask the API: one method per endpoint (docs/api/contracts-v2-impact.md section 3).

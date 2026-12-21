@@ -1,9 +1,22 @@
-import type { LogType, MonthEndSnapshot } from '@innovo/contracts';
+import type { LogType, MonthEndSnapshot, PortfolioCloseQueued } from '@innovo/contracts';
 import { MonthNotEndedError, canCloseMonth, type IsoMonth } from '@innovo/domain';
 import { Inject, Injectable } from '@nestjs/common';
 import { CLOCK, type Clock } from '../../../platform/clock';
+import { JOB_QUEUE, type JobQueue } from '../../../platform/jobs';
+import { CloseMonthJob, closeMonthJobKey } from './close-month-job';
 import { MonthCloser } from './month-closer';
-import { PROJECT_DIRECTORY, USER_DIRECTORY, type ProjectDirectory, type StoredSnapshot, type UserDirectory } from './ports';
+import { closedVersionsOf } from './months';
+import {
+  PROJECT_DIRECTORY,
+  SNAPSHOT_STORE,
+  SOURCE_FILE_DIRECTORY,
+  USER_DIRECTORY,
+  type ProjectDirectory,
+  type ReportProject,
+  type SnapshotStore,
+  type SourceFileDirectory,
+  type UserDirectory,
+} from './ports';
 import { presentSnapshots } from './snapshot-view';
 
 export interface CloseProjectMonthInput {
@@ -65,22 +78,41 @@ export interface ClosePortfolioMonthInput {
   readonly visibleProjectIds: readonly string[];
 }
 
-/** POST /portfolio/snapshots/{month}/close (admin): closes the month for every active project that still has open logs. */
+/**
+ * POST /portfolio/snapshots/{month}/close (admin, M4): one `reporting.close-month` job per visible active project that
+ * still has an open log of the month, then 202 at once; the worker closes them one by one (each in its own transaction,
+ * as before) and "Months awaiting close" shows them go. Whether the month has ended is still answered here. A log is
+ * open when the project has an ACTIVE file of that log type (live rows always come from one, see
+ * `PrismaProjectFigures.logTypesOf`) and no snapshot of the month; the job checks again from the rows themselves.
+ */
 @Injectable()
 export class ClosePortfolioMonth {
   constructor(
     @Inject(PROJECT_DIRECTORY) private readonly projects: ProjectDirectory,
-    @Inject(USER_DIRECTORY) private readonly users: UserDirectory,
-    @Inject(MonthCloser) private readonly closer: MonthCloser,
+    @Inject(SOURCE_FILE_DIRECTORY) private readonly files: SourceFileDirectory,
+    @Inject(SNAPSHOT_STORE) private readonly store: SnapshotStore,
+    @Inject(JOB_QUEUE) private readonly jobs: JobQueue,
     @Inject(CLOCK) private readonly clock: Clock,
   ) {}
 
-  async execute(input: ClosePortfolioMonthInput): Promise<MonthEndSnapshot[]> {
-    if (!canCloseMonth(input.month, this.clock.today())) throw new MonthNotEndedError(input.month);
-    const active = (await this.projects.listActive()).filter((p) => input.visibleProjectIds.includes(p.id));
-    const command = { month: input.month, trigger: 'CLOSE', reason: null, closedById: input.closedById } as const;
-    const done: StoredSnapshot[] = [];
-    for (const project of active) done.push(...(await this.closer.closeOpen(project.id, command)));
-    return presentSnapshots(this.users, done);
+  async execute({ month, closedById, visibleProjectIds }: ClosePortfolioMonthInput): Promise<PortfolioCloseQueued> {
+    if (!canCloseMonth(month, this.clock.today())) throw new MonthNotEndedError(month);
+    const active = (await this.projects.listActive()).filter((p) => visibleProjectIds.includes(p.id));
+    const open = await this.withOpenLogs(active, month);
+    for (const { id: projectId } of open) {
+      await this.jobs.send(CloseMonthJob, { projectId, month, closedById }, { key: closeMonthJobKey({ projectId, month }) });
+    }
+    return { month, queued: open.map((p) => ({ projectId: p.id, code: p.code })) };
+  }
+
+  /** Two reads for all the projects: their ACTIVE files and the snapshots of the month. */
+  private async withOpenLogs(projects: readonly ReportProject[], month: IsoMonth): Promise<ReportProject[]> {
+    const ids = projects.map((p) => p.id);
+    if (ids.length === 0) return [];
+    const [files, versions] = await Promise.all([this.files.activeFilesOf(ids), this.store.versionsOfMonth(ids, month)]);
+    return projects.filter((p) => {
+      const closed = closedVersionsOf(versions.filter((v) => v.projectId === p.id), month);
+      return (files.get(p.id) ?? []).some((f) => closed[f.logType] === undefined);
+    });
   }
 }

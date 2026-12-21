@@ -1,6 +1,7 @@
 import type { Correction } from '@innovo/contracts';
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { currentMonth } from '../lib/export-period';
 import { VIEWER, renderConflicts, sessionMethods } from '../test/harness';
 import { currentSearch } from '../test/navigation-mock';
 
@@ -129,15 +130,30 @@ describe('corrections in force and history', () => {
     await waitFor(() => expect(listCorrections).toHaveBeenLastCalledWith('p1', { status: ['RESOLVED', 'WITHDRAWN'], page: 2, pageSize: 25 }));
   });
 
-  it('lists every project when none is chosen, with its code, and exports the list in view', async () => {
+  it('lists every project when none is chosen, with its code, and exports the list in view of ONE project', async () => {
     const listPortfolioCorrections = vi.fn().mockResolvedValue(page([inForce]));
-    const exportPortfolioCorrections = vi.fn().mockResolvedValue(new Blob(['xlsx']));
+    const exportCorrections = vi.fn().mockResolvedValue(new Blob(['xlsx']));
+    const downloads: string[] = [];
     URL.createObjectURL = vi.fn(() => 'blob:x');
     URL.revokeObjectURL = vi.fn();
-    renderConflicts({ ...ENGINEER, listPortfolioCorrections, exportPortfolioCorrections }, '');
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function record(this: HTMLAnchorElement) {
+      downloads.push(this.download);
+    });
+    renderConflicts({ ...ENGINEER, listPortfolioCorrections, exportCorrections }, '');
     const table = await screen.findByRole('table', { name: 'Corrections in force' });
     expect(within(table).getByText('i128')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Export to Excel' }));
-    await waitFor(() => expect(exportPortfolioCorrections).toHaveBeenCalledWith({ status: ['ACTIVE'] }));
+
+    const dialog = await screen.findByRole('dialog', { name: 'Export corrections' });
+    // The only project the caller can see is preset.
+    expect((await within(dialog).findByRole('combobox', { name: 'Project' })).getAttribute('data-value')).toBe('p1');
+    expect(within(dialog).getByText('Current filters apply: List: In force')).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole('radio', { name: 'Months' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Export' }));
+
+    const month = currentMonth();
+    await waitFor(() => expect(exportCorrections).toHaveBeenCalledWith('p1', { status: ['ACTIVE'], fromMonth: month, toMonth: month }));
+    await waitFor(() => expect(downloads).toEqual([`i128-corrections-${month}.xlsx`]));
+    click.mockRestore();
   });
 });

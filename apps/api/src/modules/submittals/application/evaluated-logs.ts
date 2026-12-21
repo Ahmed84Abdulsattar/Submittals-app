@@ -1,5 +1,4 @@
-import { createHash } from 'node:crypto';
-import { LOG_TYPES, type Correction, type LogType } from '@innovo/domain';
+import { LOG_TYPES, type Correction, type IsoDate, type LogType } from '@innovo/domain';
 import { Inject, Injectable } from '@nestjs/common';
 import { CLOCK, type Clock } from '../../../platform/clock';
 import { evaluateLog, type EvaluatedLog } from '../domain/evaluated-log';
@@ -15,6 +14,7 @@ import {
   type ProjectContext,
   type RowRepository,
 } from './ports';
+import { settingsHashOf } from './settings-hash';
 
 /** Projects read at once when their logs are not in the cache: keeps the memory of a first portfolio page bounded. */
 const PROJECTS_PER_READ = 10;
@@ -68,6 +68,7 @@ export class EvaluatedLogs {
       found.set(key, log);
       if (stamp !== null) this.cache.put(key, stamp, log, now);
     }
+    this.cache.noteRequest([...found.values()], now);
     const logs = new Map<string, EvaluatedLog[]>(projects.map((p) => [p.id, []]));
     for (const { key, project } of wanted) {
       const log = found.get(key);
@@ -76,9 +77,11 @@ export class EvaluatedLogs {
     return logs;
   }
 
-  /** The same, always from the database and never kept: for a sync, which reads rows it has not committed. */
-  async fresh(project: ProjectContext, logType?: LogType): Promise<readonly EvaluatedLog[]> {
-    const today = this.clock.today();
+  /**
+   * The same, always from the database and never kept: for a sync, which reads rows it has not committed. `today`: the
+   * business day to evaluate for (the caller read it, so it can name it); the clock's by default.
+   */
+  async fresh(project: ProjectContext, logType?: LogType, today: IsoDate = this.clock.today()): Promise<readonly EvaluatedLog[]> {
     return (await this.evaluate(wantedOf(project, new Map(), today, logType), today)).map(([, log]) => log);
   }
 
@@ -113,7 +116,7 @@ export class EvaluatedLogs {
 }
 
 function wantedOf(project: ProjectContext, versions: LogVersions, today: string, logType?: LogType): Wanted[] {
-  const settings = createHash('sha256').update(JSON.stringify(project.settings)).digest('base64');
+  const settings = settingsHashOf(project.settings);
   return (logType === undefined ? LOG_TYPES : [logType]).map((type) => {
     const key = `${project.id}:${type}`;
     const version = versions.get(key);

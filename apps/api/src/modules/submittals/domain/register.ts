@@ -36,6 +36,10 @@ export interface RegisterCriteria extends RegisterFlags {
 const present = <T>(list: readonly T[] | undefined): list is readonly T[] =>
   list !== undefined && list.length > 0;
 
+/** The revision states shown: the ones asked for, the latest (L) only when none is. */
+export const revisionStatesAsked = (criteria: Pick<RegisterCriteria, 'revisionStates'>): readonly RevisionState[] =>
+  present(criteria.revisionStates) ? criteria.revisionStates : ['L'];
+
 /** The dimension filters the register shares with the KPIs. */
 export function kpiFilterOf(criteria: RegisterCriteria): KpiFilter {
   const range = criteria.from !== undefined || criteria.to !== undefined;
@@ -52,16 +56,17 @@ export function kpiFilterOf(criteria: RegisterCriteria): KpiFilter {
   };
 }
 
-function matchesText(view: RowView, needle: string): boolean {
+/** The fields the text filter `q` searches (Ref. No., titles, drawing no., material item and description), as they are. */
+export function searchFieldsOf(view: RowView): readonly (string | null)[] {
   const row = view.effective.row;
-  return [
-    row.submittalRef,
-    row.title,
-    row.drawingTitle,
-    row.drawingNo,
-    row.materialItem,
-    row.materialDescription,
-  ].some((value) => value?.toLowerCase().includes(needle) === true);
+  return [row.submittalRef, row.title, row.drawingTitle, row.drawingNo, row.materialItem, row.materialDescription];
+}
+
+/** The search needle of `q`: trimmed and lower-cased; empty = no text filter. */
+export const searchNeedleOf = (q: string | undefined): string => q?.trim().toLowerCase() ?? '';
+
+function matchesText(view: RowView, needle: string): boolean {
+  return searchFieldsOf(view).some((value) => value?.toLowerCase().includes(needle) === true);
 }
 
 /**
@@ -70,10 +75,8 @@ function matchesText(view: RowView, needle: string): boolean {
  */
 export function registerPredicate(criteria: RegisterCriteria): (view: RowView) => boolean {
   const kpiFilter = kpiFilterOf(criteria);
-  const states: readonly RevisionState[] = present(criteria.revisionStates)
-    ? criteria.revisionStates
-    : ['L'];
-  const needle = criteria.q?.trim().toLowerCase();
+  const states = revisionStatesAsked(criteria);
+  const needle = searchNeedleOf(criteria.q);
   return (view) => {
     const { stored, ev } = view;
     if (stored.removedAt !== null && criteria.includeRemoved !== true) return false;
@@ -84,7 +87,7 @@ export function registerPredicate(criteria: RegisterCriteria): (view: RowView) =
       (!present(criteria.statuses) ||
         (ev.status !== null && criteria.statuses.includes(ev.status))) &&
       matchesFlags(ev, criteria) &&
-      (!needle || matchesText(view, needle))
+      (needle === '' || matchesText(view, needle))
     );
   };
 }

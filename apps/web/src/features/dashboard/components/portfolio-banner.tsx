@@ -1,10 +1,8 @@
 import type { ReactNode } from 'react';
 import Link from 'next/link';
-import { ProjectCarousel, ProjectHero } from '@innovo/ui';
+import { ProjectCarousel, ProjectHero, formatCount, formatMonth } from '@innovo/ui';
 import type { KpiSummary, LogType, ProjectSummary } from '@innovo/contracts';
 import { logTypeLabel } from '@/shared/filters';
-import { formatMonth } from '@/shared/kpi';
-import { formatCount } from '@/shared/project';
 import { projectHref } from '../lib/project-link';
 import { dashboardMessages } from '../messages';
 

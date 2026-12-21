@@ -1,9 +1,8 @@
 'use client';
 
-import { useToast } from '@innovo/ui';
+import { formatMonth, useToast } from '@innovo/ui';
 import { useEffect, useState } from 'react';
 import type { LogType } from '@innovo/contracts';
-import { formatMonth } from '@/shared/kpi';
 import type { MonthDialogProps } from '../components/month-dialog';
 import { progressMessages as text } from '../messages';
 import { useRecloseMonth } from './use-progress';

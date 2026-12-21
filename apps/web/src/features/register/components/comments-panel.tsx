@@ -1,8 +1,7 @@
-import { Button, ErrorState, Spinner, Textarea } from '@innovo/ui';
+import { Button, ErrorState, Spinner, Textarea, formatDateTime } from '@innovo/ui';
 import { useState } from 'react';
 import type { RegisterAccess } from '../hooks/use-access';
 import { useAddComment, useComments } from '../hooks/use-collaboration';
-import { formatDateTime } from '../lib/labels';
 import { registerMessages } from '../messages';
 import { busyMessageOf } from '@/shared/api';
 

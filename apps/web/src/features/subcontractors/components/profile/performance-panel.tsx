@@ -1,7 +1,6 @@
 import type { SubcontractorPerformance } from '@innovo/contracts';
-import { Card, Icon, NO_RATE, formatRate, type IconName } from '@innovo/ui';
+import { Card, Icon, NO_RATE, formatCount, formatPercentTrim, formatRate, type IconName } from '@innovo/ui';
 import { CountHelp } from '@/shared/kpi';
-import { formatCount, formatPercent } from '@/shared/project';
 import { profileMessages } from '../../messages-profile';
 
 const text = profileMessages.performance;
@@ -54,8 +53,8 @@ function rejectionOf({ rejection, wholeLog }: SubcontractorPerformance): Stat {
     if (target === null) return { base: t.noTarget };
     if (met === null) return { base: t.noRate };
     return met
-      ? { base: t.met(formatPercent(target)), icon: 'check-circle' }
-      : { base: t.missed(formatPercent(target)), icon: 'alert' };
+      ? { base: t.met(formatPercentTrim(target)), icon: 'check-circle' }
+      : { base: t.missed(formatPercentTrim(target)), icon: 'alert' };
   };
   return { id: 'rejection', label: t.label, help: t.help, value: formatRate(rate), ...verdict(), wholeLog: text.wholeLog(formatRate(wholeLog.rejectionRate)) };
 }

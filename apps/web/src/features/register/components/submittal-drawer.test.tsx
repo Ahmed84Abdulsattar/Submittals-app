@@ -162,7 +162,7 @@ describe('overdue days from the file', () => {
     const dialog = await openFirstRow();
 
     // The zone is said once for the panel (audit A15), not after every time.
-    const caption = within(dialog).getByText('File last saved 19 Oct 2026, 09:00');
+    const caption = within(dialog).getByText('File last saved 19 Oct 2026 · 09:00');
     expect(within(dialog).getAllByText('Times in UTC')).toHaveLength(1);
     expect(caption.tagName).toBe('DD');
     expect(caption.parentElement?.querySelector('dt')?.textContent).toBe('Overdue days');

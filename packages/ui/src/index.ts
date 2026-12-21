@@ -7,7 +7,6 @@ export {
   chartColors,
   colors,
   fontSizes,
-  fontWeights,
   motion,
   motionV4,
   radii,
@@ -27,6 +26,7 @@ export type { BucketCode, StatusColour } from './status-map';
 export type { StatusTone } from './tokens';
 export { cx } from './lib/cx';
 export { contrastRatio } from './lib/contrast';
+export { foldText } from './lib/fold-text';
 
 export { Icon } from './icons/icon';
 export type { IconName, IconProps } from './icons/icon';
@@ -92,7 +92,7 @@ export type {
   RevisionState,
   SourceTagProps,
 } from './components/tags/markers';
-export { NO_RATE, formatCount, formatCountOf, formatRate } from './lib/format';
+export { NO_RATE, formatCount, formatRate } from './lib/format';
 
 export { DataTable } from './components/data-table/data-table';
 export { Pagination } from './components/data-table/pagination';
@@ -141,7 +141,6 @@ export {
   chartColor,
   chartEdge,
   chartInk,
-  chartKeyOf,
 } from './charts/chart-theme';
 export type { ChartColorKey, ChartSeries, ChartTarget, ValueFormatter } from './charts/chart-theme';
 
@@ -184,9 +183,6 @@ export type {
 export { StatusKey } from './components/status-key/status-key';
 export type { StatusKeyItem, StatusKeyProps } from './components/status-key/status-key';
 export { Aura } from './components/aura/aura';
-export { Canvas } from './components/canvas/canvas';
-export { RingsMark } from './components/canvas/rings-mark';
-export type { RingsMarkProps } from './components/canvas/rings-mark';
 export { PageHeader } from './components/page-header/page-header';
 export type { PageHeaderProps } from './components/page-header/page-header';
 export { SegmentedControl, nextIndex } from './components/segmented-control/segmented-control';

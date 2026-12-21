@@ -1,10 +1,8 @@
 'use client';
 
 import { useRef, useState } from 'react';
-import { Button, Card, DataTable, ErrorState, Select, formatRate, useDismiss, type Column } from '@innovo/ui';
+import { Button, Card, DataTable, ErrorState, Select, formatCount, formatMonth, formatRate, useDismiss, type Column } from '@innovo/ui';
 import type { KpiSummary, LogType, MonthStatus } from '@innovo/contracts';
-import { formatMonth } from '@/shared/kpi';
-import { formatCount } from '@/shared/project';
 import { useSnapshot } from '../hooks/use-progress';
 import { progressMessages } from '../messages';
 import { busyMessageOf } from '@/shared/api';

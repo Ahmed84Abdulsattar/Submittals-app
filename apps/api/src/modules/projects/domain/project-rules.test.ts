@@ -1,14 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { ProjectAlreadyApprovedError } from './errors';
-import { assertApprovable, assertStatusChange, lastUpdateOf, summariseCounts, syncStateOf } from './project-rules';
+import { assertStatusChange, lastUpdateOf, summariseCounts, syncStateOf } from './project-rules';
 import { ProjectStatusChangeNotAllowedError } from './errors';
-
-describe('assertApprovable', () => {
-  it('lets a pending project through and refuses an active one', () => {
-    expect(() => assertApprovable({ id: 'p', status: 'PENDING' })).not.toThrow();
-    expect(() => assertApprovable({ id: 'p', status: 'ACTIVE' })).toThrow(ProjectAlreadyApprovedError);
-  });
-});
 
 describe('summariseCounts', () => {
   it('counts every latest row in the total and uses the shared ratio for the approval rate', () => {
@@ -51,11 +43,12 @@ describe('syncStateOf', () => {
 });
 
 describe('assertStatusChange', () => {
-  it('allows ACTIVE <-> ARCHIVED and a no-op, refuses anything through PENDING', () => {
+  it('allows ACTIVE <-> ARCHIVED and a no-op, lets a project left PENDING go on, and makes nothing PENDING', () => {
     expect(() => assertStatusChange('ACTIVE', 'ARCHIVED')).not.toThrow();
     expect(() => assertStatusChange('ARCHIVED', 'ACTIVE')).not.toThrow();
     expect(() => assertStatusChange('PENDING', 'PENDING')).not.toThrow();
-    expect(() => assertStatusChange('PENDING', 'ACTIVE')).toThrow(ProjectStatusChangeNotAllowedError);
+    expect(() => assertStatusChange('PENDING', 'ACTIVE')).not.toThrow();
+    expect(() => assertStatusChange('PENDING', 'ARCHIVED')).not.toThrow();
     expect(() => assertStatusChange('ACTIVE', 'PENDING')).toThrow(ProjectStatusChangeNotAllowedError);
   });
 });

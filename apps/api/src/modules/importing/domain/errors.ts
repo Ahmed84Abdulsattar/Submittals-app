@@ -48,16 +48,6 @@ export class SyncInProgressError extends DomainError {
   }
 }
 
-/** CONFLICT: the project has no active source file to sync. */
-export class NoSourceFileError extends DomainError {
-  readonly code = 'NO_SOURCE_FILE';
-
-  constructor() {
-    super('The project has no active source file to sync');
-    this.name = 'NoSourceFileError';
-  }
-}
-
 /** CONFLICT: the stored copy of a file version is gone (a held run cannot be applied). */
 export class SourceCopyMissingError extends DomainError {
   readonly code = 'SOURCE_COPY_MISSING';
@@ -111,23 +101,13 @@ export class NotPermittedError extends DomainError {
   }
 }
 
-/** FORBIDDEN: an unknown Project Code creates a pending project, which only an admin may do. */
+/** FORBIDDEN: an unknown Project Code creates a project, which only an admin may do. */
 export class NewProjectNeedsAdminError extends DomainError {
   readonly code = 'NEW_PROJECT_NEEDS_ADMIN';
 
   constructor() {
     super('Only an admin can add a project by uploading its first log');
     this.name = 'NewProjectNeedsAdminError';
-  }
-}
-
-/** NOT_FOUND: the stored upload of a MAPPING_REQUIRED answer is unknown, of another project, or older than 24 hours. */
-export class LegacyUploadNotFoundError extends DomainError {
-  readonly code = 'LEGACY_UPLOAD_NOT_FOUND';
-
-  constructor(readonly uploadId: string) {
-    super('That upload is no longer available; upload the file again');
-    this.name = 'LegacyUploadNotFoundError';
   }
 }
 

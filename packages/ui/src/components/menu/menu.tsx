@@ -55,7 +55,9 @@ function moveKey(e: KeyboardEvent<HTMLDivElement>, close: (refocus: boolean) => 
       // The menu closes, not the drawer or dialog around it.
       e.stopPropagation();
     }
-    close(e.key === 'Escape');
+    // Both give the focus back to the button: the browser's Tab then moves on from there, not from the end of the page
+    // where the panel is drawn.
+    close(true);
     return;
   }
   const jumps: Record<string, number> = { ArrowDown: at + 1, ArrowUp: at - 1, Home: 0, End: items.length - 1 };

@@ -1,9 +1,8 @@
 'use client';
 
 import { useId, useRef, useState } from 'react';
-import { Button, MonthStateTag, monthStateLabel, useDismiss } from '@innovo/ui';
+import { Button, MonthStateTag, formatMonth, monthStateLabel, useDismiss } from '@innovo/ui';
 import type { MonthStatus } from '@innovo/contracts';
-import { formatMonth } from '@/shared/kpi';
 import { tagState } from '../lib/month-state';
 import { progressMessages } from '../messages';
 import { MonthsList, type MonthsListProps } from './months-list';

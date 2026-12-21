@@ -161,7 +161,10 @@ const capacitySchema = z.object({
   PORTFOLIO_MAX_QUEUED: int(4, 0, 1000),
   /** Milliseconds a queued heavy request waits for a slot; then 503. Short, so a client (10 s) never times out first. */
   PORTFOLIO_QUEUE_WAIT_MS: int(5000, 100, 60_000),
-  /** Portfolio exports prepared at once per process (each holds every project's rows and a workbook in memory). */
+  /**
+   * Concurrent Excel exports per process (register and corrections, one project each, ADR-0031; each builds its workbook
+   * in memory). The name is kept from when it capped the removed portfolio export.
+   */
   PORTFOLIO_EXPORT_MAX_CONCURRENT: int(1, 1, 16),
 });
 

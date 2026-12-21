@@ -1,5 +1,5 @@
+import { formatCount, formatPercentTrim } from '@innovo/ui';
 import type { DashboardCheck, DashboardComparison, DashboardFigure } from '@innovo/contracts';
-import { formatCount, formatPercent } from './format';
 
 /** Words for the check against the Excel's own Dashboard sheet (ADR-0027); the comparison itself comes from the API. */
 export const excelCheckText: {
@@ -24,7 +24,7 @@ export const excelCheckText: {
 /** "34", "38.2%", or "–" for a value that is not there. */
 export function formatExcelFigure(figure: DashboardFigure, value: number | null): string {
   if (value === null) return '–';
-  return figure === 'approvalRate' ? formatPercent(value) : formatCount(value);
+  return figure === 'approvalRate' ? formatPercentTrim(value) : formatCount(value);
 }
 
 /** "Total: Excel 34, app 31". */

@@ -1,10 +1,10 @@
 'use client';
 
 import type { KpiTiles, PortfolioSubmittalQuery, Submittal } from '@innovo/contracts';
-import { Button, Card, Skeleton, Tabs, linkClass } from '@innovo/ui';
+import { Button, Card, Skeleton, Tabs, formatDateTime, linkClass } from '@innovo/ui';
 import Link from 'next/link';
 import type { ReportFilters } from '@/shared/filters';
-import { figureHref, formatSavedShort, type TileTarget } from '@/shared/kpi';
+import { figureHref, type TileTarget } from '@/shared/kpi';
 import { Refreshing } from '@/shared/navigation';
 import { useShortList } from '../../hooks/use-subcontractor-profile';
 import { rowHref } from '../../lib/register-link';
@@ -111,7 +111,7 @@ function ListRows({ rows, spec, ...props }: PanelProps & { rows: readonly Submit
           />
         ))}
       </ul>
-      {spec.id === 'overdue' && savedAt !== null && <p className="m-0 text-caption text-fg-muted">{text.overdue.note(formatSavedShort(savedAt))}</p>}
+      {spec.id === 'overdue' && savedAt !== null && <p className="m-0 text-caption text-fg-muted">{text.overdue.note(formatDateTime(savedAt))}</p>}
       {spec.count(tiles) > rows.length && (
         <Link href={figureHref(projectId, filters, spec.target)} className={linkClass}>
           {words.seeAll}

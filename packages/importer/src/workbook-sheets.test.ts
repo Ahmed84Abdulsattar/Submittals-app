@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { buildMsSampleWorkbook } from './fixtures/ms-sample';
 import { workbookSheets } from './workbook-sheets';
-import { writeWorkbook } from './write-sheets';
+import { writePlainWorkbook } from './write-sheets';
 
 describe('workbookSheets (D39)', () => {
   it('lists every sheet in workbook order with its filled rows and marks the one read (tolerant name)', () => {
-    const bytes = writeWorkbook([
+    const bytes = writePlainWorkbook([
       { name: 'Cover', header: ['Project'], rows: [] },
       { name: 'Log', header: ['Ref', 'Rev'], rows: [['A-1', 0], [null, null], ['A-2', 1]] },
       { name: 'Empty', header: [], rows: [] },

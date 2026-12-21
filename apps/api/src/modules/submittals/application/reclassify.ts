@@ -11,6 +11,7 @@ import {
   type RowRepository,
   type UnitOfWork,
 } from './ports';
+import { RegisterIndexer } from './register-indexer';
 import { RowViewLoader } from './row-view-loader';
 
 /** Storage side of the D48 backfill: the distinct stored disciplines, and the write of discipline + warning codes. */
@@ -24,7 +25,8 @@ export const RECLASSIFY_STORE = Symbol('RECLASSIFY_STORE');
 
 /**
  * Re-runs the classification over the stored inputs of one log (ADR-0017 A7) and rewrites the rows whose discipline or
- * classification warnings changed, in one transaction under the lock of the log, then counts the log again. Idempotent:
+ * classification warnings changed, in one transaction under the lock of the log, then counts the log again and writes
+ * its register index. Idempotent:
  * a second run writes nothing. Returns how many rows changed.
  */
 @Injectable()
@@ -35,15 +37,19 @@ export class ReclassifyLog {
     @Inject(ROW_REPOSITORY) private readonly rows: RowRepository,
     @Inject(UNIT_OF_WORK) private readonly unitOfWork: UnitOfWork,
     @Inject(LOG_LOCK) private readonly lock: LogLock,
+    @Inject(RegisterIndexer) private readonly indexer: RegisterIndexer,
   ) {}
 
   execute(projectId: string, logType: LogType): Promise<number> {
     return this.unitOfWork.run(async () => {
       await this.lock.acquire(projectId, logType);
-      const changes = reclassificationsOf(await this.loader.fresh(projectId, logType));
+      const log = await this.loader.freshLog(projectId, logType);
+      const changes = reclassificationsOf(log.views);
       if (changes.length === 0) return 0;
       await this.store.writeClassifications(changes);
       await this.rows.refreshLogKpis(projectId, logType);
+      // The writes moved the log's version: stamp the index again (the values it holds did not change, ADR-0029).
+      await this.indexer.write(projectId, logType, log);
       return changes.length;
     });
   }

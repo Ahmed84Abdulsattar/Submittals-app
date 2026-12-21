@@ -1,4 +1,4 @@
-import type { DetectedSheet as DetectedSheetView, LegacyFieldInfo, LegacyMappingRequired } from '@innovo/contracts';
+import type { AnalysisMappingRequired, DetectedSheet as DetectedSheetView, LegacyFieldInfo } from '@innovo/contracts';
 import { LEGACY_CORE_REQUIRED, LEGACY_FIELD_LABELS, type DetectedSheet, type LegacyDetection, type LegacyLogType } from '@innovo/importer';
 
 /** Fields of the other log only: not offered when mapping an SD (or an MS) log. */
@@ -37,13 +37,15 @@ export function fieldInfos(logType: LegacyLogType): LegacyFieldInfo[] {
     .map(([field, label]) => ({ field, label, required: LEGACY_CORE_REQUIRED.includes(field as never) }));
 }
 
-/** The answer of a legacy upload that needs the admin's mapping (contracts LegacyMappingRequired). */
+/** What the analysis of an old-format file shows when the admin must map its columns (part of AnalysisMappingRequired). */
+export type MappingRequiredView = Pick<AnalysisMappingRequired, 'outcome' | 'uploadId' | 'fileName' | 'logType' | 'sheet' | 'sheets' | 'fields'>;
+
 export function mappingRequiredView(input: {
   readonly uploadId: string;
   readonly fileName: string;
   readonly logType: LegacyLogType;
   readonly detection: LegacyDetection;
-}): LegacyMappingRequired | null {
+}): MappingRequiredView | null {
   const [best, ...rest] = input.detection.sheets;
   if (best === undefined) return null;
   return {

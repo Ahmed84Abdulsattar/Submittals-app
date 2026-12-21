@@ -109,7 +109,8 @@ export const SCENARIOS = {
   submittal: { role: 'member', build: (rng, t, s) => Array.from({ length: 40 }, () => { const pid = rng.pick(s.projectIds); const x = rng.pick(t.submittals[pid] ?? []); return x === undefined ? get('me', '/me') : get('submittal', `/projects/${pid}/submittals/${x.id}`); }) },
   subcontractors: { role: 'admin', build: (rng) => Array.from({ length: 10 }, () => get('subcontractors', `/portfolio/subcontractors?logType=${rng.weighted(LOG_WEIGHTS)}`)) },
   progress: { role: 'member', build: (rng, t, s) => Array.from({ length: 30 }, () => get('months', `/projects/${rng.pick(s.projectIds)}/months?logType=${rng.weighted(LOG_WEIGHTS)}`)) },
-  'export.portfolio': { role: 'admin', connections: 2, build: () => [get('export.portfolio', '/portfolio/exports/submittals?logType=SD')] },
+  // ADR-0031: every export is one project, by whole months (there is no portfolio export).
+  'export.project': { role: 'member', connections: 2, build: (rng, t, s) => [get('export.project', `/projects/${rng.pick(s.projectIds)}/exports/submittals?logType=SD&fromMonth=2026-01&toMonth=2026-12`)] },
   'upload.analyse': { role: 'writer', write: true, connections: 2, build: (rng, t, s, options) => [analyseRequest(options.sampleUpload)] },
 };
 

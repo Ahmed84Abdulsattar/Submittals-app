@@ -13,9 +13,13 @@ import {
 } from '../../src/common';
 import { PrismaService, TransactionRunner } from '../../src/database';
 import { CLOCK } from '../../src/platform/clock';
+import { APP_CONFIG } from '../../src/platform/config';
 import { EVENT_BUS } from '../../src/platform/events';
+import { JOB_QUEUE, JOB_REGISTRY } from '../../src/platform/jobs';
+import { InMemoryJobQueue, JobCatalog } from '../../src/platform/jobs/testing';
 import { CloseBaseline } from '../../src/modules/reporting/application/close-baseline';
 import { CloseMonth, ClosePortfolioMonth, RecloseMonth } from '../../src/modules/reporting/application/close-month';
+import { CloseMonthJobRegistration } from '../../src/modules/reporting/application/close-month-job';
 import { ExportSnapshot } from '../../src/modules/reporting/application/export-snapshot';
 import { ExportMonthReport } from '../../src/modules/reporting/application/export-month-report';
 import { MonthDocuments } from '../../src/modules/reporting/application/month-documents';
@@ -62,6 +66,8 @@ describe('reporting against real PostgreSQL', () => {
   let app: INestApplication;
   let projectIds: string[] = [];
   const world = createWorld();
+  // M4: the portfolio close queues `reporting.close-month` jobs; the test runs them as the worker would.
+  const jobs = new InMemoryJobQueue(new JobCatalog());
   const http = () => request(app.getHttpServer());
 
   beforeAll(async () => {
@@ -93,7 +99,12 @@ describe('reporting against real PostgreSQL', () => {
         { provide: SOURCE_FILE_DIRECTORY, useValue: world.ports.files },
         { provide: USER_DIRECTORY, useValue: world.ports.users },
         { provide: CLOCK, useValue: world.clock },
+        // The real app loads the config globally; the exports need only the business time zone.
+        { provide: APP_CONFIG, useValue: { businessTimeZone: 'UTC' } },
         { provide: EVENT_BUS, useValue: world.events },
+        { provide: JOB_QUEUE, useValue: jobs },
+        { provide: JOB_REGISTRY, useValue: jobs },
+        CloseMonthJobRegistration,
         { provide: MONTH_REPORT_STORE, useClass: PrismaMonthReportStore },
         { provide: REPORTING_UNIT_OF_WORK, useClass: PrismaReportingUnitOfWork },
         { provide: BUSINESS_DAY, useValue: { of: (instant: string) => instant.slice(0, 10) } },
@@ -132,6 +143,7 @@ describe('reporting against real PostgreSQL', () => {
     await db.reset();
     world.projects.clear();
     world.store.all.length = 0;
+    jobs.pending.length = 0;
     const p1 = await createProject(db.prisma);
     const p2 = await createProject(db.prisma);
     projectIds = [p1.id, p2.id];
@@ -242,8 +254,11 @@ describe('reporting against real PostgreSQL', () => {
 
     it('closes all projects and sums them in the portfolio snapshot', async () => {
       const done = await http().post(`/api/portfolio/snapshots/${month}/close`).set(as('admin', true));
-      expect(done.status).toBe(201);
-      expect((done.body as { items: unknown[] }).items).toHaveLength(2);
+      expect(done.status).toBe(202);
+      expect((done.body as { queued: { projectId: string }[] }).queued.map((q) => q.projectId)).toEqual(projectIds);
+      expect(await db.prisma.monthSnapshot.count()).toBe(0);
+      expect(await jobs.drain()).toBe(2);
+      expect(await db.prisma.monthSnapshot.count()).toBe(2);
       const sum = await http().get(`/api/portfolio/snapshots/${month}?logType=MS`).set(as('viewer'));
       expect((sum.body as { kpis: { tiles: { total: number } } }).kpis.tiles.total).toBe(80);
     });

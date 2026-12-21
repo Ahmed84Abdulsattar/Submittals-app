@@ -1,7 +1,6 @@
 import type { ReactNode } from 'react';
-import { ProgressChart, type ChartRow } from '@innovo/ui';
+import { ProgressChart, formatMonthShort, type ChartRow } from '@innovo/ui';
 import type { MonthlyProgress } from '@innovo/contracts';
-import { formatMonthShort } from './format';
 import { kpiMessages as text } from './messages';
 
 /** One row per month: counts and the cumulative approval rate exactly as the API sent them. */

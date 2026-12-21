@@ -42,22 +42,16 @@ export class FakeProjects implements ProjectsDirectory, ProjectVisibility {
   }
 
   /** Looks and adds in one step, as the unique code does in the database. */
-  registerFromFile({ code, fromSharePoint }: NewProjectFromFile): Promise<ProjectRef> {
+  registerFromFile({ code }: NewProjectFromFile): Promise<ProjectRef> {
     const known = [...this.projects.values()].find((p) => p.code.toLowerCase() === code.toLowerCase());
-    return Promise.resolve(known ?? this.add(code, fromSharePoint ? 'ACTIVE' : 'PENDING'));
-  }
-
-  activateFromSharePoint(projectId: string): Promise<void> {
-    const project = this.projects.get(projectId);
-    if (project?.status === 'PENDING') this.projects.set(projectId, { ...project, status: 'ACTIVE' });
-    return Promise.resolve();
+    return Promise.resolve(known ?? this.add(code, 'ACTIVE'));
   }
 
   ensureFromFile(input: { code: string; name: string | null; actor: Actor }): Promise<{ project: ProjectRef; created: boolean }> {
     const code = input.code.trim();
     const found = [...this.projects.values()].find((p) => p.code.toLowerCase() === code.toLowerCase());
     if (found !== undefined) return Promise.resolve({ project: found, created: false });
-    return Promise.resolve({ project: this.add(code, input.actor.isAdmin ? 'ACTIVE' : 'PENDING'), created: true });
+    return Promise.resolve({ project: this.add(code, 'ACTIVE'), created: true });
   }
 
   readonly names: { projectId: string; name: string }[] = [];

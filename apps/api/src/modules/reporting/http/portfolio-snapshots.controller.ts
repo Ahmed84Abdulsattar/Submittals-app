@@ -1,5 +1,5 @@
-import type { LogTypeQuery, MonthEndSnapshot, PortfolioSnapshot } from '@innovo/contracts';
-import { Controller, Get, Inject, Param, Post, Query } from '@nestjs/common';
+import type { LogTypeQuery, PortfolioCloseQueued, PortfolioSnapshot } from '@innovo/contracts';
+import { Controller, Get, HttpCode, Inject, Param, Post, Query } from '@nestjs/common';
 import { Auth, RequirePermission, type RequestAuth } from '../../../common';
 import { ClosePortfolioMonth } from '../application/close-month';
 import { GetPortfolioSnapshot } from '../application/get-portfolio-snapshot';
@@ -23,17 +23,11 @@ export class PortfolioSnapshotsController {
     return this.snapshot.execute({ month, logType: query.logType, visibleProjectIds: await auth.visibleProjectIds() });
   }
 
+  /** M4: 202, the projects whose month got a close job; the worker closes them (`reporting.close-month`). */
   @Post(':month/close')
+  @HttpCode(202)
   @RequirePermission('snapshot:close')
-  async close(
-    @Auth() auth: RequestAuth,
-    @Param('month', monthPipe) month: string,
-  ): Promise<{ items: MonthEndSnapshot[] }> {
-    const items = await this.closeAll.execute({
-      month,
-      closedById: auth.user.id,
-      visibleProjectIds: await auth.visibleProjectIds(),
-    });
-    return { items };
+  async close(@Auth() auth: RequestAuth, @Param('month', monthPipe) month: string): Promise<PortfolioCloseQueued> {
+    return this.closeAll.execute({ month, closedById: auth.user.id, visibleProjectIds: await auth.visibleProjectIds() });
   }
 }

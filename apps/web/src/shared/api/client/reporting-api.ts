@@ -1,6 +1,7 @@
 import type {
   CreateSubcontractorMerge,
   BaselineResult,
+  PortfolioCloseQueued,
   CloseBaseline,
   CloseMonth,
   KpiSummary,
@@ -72,8 +73,11 @@ export interface ReportingApi {
   closeMonth(projectId: string, month: string, input?: CloseMonth): Promise<SnapshotVersionList>;
   /** Admin: closes every waiting month of the project up to and including `upTo`, oldest first, as a baseline (ADR-0010 A5). */
   closeBaseline(projectId: string, input: CloseBaseline): Promise<BaselineResult>;
-  /** Admin: closes an ended month for every active project. */
-  closePortfolioMonth(month: string): Promise<SnapshotVersionList>;
+  /**
+   * Admin: queues the close of an ended month for every active project that still has an open log of it (202, M4).
+   * Each project closes in the background; its snapshot appears at getSnapshot. Empty `queued`: nothing left to close.
+   */
+  closePortfolioMonth(month: string): Promise<PortfolioCloseQueued>;
   /** Admin: new version of a closed month; the previous versions are kept. */
   recloseMonth(
     projectId: string,

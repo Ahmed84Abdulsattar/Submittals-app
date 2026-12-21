@@ -1,18 +1,8 @@
-import type {
-  RowWarning,
-  RowWarningListQuery,
-  SkippedRow,
-  SkippedRowListQuery,
-  SourceFileRef,
-  SyncCounts,
-  SyncHold,
-  SyncRun,
-  SyncRunListQuery,
-} from '@innovo/contracts';
+import type { RowWarningCode, SkipReason, SourceFileRef, SyncCounts, SyncHold, SyncRun } from '@innovo/contracts';
 import type { DashboardFigures, LogType, RowSource, SubmittalRowData } from '@innovo/domain';
 import type { AcceptedRecord, FileWarning, ProjectHeader, ReferenceLists } from '@innovo/importer';
 import type { FileOutcomeStatus, RunStatus } from '../domain/run-status';
-import type { Page, SharePointItem, Window } from './ports-support';
+import type { SharePointFileMarks } from './ports-support';
 import type { ReviewRowWrite } from './review-ports';
 
 /** Ports of `importing` (CONTRIBUTING.md section 4.1): use cases depend on these, infrastructure implements them. */
@@ -36,19 +26,16 @@ export interface ProjectRef {
 
 export interface NewProjectFromFile extends Pick<ImportedProjectPatch, 'header' | 'lists' | 'templateVersion'> {
   readonly code: string;
-  readonly fromSharePoint: boolean;
 }
 
 /** What `importing` needs from `projects` (adapter over projects/index.ts). */
 export interface ProjectsDirectory {
   findByCode(code: string): Promise<ProjectRef | null>;
   findById(projectId: string): Promise<ProjectRef | null>;
-  /** An unknown Project Code: ACTIVE at once from SharePoint, PENDING from an upload; no members. Idempotent per code. */
+  /** An unknown Project Code of a SharePoint file: an ACTIVE project without members. Idempotent per code. */
   registerFromFile(input: NewProjectFromFile): Promise<ProjectRef>;
-  /** A log was read from SharePoint: a PENDING project becomes ACTIVE, any other status stays. */
-  activateFromSharePoint(projectId: string): Promise<void>;
   /**
-   * The project a file names (D30): found case-insensitively, else created: ACTIVE for an admin, PENDING otherwise.
+   * The project a file names (D30): found case-insensitively, else created ACTIVE (only an admin's commit creates one).
    * The code is validated (the template placeholder is refused).
    */
   ensureFromFile(input: { readonly code: string; readonly name: string | null; readonly actor: Actor }): Promise<{ readonly project: ProjectRef; readonly created: boolean }>;
@@ -202,10 +189,11 @@ export interface FileWrite {
 
 export interface WarningWrite {
   readonly rowNumber: number;
-  readonly code: RowWarning['code'];
+  readonly code: RowWarningCode;
   readonly field: string | null;
   readonly message: string;
-  readonly details: RowWarning['details'];
+  /** Set for CORRECTION_CONFLICT: `{ recordKey, field, excelOld, excelNew, correctionValue }`. */
+  readonly details: Readonly<Record<string, string | number | null>> | null;
 }
 
 export interface SkippedWrite {
@@ -213,7 +201,7 @@ export interface SkippedWrite {
   readonly sheet: string;
   readonly rowNumber: number;
   readonly ref: string | null;
-  readonly reason: SkippedRow['reason'];
+  readonly reason: SkipReason;
   readonly fields: readonly string[];
 }
 
@@ -245,8 +233,8 @@ export interface RunWrite {
   readonly review?: readonly ReviewRowWrite[];
 }
 
-/** Source files (importing owns the table). */
-export interface FileRepository {
+/** Source files (importing owns the table); the SharePoint marks are in ports-support.ts. */
+export interface FileRepository extends SharePointFileMarks {
   /** Insert or replace (by id). */
   save(file: FileWrite): Promise<void>;
   setStatus(fileIds: readonly string[], status: 'ACTIVE' | 'SUPERSEDED' | 'REJECTED'): Promise<void>;
@@ -259,12 +247,6 @@ export interface FileRepository {
   findSharePointVersion(itemId: string, eTag: string): Promise<StoredFile | null>;
   /** The newest file read from the item, of any version, with its project; null when none ever reached a project. */
   newestOfItem(itemId: string): Promise<StoredFile | null>;
-  /** The items left their watched folder (deleted, moved, renamed): noted once on every version read from them. */
-  markGone(itemIds: readonly string[], at: Date): Promise<void>;
-  /** The item is in its folder (again). */
-  markFound(itemId: string): Promise<void>;
-  /** The same bytes now sit in the folder as another item (a new copy): the stored file follows that one. */
-  followItem(fileId: string, item: SharePointItem): Promise<void>;
   /** Files of a project + log by status/source, e.g. the ACTIVE unified one, the legacy ones. */
   ofLog(projectId: string, logType: LogType): Promise<StoredFile[]>;
   /** Active unified files of the project (re-read by a manual sync); every log when `logType` is null. */
@@ -272,7 +254,7 @@ export interface FileRepository {
   /** `activeUnified(id, null)` of many projects in one statement (P1: the portfolio reads 40+ projects at once). */
   activeUnifiedOf(projectIds: readonly string[]): Promise<StoredFile[]>;
   list(projectId: string): Promise<SourceFileRef[]>;
-  /** Deletes the file with its runs, holds, warnings and skipped rows. False when rows still point at it (kept as history). */
+  /** Deletes the file with its runs, holds, warnings and skipped rows; its stored copy goes to the nightly sweep. False when rows still point at it (kept as history). */
   deleteWithRuns(fileId: string): Promise<boolean>;
 }
 export const FILE_REPOSITORY = Symbol('FILE_REPOSITORY');
@@ -285,9 +267,6 @@ export interface RunRepository {
   discard(runId: string, at: Date): Promise<void>;
   find(projectId: string, runId: string): Promise<SyncRun | null>;
   findAny(runId: string): Promise<SyncRun | null>;
-  list(projectId: string, query: SyncRunListQuery, window: Window): Promise<Page<SyncRun>>;
-  listWarnings(projectId: string, query: RowWarningListQuery, window: Window): Promise<Page<RowWarning>>;
-  listSkipped(runId: string, query: SkippedRowListQuery, window: Window): Promise<Page<SkippedRow>>;
   /** A newer version discards the held runs of the same project + log + source (ADR-0008 A1). */
   discardHeld(projectId: string, logType: LogType, source: RowSource, exceptRunId: string, at: Date): Promise<number>;
   /** The newest applied (not dry) run of this log before `before`, on another file: what an undo goes back to. */

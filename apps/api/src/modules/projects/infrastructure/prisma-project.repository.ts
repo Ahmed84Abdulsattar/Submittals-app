@@ -85,13 +85,6 @@ export class PrismaProjectRepository implements ProjectRepository {
     }
   }
 
-  async activate(id: string, approvedBy: string, at: Date): Promise<void> {
-    await this.db.project.update({
-      where: { id },
-      data: { status: 'ACTIVE', approvedAt: at, approvedBy },
-    });
-  }
-
   async update(id: string, patch: ProjectPatch): Promise<void> {
     await this.db.project.update({ where: { id }, data: { ...patch } });
   }

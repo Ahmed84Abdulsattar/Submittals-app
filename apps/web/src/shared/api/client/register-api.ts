@@ -2,7 +2,7 @@ import type {
   Attachment,
   AttachmentList,
   Correction,
-  CorrectionFilters,
+  CorrectionExportQuery,
   CorrectionListQuery,
   CorrectionPage,
   CreateComment,
@@ -22,9 +22,7 @@ import type {
   LessonPage,
   ProposeLessonChange,
   ReviewLesson,
-  PortfolioCorrectionFilters,
   PortfolioCorrectionQuery,
-  PortfolioFilters,
   PortfolioSubmittalQuery,
   PortfolioUpdates,
   PortfolioUpdatesQuery,
@@ -35,7 +33,7 @@ import type {
   SubmittalHistory,
   SubmittalComment,
   SubmittalCommentPage,
-  SubmittalFilters,
+  SubmittalExportQuery,
   SubmittalListQuery,
   SubmittalPage,
   UpdateLesson,
@@ -59,10 +57,11 @@ export interface RegisterApi {
   getPortfolioUpdates(query: PortfolioUpdatesQuery): Promise<PortfolioUpdates>;
   /** The mistakes to put right in the Excel of one log, and subcontractor names that look like one another. */
   getDataChecks(projectId: string, query: DataChecksQuery): Promise<DataChecks>;
-  /** The register of one log type (with the given filters) as an .xlsx file. */
-  exportSubmittals(projectId: string, filters: SubmittalFilters): Promise<Blob>;
-  /** All projects the caller may see (or `projectIds`), one log type, as one .xlsx sheet led by a Project column. */
-  exportPortfolioSubmittals(filters: PortfolioFilters): Promise<Blob>;
+  /**
+   * One project's register of one log type as .xlsx (ADR-0031): the list filters and sort, the whole project or whole
+   * months (`fromMonth` / `toMonth`, both or none). Name the file with `submittalExportFileName` from the contracts.
+   */
+  exportSubmittals(projectId: string, query: SubmittalExportQuery): Promise<Blob>;
 
   /** Technical Manager only (`submittal:correct`); refused with LOG_EDITS_DISABLED when the kill switch is off. */
   createCorrection(
@@ -75,9 +74,11 @@ export interface RegisterApi {
   listCorrections(projectId: string, query?: CorrectionListQuery): Promise<CorrectionPage>;
   /** The same list across the active projects the caller may see. */
   listPortfolioCorrections(query?: PortfolioCorrectionQuery): Promise<CorrectionPage>;
-  /** Every match (no paging) as one .xlsx sheet, the project code first. */
-  exportCorrections(projectId: string, filters: CorrectionFilters): Promise<Blob>;
-  exportPortfolioCorrections(filters: PortfolioCorrectionFilters): Promise<Blob>;
+  /**
+   * One project's matching corrections (no paging) as one .xlsx sheet (ADR-0031), the whole project or whole months
+   * (the month the correction was made). Name the file with `correctionExportFileName` from the contracts.
+   */
+  exportCorrections(projectId: string, query: CorrectionExportQuery): Promise<Blob>;
   withdrawCorrection(
     projectId: string,
     correctionId: string,

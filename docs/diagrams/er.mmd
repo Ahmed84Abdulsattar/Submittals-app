@@ -1,5 +1,5 @@
-%% Entity relationships from apps/api/prisma/schema.prisma (32 models,
-%% 20 enums). Cardinalities follow the Prisma relations; key columns, ON DELETE rules, constraints and indexes are in
+%% Entity relationships from apps/api/prisma/schema.prisma (41 models,
+%% 22 enums; the main ones are drawn). Cardinalities follow the Prisma relations; key columns, ON DELETE rules, constraints and indexes are in
 %% docs/architecture/data-model.md (attributes left out so the diagram stays legible on one page).
 erDiagram
   direction TB
@@ -33,6 +33,9 @@ erDiagram
   PROJECT ||--o{ SUBMITTAL_ROW : rows
   SOURCE_FILE ||--o{ SUBMITTAL_ROW : "read from"
   SUBMITTAL_ROW ||--o{ CORRECTION : overrides
+  SUBMITTAL_ROW ||--o| REGISTER_ROW : "index keys"
+  PROJECT ||--o{ REGISTER_ROW : "register index"
+  PROJECT ||--o{ REGISTER_LOG : "index stamp, KPI digest"
   SUBMITTAL_ROW ||--o{ COMMENT : comments
   SUBMITTAL_ROW ||--o{ ATTACHMENT : attachments
   PROJECT ||--o{ MONTH_SNAPSHOT : "closed months"

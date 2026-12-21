@@ -7,6 +7,7 @@ import {
   type SubmittalRowData,
 } from '@innovo/domain';
 import type { Prisma } from '../../../database';
+import { dateColumnOf, dayOfDateColumn } from '../../../platform/clock';
 import type { SubmittalRow as DbRow } from '../../../database/generated/client';
 import type { StoredRow } from '../domain/row-model';
 import type { FileRecord } from '../domain/sync-plan';
@@ -22,8 +23,6 @@ export type LoadedRow = Omit<DbRow, keyof typeof ROW_OMIT>;
 export type DbRowWithFile = LoadedRow & { sourceFile: { id: string; fileName: string } };
 export const WITH_FILE = { sourceFile: { select: { id: true, fileName: true } } } as const;
 
-const isoDate = (d: Date | null): string | null => (d === null ? null : d.toISOString().slice(0, 10));
-const dbDate = (iso: string | null): Date | null => (iso === null ? null : new Date(`${iso}T00:00:00.000Z`));
 
 function consultantCode(value: string | null): ConsultantCode | null {
   return (CONSULTANT_CODES as readonly string[]).includes(value ?? '') ? (value as ConsultantCode) : null;
@@ -58,9 +57,9 @@ function sharedData(row: LoadedRow) {
     subcontractor: row.subcontractor,
     subconTransmittalNo: row.subconTransmittalNo,
     workflowRef: row.workflowRef,
-    plannedSubmissionDate: isoDate(row.plannedSubmissionDate),
-    dateSubmitted: isoDate(row.dateSubmitted),
-    dateReturned: isoDate(row.dateReturned),
+    plannedSubmissionDate: dayOfDateColumn(row.plannedSubmissionDate),
+    dateSubmitted: dayOfDateColumn(row.dateSubmitted),
+    dateReturned: dayOfDateColumn(row.dateReturned),
     consultantCode: consultantCode(row.consultantCode),
     overdueDays: row.overdueDays ?? 0,
     overdueSource: row.overdueSource,
@@ -89,13 +88,13 @@ function msData(row: LoadedRow) {
     materialItem: row.materialItem,
     materialDescription: row.materialDescription,
     manufacturer: row.manufacturer,
-    dateReceivedFromSubcon: isoDate(row.dateReceivedFromSubcon),
+    dateReceivedFromSubcon: dayOfDateColumn(row.dateReceivedFromSubcon),
     consultantResponseRef: row.consultantResponseRef,
     sampleRequired: row.sampleRequired,
     sampleRef: row.sampleRef,
     sustainabilityReview: row.sustainabilityReview,
     transmittalToSubcon: row.transmittalToSubcon,
-    dateSentToSubcon: isoDate(row.dateSentToSubcon),
+    dateSentToSubcon: dayOfDateColumn(row.dateSentToSubcon),
   };
 }
 
@@ -156,9 +155,9 @@ function sharedColumns(record: FileRecord) {
     subcontractor: d.subcontractor,
     subconTransmittalNo: d.subconTransmittalNo,
     workflowRef: d.workflowRef,
-    plannedSubmissionDate: dbDate(d.plannedSubmissionDate),
-    dateSubmitted: dbDate(d.dateSubmitted),
-    dateReturned: dbDate(d.dateReturned),
+    plannedSubmissionDate: dateColumnOf(d.plannedSubmissionDate),
+    dateSubmitted: dateColumnOf(d.dateSubmitted),
+    dateReturned: dateColumnOf(d.dateReturned),
     consultantCode: d.consultantCode,
     remarks: d.remarks,
     overdueDays: d.overdueDays,
@@ -192,13 +191,13 @@ function msColumns(d: SubmittalRowData) {
     materialItem: d.materialItem,
     materialDescription: d.materialDescription,
     manufacturer: d.manufacturer,
-    dateReceivedFromSubcon: dbDate(d.dateReceivedFromSubcon),
+    dateReceivedFromSubcon: dateColumnOf(d.dateReceivedFromSubcon),
     consultantResponseRef: d.consultantResponseRef,
     sampleRequired: d.sampleRequired,
     sampleRef: d.sampleRef,
     sustainabilityReview: d.sustainabilityReview,
     transmittalToSubcon: d.transmittalToSubcon,
-    dateSentToSubcon: dbDate(d.dateSentToSubcon),
+    dateSentToSubcon: dateColumnOf(d.dateSentToSubcon),
   };
 }
 

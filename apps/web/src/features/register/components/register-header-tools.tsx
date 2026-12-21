@@ -1,11 +1,8 @@
-import type { Project } from '@innovo/contracts';
 import { PROJECT_PARAM } from '@/shared/filters';
-import { Button, useToast, linkClass } from '@innovo/ui';
-import { formatCount } from '@/shared/project';
+import { formatCount, linkClass } from '@innovo/ui';
 import Link from 'next/link';
 import { useRegisterAccess } from '../hooks/use-access';
 import { useCorrectionList } from '../hooks/use-corrections';
-import { useExport, type ExportScope } from '../hooks/use-export';
 import type { RegisterScope } from '../hooks/use-register-scope';
 import type { RegisterState } from '../hooks/use-register-state';
 import { useRegisterRows } from '../hooks/use-submittals';
@@ -40,50 +37,6 @@ function CorrectionsLink({ projectId }: { projectId: string | null }) {
     <Link href={`/submittals/corrections${query}`} className={linkClass}>
       {decides ? registerMessages.conflictsLink(data?.total ?? 0) : registerMessages.correctionsLink}
     </Link>
-  );
-}
-
-interface RegisterExportProps {
-  /** The chosen project; null with All projects or while the chosen one loads. */
-  project: Project | null;
-  /** All projects: the export holds every visible project's log (one sheet, a Project column first). */
-  allProjects: boolean;
-  query: RegisterState['query'];
-}
-
-/**
- * "Export" (current filters) at the end of the toolbar row; its accessible name is the full "Export to Excel". With
- * All projects it exports every visible project's log; with a project, that project's log (disabled while it loads).
- */
-export function RegisterExport({ project, allProjects, query }: RegisterExportProps) {
-  const scope: ExportScope = allProjects
-    ? { kind: 'all' }
-    : { kind: 'project', projectId: project?.id ?? '', projectCode: project?.code ?? '' };
-  const exporter = useExport(scope);
-  const toast = useToast();
-  const ready = allProjects || project !== null;
-  const exportRegister = () =>
-    exporter.mutate(query, {
-      onError: () =>
-        toast.show({
-          tone: 'error',
-          title: registerMessages.export.failedTitle,
-          description: registerMessages.export.failedDescription,
-        }),
-    });
-  return (
-    <Button
-      variant="secondary"
-      icon="download"
-      aria-label={registerMessages.export.button}
-      disabled={!ready}
-      title={allProjects ? registerMessages.export.allProjects : undefined}
-      className="whitespace-nowrap"
-      loading={exporter.isPending}
-      onClick={exportRegister}
-    >
-      {registerMessages.export.short}
-    </Button>
   );
 }
 

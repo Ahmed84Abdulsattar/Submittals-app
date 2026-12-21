@@ -4,9 +4,11 @@ import { defineJob } from './job';
 import { JobCatalog } from './job-catalog';
 import { jobFailureFields, type JobFailure } from './job-failure';
 import { PgBossJobQueue } from './infrastructure/pg-boss-job-queue';
+import { JobsLifecycle } from './jobs.module';
 
 type Work = (jobs: { id: string; data: object; retryCount: number }[]) => Promise<void>;
 const workers = vi.hoisted(() => new Map<string, unknown>());
+const wip = vi.hoisted(() => ({ list: [] as { lastFetchedOn: number | null }[] }));
 
 vi.mock('pg-boss', () => ({
   PgBoss: class {
@@ -14,6 +16,7 @@ vi.mock('pg-boss', () => ({
     start = vi.fn(() => Promise.resolve());
     getQueue = vi.fn(() => Promise.resolve({}));
     work = vi.fn((name: string, handler: unknown) => Promise.resolve(void workers.set(name, handler)));
+    getWipData = vi.fn(() => wip.list);
   },
 }));
 
@@ -27,7 +30,7 @@ async function startWorker(handler: () => Promise<void>) {
   );
   queue.handle(SyncFile, handler);
   await queue.start();
-  return { failures, work: workers.get(SyncFile.name) as Work };
+  return { failures, queue, work: workers.get(SyncFile.name) as Work };
 }
 
 describe('PgBossJobQueue: a failing handler', () => {
@@ -58,5 +61,20 @@ describe('PgBossJobQueue: a failing handler', () => {
     await work([{ id: 'j1', data: { ref: 'sp:1' }, retryCount: 0 }]);
     expect(kind).toBe('system');
     expect(failures).toEqual([]);
+  });
+});
+
+describe('PgBossJobQueue: the liveness signal of the worker (M3)', () => {
+  it("is pg-boss's newest answered fetch of any consuming worker; null before the first", async () => {
+    const { queue } = await startWorker(() => Promise.resolve());
+    wip.list = [];
+    expect(queue.lastFetchAt()).toBeNull();
+    wip.list = [{ lastFetchedOn: null }, { lastFetchedOn: 1_000 }, { lastFetchedOn: 3_000 }];
+    expect(queue.lastFetchAt()).toBe(3_000);
+    expect(new JobsLifecycle(queue).lastFetchAt()).toBe(3_000);
+  });
+
+  it('a queue without that record (in memory) has none', () => {
+    expect(new JobsLifecycle({}).lastFetchAt()).toBeNull();
   });
 });

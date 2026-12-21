@@ -1,9 +1,10 @@
+import ExcelJS from 'exceljs';
 import * as XLSX from 'xlsx';
 import { describe, expect, it } from 'vitest';
 import { buildUnifiedWorkbook } from './unified/write-workbook';
 import { importUnified } from './unified/import-unified';
 import { UNIFIED_SD_V1 } from './unified/profiles';
-import { neutraliseFormula, writeWorkbook } from './write-sheets';
+import { writeWorkbook } from './write-sheets';
 import { MAX_UNCOMPRESSED_BYTES, MAX_ZIP_ENTRIES } from './zip-scan';
 
 const options = { reportDate: '2026-10-19' };
@@ -58,21 +59,28 @@ describe('zip bomb pre-scan (H2)', () => {
   });
 });
 
-describe('formula neutralisation in the Excel writer (M1)', () => {
-  it('prefixes text that starts with = + - @ tab or CR, leaves the rest', () => {
-    for (const bad of ['=SUM(A1)', '+1', '-1', '@x', '\tx', '\rx']) expect(neutraliseFormula(bad)).toBe(`'${bad}`);
-    expect(neutraliseFormula('plain')).toBe('plain');
-    expect(neutraliseFormula(-5)).toBe(-5);
-    expect(neutraliseFormula(null)).toBeNull();
-  });
+describe('no formulas in the exported workbooks (M1)', () => {
+  const RISKY = ['=SUM(A1)', '+1', '-1', '@x', '\tx', '\rx', '=HYPERLINK("http://x","y")'];
 
-  it('applies to headers and rows of the written file', () => {
-    const bytes = writeWorkbook([{ name: 'S', header: ['=HYPERLINK("x")'], rows: [['@cmd', 3]] }]);
-    const sheet = XLSX.read(bytes, { type: 'array' }).Sheets.S;
-    expect(sheet?.A1?.v).toBe(`'=HYPERLINK("x")`);
-    expect(sheet?.A2?.v).toBe("'@cmd");
-    expect(sheet?.B2?.v).toBe(3);
-    expect(sheet?.A1?.f).toBeUndefined();
+  it('writes text starting with = + - @ tab or CR as plain text, unchanged, in the title, meta, header and rows', async () => {
+    const bytes = await writeWorkbook([{
+      name: 'S', title: '=CMD()', meta: [{ label: '@label', value: '-x' }], header: ['=HYPERLINK("x")', 'n'],
+      columns: [{ kind: 'longText' }, { kind: 'int' }], rows: RISKY.map((text, i) => [text, i]),
+    }]);
+    const book = new ExcelJS.Workbook();
+    await book.xlsx.load(bytes.slice().buffer as ArrayBuffer);
+    const sheet = book.worksheets[0];
+    const cells: ExcelJS.Cell[] = [];
+    sheet?.eachRow((row) => row.eachCell((cell) => cells.push(cell)));
+    expect(cells.length).toBeGreaterThan(RISKY.length);
+    expect(cells.filter((c) => c.type === ExcelJS.ValueType.Formula || c.formula !== undefined)).toEqual([]);
+    const texts = cells.map((c) => c.value).filter((v) => typeof v === 'string');
+    // A bare CR comes back as a line break (XML normalises line ends); everything else exactly as given, with no leading '.
+    const expected = RISKY.map((text) => text.replace('\r', '\n'));
+    expect(texts).toEqual(expect.arrayContaining(['=CMD()', '@label', '-x', '=HYPERLINK("x")', ...expected]));
+    // SheetJS (the importer's own reader) sees no formula either.
+    const read = XLSX.read(bytes, { type: 'array', cellFormula: true }).Sheets.S ?? {};
+    expect(Object.values(read).filter((c: unknown) => typeof c === 'object' && c !== null && 'f' in c)).toEqual([]);
   });
 });
 

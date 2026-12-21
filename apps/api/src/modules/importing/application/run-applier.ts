@@ -94,12 +94,12 @@ export class RunApplier {
     if (!(await this.locks.tryAcquire(key))) throw new SyncInProgressError();
   }
 
-  /** An unknown Project Code starts a project (of an upload: admins only); a dry run creates nothing. */
+  /** An unknown Project Code of a SharePoint file starts an ACTIVE project; a dry run creates nothing. */
   private async ensureProject(ctx: DecidedContext): Promise<ProjectRef | null> {
     if (ctx.project !== null || ctx.dryRun) return ctx.project;
     const { project: header, lists, templateVersion } = ctx.parsed;
     const code = header?.code ?? ctx.fileId;
-    return this.projects.registerFromFile({ code, header, lists, templateVersion, fromSharePoint: ctx.origin === 'SHAREPOINT' });
+    return this.projects.registerFromFile({ code, header, lists, templateVersion });
   }
 
   private async plan(ctx: DecidedContext, project: ProjectRef | null): Promise<Plan> {
@@ -153,7 +153,6 @@ export class RunApplier {
       retireLegacy: ctx.retireLegacy,
       at: ctx.now,
     });
-    if (ctx.origin === 'SHAREPOINT' && project.status === 'PENDING') await this.projects.activateFromSharePoint(project.id);
     const counts = countsOf(parsed, plan, result.conflicts.length, plan.oldFormat, correctionsOf(result));
     const write = this.runWrite(ctx, project, appliedStatus(counts), counts, [], result);
     await this.runs.save(write);

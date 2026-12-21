@@ -71,9 +71,9 @@ describe('macro-enabled workbooks are refused as NOT_XLSX (R11, F3)', () => {
     expect(codeOf(() => assertArchiveLimits(directoryOnly(['[Content_Types].xml', 'xl/workbook.xml'])))).toBeNull();
   });
 
-  it('workbooks SheetJS writes (fixtures, our own exports) still read: its macroEnabled <Default> for .bin is no macro', () => {
+  it('workbooks SheetJS writes (fixtures) and our own styled exports still read: no macro is seen', async () => {
     expect(importUnified(plainBook(), options).rejection).toBeNull();
-    const exported = writeWorkbook([{ name: 'Register', header: ['Ref'], rows: [['SD-001']] }]);
+    const exported = await writeWorkbook([{ name: 'Register', title: 'i128 · Register', header: ['Ref'], rows: [['SD-001']] }]);
     expect(codeOf(() => readWorkbook(exported, ['Register']))).toBeNull();
     expect(detectFile(plainBook(), 'log.xlsx').kind).not.toBe('REFUSED');
   });

@@ -147,6 +147,50 @@ describe('PollFolders', () => {
     expect(await state.get(DELTA_STATE_KEY)).toBe('T2');
   });
 
+  it('a complete listing (expired link) announces what it found, so the files that left meanwhile are noted; no second listing', async () => {
+    const state = new MemoryStateStore();
+    await state.set(DELTA_STATE_KEY, 'T1');
+    const seen: (string | null)[] = [];
+    const port: SourceFilesPort = {
+      pollChanges: (token) => {
+        seen.push(token);
+        return Promise.resolve<ChangeSet>({ files: [file], goneItemIds: [], nextToken: 'L', complete: true });
+      },
+      download: unused,
+      describe: () => Promise.resolve(null),
+    };
+    const bus = new RecordingBus();
+    await new PollFolders(port, state, bus, clock).run();
+    expect(bus.published[0]).toEqual({ name: SourceFilesGone.name, payload: { itemIds: [], listed: { itemIds: ['9'], at: clock.now().toISOString() } } });
+    expect(bus.published.map((e) => e.name)).toEqual([SourceFilesGone.name, SourceFileChanged.name]);
+    expect(seen).toEqual(['T1']);
+    expect(await state.get(LAST_LISTING_STATE_KEY)).toBe(clock.now().toISOString());
+  });
+
+  it('the daily listing announces what it found; a listing that fails or is not complete marks nothing', async () => {
+    const state = new MemoryStateStore();
+    await state.set(DELTA_STATE_KEY, 'T1');
+    let listing: () => Promise<ChangeSet> = () => Promise.reject(new TypeError('graph down'));
+    const port: SourceFilesPort = {
+      pollChanges: (token) => (token === null ? listing() : Promise.resolve<ChangeSet>({ files: [], goneItemIds: [], nextToken: 'T2' })),
+      download: unused,
+      describe: () => Promise.resolve(null),
+    };
+    const bus = new RecordingBus();
+    const poll = new PollFolders(port, state, bus, clock);
+    await expect(poll.run()).rejects.toThrow('graph down');
+    listing = () => Promise.resolve({ files: [file], goneItemIds: [], nextToken: 'L' });
+    await poll.run();
+    expect(bus.published.filter((e) => e.payload['listed'] !== undefined)).toEqual([]);
+    await state.delete(LAST_LISTING_STATE_KEY);
+    listing = () => Promise.resolve({ files: [file], goneItemIds: [], nextToken: 'L', complete: true });
+    await poll.run();
+    expect(bus.published.filter((e) => e.payload['listed'] !== undefined).map((e) => e.payload)).toEqual([
+      { itemIds: [], listed: { itemIds: ['9'], at: clock.now().toISOString() } },
+    ]);
+    expect(await state.get(DELTA_STATE_KEY)).toBe('T2');
+  });
+
   it('keeps the old delta link when the poll fails, so the same changes come again', async () => {
     const state = new MemoryStateStore();
     await state.set(DELTA_STATE_KEY, 'T1');

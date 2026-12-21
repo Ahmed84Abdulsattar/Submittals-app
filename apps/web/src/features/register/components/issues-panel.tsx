@@ -1,9 +1,8 @@
 import Link from 'next/link';
 import { ISSUE_STATUS_LABELS, type Issue } from '@innovo/contracts';
-import { ErrorState, Spinner, Tag } from '@innovo/ui';
+import { ErrorState, Spinner, Tag, formatDate } from '@innovo/ui';
 import { busyMessageOf } from '@/shared/api';
 import { useSubmittalIssues } from '../hooks/use-submittals';
-import { formatDate } from '../lib/labels';
 import { registerMessages } from '../messages';
 
 const text = registerMessages.issues;

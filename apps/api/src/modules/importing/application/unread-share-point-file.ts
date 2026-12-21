@@ -75,7 +75,9 @@ export class UnreadSharePointFile {
 
   private async save(unread: Unread): Promise<void> {
     const projectId = (await this.files.newestOfItem(unread.itemId))?.projectId ?? null;
-    const ids: Ids = { fileId: randomUUID(), runId: randomUUID(), projectId };
+    // A version that failed before is retried every day: its new failure updates the earlier record instead of adding one.
+    const earlier = unread.status === 'FAILED' ? await this.files.failedSharePointVersion(unread.itemId, unread.version.eTag) : null;
+    const ids: Ids = { fileId: earlier?.fileId ?? randomUUID(), runId: earlier?.runId ?? randomUUID(), projectId };
     const run = runOf(unread, ids, this.clock.now());
     await this.uow.run(async () => {
       await this.files.save(fileOf(unread, ids));

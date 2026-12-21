@@ -3,11 +3,11 @@ import { ADMIN, ENGINEER, buildWorld } from './importing.fixture';
 import { NOT_A_WORKBOOK, emptySdWorkbook, msWorkbook, upload } from './workbooks.fixture';
 
 describe('SyncFile: a unified upload', () => {
-  it('creates a PENDING project for an unknown Project Code and applies the file as the system of record', async () => {
+  it('creates an ACTIVE project for an unknown Project Code (no approval step) and applies the file as the system of record', async () => {
     const w = buildWorld();
     const outcome = await w.sync.execute(upload(msWorkbook('i200')));
     const project = [...w.projects.projects.values()][0];
-    expect(project).toMatchObject({ code: 'i200', status: 'PENDING' });
+    expect(project).toMatchObject({ code: 'i200', status: 'ACTIVE' });
     expect(outcome.run).toMatchObject({ status: 'SUCCEEDED', createdProject: true, projectId: project?.id, source: 'UNIFIED', logType: 'MS' });
     expect(outcome.run.counts).toMatchObject({ rows: 51, new: 51, changed: 0, removed: 0, skipped: 0 });
     expect(w.rows.live(project?.id ?? '', 'UNIFIED')).toBe(51);

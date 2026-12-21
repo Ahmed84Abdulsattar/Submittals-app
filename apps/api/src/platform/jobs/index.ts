@@ -10,6 +10,7 @@ export {
   type JobQueue,
   type JobRegistry,
   type ProcessRole,
+  type QueueActivity,
   type SendJobOptions,
 } from './job';
 export { JobsLifecycle, JobsModule, type JobsModuleOptions } from './jobs.module';

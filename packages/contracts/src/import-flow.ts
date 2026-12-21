@@ -2,13 +2,13 @@ import { z } from 'zod';
 import { IdSchema, IsoDateTimeSchema, ShortTextSchema } from './common';
 import { LegacyLogTypeSchema, LogTypeSchema } from './enums';
 import { DetectedSheetSchema, LegacyFieldInfoSchema } from './legacy-mapping';
-import { FileWarningSchema, SyncRunSchema } from './sync';
+import { FileWarningSchema } from './sync';
 import { FileRejectCodeSchema, SkipReasonSchema } from './sync-codes';
 
 /**
  * One-step import (D30): any .xlsx is analysed first (nothing is written), the user checks the result and edits the log
- * type / project, then `POST /imports/{uploadId}/commit` imports the stored upload. Replaces the separate unified and
- * legacy upload screens. The old upload endpoints keep working until the UI has moved.
+ * type / project, then `POST /imports/{uploadId}/commit` imports the stored upload. The only way to import a file by hand
+ * (the older upload endpoints were removed on 18 Dec 2026).
  *
  * Analyse needs `sync:run`. An old-format file is analysed too, but only `legacy:import` (admin) may commit it (403 at commit).
  * An unknown project is created ACTIVE at commit when the caller is an admin (`projects:approve`); anyone else gets 403.
@@ -171,7 +171,7 @@ export const ImportProjectCodeSchema = z
   .max(40)
   .regex(/^[A-Za-z0-9][A-Za-z0-9._-]*$/, 'Letters, digits, dot, dash and underscore only');
 
-/** Column mapping of a legacy file (same meaning as ConfirmLegacyMapping); sent only after MAPPING_REQUIRED. */
+/** Column mapping of a legacy file (field -> header text of `headerRow`); sent only after MAPPING_REQUIRED. */
 export const ImportMappingSchema = z.strictObject({
   sheet: z.string().min(1).max(200),
   headerRow: z.number().int().min(1).max(1000),
@@ -201,14 +201,6 @@ export const CommitImportSchema = z.strictObject({
   replacesFileId: IdSchema.optional(),
 });
 
-/** POST /projects/{projectId}/sync-runs/{runId}/undo: the previous file's data is back. */
-export const UndoImportResultSchema = z.object({
-  /** The undone run, now `DISCARDED`. */
-  run: SyncRunSchema,
-  /** The file that is active again (the one the undone run had superseded); null when the log had no earlier file. */
-  restoredFileId: IdSchema.nullable(),
-});
-
 export type AnalysisRefusalCode = z.infer<typeof AnalysisRefusalCodeSchema>;
 export type AnalysisSkippedRow = z.infer<typeof AnalysisSkippedRowSchema>;
 export type AnalysisReviewRow = z.infer<typeof AnalysisReviewRowSchema>;
@@ -221,4 +213,3 @@ export type AnalysisRefused = z.infer<typeof AnalysisRefusedSchema>;
 export type UploadAnalysis = z.infer<typeof UploadAnalysisSchema>;
 export type ImportMapping = z.infer<typeof ImportMappingSchema>;
 export type CommitImport = z.infer<typeof CommitImportSchema>;
-export type UndoImportResult = z.infer<typeof UndoImportResultSchema>;

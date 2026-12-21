@@ -1,4 +1,4 @@
-import { writeWorkbook } from '@innovo/importer';
+import { writePlainWorkbook } from '@innovo/importer';
 import { abSyntheticRows, buildAbSyntheticWorkbook } from '@innovo/importer/fixtures';
 import { describe, expect, it } from 'vitest';
 import { ADMIN, buildWorld, type World } from './importing.fixture';
@@ -68,7 +68,7 @@ describe('As Built logs end to end (D41): analyse, commit, files, undo', () => {
 
   it('an old-format log is never read as As Built: refused before a project is created', async () => {
     const w = buildWorld();
-    const old = writeWorkbook([{
+    const old = writePlainWorkbook([{
       name: 'Log',
       header: ['Submittal Reference No', 'Rev', 'Material Description', 'Date Submitted', 'Reply Date', 'Consultant Code'],
       rows: [['P-1', 0, 'Paint', 46000, 46010, 'B']],

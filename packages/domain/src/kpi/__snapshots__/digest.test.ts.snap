@@ -1,0 +1,509 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`the stored shape > is the one of revision 1: when this fails, bump KPI_DIGEST_REVISION, then update the expectation 1`] = `
+{
+  "digest": {
+    "category": [
+      {
+        "key": "1.04 concrete works",
+        "label": "1.04 Concrete Works",
+        "tally": {
+          "categories": {
+            "APPROVED": 1,
+            "NOT_SUBMITTED": 0,
+            "OTHER": 0,
+            "REJECTED": 0,
+            "UNDER_REVIEW": 0,
+          },
+          "clearCopyReminders": 1,
+          "lateVsPlan": 0,
+          "overdue": 0,
+          "overdueAges": [
+            0,
+            0,
+            0,
+            0,
+          ],
+          "statuses": {
+            "B": 1,
+          },
+          "total": 1,
+          "withConsultant": 0,
+        },
+      },
+      {
+        "key": "?",
+        "label": "?",
+        "tally": {
+          "categories": {
+            "APPROVED": 0,
+            "NOT_SUBMITTED": 0,
+            "OTHER": 0,
+            "REJECTED": 0,
+            "UNDER_REVIEW": 1,
+          },
+          "clearCopyReminders": 0,
+          "lateVsPlan": 0,
+          "overdue": 1,
+          "overdueAges": [
+            0,
+            1,
+            0,
+            0,
+          ],
+          "statuses": {
+            "UR": 1,
+          },
+          "total": 1,
+          "withConsultant": 1,
+        },
+      },
+      {
+        "key": "1.05 reinforcement",
+        "label": "1.05 Reinforcement",
+        "tally": {
+          "categories": {
+            "APPROVED": 0,
+            "NOT_SUBMITTED": 1,
+            "OTHER": 0,
+            "REJECTED": 0,
+            "UNDER_REVIEW": 0,
+          },
+          "clearCopyReminders": 0,
+          "lateVsPlan": 1,
+          "overdue": 0,
+          "overdueAges": [
+            0,
+            0,
+            0,
+            0,
+          ],
+          "statuses": {
+            "NS": 1,
+          },
+          "total": 1,
+          "withConsultant": 0,
+        },
+      },
+    ],
+    "discipline": [
+      {
+        "key": "stu",
+        "label": "STU",
+        "tally": {
+          "categories": {
+            "APPROVED": 1,
+            "NOT_SUBMITTED": 1,
+            "OTHER": 0,
+            "REJECTED": 0,
+            "UNDER_REVIEW": 0,
+          },
+          "clearCopyReminders": 1,
+          "lateVsPlan": 1,
+          "overdue": 0,
+          "overdueAges": [
+            0,
+            0,
+            0,
+            0,
+          ],
+          "statuses": {
+            "B": 1,
+            "NS": 1,
+          },
+          "total": 2,
+          "withConsultant": 0,
+        },
+      },
+      {
+        "key": "ot",
+        "label": "OT",
+        "tally": {
+          "categories": {
+            "APPROVED": 0,
+            "NOT_SUBMITTED": 0,
+            "OTHER": 0,
+            "REJECTED": 0,
+            "UNDER_REVIEW": 1,
+          },
+          "clearCopyReminders": 0,
+          "lateVsPlan": 0,
+          "overdue": 1,
+          "overdueAges": [
+            0,
+            1,
+            0,
+            0,
+          ],
+          "statuses": {
+            "UR": 1,
+          },
+          "total": 1,
+          "withConsultant": 1,
+        },
+      },
+    ],
+    "group": [
+      {
+        "key": "1. structure",
+        "label": "1. Structure",
+        "tally": {
+          "categories": {
+            "APPROVED": 1,
+            "NOT_SUBMITTED": 1,
+            "OTHER": 0,
+            "REJECTED": 0,
+            "UNDER_REVIEW": 0,
+          },
+          "clearCopyReminders": 1,
+          "lateVsPlan": 1,
+          "overdue": 0,
+          "overdueAges": [
+            0,
+            0,
+            0,
+            0,
+          ],
+          "statuses": {
+            "B": 1,
+            "NS": 1,
+          },
+          "total": 2,
+          "withConsultant": 0,
+        },
+      },
+      {
+        "key": "?",
+        "label": "?",
+        "tally": {
+          "categories": {
+            "APPROVED": 0,
+            "NOT_SUBMITTED": 0,
+            "OTHER": 0,
+            "REJECTED": 0,
+            "UNDER_REVIEW": 1,
+          },
+          "clearCopyReminders": 0,
+          "lateVsPlan": 0,
+          "overdue": 1,
+          "overdueAges": [
+            0,
+            1,
+            0,
+            0,
+          ],
+          "statuses": {
+            "UR": 1,
+          },
+          "total": 1,
+          "withConsultant": 1,
+        },
+      },
+    ],
+    "location2": [
+      {
+        "key": "tower a",
+        "label": "Tower A",
+        "tally": {
+          "categories": {
+            "APPROVED": 1,
+            "NOT_SUBMITTED": 0,
+            "OTHER": 0,
+            "REJECTED": 0,
+            "UNDER_REVIEW": 0,
+          },
+          "clearCopyReminders": 1,
+          "lateVsPlan": 0,
+          "overdue": 0,
+          "overdueAges": [
+            0,
+            0,
+            0,
+            0,
+          ],
+          "statuses": {
+            "B": 1,
+          },
+          "total": 1,
+          "withConsultant": 0,
+        },
+      },
+      {
+        "key": "(not set)",
+        "label": "(not set)",
+        "tally": {
+          "categories": {
+            "APPROVED": 0,
+            "NOT_SUBMITTED": 1,
+            "OTHER": 0,
+            "REJECTED": 0,
+            "UNDER_REVIEW": 1,
+          },
+          "clearCopyReminders": 0,
+          "lateVsPlan": 1,
+          "overdue": 1,
+          "overdueAges": [
+            0,
+            1,
+            0,
+            0,
+          ],
+          "statuses": {
+            "NS": 1,
+            "UR": 1,
+          },
+          "total": 2,
+          "withConsultant": 1,
+        },
+      },
+    ],
+    "months": {
+      "2026-09": [
+        1,
+        0,
+      ],
+      "2026-10": [
+        1,
+        1,
+      ],
+      "2026-11": [
+        1,
+        0,
+      ],
+    },
+    "reviews": {
+      "byDiscipline": [
+        {
+          "answered": 2,
+          "days": 28,
+          "inTime": 1,
+          "key": "stu",
+          "label": "STU",
+        },
+      ],
+      "resubmission": {
+        "answered": 1,
+        "days": 19,
+        "inTime": 0,
+      },
+      "rev0": {
+        "answered": 1,
+        "days": 9,
+        "inTime": 1,
+      },
+      "undated": 0,
+    },
+    "states": {
+      "L": 3,
+      "S": 1,
+      "X": 0,
+    },
+    "subcontractor": [
+      {
+        "key": "beta",
+        "label": "beta",
+        "mergedName": null,
+        "spellings": [
+          [
+            "beta",
+            1,
+          ],
+          [
+            "Beta Co",
+            1,
+          ],
+        ],
+        "tally": {
+          "categories": {
+            "APPROVED": 1,
+            "NOT_SUBMITTED": 1,
+            "OTHER": 0,
+            "REJECTED": 0,
+            "UNDER_REVIEW": 0,
+          },
+          "clearCopyReminders": 1,
+          "lateVsPlan": 1,
+          "overdue": 0,
+          "overdueAges": [
+            0,
+            0,
+            0,
+            0,
+          ],
+          "statuses": {
+            "B": 1,
+            "NS": 1,
+          },
+          "total": 2,
+          "withConsultant": 0,
+        },
+      },
+      {
+        "key": "(none)",
+        "label": "(none)",
+        "mergedName": null,
+        "spellings": [
+          [
+            "(none)",
+            1,
+          ],
+        ],
+        "tally": {
+          "categories": {
+            "APPROVED": 0,
+            "NOT_SUBMITTED": 0,
+            "OTHER": 0,
+            "REJECTED": 0,
+            "UNDER_REVIEW": 1,
+          },
+          "clearCopyReminders": 0,
+          "lateVsPlan": 0,
+          "overdue": 1,
+          "overdueAges": [
+            0,
+            1,
+            0,
+            0,
+          ],
+          "statuses": {
+            "UR": 1,
+          },
+          "total": 1,
+          "withConsultant": 1,
+        },
+      },
+    ],
+    "subcontractorFigures": [
+      {
+        "approvedRev0": 0,
+        "key": "beta",
+        "keys": [
+          "beta",
+        ],
+        "label": "beta",
+        "mergedName": null,
+        "months": {
+          "2026-09": [
+            1,
+            0,
+          ],
+          "2026-10": [
+            1,
+            1,
+          ],
+        },
+        "reviewedRev0": 1,
+        "rounds": 2,
+        "spellings": [
+          [
+            "beta",
+            1,
+          ],
+          [
+            "Beta Co",
+            1,
+          ],
+        ],
+        "submitted": 1,
+        "tally": {
+          "categories": {
+            "APPROVED": 1,
+            "NOT_SUBMITTED": 1,
+            "OTHER": 0,
+            "REJECTED": 0,
+            "UNDER_REVIEW": 0,
+          },
+          "clearCopyReminders": 1,
+          "lateVsPlan": 1,
+          "overdue": 0,
+          "overdueAges": [
+            0,
+            0,
+            0,
+            0,
+          ],
+          "statuses": {
+            "B": 1,
+            "NS": 1,
+          },
+          "total": 2,
+          "withConsultant": 0,
+        },
+      },
+      {
+        "approvedRev0": 0,
+        "key": "(none)",
+        "keys": [
+          "(none)",
+        ],
+        "label": "(none)",
+        "mergedName": null,
+        "months": {
+          "2026-11": [
+            1,
+            0,
+          ],
+        },
+        "reviewedRev0": 0,
+        "rounds": 1,
+        "spellings": [
+          [
+            "(none)",
+            1,
+          ],
+        ],
+        "submitted": 1,
+        "tally": {
+          "categories": {
+            "APPROVED": 0,
+            "NOT_SUBMITTED": 0,
+            "OTHER": 0,
+            "REJECTED": 0,
+            "UNDER_REVIEW": 1,
+          },
+          "clearCopyReminders": 0,
+          "lateVsPlan": 0,
+          "overdue": 1,
+          "overdueAges": [
+            0,
+            1,
+            0,
+            0,
+          ],
+          "statuses": {
+            "UR": 1,
+          },
+          "total": 1,
+          "withConsultant": 1,
+        },
+      },
+    ],
+    "tally": {
+      "categories": {
+        "APPROVED": 1,
+        "NOT_SUBMITTED": 1,
+        "OTHER": 0,
+        "REJECTED": 0,
+        "UNDER_REVIEW": 1,
+      },
+      "clearCopyReminders": 1,
+      "lateVsPlan": 1,
+      "overdue": 1,
+      "overdueAges": [
+        0,
+        1,
+        0,
+        0,
+      ],
+      "statuses": {
+        "B": 1,
+        "NS": 1,
+        "UR": 1,
+      },
+      "total": 3,
+      "withConsultant": 1,
+    },
+  },
+  "revision": 1,
+}
+`;

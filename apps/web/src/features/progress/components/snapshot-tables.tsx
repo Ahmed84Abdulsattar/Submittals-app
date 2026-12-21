@@ -1,10 +1,8 @@
 'use client';
 
 import { useState } from 'react';
-import { Card, DataTable, EmptyState, formatRate, type Column, type PaginationState, type SortState } from '@innovo/ui';
+import { Card, DataTable, EmptyState, formatCount, formatDate, formatDateTime, formatPercentTrim, formatRate, type Column, type PaginationState, type SortState } from '@innovo/ui';
 import type { MonthEndSnapshot, SubcontractorKpis } from '@innovo/contracts';
-import { formatDate, formatDateTime, formatSavedAt } from '@/shared/kpi';
-import { formatCount, formatPercent } from '@/shared/project';
 import { sortSubcontractors } from '../lib/subcontractor-rows';
 import { progressMessages } from '../messages';
 
@@ -95,14 +93,14 @@ export function ClosedSubcontractors({ rows }: { rows: readonly SubcontractorKpi
 
 /** Who closed the version, when, the review days and rejection target in force, and the Excel save times. */
 export function SnapshotFacts({ snapshot }: { snapshot: MonthEndSnapshot }) {
-  const saved = snapshot.sourceFiles.flatMap((f) => (f.lastSavedAt ? [formatSavedAt(f.lastSavedAt)] : []));
+  const saved = snapshot.sourceFiles.flatMap((f) => (f.lastSavedAt ? [formatDateTime(f.lastSavedAt)] : []));
   const facts: [string, string][] = [
     [detail.reportDate, formatDate(snapshot.reportDate)],
     [detail.version, String(snapshot.version)],
     [detail.closedBy, snapshot.closedBy?.name ?? progressMessages.versions.system],
     [detail.closedAt, formatDateTime(snapshot.closedAt)],
     [detail.reviewDays, detail.reviewDaysValue(snapshot.reviewDaysRev0, snapshot.reviewDaysResubmission)],
-    [detail.rejectionTarget, formatPercent(snapshot.rejectionTarget)],
+    [detail.rejectionTarget, formatPercentTrim(snapshot.rejectionTarget)],
     [detail.sourceFiles, saved.length > 0 ? saved.join('; ') : detail.noSavedTime],
   ];
   return (

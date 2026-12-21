@@ -28,7 +28,7 @@ interface StatusSwitchProps {
   narrow: boolean;
 }
 
-/** "All 100 · Active 90 · Pending 3 · Archived 7"; on phones across the whole row, in small type. */
+/** "All 100 · Active 93 · Archived 7"; on phones across the whole row, in small type. */
 function StatusSwitch({ value, counts, onChange, narrow }: StatusSwitchProps) {
   return (
     <div className="max-md:w-full">

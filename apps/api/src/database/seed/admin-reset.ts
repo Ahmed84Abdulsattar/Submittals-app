@@ -1,5 +1,5 @@
 import type { PrismaClient } from '../generated/client';
-import { hashPassword } from './admin-seed';
+import { hashPassword } from '../password-hash';
 import { generatePassword } from './password';
 
 export type AdminResetResult =

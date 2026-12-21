@@ -1,12 +1,11 @@
 export {
-  ProjectAlreadyApprovedError,
   ProjectNotFoundError,
   ProjectStatusChangeNotAllowedError,
   ProjectsError,
   UnknownUsersError,
 } from './errors';
 export {
-  assertApprovable,
+  IGNORED_RUN_STATES,
   assertStatusChange,
   lastUpdateOf,
   summariseCounts,

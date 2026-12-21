@@ -286,7 +286,7 @@ describe('register columns', () => {
 });
 
 describe('export with the full filter set', () => {
-  it('sends every filter but not the paging', async () => {
+  it('sends every filter but not the paging, through the export dialog', async () => {
     const exportSubmittals = vi.fn().mockResolvedValue(new Blob(['x']));
     URL.createObjectURL = vi.fn(() => 'blob:x');
     URL.revokeObjectURL = vi.fn();
@@ -295,6 +295,8 @@ describe('export with the full filter set', () => {
     await screen.findByText('SD-ARC-001');
 
     fireEvent.click(screen.getByRole('button', { name: 'Export to Excel' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Export to Excel' });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Export' }));
 
     await waitFor(() =>
       expect(exportSubmittals).toHaveBeenCalledWith('p1', {

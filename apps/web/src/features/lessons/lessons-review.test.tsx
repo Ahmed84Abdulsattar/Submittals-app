@@ -144,7 +144,7 @@ describe('Lessons learned: reviewer', () => {
   it('shows the approved and the proposed text of the changed fields only, under their own labels', async () => {
     renderPage(showing(proposal), ADMIN);
     const block = within(await openFirst()).getByRole('region', { name: 'Proposed change' });
-    expect(within(block).getByText('by Elena Engineer on 1 Oct 2026, 08:00')).toBeTruthy();
+    expect(within(block).getByText('by Elena Engineer on 1 Oct 2026 · 08:00')).toBeTruthy();
     expect(within(block).getAllByRole('heading', { level: 5 }).map((h) => h.textContent)).toEqual(['Recommendation']);
     expect(within(block).getAllByRole('term').map((t) => t.textContent)).toEqual(['Approved text', 'Proposed text']);
     expect(within(block).getAllByRole('definition').map((d) => d.textContent)).toEqual([

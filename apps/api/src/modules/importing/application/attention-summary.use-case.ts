@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { NotPermittedError } from '../domain/errors';
-import { FILE_CATALOG, type FileCatalog, type FileEntry } from './file-catalog';
+import { FILE_CATALOG, type FileCatalog, type FileEntry, type FileFilter } from './file-catalog';
 import { viewOf, type FileView } from './file-view';
 import type { Actor } from './ports';
 import { REVIEW_ROWS, type ReviewRows } from './review-ports';
@@ -69,6 +69,15 @@ export function missingEntries(entries: readonly FileEntry[]): FileEntry[] {
     .sort((a, b) => (a.missingSince ?? '').localeCompare(b.missingSince ?? ''));
 }
 
+/**
+ * The files the card is made of, read in the database (N2: every SharePoint version is a file of its own): the ones in use
+ * or waiting (waiting, rows to review, missing, what is in use), the newest of each log (failed syncs) and the newest of
+ * each SharePoint item that had a file without a project (unmatched). Each list below is the same as over every file.
+ */
+export const ATTENTION_FILES: FileFilter = { only: { statuses: ['ACTIVE', 'MISSING', 'PENDING'], newestOfLog: true, newestOfUnmatchedItem: true } };
+/** "Recent": the newest files of projects. */
+export const RECENT_FILES: FileFilter = { hasProject: true, take: 5 };
+
 @Injectable()
 export class GetAttentionSummary {
   constructor(
@@ -78,8 +87,9 @@ export class GetAttentionSummary {
 
   async execute(actor: Actor): Promise<AttentionSummary> {
     if (!actor.isAdmin) throw new NotPermittedError('sync:manage');
-    const counts = await this.reviews.countsByFile(null);
-    const entries = await this.catalog.list({});
+    const entries = await this.catalog.list(ATTENTION_FILES);
+    const recent = await this.catalog.list(RECENT_FILES);
+    const counts = await this.reviews.countsByFile([...new Set([...entries, ...recent].map((e) => e.file.id))]);
     const unmatchedFiles = unmatchedEntries(entries).map((e) => viewOf(e, undefined));
     const views = entries.filter((e) => e.file.projectId !== null).map((e) => viewOf(e, counts.get(e.file.id)));
     const failedFiles = failedSyncEntries(entries).map((e) => viewOf(e, counts.get(e.file.id)));
@@ -89,6 +99,6 @@ export class GetAttentionSummary {
     const filesWithRowsToReview = views.filter((v) => (v.status === 'IN_USE' || v.status === 'WAITING') && v.rowsToReview > 0);
     const rowsToReview = filesWithRowsToReview.reduce((sum, v) => sum + v.rowsToReview, 0);
     const allClear = waitingFiles.length === 0 && rowsToReview === 0 && failedFiles.length === 0 && missingFiles.length === 0 && unmatchedFiles.length === 0;
-    return { waitingFiles, filesWithRowsToReview, rowsToReview, recentFiles: views.slice(0, 5), failedFiles, missingFiles, unmatchedFiles, allClear };
+    return { waitingFiles, filesWithRowsToReview, rowsToReview, recentFiles: recent.map((e) => viewOf(e, counts.get(e.file.id))), failedFiles, missingFiles, unmatchedFiles, allClear };
   }
 }

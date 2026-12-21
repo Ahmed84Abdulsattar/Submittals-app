@@ -4,7 +4,7 @@ import { Button } from './components/button/button';
 import { Card } from './components/card/card';
 import { DataTable } from './components/data-table/data-table';
 import { EmptyState } from './components/empty-state/empty-state';
-import { ChartSkeleton, LedgerSkeleton } from './components/feedback/skeleton-layouts';
+import { ChartSkeleton } from './components/feedback/skeleton-layouts';
 import { CountOf, Figure } from './components/figure/figure';
 import { LifecycleTrack } from './components/lifecycle-track/lifecycle-track';
 import { Modal } from './components/modal/modal';
@@ -102,7 +102,6 @@ export const EmptyStates: Story = {
 export const Skeletons: Story = {
   render: () => (
     <div className="flex flex-col gap-6">
-      <LedgerSkeleton />
       <ChartSkeleton kind="bars" height={200} />
       <ChartSkeleton kind="rows" height={160} />
       <DataTable caption="Loading" columns={[{ id: 'a', header: 'Ref', cell: () => '' }]} rows={[]} getRowId={() => ''} loading />

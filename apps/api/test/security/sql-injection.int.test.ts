@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { AttackClient, Hit } from './attack-client';
-import { bodyOf, fillPath, multipartFieldsOf, operations, pathValues, type InjectionPoint, type Operation } from './operations';
+import { bodyOf, fillPath, operations, pathValues, type InjectionPoint, type Operation } from './operations';
 import { describeHit, fingerprint, leaksInternals, leaksOtherProject, type Fingerprint } from './probes';
 import { ROLE_KEYS, startWorld, workbookFor, type RoleKey, type World } from './world';
 
@@ -38,7 +38,7 @@ function request(client: AttackClient, op: Operation, world: World, point: Injec
   const query = point.in === 'query' ? `?${point.name}=${encodeURIComponent(payload)}` : '';
   const value = point.kind === 'string[]' ? [payload] : payload;
   if (op.multipart) {
-    const fields = { ...multipartFieldsOf(op), ...(point.in === 'body' ? { [point.name]: payload } : {}) };
+    const fields = point.in === 'body' ? { [point.name]: payload } : {};
     return client.send(op.method, `${path}${query}`, { files: [{ name: 'log.xlsx', bytes: workbookFor('i901', 'Our Tower', 2) }], fields });
   }
   if (op.method === 'get' || op.method === 'delete') return client.send(op.method, `${path}${query}`);

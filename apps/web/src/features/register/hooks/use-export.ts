@@ -1,40 +1,41 @@
 'use client';
 
-import type { SubmittalFilters, SubmittalListQuery } from '@innovo/contracts';
+import { submittalExportFileName, type SubmittalExportQuery, type SubmittalListQuery } from '@innovo/contracts';
 import { useMutation, type UseMutationResult } from '@tanstack/react-query';
 import { useApiClient } from '@/shared/api';
 import { downloadBlob } from '@/shared/download';
-import { exportFileName } from '../lib/export-file-name';
-
-/** The export has no paging: every filter and the sort of the current view are sent, page and page size are not. */
-export function filtersOf(query: SubmittalListQuery): SubmittalFilters {
-  const { page, pageSize, ...filters } = query;
-  void page;
-  void pageSize;
-  return filters;
-}
-
-/** File-name stand-in for the project code when the export holds every visible project. */
-export const ALL_PROJECTS_SLUG = 'all-projects';
-
-/** What is exported: one project's log, or every visible project's (All projects, the portfolio export). */
-export type ExportScope = { kind: 'project'; projectId: string; projectCode: string } | { kind: 'all' };
+import { periodParams, type PeriodChoice } from '../lib/export-period';
 
 /**
- * Downloads the register's log (with the current filters) as `submittals-<project>-<log>-<date>.xlsx`, or for All
- * projects `submittals-all-projects-<log>-<date>.xlsx` (one sheet led by a Project column, built by the API).
+ * The export query (ADR-0031): the register's filters and sort; not its paging, and not its day filter (`from` / `to`,
+ * refused by the export) because the period is chosen as whole months in the dialog.
  */
-export function useExport(scope: ExportScope): UseMutationResult<void, Error, SubmittalListQuery> {
+export function exportQueryOf(query: SubmittalListQuery, period: PeriodChoice): SubmittalExportQuery {
+  const { page, pageSize, from, to, ...filters } = query;
+  void [page, pageSize, from, to];
+  return { ...filters, ...periodParams(period) };
+}
+
+export interface RegisterExportInput {
+  projectId: string;
+  /** For the file name. */
+  projectCode: string;
+  /** The register's query in view: its filters apply, its paging and day filter do not. */
+  query: SubmittalListQuery;
+  period: PeriodChoice;
+}
+
+/**
+ * Downloads ONE project's log with the current filters and the chosen period, named as the contract says
+ * (`i128-SD-all.xlsx`, `i128-SD-2026-01_to_2026-03.xlsx`; product owner, 18 Dec 2026: no All-projects export).
+ */
+export function useRegisterExport(): UseMutationResult<void, Error, RegisterExportInput> {
   const api = useApiClient();
   return useMutation({
-    mutationFn: async (query: SubmittalListQuery) => {
-      const filters = filtersOf(query);
-      const blob =
-        scope.kind === 'all'
-          ? await api.exportPortfolioSubmittals(filters)
-          : await api.exportSubmittals(scope.projectId, filters);
-      const code = scope.kind === 'all' ? ALL_PROJECTS_SLUG : scope.projectCode;
-      downloadBlob(blob, exportFileName(code, query.logType, new Date()));
+    mutationFn: async ({ projectId, projectCode, query, period }: RegisterExportInput) => {
+      const exportQuery = exportQueryOf(query, period);
+      const blob = await api.exportSubmittals(projectId, exportQuery);
+      downloadBlob(blob, submittalExportFileName(projectCode, query.logType, exportQuery));
     },
   });
 }

@@ -82,10 +82,14 @@ export class MonthCloser {
     return this.announce(writes, command);
   }
 
-  /** The project is read here too: a sync changes its review days and lists together with its rows. */
+  /**
+   * The project is read here too: a sync changes its review days and lists together with its rows. The rows are read
+   * `fresh`, never from the log cache: a request may have cached rows of a sync that committed after this transaction
+   * took its snapshot, under the version the snapshot still sees.
+   */
   private async read(projectId: string, month: IsoMonth): Promise<MonthState> {
     const project = await requireProject(this.projects, projectId);
-    const input = await loadProjectInput(this.submittals, this.files, project);
+    const input = await loadProjectInput(this.submittals, this.files, project, undefined, 'fresh');
     return { input, existing: await this.store.versions(projectId, { month }) };
   }
 
@@ -128,7 +132,7 @@ export class MonthCloser {
   ): Promise<SnapshotWrite[]> {
     const writes: SnapshotWrite[] = [];
     for (const { logType, version } of planned) {
-      const rows = await this.submittals.presentLatestRows(input.project.id, logType, endOfMonth(month));
+      const rows = await this.submittals.presentLatestRows(input.project.id, logType, endOfMonth(month), 'fresh');
       const frozen = { trigger, reason: reason?.trim() ?? null, closedById, closedAt };
       writes.push(freezeSnapshot({ input, logType, month, today, version, rows, ...frozen }));
     }

@@ -1,4 +1,4 @@
-import { writeWorkbook } from '@innovo/importer';
+import { writePlainWorkbook } from '@innovo/importer';
 import { describe, expect, it } from 'vitest';
 import { ADMIN, buildWorld, type World } from './importing.fixture';
 import { legacyMsWorkbook, msWorkbook, upload } from './workbooks.fixture';
@@ -12,14 +12,14 @@ const rows = (status: string) => [
 
 /** A material log of a project nobody wrote a profile for: recognisable headers. */
 const recognisable = (): Uint8Array =>
-  writeWorkbook([{ name: 'Log', header: ['Submittal Reference No', 'Rev', 'Material Description', 'Date Submitted', 'Reply Date', 'Consultant Code'], rows: rows('B') }]);
+  writePlainWorkbook([{ name: 'Log', header: ['Submittal Reference No', 'Rev', 'Material Description', 'Date Submitted', 'Reply Date', 'Consultant Code'], rows: rows('B') }]);
 /** The same, but the status column is called "Outcome": one required field is missing. */
 const partial = (): Uint8Array =>
-  writeWorkbook([{ name: 'Log', header: ['Submittal Reference No', 'Rev', 'Material Description', 'Date Submitted', 'Reply Date', 'Outcome'], rows: rows('C') }]);
-const unreadable = (): Uint8Array => writeWorkbook([{ name: 'Sheet1', header: ['foo', 'bar'], rows: [['1', '2']] }]);
+  writePlainWorkbook([{ name: 'Log', header: ['Submittal Reference No', 'Rev', 'Material Description', 'Date Submitted', 'Reply Date', 'Outcome'], rows: rows('C') }]);
+const unreadable = (): Uint8Array => writePlainWorkbook([{ name: 'Sheet1', header: ['foo', 'bar'], rows: [['1', '2']] }]);
 
 const input = (w: World, projectId: string, bytes: Uint8Array, extra: Record<string, unknown> = {}) => ({
-  actor: ADMIN, projectId, fileName: 'old.xlsx', bytes, logType: 'MS' as const, profileId: null, replacesFileId: null, dryRun: false, ...extra,
+  actor: ADMIN, projectId, fileName: 'old.xlsx', bytes, logType: 'MS' as const, replacesFileId: null, ...extra,
 });
 
 async function project(w: World, code = 'i900') {
@@ -42,43 +42,32 @@ describe('LegacyUpload: any project (D23)', () => {
     expect(w.audit.entries).toHaveLength(1);
   });
 
-  it('asks for the mapping when a required field is not recognised, writes nothing, then imports the confirmed mapping', async () => {
+  it('does not import a layout with a required field missing (nothing written), then imports the mapping and reuses it', async () => {
     const w = buildWorld();
     const p = await project(w);
-    const asked = await w.legacyUpload.upload(input(w, p.id, partial()));
-    if (asked.kind !== 'mapping-required') throw new TypeError(`expected mapping-required, got ${asked.kind}`);
-    expect(asked.value).toMatchObject({ outcome: 'MAPPING_REQUIRED', logType: 'MS', sheet: 'Log', fileName: 'old.xlsx' });
-    expect(asked.value.sheets[0]?.missing).toEqual(['status']);
-    expect(asked.value.sheets[0]?.headers[0]).toEqual({ column: 1, letter: 'A', header: 'Submittal Reference No' });
-    expect(asked.value.fields.find((f) => f.field === 'status')?.required).toBe(true);
+    expect(await w.legacyUpload.upload(input(w, p.id, partial()))).toEqual({ kind: 'mapping-required' });
     expect(w.rows.live(p.id, 'LEGACY')).toBe(0);
     expect(w.files.files.size).toBe(0);
     expect(w.mappings.saved.size).toBe(0);
+    expect(w.stored.size).toBe(0);
 
-    const proposed = asked.value.sheets[0]?.proposed ?? {};
-    const outcome = await w.legacyUpload.confirm(ADMIN, p.id, {
-      uploadId: asked.value.uploadId, logType: 'MS', sheet: 'Log', headerRow: 1, columns: { ...proposed, status: 'Outcome' },
-    });
+    const columns = { submittalRef: 'Submittal Reference No', rev: 'Rev', materialDescription: 'Material Description', dateSubmitted: 'Date Submitted', dateReturned: 'Reply Date', status: 'Outcome' };
+    const mapping = w.legacyUpload.checkedMapping({ logType: 'MS', sheet: 'Log', headerRow: 1, columns });
+    const outcome = await w.legacyUpload.importWithMapping(input(w, p.id, partial()), mapping);
     expect(outcome.run).toMatchObject({ source: 'LEGACY', status: expect.stringMatching(/SUCCEEDED/) });
     expect(w.rows.live(p.id, 'LEGACY')).toBe(2);
     expect(w.mappings.saved.size).toBe(1);
-    expect(w.pending.uploads.size).toBe(0);
-    const next = await w.legacyUpload.upload(input(w, p.id, partial(), { fileName: 'next.xlsx' }));
-    expect(next.kind).toBe('run');
+    expect((await w.legacyUpload.upload(input(w, p.id, partial(), { fileName: 'next.xlsx' }))).kind).toBe('run');
   });
 
-  it('refuses an unknown or expired upload (404), and a mapping the file does not fit (nothing saved)', async () => {
+  it('refuses a mapping the file does not fit or with unknown fields (nothing saved)', async () => {
     const w = buildWorld();
     const p = await project(w);
-    await expect(w.legacyUpload.confirm(ADMIN, p.id, { uploadId: 'nope', logType: 'MS', sheet: 'Log', headerRow: 1, columns: {} })).rejects.toMatchObject({ code: 'LEGACY_UPLOAD_NOT_FOUND' });
-    const asked = await w.legacyUpload.upload(input(w, p.id, partial()));
-    if (asked.kind !== 'mapping-required') throw new TypeError('expected mapping-required');
-    const base = { uploadId: asked.value.uploadId, logType: 'MS' as const, sheet: 'Log', headerRow: 1 };
-    await expect(w.legacyUpload.confirm(ADMIN, p.id, { ...base, columns: { submittalRef: 'Submittal Reference No', status: 'Nope' } })).rejects.toMatchObject({ code: 'LEGACY_MAPPING_INVALID' });
-    await expect(w.legacyUpload.confirm(ADMIN, p.id, { ...base, columns: { bogus: 'Rev' } })).rejects.toMatchObject({ code: 'LEGACY_MAPPING_INVALID' });
+    const base = { logType: 'MS' as const, sheet: 'Log', headerRow: 1 };
+    const wrong = w.legacyUpload.checkedMapping({ ...base, columns: { submittalRef: 'Submittal Reference No', status: 'Nope' } });
+    await expect(w.legacyUpload.importWithMapping(input(w, p.id, partial()), wrong)).rejects.toMatchObject({ code: 'LEGACY_MAPPING_INVALID' });
+    expect(() => w.legacyUpload.checkedMapping({ ...base, columns: { bogus: 'Rev' } })).toThrow(expect.objectContaining({ code: 'LEGACY_MAPPING_INVALID' }));
     expect(w.mappings.saved.size).toBe(0);
-    const other = await project(w, 'i901');
-    await expect(w.legacyUpload.confirm(ADMIN, other.id, { ...base, columns: {} })).rejects.toMatchObject({ code: 'LEGACY_UPLOAD_NOT_FOUND' });
   });
 
   it('rejects a file in which no sheet looks like a log', async () => {
@@ -104,5 +93,10 @@ describe('LegacyUpload: any project (D23)', () => {
     await w.sync.execute(upload(msWorkbook('i900'), { projectId: p.id }));
     await expect(w.legacyUpload.upload(input(w, p.id, recognisable()))).rejects.toMatchObject({ code: 'LEGACY_UPLOAD_REFUSED' });
     await expect(w.legacyUpload.upload(input(w, p.id, unreadable()))).rejects.toMatchObject({ code: 'LEGACY_UPLOAD_REFUSED' });
+    // The Import page's mapping does not open a way around it (nothing saved).
+    const columns = { submittalRef: 'Submittal Reference No', rev: 'Rev', materialDescription: 'Material Description', dateSubmitted: 'Date Submitted', dateReturned: 'Reply Date', status: 'Outcome' };
+    const mapping = w.legacyUpload.checkedMapping({ logType: 'MS', sheet: 'Log', headerRow: 1, columns });
+    await expect(w.legacyUpload.importWithMapping(input(w, p.id, partial()), mapping)).rejects.toMatchObject({ code: 'LEGACY_UPLOAD_REFUSED' });
+    expect(w.mappings.saved.size).toBe(0);
   });
 });

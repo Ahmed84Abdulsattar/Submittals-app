@@ -11,18 +11,17 @@ import {
 } from '@innovo/contracts';
 import {
   combineSubcontractorLogs,
-  computeSubcontractorProfile,
-  subcontractorDirectory,
-  subcontractorLogPart,
-  type IdentifiedProjectRows,
-  type KpiOptions,
+  subcontractorDirectoryOfDigests,
+  subcontractorLogPartOfDigests,
+  subcontractorProfileOfDigests,
+  type IsoDate,
+  type ProjectDigest,
   type SubcontractorLogPart,
 } from '@innovo/domain';
 import { Inject, Injectable } from '@nestjs/common';
 import { CLOCK, type Clock } from '../../../platform/clock';
 import { SubcontractorNotFoundError } from '../domain/errors';
-import { effectiveRowsOf, kpiFilterOf, type ProjectInput } from './kpi-summary';
-import { loadProjectInputs } from './load-project';
+import { digestsFor, projectDigestsOf, type DigestInput } from './kpi-digest-source';
 import {
   PROJECT_DIRECTORY,
   SOURCE_FILE_DIRECTORY,
@@ -44,14 +43,14 @@ export interface SubcontractorLogsRequest {
 }
 
 interface LoadedScope {
-  readonly inputs: readonly ProjectInput[];
-  readonly projects: readonly IdentifiedProjectRows[];
-  readonly options: KpiOptions;
+  readonly inputs: readonly DigestInput[];
+  readonly projects: readonly ProjectDigest[];
+  readonly today: IsoDate;
 }
 
 /**
- * The visible ACTIVE projects of a request with their effective rows (corrections applied, retired rows left out) and the
- * KPI options of the query: one log type (D40), the dashboard filters, today's report date.
+ * The visible ACTIVE projects of a request with the KPI digest of their log for the query (ADR-0030): one log type (D40),
+ * the dashboard filters, today's report date. Stored digests when no filter is set, else computed one project at a time.
  */
 @Injectable()
 export class SubcontractorScope {
@@ -69,12 +68,9 @@ export class SubcontractorScope {
         request.visibleProjectIds.includes(p.id) &&
         (projectIds === undefined || projectIds.length === 0 || projectIds.includes(p.id)),
     );
-    const inputs = await loadProjectInputs(this.submittals, this.files, wanted, filters.logType);
-    return {
-      inputs,
-      projects: inputs.map((i) => ({ ...effectiveRowsOf(i), projectId: i.project.id })),
-      options: { today: this.clock.today(), filter: kpiFilterOf(filters) },
-    };
+    const today = this.clock.today();
+    const inputs = await digestsFor({ submittals: this.submittals, files: this.files, projects: wanted, filters, today });
+    return { inputs, projects: projectDigestsOf(inputs), today };
   }
 }
 
@@ -84,8 +80,8 @@ export class GetSubcontractorDirectory {
   constructor(@Inject(SubcontractorScope) private readonly scope: SubcontractorScope) {}
 
   async execute(request: SubcontractorRequest): Promise<SubcontractorDirectory> {
-    const { projects, options } = await this.scope.load(request);
-    return SubcontractorDirectorySchema.parse({ items: subcontractorDirectory(projects, options) });
+    const { projects } = await this.scope.load(request);
+    return SubcontractorDirectorySchema.parse({ items: subcontractorDirectoryOfDigests(projects) });
   }
 }
 
@@ -98,8 +94,8 @@ export class GetSubcontractorProfile {
   constructor(@Inject(SubcontractorScope) private readonly scope: SubcontractorScope) {}
 
   async execute(key: string, request: SubcontractorRequest): Promise<SubcontractorProfile> {
-    const { inputs, projects, options } = await this.scope.load(request);
-    const profile = computeSubcontractorProfile(projects, key, options);
+    const { inputs, projects, today } = await this.scope.load(request);
+    const profile = subcontractorProfileOfDigests(projects, key, today);
     if (profile === null) throw new SubcontractorNotFoundError(key);
     const headerOf = new Map(inputs.map((i) => [i.project.id, i.project]));
     return SubcontractorProfileSchema.parse({
@@ -115,7 +111,7 @@ export class GetSubcontractorProfile {
 
 /**
  * GET /portfolio/subcontractors/{key}/logs: their Shop Drawings, Materials and As Built side by side, each with its own
- * figures (D40: no total over the logs). One log's rows are read at a time, so a request never holds the three in memory.
+ * figures (D40: no total over the logs). One log's digests are read at a time.
  */
 @Injectable()
 export class GetSubcontractorLogs {
@@ -124,8 +120,8 @@ export class GetSubcontractorLogs {
   async execute(key: string, request: SubcontractorLogsRequest): Promise<SubcontractorLogs> {
     const parts: SubcontractorLogPart[] = [];
     for (const logType of LOG_TYPES) {
-      const { projects, options } = await this.scope.load({ ...request, query: { ...request.query, logType } });
-      parts.push(subcontractorLogPart(projects, key, logType, options));
+      const { projects } = await this.scope.load({ ...request, query: { ...request.query, logType } });
+      parts.push(subcontractorLogPartOfDigests(projects, key, logType));
     }
     const logs = combineSubcontractorLogs(key, parts);
     if (logs === null) throw new SubcontractorNotFoundError(key);

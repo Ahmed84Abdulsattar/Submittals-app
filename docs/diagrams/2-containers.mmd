@@ -3,7 +3,7 @@ flowchart TB
   subgraph RUN["Runtime (Azure Container Apps, or one VM with Docker Compose + Caddy)"]
     WEB["web — apps/web<br/>Next.js standalone server<br/>/api/* route handler forwards to the api"]
     API["api — apps/api (dist/main.js)<br/>NestJS modular monolith<br/>REST + OpenAPI, internal ingress only"]
-    WRK["worker — same image (dist/worker.js)<br/>pg-boss handlers: SharePoint poll, log sync<br/>exactly one replica"]
+    WRK["worker — same image (dist/worker.js)<br/>pg-boss handlers: SharePoint poll, log sync,<br/>register index scan<br/>exactly one replica"]
     MIG["migrate job — same image<br/>prisma migrate deploy, pg-boss migrate"]
   end
   PG[("PostgreSQL 16<br/>data + pg-boss queue (schema pgboss)<br/>RLS on every table")]

@@ -11,7 +11,10 @@ import { FileStatusSchema } from './files';
 import { ProjectImageSchema } from './project-image';
 import { SourceFileRefSchema } from './sync';
 
-/** A project from an unknown Project Code starts PENDING: admins only, left out of the portfolio (docs/05 section 10.7). */
+/**
+ * A new project is ACTIVE at once: there is no approval step (product owner, 18 Dec 2026). PENDING is kept for projects
+ * left pending from before: admins only, left out of the portfolio, and set ACTIVE (or ARCHIVED) with PATCH.
+ */
 export const ProjectStatusSchema = z.enum(['PENDING', 'ACTIVE', 'ARCHIVED']);
 
 export const ProjectSyncStatusSchema = z.enum([
@@ -85,7 +88,7 @@ export const ProjectSchema = z.object({
   }),
   /** When a log of the project was last read into the app: a SharePoint sync or a manual upload, old format included. */
   lastSyncedAt: IsoDateTimeSchema.nullable(),
-  /** Users who can see the project (assigned when an admin approves it). */
+  /** Users who can see the project (an admin assigns them, PUT .../members). */
   memberIds: z.array(IdSchema),
   settings: ProjectSettingsSchema,
   /** The project photo (D43); null = none (the UI shows the brand-ring tile with the code). */
@@ -182,8 +185,8 @@ export const ProjectAdminListSchema = listOf(ProjectAdminRowSchema);
 
 /**
  * PATCH /projects/{projectId} (admin, `projects:approve`). At least one field. `status` moves between ACTIVE and ARCHIVED
- * only (archived = hidden from dashboards, read-only); a PENDING project becomes ACTIVE through `/approve` (anything
- * else from or to PENDING: 409 CONFLICT). The name is trimmed.
+ * (archived = hidden from dashboards, read-only); a project left PENDING from before may be set either. The name is
+ * trimmed.
  */
 export const UpdateProjectSchema = z
   .strictObject({
@@ -196,7 +199,7 @@ export const UpdateProjectSchema = z
   })
   .refine((v) => Object.values(v).some((x) => x !== undefined), 'Send at least one field');
 
-/** POST /projects/{projectId}/approve and PUT /projects/{projectId}/members (admin). */
+/** PUT /projects/{projectId}/members (admin). */
 export const ProjectMembersSchema = z.strictObject({ userIds: IdListSchema });
 
 const Count = z.number().int().min(0);

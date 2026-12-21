@@ -64,6 +64,10 @@ export class MemoryStore implements SnapshotStore {
     );
   }
 
+  versionsOfMonth(projectIds: readonly string[], month: IsoMonth): Promise<readonly StoredVersion[]> {
+    return Promise.resolve(this.all.map((w) => w.snapshot).filter((s) => s.month === month && projectIds.includes(s.projectId)));
+  }
+
   rows(
     key: SnapshotKey,
     window: RowWindow,

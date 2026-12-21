@@ -73,6 +73,15 @@ export class PrismaCorrectionRepository implements CorrectionRepository {
     return (await this.loaded({ where: { submittalId: rowId, status: { in: OPEN } }, orderBy: OLDEST_FIRST })).map(toDomain);
   }
 
+  async inEffectForRows(rowIds: readonly string[]): Promise<Map<string, Correction[]>> {
+    const ids = rowIds.filter(isUuid);
+    const byProject = new Map<string, Correction[]>();
+    if (ids.length === 0) return byProject;
+    const rows = await this.loaded({ where: { submittalId: { in: ids }, status: { in: OPEN } }, orderBy: OLDEST_FIRST });
+    for (const row of rows) byProject.set(row.projectId, [...(byProject.get(row.projectId) ?? []), toDomain(row)]); // few per page
+    return byProject;
+  }
+
   async allOfProjects(projectIds: readonly string[]): Promise<Map<string, Correction[]>> {
     const ids = projectIds.filter(isUuid);
     const byProject = new Map<string, Correction[]>(ids.map((id) => [id, []]));

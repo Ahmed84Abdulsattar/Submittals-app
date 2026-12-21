@@ -1,9 +1,8 @@
 'use client';
 
-import { Button, Card, useToast } from '@innovo/ui';
+import { Button, Card, formatDate, formatMonth, useToast } from '@innovo/ui';
 import type { MonthReport } from '@innovo/contracts';
 import { lastConfirmDayOf, monthOf } from '@innovo/domain';
-import { formatDate, formatMonth } from '@/shared/kpi';
 import { monthEndMessages as m } from './messages';
 import { NoteFields } from './note-fields';
 import { Checklist, DraftFigures, IssueLines } from './report-parts';

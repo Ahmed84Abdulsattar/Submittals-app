@@ -1,34 +1,10 @@
-import { ConfirmLegacyMappingSchema, LegacyUploadResultSchema } from '../legacy-mapping';
-import {
-  LegacyUploadFieldsSchema,
-  RowWarningListQuerySchema,
-  RowWarningPageSchema,
-  SkippedRowListQuerySchema,
-  SkippedRowPageSchema,
-  SourceFileListSchema,
-  SyncRunListQuerySchema,
-  SyncRunPageSchema,
-  SyncRunSchema,
-  TriggerSyncSchema,
-  UnifiedUploadFieldsSchema,
-  UploadQuerySchema,
-} from '../sync';
+import { SourceFileListSchema, SyncRunSchema } from '../sync';
 import type { Endpoint } from './types';
 
 const P = '/projects/{projectId}';
 
+/** Sync status of a project and the decision on a held run. Logs are imported through /imports (endpoints/imports.ts). */
 export const SYNC_ENDPOINTS: readonly Endpoint[] = [
-  {
-    method: 'post',
-    path: '/source-files/upload',
-    tag: 'Sync',
-    summary: 'Upload a unified log; the project is read from cell C4',
-    access: 'sync:run',
-    body: UnifiedUploadFieldsSchema,
-    multipart: true,
-    response: SyncRunSchema,
-    status: 202,
-  },
   {
     method: 'get',
     path: `${P}/source-files`,
@@ -39,48 +15,11 @@ export const SYNC_ENDPOINTS: readonly Endpoint[] = [
   },
   {
     method: 'get',
-    path: `${P}/sync-runs`,
-    tag: 'Sync',
-    summary: 'Sync runs',
-    access: 'sync:read',
-    query: SyncRunListQuerySchema,
-    response: SyncRunPageSchema,
-  },
-  {
-    method: 'get',
     path: `${P}/sync-runs/{runId}`,
     tag: 'Sync',
     summary: 'One sync run',
     access: 'sync:read',
     response: SyncRunSchema,
-  },
-  {
-    method: 'get',
-    path: `${P}/sync-runs/{runId}/skipped`,
-    tag: 'Sync',
-    summary: 'Skipped rows of a run',
-    access: 'sync:read',
-    query: SkippedRowListQuerySchema,
-    response: SkippedRowPageSchema,
-  },
-  {
-    method: 'get',
-    path: `${P}/row-warnings`,
-    tag: 'Sync',
-    summary: 'Row warnings',
-    access: 'sync:read',
-    query: RowWarningListQuerySchema,
-    response: RowWarningPageSchema,
-  },
-  {
-    method: 'post',
-    path: `${P}/sync`,
-    tag: 'Sync',
-    summary: 'Start a sync from SharePoint',
-    access: 'sync:run',
-    body: TriggerSyncSchema,
-    response: SyncRunSchema,
-    status: 202,
   },
   {
     method: 'post',
@@ -97,38 +36,5 @@ export const SYNC_ENDPOINTS: readonly Endpoint[] = [
     summary: 'Reject a held run',
     access: 'sync:run',
     response: SyncRunSchema,
-  },
-  {
-    method: 'post',
-    path: `${P}/source-files/upload`,
-    tag: 'Sync',
-    summary: 'Upload a unified log',
-    access: 'sync:run',
-    query: UploadQuerySchema,
-    body: UnifiedUploadFieldsSchema,
-    multipart: true,
-    response: SyncRunSchema,
-    status: 202,
-  },
-  {
-    method: 'post',
-    path: `${P}/legacy-files`,
-    tag: 'Sync',
-    summary: 'Upload a legacy log (202 sync run, or 200 MAPPING_REQUIRED with what was detected)',
-    access: 'legacy:import',
-    body: LegacyUploadFieldsSchema,
-    multipart: true,
-    response: LegacyUploadResultSchema,
-    status: 202,
-  },
-  {
-    method: 'post',
-    path: `${P}/legacy-mapping`,
-    tag: 'Sync',
-    summary: 'Save the legacy column mapping and import the stored upload',
-    access: 'legacy:import',
-    body: ConfirmLegacyMappingSchema,
-    response: SyncRunSchema,
-    status: 202,
   },
 ];

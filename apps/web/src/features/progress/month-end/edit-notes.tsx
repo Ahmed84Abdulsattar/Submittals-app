@@ -2,8 +2,7 @@
 
 import { useState } from 'react';
 import { SaveMonthReportSchema, type MonthReport } from '@innovo/contracts';
-import { Button, Input, Modal, useToast } from '@innovo/ui';
-import { formatMonth } from '@/shared/kpi';
+import { Button, Input, Modal, formatMonth, useToast } from '@innovo/ui';
 import { monthEndMessages } from './messages';
 import { NoteFields } from './note-fields';
 import { useSaveReport } from './use-month-report';

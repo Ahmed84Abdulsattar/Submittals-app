@@ -69,8 +69,9 @@ for (const name of readdirSync(backupDir)) {
 function safeUnlink(path) {
   try {
     unlinkSync(path);
-  } catch {
-    // nothing to delete
+  } catch (error) {
+    // Nothing to delete is fine; a file that cannot be deleted (locked, no permission) is reported.
+    if (error.code !== 'ENOENT') console.error(`Could not delete ${path}: ${error.message}`);
   }
 }
 

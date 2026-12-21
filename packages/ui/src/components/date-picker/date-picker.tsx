@@ -47,8 +47,10 @@ export function openDatePicker(input: HTMLInputElement | null): void {
   if (typeof input.showPicker !== 'function') return;
   try {
     input.showPicker();
-  } catch {
-    // NotAllowedError / SecurityError: the field keeps focus and the user can type the date.
+  } catch (error) {
+    // The browser refused (NotAllowedError, SecurityError…): the field keeps focus and the user can type the date.
+    // Anything that is not a browser refusal is a bug and is not hidden.
+    if (!(error instanceof DOMException)) throw error;
   }
 }
 

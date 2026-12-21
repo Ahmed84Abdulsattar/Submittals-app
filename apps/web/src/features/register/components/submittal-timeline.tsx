@@ -1,10 +1,9 @@
 import type { HolderStage, Submittal, SubmittalChange } from '@innovo/contracts';
-import { ErrorState, Spinner, Tag } from '@innovo/ui';
+import { ErrorState, Spinner, Tag, formatDate, formatDateTime } from '@innovo/ui';
 import { useId, type ReactNode } from 'react';
 import { busyMessageOf } from '@/shared/api';
 import { useSubmittalHistory } from '../hooks/use-submittals';
 import { describeField, displayField } from '../lib/fields';
-import { formatDate, formatDateTime } from '../lib/labels';
 import { registerMessages } from '../messages';
 
 const text = registerMessages.timeline;

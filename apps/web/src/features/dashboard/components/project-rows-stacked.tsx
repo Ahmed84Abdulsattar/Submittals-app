@@ -1,6 +1,5 @@
 import { useRouter } from 'next/navigation';
-import { Card } from '@innovo/ui';
-import { formatCount } from '@/shared/project';
+import { Card, formatCount } from '@innovo/ui';
 import type { ProjectRow } from '../lib/project-order';
 import { dashboardMessages } from '../messages';
 import { FIGURES, ProjectName, RateCell, type RowLinks } from './project-row-cells';

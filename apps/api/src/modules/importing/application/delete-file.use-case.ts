@@ -45,17 +45,6 @@ export class DeleteFile {
     @Inject(OldFormatLog) private readonly oldFormat: OldFormatLog,
   ) {}
 
-  /** The older project route (D31): the file in use is refused here; only the new Files delete (D32) removes it. */
-  async executeNotInUse(actor: Actor, projectId: string, fileId: string): Promise<void> {
-    if (!actor.isAdmin) throw new NotPermittedError('sync:manage');
-    const entry = await this.catalog.get(fileId);
-    if (entry === null || entry.file.projectId !== projectId) throw new SourceFileNotFoundError(fileId);
-    if (plainStatusOf({ status: entry.file.status, undoneAt: entry.undoneAt }) === 'IN_USE') {
-      throw new FileNotDeletableError('The active file cannot be deleted. Undo its import first.');
-    }
-    await this.execute(actor, fileId);
-  }
-
   /** Returns the file used again (null: none, or the file was not in use). */
   async execute(actor: Actor, fileId: string): Promise<{ readonly restoredFileId: string | null; readonly submittalsDeleted: number }> {
     if (!actor.isAdmin) throw new NotPermittedError('sync:manage');
@@ -99,8 +88,8 @@ export class DeleteFile {
    * or the admins would see one of those in its place.
    */
   private async deleteUnmatched(actor: Actor, file: StoredFile): Promise<{ restoredFileId: string | null; submittalsDeleted: number }> {
-    const sameItem = (f: StoredFile): boolean => f.projectId === null && f.sharepointItemId !== null && f.sharepointItemId === file.sharepointItemId;
-    const versions = (await this.catalog.list({})).map((e) => e.file).filter((f) => f.id === file.id || sameItem(f));
+    const item = file.sharepointItemId;
+    const versions = (await this.catalog.list({ hasProject: false, ...(item === null ? { ids: [file.id] } : { sharepointItemId: item }) })).map((e) => e.file);
     await this.uow.run(async () => {
       for (const { id } of versions) {
         if (!(await this.files.deleteWithRuns(id))) throw new FileNotDeletableError('Something still depends on this file, so it was kept.');

@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type { SyncRun, UndoImportResult } from '@innovo/contracts';
+import type { SyncRun } from '@innovo/contracts';
 import { CLOCK, type Clock } from '../../../platform/clock';
 import { ImportUndoNotPossibleError, ProjectArchivedError, NotPermittedError, ProjectNotFoundError, SyncRunNotFoundError } from '../domain/errors';
 import { isApplied } from '../domain/run-status';
@@ -24,11 +24,18 @@ import { PreviousFile } from './previous-file';
 import { FileRestorer } from './restore-file';
 import { RunEvents } from './run-events';
 
+/** What an undo did: the undone run (now DISCARDED) and the file used again (null: the log had no earlier file). */
+export interface UndoImportResult {
+  readonly run: SyncRun;
+  readonly restoredFileId: string | null;
+}
+
 /**
- * D31: an admin undoes an applied import. The file that was active before comes back with its rows (it is read again from
- * its kept copy and applied like any sync); when there was none, the rows of the undone file are removed and the old-format
- * log that this log's switch put aside is used again (ADR-0011 A4), or the log stays empty. The undone run
- * becomes DISCARDED and its file REJECTED, so it can be deleted afterwards. All in one transaction, audited.
+ * D31: an admin undoes an applied import (called by UndoFile, the Files page's Undo import). The file that was active
+ * before comes back with its rows (it is read again from its kept copy and applied like any sync); when there was none,
+ * the rows of the undone file are removed and the old-format log that this log's switch put aside is used again
+ * (ADR-0011 A4), or the log stays empty. The undone run becomes DISCARDED and its file REJECTED, so it can be deleted
+ * afterwards. All in one transaction, audited.
  */
 @Injectable()
 export class UndoImport {

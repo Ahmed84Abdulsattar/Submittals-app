@@ -28,6 +28,9 @@ export abstract class ProjectImportOverview {
 
 const NONE: LogFileOverview = { id: null, fileName: null, status: null, uploadedAt: null };
 
+/** The files that are in use or waiting: the current file of each log and the rows still to review (N2: not every version). */
+export const IN_USE_OR_WAITING = ['ACTIVE', 'MISSING', 'PENDING'] as const;
+
 @Injectable()
 export class ProjectImportOverviewService extends ProjectImportOverview {
   constructor(
@@ -39,10 +42,13 @@ export class ProjectImportOverviewService extends ProjectImportOverview {
 
   async overviewOf(projectIds: readonly string[]): Promise<Map<string, ProjectImportSummary>> {
     const wanted = new Set(projectIds);
-    const entries = (await this.catalog.list({})).filter((e) => e.file.projectId !== null && wanted.has(e.file.projectId));
+    const entries = (await this.catalog.list({ projectIds: [...wanted], only: { statuses: IN_USE_OR_WAITING } })).filter(
+      (e) => e.file.projectId !== null && wanted.has(e.file.projectId),
+    );
     const counts = await this.reviews.countsByFile(entries.map((e) => e.file.id));
+    const lastImports = await this.catalog.lastImportsOf([...wanted]);
     const out = new Map<string, ProjectImportSummary>();
-    for (const id of wanted) out.set(id, { SD: NONE, MS: NONE, AB: NONE, rowsToReview: 0, lastImportAt: null });
+    for (const id of wanted) out.set(id, { SD: NONE, MS: NONE, AB: NONE, rowsToReview: 0, lastImportAt: lastImports.get(id) ?? null });
     // Newest first: the first in-use file of a log is its current file.
     for (const e of entries) {
       const id = e.file.projectId ?? '';
@@ -52,9 +58,7 @@ export class ProjectImportOverviewService extends ProjectImportOverview {
       const log: LogType = e.file.logType;
       const current = status === 'IN_USE' && now[log].fileName === null ? { id: e.file.id, fileName: e.file.fileName, status, uploadedAt: e.uploadedAt } : now[log];
       const pending = status === 'IN_USE' || status === 'WAITING' ? (counts.get(e.file.id)?.pending ?? 0) : 0;
-      const finished = e.lastRun?.finishedAt == null || e.lastRun.status === 'DISCARDED' ? null : new Date(e.lastRun.finishedAt);
-      const last = finished !== null && (now.lastImportAt === null || finished > now.lastImportAt) ? finished : now.lastImportAt;
-      out.set(id, { ...now, [log]: current, rowsToReview: now.rowsToReview + pending, lastImportAt: last });
+      out.set(id, { ...now, [log]: current, rowsToReview: now.rowsToReview + pending });
     }
     return out;
   }

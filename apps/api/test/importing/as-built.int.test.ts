@@ -1,5 +1,5 @@
 import { buildAbSyntheticWorkbook } from '@innovo/importer/fixtures';
-import { writeWorkbook } from '@innovo/importer';
+import { writePlainWorkbook } from '@innovo/importer';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { startTestDatabase, type TestDatabase } from '../db/test-database';
 import { adminClient, type TestApp } from '../http/test-app';
@@ -53,14 +53,14 @@ describe('As Built import (HTTP, PostgreSQL)', () => {
     expect(await live()).toBe(15);
     expect(await db.prisma.sourceFile.count({ where: { projectId: project.id, logType: 'AB', status: 'ACTIVE' } })).toBe(1);
 
-    const undone = await admin.send('post', `/projects/${project.id}/sync-runs/${String(run2.body['id'])}/undo`);
+    const undone = await admin.send('post', `/files/${String(run2.body['fileId'])}/undo`);
     expect(undone.status).toBe(200);
-    expect(undone.body).toMatchObject({ restoredFileId: first.body['fileId'] });
+    expect(undone.body).toMatchObject({ action: 'UNDO', nowInUse: { id: first.body['fileId'] } });
     expect(await live()).toBe(10);
   });
 
   it('refuses an old-format log committed as As Built: no project, no file', async () => {
-    const old = writeWorkbook([{
+    const old = writePlainWorkbook([{
       name: 'Log',
       header: ['Submittal Reference No', 'Rev', 'Material Description', 'Date Submitted', 'Reply Date', 'Consultant Code'],
       rows: [['P-1', 0, 'Paint', 46000, 46010, 'B']],

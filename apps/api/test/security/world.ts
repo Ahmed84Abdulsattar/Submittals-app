@@ -103,18 +103,36 @@ async function makeUser(server: Server, admin: AttackClient, role: string, proje
   return { client, email, id: created.user.id };
 }
 
-async function uploadLog(admin: AttackClient, projectId: string, code: string, name: string, marker: string): Promise<void> {
-  const reply = await admin.upload(`/projects/${projectId}/source-files/upload`, [{ name: `${code}.xlsx`, bytes: workbookFor(code, name, 12, marker) }]);
-  if (reply.status !== 202) throw new TypeError(`upload failed: ${reply.status} ${reply.text}`);
+/**
+ * The Import page's two steps (D30): analyse the workbook, then commit it with what the analysis read (`commit` overrides).
+ * Answers the analysis when it was refused or failed (no upload id), else the commit.
+ */
+export async function importLog(client: AttackClient, name: string, bytes: Uint8Array, commit: Record<string, unknown> = {}) {
+  const analysis = await client.upload('/imports/analyse', [{ name, bytes }]);
+  const body = analysis.json as { uploadId?: unknown; logType?: unknown; project?: { code: string | null; name: string | null } | null } | null;
+  if (analysis.status !== 200 || typeof body?.uploadId !== 'string') return analysis;
+  const project = body.project ?? null;
+  return client.post(`/imports/${body.uploadId}/commit`, {
+    logType: body.logType,
+    ...(project?.code ? { projectCode: project.code } : {}),
+    ...(project?.name ? { projectName: project.name } : {}),
+    ...commit,
+  });
 }
 
-async function projectObjects(admin: AttackClient, projectId: string) {
+/** Imports the project's log; answers the ids of its file and run. */
+async function uploadLog(admin: AttackClient, code: string, name: string, marker: string): Promise<{ file: string; run: string }> {
+  const reply = await importLog(admin, `${code}.xlsx`, workbookFor(code, name, 12, marker));
+  if (reply.status !== 202) throw new TypeError(`upload failed: ${reply.status} ${reply.text}`);
+  const run = reply.json as { id: string; fileId: string };
+  return { file: run.fileId, run: run.id };
+}
+
+async function projectObjects(admin: AttackClient, projectId: string, log: { file: string; run: string }) {
   const submittal = firstItemId((await admin.get(`/projects/${projectId}/submittals?logType=MS`)).json);
-  const file = firstItemId((await admin.get(`/projects/${projectId}/source-files`)).json);
-  const run = firstItemId((await admin.get(`/projects/${projectId}/sync-runs`)).json);
   const attached = await admin.upload(`/projects/${projectId}/submittals/${submittal}/attachments`, [{ name: 'note.pdf', bytes: PDF_BYTES, type: 'application/pdf' }]);
   await admin.post(`/projects/${projectId}/submittals/${submittal}/comments`, { body: `comment of ${projectId}` });
-  return { submittal, file, run, attachment: idOf(attached.json) };
+  return { submittal, file: log.file, run: log.run, attachment: idOf(attached.json) };
 }
 
 /** An approved lesson, which every role reads (ADR-0022). */
@@ -137,9 +155,9 @@ async function seedProjects(db: TestDatabase, admin: AttackClient) {
   const p1 = await createProject(db.prisma, { code: 'i901', name: 'Our Tower' });
   const p2 = await createProject(db.prisma, { code: 'i902', name: `${P2_MARKER} Tower` });
   const pending = await createProject(db.prisma, { code: 'i903', name: `${P2_MARKER} Pending`, status: 'PENDING' });
-  await uploadLog(admin, p1.id, 'i901', 'Our Tower', '');
-  await uploadLog(admin, p2.id, 'i902', `${P2_MARKER} Tower`, P2_MARKER);
-  return { p1, p2, pending, o1: await projectObjects(admin, p1.id), o2: await projectObjects(admin, p2.id) };
+  const log1 = await uploadLog(admin, 'i901', 'Our Tower', '');
+  const log2 = await uploadLog(admin, 'i902', `${P2_MARKER} Tower`, P2_MARKER);
+  return { p1, p2, pending, o1: await projectObjects(admin, p1.id, log1), o2: await projectObjects(admin, p2.id, log2) };
 }
 
 async function seed(server: Server, db: TestDatabase, admin: AttackClient): Promise<Seeded> {

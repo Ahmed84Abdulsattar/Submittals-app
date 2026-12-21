@@ -2,15 +2,6 @@
 export { CommonModule } from './common.module';
 export { COMMON_OPTIONS, type CommonOptions } from './options';
 export { configureApp, JSON_BODY_LIMIT } from './http/configure-app';
-export {
-  pageWindow,
-  paginate,
-  sortTerms,
-  toPage,
-  type Page,
-  type PageWindow,
-  type SortTerm,
-} from './http/pagination';
 export { Auth, Authenticated, Public, RequirePermission } from './auth/decorators';
 export {
   HEALTH_PROBES,
@@ -47,13 +38,13 @@ export {
 export { domainProblem } from './problem/domain-problem';
 export { toProblem } from './problem/to-problem';
 export { ZodBody, ZodQuery, type QueryParser } from './validation/zod-pipes';
-/** D68: the concurrency cap of the heavy portfolio routes. */
+/** D68: the concurrency caps of the heavy portfolio routes and of the Excel exports. */
 export {
-  HeavyExportInterceptor,
-  HeavyExportRoute,
+  EXPORT_GATE,
+  ExcelExportRoute,
+  ExportGateInterceptor,
   HeavyRoute,
   HeavyRouteInterceptor,
-  PORTFOLIO_EXPORT_GATE,
   PORTFOLIO_GATE,
 } from './http/heavy-route';
 export { ConcurrencyGate, GateFullError } from './http/concurrency-gate';

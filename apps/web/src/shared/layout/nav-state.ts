@@ -1,6 +1,7 @@
 'use client';
 
-import { useCallback, useState, useSyncExternalStore } from 'react';
+import { useCallback, useState } from 'react';
+import { useMediaQuery } from '../media';
 import { NAV_COOKIE, type NavPreference } from './preferences';
 
 const ONE_YEAR = 60 * 60 * 24 * 365;
@@ -11,17 +12,7 @@ function writeCookie(value: NavPreference): void {
 }
 
 /** True from 1280 px up, where the saved preference applies. The server assumes wide. */
-function useIsWide(): boolean {
-  return useSyncExternalStore(
-    (notify) => {
-      const query = window.matchMedia(WIDE);
-      query.addEventListener('change', notify);
-      return () => query.removeEventListener('change', notify);
-    },
-    () => window.matchMedia(WIDE).matches,
-    () => true,
-  );
-}
+const useIsWide = (): boolean => useMediaQuery(WIDE, true);
 
 /**
  * Navigation state. From 1280 px the rail follows the saved preference (cookie `innovo.nav`, read on the

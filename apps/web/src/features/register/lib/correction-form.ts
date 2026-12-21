@@ -10,7 +10,7 @@ import {
 import { ApiError } from '@/shared/api';
 import { registerMessages } from '../messages';
 import type { FieldKind } from './fields';
-import { formatDate } from './labels';
+import { dateOrDash } from './labels';
 
 const text = registerMessages.correct;
 
@@ -70,7 +70,7 @@ export function dateOrderMessage(
 ): string | undefined {
   if (!(error instanceof ApiError) || error.reason.code !== 'RETURNED_BEFORE_SUBMITTED') return undefined;
   const say = text.returnedBeforeSubmitted;
-  return field === 'dateSubmitted' ? say.dateSubmitted(formatDate(row.dateReturned)) : say.dateReturned(formatDate(row.dateSubmitted));
+  return field === 'dateSubmitted' ? say.dateSubmitted(dateOrDash(row.dateReturned)) : say.dateReturned(dateOrDash(row.dateSubmitted));
 }
 
 /** What to tell the Technical Manager when a correction write fails (never raw server text). */

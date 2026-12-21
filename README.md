@@ -93,8 +93,8 @@ pnpm db:seed    # reference data and the first admin account (password printed o
   and a new random `SESSION_SECRET` on every run. Values from your shell or a `.env` created from `.env.example` win.
 - **Check:** http://localhost:4000/api/health answers `{"status":"ok"}`; API docs at http://localhost:4000/api/docs;
   the web app at http://localhost:3000.
-- **Lost the local admin password?** `node scripts/dev/with-dev-env.mjs --filter @innovo/api db:reset-admin [email]`
-  prints a new one-time password.
+- **Lost the local admin password?** `node scripts/dev/with-dev-env.mjs --filter @innovo/api db:reset-admin [--email <a>]`
+  prints a new one-time password (the same `admin:reset` as production, run from source).
 
 ### The web app and the API
 The web app always talks to the real API. `pnpm dev` starts both; to start them apart, run `pnpm dev:api` and

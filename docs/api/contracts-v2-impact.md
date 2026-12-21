@@ -1,5 +1,23 @@
 # Contracts v2: impact of the unified templates (2026-10-20)
 
+> **Note (2026-12-17):** the mock API, its demo accounts, `x-mock-user` and `/api/dev/reset-demo-data` described below were removed (ADR-0028); the web app runs on the real API only. The contract shapes are still current.
+
+> **Note (2026-12-18, release 1.2.1):** the older generation of import routes, which no screen used, was removed (product
+> owner decision): `POST /source-files/upload`, `POST /projects/{projectId}/source-files/upload`, `POST .../legacy-files`,
+> `POST .../legacy-mapping`, `POST .../sync-runs/{runId}/undo`, `DELETE .../source-files/{fileId}`, `GET .../sync-runs`,
+> `GET .../sync-runs/{runId}/skipped`, `GET .../row-warnings`, `GET /mapping-profiles` and `POST .../sync` (re-read the
+> active file), with their schemas (`SyncRunPage`, `RowWarningPage`, `SkippedRowPage`, the list queries, `TriggerSync`,
+> `UploadQuery` / `dryRun`, the upload field schemas, `LegacyUploadResult`, `ConfirmLegacyMapping`, `UndoImportResult`,
+> `MappingProfile*`) and the ApiClient methods. Every log, unified or old-format, is imported in two steps:
+> `POST /imports/analyse` then `POST /imports/{uploadId}/commit` (D30; an old-format layout is mapped with `mapping`).
+> Undo, use again and delete are the Files actions (`/files/{fileId}/...`, D32). "Check now" is
+> `POST /integrations/sharepoint/poll`. Rows below that name a removed route are struck through.
+> The same day the pending-approval step was removed (product owner): `POST /projects/{projectId}/approve` and the client's
+> `approveProject` are gone; a new project is ACTIVE at once (an upload of an unknown code is for admins only).
+> `ProjectStatus` keeps `PENDING` for projects left pending from before; PATCH sets them ACTIVE or ARCHIVED.
+> `POST /portfolio/snapshots/{month}/close` is asynchronous since then (M4): 202 `PortfolioCloseQueued`
+> `{ month, queued: [{ projectId, code }] }`, one background job per project.
+
 Sources: `docs/05-unified-template-brief.md`, ADR-0007 (import contract), ADR-0008 (SharePoint sync),
 `docs/data/unified-template-spec.md`, the open questions Q1–Q14 (defaults apply until answered).
 Docs only: no code has been changed. Field names for the mapping profile follow the canonical names in `docs/data/import-mapping.md`
@@ -205,7 +223,7 @@ Kept / changed:
 | GET `/projects/{projectId}/submittals/{id}/revisions` | change | Section 1.4. |
 | POST / PATCH submittals, POST revisions | change | Gated (section 5). | [superseded 2026-10-20, see §11.1]
 | GET `/projects/{projectId}/kpis` | change | `SubmittalFilters` as query; response `KpiSummary`. |
-| GET `/projects/{projectId}/exports/submittals` | change | Filters; xlsx. |
+| GET `/projects/{projectId}/exports/submittals` | change | Filters; xlsx. Since 18 Dec 2026 (ADR-0031) `SubmittalExportQuery`: the filters and sort with whole months `fromMonth` / `toMonth` instead of `from` / `to`; the same for `/exports/corrections`. The `/portfolio/exports/*` routes were removed. |
 | GET / PATCH `/projects/{projectId}/issues...` | keep | Built last. | [superseded 2026-10-20, see §11.3]
 | POST `/dev/reset-demo-data` | keep | Mock only. |
 
@@ -220,14 +238,14 @@ New:
 | GET `/projects/{projectId}/reference-lists` | `ReferenceLists` | `submittals:read` |
 | GET `/projects/{projectId}/filter-options` | `{ subcontractors[], location1[], location2[], location3[], categories[], groups[], disciplines[] }` distinct values present in the data (location lists are SD only) | `submittals:read` |
 | GET `/projects/{projectId}/source-files` | `SourceFileRef[]` | `sync:read` |
-| GET `/projects/{projectId}/sync-runs` | `SyncRunPage` (newest first; filter `fileId`, `status`) | `sync:read` |
+| ~~GET `/projects/{projectId}/sync-runs`~~ (removed 2026-12-18) | `SyncRunPage` (newest first; filter `fileId`, `status`) | `sync:read` |
 | GET `/projects/{projectId}/sync-runs/{runId}` | `SyncRun` | `sync:read` |
-| GET `/projects/{projectId}/sync-runs/{runId}/skipped` | `SkippedRowPage` | `sync:read` |
+| ~~GET `/projects/{projectId}/sync-runs/{runId}/skipped`~~ (removed 2026-12-18) | `SkippedRowPage` | `sync:read` |
 | POST `/projects/{projectId}/sync-runs/{runId}/confirm` | `SyncRun`; applies a run in `NEEDS_CONFIRMATION` (a hold such as MANY_ROWS_REMOVED); `.../reject` discards it | `sync:run` |
-| GET `/projects/{projectId}/row-warnings` | `RowWarningPage` (skipped rows come from `.../sync-runs/{runId}/skipped`, file warnings are inside `SyncRun`) (filters `syncRunId`, `logType`, `code`; defaults to the latest run per file) | `sync:read` |
-| POST `/projects/{projectId}/sync` | body `{ logType?: SD|MS }` -> 202 `SyncRun` (RUNNING). 409 `SYNC_IN_PROGRESS` if one runs. | `sync:run` |
-| POST `/projects/{projectId}/source-files/upload` | multipart `file` (+ `logType`) -> 201 `SyncRun`. Manual fallback; the project is taken from C4. Same file bytes again = 200 with the previous run (idempotent). A rejected file = 422 `IMPORT_FILE_INVALID` with `errors[]` and the last good data stays live. | `sync:run` |
-| GET `/mapping-profiles`, GET `/mapping-profiles/{id}` | `MappingProfile` (read only now; POST/PUT/DELETE reserved for the admin screen later) | `mapping:read` (`mapping:write` later, admin) |
+| ~~GET `/projects/{projectId}/row-warnings`~~ (removed 2026-12-18) | `RowWarningPage` (skipped rows come from `.../sync-runs/{runId}/skipped`, file warnings are inside `SyncRun`) (filters `syncRunId`, `logType`, `code`; defaults to the latest run per file) | `sync:read` |
+| ~~POST `/projects/{projectId}/sync`~~ (removed 2026-12-18) | body `{ logType?: SD|MS }` -> 202 `SyncRun` (RUNNING). 409 `SYNC_IN_PROGRESS` if one runs. | `sync:run` |
+| ~~POST `/projects/{projectId}/source-files/upload`~~ (removed 2026-12-18) | multipart `file` (+ `logType`) -> 201 `SyncRun`. Manual fallback; the project is taken from C4. Same file bytes again = 200 with the previous run (idempotent). A rejected file = 422 `IMPORT_FILE_INVALID` with `errors[]` and the last good data stays live. | `sync:run` |
+| ~~GET `/mapping-profiles`, GET `/mapping-profiles/{id}`~~ (removed 2026-12-18) | `MappingProfile` (read only now; POST/PUT/DELETE reserved for the admin screen later) | `mapping:read` (`mapping:write` later, admin) |
 | GET `/projects/{projectId}/submittals/{id}/comments`, POST same | `SubmittalCommentPage`, `SubmittalComment` (201) | `comments:read` / `comments:write` |
 | GET / POST `.../attachments`, GET `.../attachments/{attId}` (download), DELETE | `Attachment` | `attachments:read` / `attachments:write` |
 | GET `/app-config` | `{ allowLogEdits: boolean, sharepointConfigured: boolean }` so the UI hides write controls | any authenticated |
@@ -295,7 +313,7 @@ This section **overrides** the earlier sections where they disagree. Follow-up i
 | Contract | Change |
 |---|---|
 | `Project` | add `status: 'PENDING' \| 'ACTIVE'` (D7) and `settings.rejectionTarget` (fraction, default 0.10, D3). `PENDING` projects are returned only to admins and are excluded from portfolio routes. |
-| `ProjectApproval` (new) | `POST /api/projects/{projectId}/approve` body `{ userIds: Id[] }` (admin); sets `ACTIVE` and assigns users. `PUT /api/projects/{projectId}/members` to change users later. |
+| ~~`ProjectApproval` (new)~~ (removed 2026-12-18: no approval step) | `POST /api/projects/{projectId}/approve` body `{ userIds: Id[] }` (admin); sets `ACTIVE` and assigns users. `PUT /api/projects/{projectId}/members` to change users later. |
 | Filters | no `dateField`; `from` / `to` (inclusive) apply to `dateSubmitted`, or `plannedSubmissionDate` for NS rows (D5); rows with neither are excluded when a range is set. |
 | `KpiSummary` | keep `rejection: { rate, target, met }` (rate = reviseOrRejected ÷ the approval-rate denominator); add `bySubcontractor: SubcontractorKpis[]` (`name`, `total`, `approved`, `underReview`, `reviseOrRejected`, `overdue`) and `byLocation2: CodeBreakdown[]` (SD only; empty for MS). No `funnel` (D1). |
 | `MonthEndSnapshot` (new, ADR-0010) | `{ projectId, logType, month: 'YYYY-MM', version, trigger: 'CLOSE'\|'RECLOSE', reason: string \| null, closedAt, closedBy, reportDate, kpis: KpiSummary, monthlyProgress, sourceFiles: { eTag, lastSavedAt }[] }` |
@@ -451,7 +469,7 @@ Where this section and section 11 differ, **this section wins** (names and paths
   `SyncRun.counts` adds `correctionsResolved` and `correctionsInConflict`.
 
 ### 12.2 Legacy (ADR-0011)
-- Upload: `POST /projects/{projectId}/legacy-files` (multipart `file`, `logType`, `profileId`, optional `replacesFileId`), admin only, refused (409) once that project + log type has switched to unified. Replaces
+- (Removed 2026-12-18: old-format logs are imported through `/imports/analyse` + `/imports/{uploadId}/commit`.) ~~Upload: `POST /projects/{projectId}/legacy-files`~~ (multipart `file`, `logType`, `profileId`, optional `replacesFileId`), admin only, refused (409) once that project + log type has switched to unified. Replaces
   `.../source-files/upload-legacy` and `legacyProfile`. Profiles: `GET /mapping-profiles?kind=legacy&projectId=` (replaces `GET /legacy-profiles`).
 - `SourceFileRef.origin` adds `LEGACY_UPLOAD`. Row: `source: 'UNIFIED'|'LEGACY'`, `retired: boolean` (replaces `retiredAt`), `overdueSource: 'EXCEL'|'CALCULATED'` (legacy files have no Overdue Days column, so it is calculated for those rows).
   Filter `includeRetired` (default false) replaces `includeLegacy`; retired legacy rows are excluded from KPIs and the default register but included in revision history.

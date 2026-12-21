@@ -1,6 +1,7 @@
 import {
   KpiSummarySchema,
   BaselineResultSchema,
+  PortfolioCloseQueuedSchema,
   MonthAwaitingCloseListSchema,
   MonthEndSnapshotSchema,
   MonthReportSchema,
@@ -18,6 +19,7 @@ import {
   submittalQueryToParams,
   SnapshotExportFormatSchema,
   type BaselineResult,
+  type PortfolioCloseQueued,
   type CloseBaseline,
   type CloseMonth,
   type KpiSummary,
@@ -177,11 +179,11 @@ export abstract class ReportingHttp extends RegisterHttp implements ReportingApi
     return this.transport.json('POST', `${projectPath(projectId)}/months/baseline`, BaselineResultSchema, { json: input });
   }
 
-  closePortfolioMonth(month: string): Promise<SnapshotVersionList> {
+  closePortfolioMonth(month: string): Promise<PortfolioCloseQueued> {
     return this.transport.json(
       'POST',
       `/portfolio/snapshots/${enc(month)}/close`,
-      SnapshotVersionListSchema,
+      PortfolioCloseQueuedSchema,
     );
   }
 

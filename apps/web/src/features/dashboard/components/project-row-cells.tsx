@@ -1,8 +1,6 @@
 import Link from 'next/link';
-import { cx, formatRate, inlineLinkClass, statusColor, type Column } from '@innovo/ui';
+import { cx, formatCount, formatDateTime, formatRate, inlineLinkClass, statusColor, type Column } from '@innovo/ui';
 import type { CountWithRate } from '@innovo/contracts';
-import { formatDateTime } from '@/shared/kpi';
-import { formatCount } from '@/shared/project';
 import type { ProjectRow } from '../lib/project-order';
 import { dashboardMessages } from '../messages';
 

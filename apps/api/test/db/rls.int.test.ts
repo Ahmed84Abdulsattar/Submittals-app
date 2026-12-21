@@ -32,7 +32,8 @@ describe('row-level security and least privilege (restricted app role)', () => {
 
   it('returns no rows without a context (fail closed)', async () => {
     await as({}, async (q) => {
-      for (const table of ['projects', 'submittal_rows', 'source_files', 'users', 'sessions', 'audit_log', 'issues', 'v_kpi_latest'])
+      for (const table of ['projects', 'submittal_rows', 'source_files', 'users', 'sessions', 'audit_log', 'issues', 'v_kpi_latest',
+        'register_rows', 'register_logs'])
         expect(await countOf(q, `SELECT count(*)::int AS n FROM ${table}`), table).toBe(0);
     });
     // Outside any transaction too (the settings of an earlier transaction never survive it).
@@ -45,6 +46,8 @@ describe('row-level security and least privilege (restricted app role)', () => {
       expect(await projectsOf(q, 'v_submittal_effective')).toEqual([ids.p1]);
       expect(await projectsOf(q, 'source_files')).toEqual([ids.p1]);
       expect(await projectsOf(q, 'v_kpi_latest')).toEqual([ids.p1]);
+      expect(await projectsOf(q, 'register_rows')).toEqual([ids.p1]);
+      expect(await projectsOf(q, 'register_logs')).toEqual([ids.p1]);
       expect((await q('SELECT id::text FROM projects')).rows.map((r: { id: string }) => r.id)).toEqual([ids.p1]);
       expect((await q("UPDATE submittal_rows SET remarks = 'hacked' WHERE project_id = $1", [ids.p2])).rowCount).toBe(0);
       expect((await q('DELETE FROM comments WHERE project_id = $1', [ids.p2])).rowCount).toBe(0);
@@ -75,6 +78,7 @@ describe('row-level security and least privilege (restricted app role)', () => {
       await as(ctx, async (q) => {
         expect(await projectsOf(q, 'submittal_rows')).toEqual(all);
         expect(await projectsOf(q, 'v_kpi_latest')).toEqual(all);
+        expect(await projectsOf(q, 'register_rows')).toEqual(all);
         expect((await q("UPDATE submittal_rows SET remarks = 'ok'")).rowCount).toBe(6);
       });
     }
@@ -111,6 +115,8 @@ describe('row-level security and least privilege (restricted app role)', () => {
       'DELETE FROM corrections',
       'DELETE FROM kpi_latest_counts',
       'UPDATE log_versions SET version = 1',
+      'TRUNCATE register_rows',
+      'TRUNCATE register_logs',
       'SELECT * FROM app_private.principals',
     ];
     for (const sql of statements) {
@@ -136,6 +142,30 @@ describe('row-level security and least privilege (restricted app role)', () => {
     await as({ userId: ids.userB }, async (q) => {
       expect(await countOf(q, 'SELECT count(*)::int AS n FROM audit_log')).toBe(1);
     });
+  });
+
+  it('the register index (ADR-0029): a reader writes and stamps the logs of their projects, never another project', async () => {
+    await as({ userId: ids.userA }, async (q) => {
+      expect((await q("UPDATE register_rows SET content_hash = 'x' WHERE project_id = $1", [ids.p2])).rowCount).toBe(0);
+      expect((await q('DELETE FROM register_rows WHERE project_id = $1', [ids.p2])).rowCount).toBe(0);
+      expect((await q("UPDATE register_logs SET settings_hash = 'x' WHERE project_id = $1", [ids.p2])).rowCount).toBe(0);
+      expect((await q("UPDATE register_logs SET settings_hash = 'own' WHERE project_id = $1", [ids.p1])).rowCount).toBe(1);
+      expect((await q("UPDATE register_rows SET content_hash = 'own' WHERE project_id = $1", [ids.p1])).rowCount).toBe(2);
+    });
+    await as({ userId: ids.userA }, async (q) => {
+      await expect(q(`INSERT INTO register_logs (project_id, log_type, log_version, settings_hash, business_day, rules_revision,
+        filter_values, row_count) VALUES ($1, 'SD', 0, 's', '2026-10-19', 1, '{}', 0)`, [ids.p2])).rejects.toMatchObject({ code: '42501' });
+    });
+    await as({ userId: ids.userA }, async (q) => {
+      // Moving an own row into another project is refused too (WITH CHECK).
+      await expect(q('UPDATE register_rows SET project_id = $2 WHERE project_id = $1', [ids.p1, ids.p2]))
+        .rejects.toMatchObject({ code: '42501' });
+    });
+    const granted = await db.prisma.$queryRawUnsafe<{ t: string; ins: boolean; upd: boolean; del: boolean; trunc: boolean }[]>(`
+      SELECT t, has_table_privilege('innovo_app', t, 'INSERT') AS ins, has_table_privilege('innovo_app', t, 'UPDATE') AS upd,
+        has_table_privilege('innovo_app', t, 'DELETE') AS del, has_table_privilege('innovo_app', t, 'TRUNCATE') AS trunc
+      FROM unnest(ARRAY['register_rows', 'register_logs']) t`);
+    expect(granted).toEqual(['register_rows', 'register_logs'].map((t) => ({ t, ins: true, upd: true, del: true, trunc: false })));
   });
 
   it('refresh_kpi_views rebuilds every project whoever calls it; only the admin purge function deletes snapshots', async () => {

@@ -12,3 +12,5 @@ export type { FixtureRow, FixtureValue, FixtureWorkbookSpec, TextCell } from '..
 export { buildLegacyWorkbook } from './build-legacy';
 export type { LegacyFixtureRow } from './build-legacy';
 export { LEGACY_PROFILES } from '../legacy/profiles';
+export { readExportSheets, readExportedWorkbook, splitExportSheet } from './exported-workbook';
+export type { ExportSheet, ExportedSheet, ExportedValue } from './exported-workbook';

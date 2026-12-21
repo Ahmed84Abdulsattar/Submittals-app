@@ -8,8 +8,9 @@ import { defineConfig } from 'prisma/config';
  */
 try {
   process.loadEnvFile(resolve(import.meta.dirname, '../../.env'));
-} catch {
-  // No .env file: rely on the process environment.
+} catch (error) {
+  // Only a missing .env is expected (the process environment is used then); an unreadable one must not pass silently.
+  if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
 }
 
 const DEV_DATABASE_URL = 'postgresql://innovo:innovo@localhost:54329/innovo';
@@ -18,7 +19,7 @@ export default defineConfig({
   schema: 'prisma/schema.prisma',
   migrations: {
     path: 'prisma/migrations',
-    seed: 'tsx src/database/seed/run.ts',
+    seed: 'tsx src/database/seed/cli.ts seed --admin',
   },
   datasource: { url: process.env['DATABASE_URL'] ?? DEV_DATABASE_URL },
 });

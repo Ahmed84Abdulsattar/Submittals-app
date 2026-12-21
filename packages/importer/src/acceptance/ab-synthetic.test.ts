@@ -4,7 +4,7 @@ import { buildSdSyntheticWorkbook } from '../fixtures/sd-synthetic';
 import { detectFile } from '../detect-file';
 import { UNIFIED_AB_V1, UNIFIED_SD_V1 } from '../unified/profiles';
 import { importUnified } from '../unified/import-unified';
-import { writeWorkbook } from '../write-sheets';
+import { writePlainWorkbook } from '../write-sheets';
 import { analyse, evaluated, fixtureJson } from './support';
 
 interface AbExpected {
@@ -130,13 +130,13 @@ describe('AB sheet names and detection', () => {
   });
 
   it('a workbook with an SD and an AB log sheet is refused: one log per file', () => {
-    const both = writeWorkbook([{ name: 'SD Log', header: ['x'], rows: [] }, { name: 'As-Built Log', header: ['x'], rows: [] }]);
+    const both = writePlainWorkbook([{ name: 'SD Log', header: ['x'], rows: [] }, { name: 'As-Built Log', header: ['x'], rows: [] }]);
     expect(detectFile(both, 'both.xlsx')).toMatchObject({ kind: 'REFUSED', rejection: { code: 'SHEET_NOT_FOUND' } });
     expect(importUnified(both, { reportDate: TODAY }).rejection?.code).toBe('SHEET_NOT_FOUND');
   });
 
   it('an old-format log is never proposed as AB, even when its file name says As Built (no legacy AB importer)', () => {
-    const old = writeWorkbook([{ name: 'Log', header: ['Submittal Reference No', 'Rev', 'Description', 'Date Submitted', 'Reply Date', 'Status'], rows: [['AB-1', 0, 'Pump room', null, null, 'A']] }]);
+    const old = writePlainWorkbook([{ name: 'Log', header: ['Submittal Reference No', 'Rev', 'Description', 'Date Submitted', 'Reply Date', 'Status'], rows: [['AB-1', 0, 'Pump room', null, null, 'A']] }]);
     const found = detectFile(old, 'i200 As Built Log old.xlsx');
     expect(found.kind).toBe('LEGACY');
     if (found.kind === 'LEGACY') expect(['SD', 'MS']).toContain(found.logType);

@@ -28,6 +28,11 @@ export type SourceFileChangedPayload = {
 /** Files that left the watched folders since the last poll (deleted, moved or renamed); most ids may be unknown to the app. */
 export type SourceFilesGonePayload = {
   readonly itemIds: string[];
+  /**
+   * Set after a complete listing of every watched folder (the first poll, an expired delta link, the daily listing): the
+   * logs it found and when it started (ISO). Every item the app knows that is not among them left the folders too.
+   */
+  readonly listed?: { readonly itemIds: string[]; readonly at: string };
 };
 
 export const SourceFilesGone = defineEvent<SourceFilesGonePayload>('integrations/sharepoint.SourceFilesGone');

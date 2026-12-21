@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ApiError } from '../errors';
-import { expectProblem, magic, type Clients, type Shared } from './helpers';
+import { eventually, expectProblem, magic, type Clients, type Shared } from './helpers';
 import type { ContractTarget } from './target';
 
 const MONTH = '2026-09';
@@ -192,8 +192,11 @@ export function describeSnapshots(clients: Clients, target: ContractTarget, shar
 
   describe('portfolio close, sums and exports', () => {
     it('closes a month for every active project and sums the project snapshots', async () => {
-      const closed = (await admin.closePortfolioMonth(OLDER)).items;
-      expect(new Set(closed.map((v) => v.projectId))).toContain(shared.projectId);
+      const queued = await admin.closePortfolioMonth(OLDER);
+      expect(queued.month).toBe(OLDER);
+      expect(queued.queued.map((q) => q.projectId)).toContain(shared.projectId);
+      // M4: one background job per project (the live stack runs the worker); wait until its snapshot exists.
+      await eventually(() => viewer.getSnapshot(shared.projectId, OLDER, { logType: 'MS' }), 30_000);
       const sum = await viewer.getPortfolioSnapshot(OLDER, 'MS');
       const parts = await Promise.all(
         sum.projectIds.map((id) =>

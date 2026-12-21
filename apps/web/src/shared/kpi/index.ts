@@ -3,7 +3,6 @@ export { BreakdownChart, breakdownRows, breakdownSeries, openBar } from './break
 export { figureHref } from './figure-link';
 export { displayLabel } from './display-label';
 export { MonthlyProgressChart } from './monthly-progress-chart';
-export { formatDate, formatDateTime, formatMonth, formatMonthShort, formatSavedAt, formatSavedShort } from './format';
 export { KpiLedger, LedgerSkeleton } from './kpi-ledger';
 export type { KpiLedgerProps } from './kpi-ledger';
 export { inLens, ledgerOf } from './ledger-model';

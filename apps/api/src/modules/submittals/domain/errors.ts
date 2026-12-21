@@ -82,3 +82,17 @@ export class ProjectNotFoundError extends DomainError {
     this.name = 'ProjectNotFoundError';
   }
 }
+
+/**
+ * The register index of some asked logs is still being built (ADR-0029 section 2: after midnight or a shared Lists change
+ * with many projects, past the request's budget): nothing is answered from a stale index. HTTP 503 SERVICE_BUSY with
+ * Retry-After; the worker catches up meanwhile.
+ */
+export class RegisterIndexBusyError extends DomainError {
+  readonly code = 'REGISTER_INDEX_BUSY';
+
+  constructor() {
+    super('The register is being brought up to date. Try again in a few seconds.');
+    this.name = 'RegisterIndexBusyError';
+  }
+}

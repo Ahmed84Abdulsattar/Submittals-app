@@ -1,9 +1,8 @@
 import type { Project, Submittal } from '@innovo/contracts';
-import { Button, CalculatedMarker } from '@innovo/ui';
+import { Button, CalculatedMarker, formatDateTime } from '@innovo/ui';
 import type { RegisterAccess } from '../hooks/use-access';
 import { type FieldGroup, groupFields } from '../lib/field-groups';
 import { type FieldView, displayField } from '../lib/fields';
-import { formatDateTime } from '../lib/labels';
 import { registerMessages } from '../messages';
 
 const text = registerMessages.facts;

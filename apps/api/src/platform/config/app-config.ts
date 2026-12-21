@@ -33,6 +33,7 @@ export interface AppConfig {
     readonly maxConcurrent: number;
     readonly maxQueued: number;
     readonly queueWaitMs: number;
+    /** Concurrent Excel exports (PORTFOLIO_EXPORT_MAX_CONCURRENT, name kept; ADR-0031). */
     readonly exportMaxConcurrent: number;
   };
   readonly jobs: {

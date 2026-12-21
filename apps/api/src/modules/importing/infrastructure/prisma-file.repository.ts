@@ -2,13 +2,15 @@ import { Inject, Injectable } from '@nestjs/common';
 import type { SourceFileRef } from '@innovo/contracts';
 import type { LogType, RowSource } from '@innovo/domain';
 import { Prisma, TransactionRunner } from '../../../database';
+import { SOURCE_FILE_WITH_PROFILE, sourceFileRefOf, type SourceFileWithProfile } from '../../projects';
 import type { FileRepository, FileWrite, SharePointItem, StoredFile } from '../application/ports';
+import { handCopyToSweep } from './sweep-note';
 
 const isForeignKeyViolation = (error: unknown): boolean =>
   typeof error === 'object' && error !== null && 'code' in error && (error as { code: unknown }).code === 'P2003';
 
-const WITH_PROFILE = { profile: { select: { code: true } } } as const;
-type FileRow = Prisma.SourceFileGetPayload<{ include: typeof WITH_PROFILE }>;
+const WITH_PROFILE = SOURCE_FILE_WITH_PROFILE;
+type FileRow = SourceFileWithProfile;
 
 const toStored = (f: FileRow): StoredFile => ({
   id: f.id,
@@ -27,23 +29,6 @@ const toStored = (f: FileRow): StoredFile => ({
   status: f.status,
   lastSyncRunId: f.lastSyncRunId,
   replacesFileId: f.replacesFileId,
-});
-
-const toRef = (f: FileRow): SourceFileRef => ({
-  id: f.id,
-  projectId: f.projectId,
-  logType: f.logType,
-  source: f.source,
-  origin: f.origin,
-  sharepointItemId: f.sharepointItemId,
-  eTag: f.eTag,
-  path: f.path,
-  fileName: f.fileName,
-  lastModified: f.lastModifiedAt.toISOString(),
-  templateVersion: f.templateVersion,
-  profileId: f.profile?.code ?? null,
-  status: f.status,
-  lastSyncRunId: f.lastSyncRunId,
 });
 
 const columnsOf = (file: FileWrite, profileId: string | null) => ({
@@ -141,6 +126,22 @@ export class PrismaFileRepository implements FileRepository {
     await this.tx.current().sourceFile.updateMany({ where, data: { missingSince: at } });
   }
 
+  /** Only files read from an item (or that follow one); uploads that never met SharePoint have no item id and stay as they are. */
+  async markGoneExcept(listedItemIds: readonly string[], listedAt: Date, at: Date): Promise<void> {
+    const where = { sharepointItemId: { not: null, notIn: [...listedItemIds] }, missingSince: null, updatedAt: { lte: listedAt } };
+    await this.tx.current().sourceFile.updateMany({ where, data: { missingSince: at } });
+  }
+
+  async failedSharePointVersion(itemId: string, eTag: string): Promise<{ fileId: string; runId: string } | null> {
+    const row = await this.tx.current().sourceFile.findFirst({
+      select: { id: true, lastSyncRunId: true },
+      where: { sharepointItemId: itemId, eTag, status: 'REJECTED', syncRuns: { some: { status: 'FAILED' } } },
+      orderBy: { createdAt: 'desc' },
+    });
+    const runId = row?.lastSyncRunId ?? null;
+    return row === null || runId === null ? null : { fileId: row.id, runId };
+  }
+
   async markFound(itemId: string): Promise<void> {
     const where = { sharepointItemId: itemId, missingSince: { not: null } };
     await this.tx.current().sourceFile.updateMany({ where, data: { missingSince: null } });
@@ -178,6 +179,7 @@ export class PrismaFileRepository implements FileRepository {
   /**
    * Rows still pointing at the file (legacy history) make the database refuse the delete: the foreign key is the guard,
    * so `importing` never reads another module's table. The caller throws on `false` inside its unit of work, so the partial delete rolls back.
+   * The stored copy of an uploaded file is handed to `importing.sweep-uploads` in the same transaction (sweep-note.ts).
    */
   async deleteWithRuns(fileId: string): Promise<boolean> {
     const db = this.tx.current();
@@ -189,7 +191,8 @@ export class PrismaFileRepository implements FileRepository {
       await db.reviewRow.deleteMany({ where: { fileId } });
       await db.syncHold.deleteMany({ where: { syncRunId: { in: runIds } } });
       await db.syncRun.deleteMany({ where: { id: { in: runIds } } });
-      await db.sourceFile.delete({ where: { id: fileId } });
+      const deleted = await db.sourceFile.delete({ where: { id: fileId }, select: { storageKey: true } });
+      await handCopyToSweep(db, fileId, deleted.storageKey);
       return true;
     } catch (error) {
       if (isForeignKeyViolation(error)) return false;
@@ -203,6 +206,6 @@ export class PrismaFileRepository implements FileRepository {
       where: { projectId },
       orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
     });
-    return rows.map(toRef);
+    return rows.map(sourceFileRefOf);
   }
 }

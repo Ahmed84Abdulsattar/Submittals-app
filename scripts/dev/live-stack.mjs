@@ -84,6 +84,8 @@ const startStack = async (extraEnv) => {
     BUSINESS_TIME_ZONE: 'UTC',
     FIXED_TODAY: reportDate,
     ALLOW_LOG_EDITS: 'true',
+    // Never the developer's own storage: a test upload must not land in a real container.
+    STORAGE_DRIVER: 'local',
     STORAGE_LOCAL_PATH: resolve(dataDir, 'storage'),
     ...extraEnv,
   };

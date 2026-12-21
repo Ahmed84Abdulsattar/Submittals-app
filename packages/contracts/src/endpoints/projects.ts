@@ -1,4 +1,3 @@
-import { listOf } from '../common';
 import {
   CreateProjectSchema,
   ProjectDeletePreviewSchema,
@@ -13,8 +12,7 @@ import {
 } from '../submittal-query';
 import { KpiSummarySchema } from '../kpi';
 import { SubmittalPageSchema } from '../submittal';
-import { MonthEndSnapshotSchema, LogTypeQuerySchema, PortfolioSnapshotSchema } from '../snapshot';
-import { MappingProfileListSchema, MappingProfileQuerySchema } from '../mapping';
+import { LogTypeQuerySchema, PortfolioCloseQueuedSchema, PortfolioSnapshotSchema } from '../snapshot';
 import { FilterOptionsSchema, ReferenceListsSchema } from '../reference';
 import { PortfolioUpdatesQuerySchema, PortfolioUpdatesSchema } from '../updates';
 import type { Endpoint } from './types';
@@ -58,6 +56,8 @@ export const PROJECTS_ENDPOINTS: readonly Endpoint[] = [
     access: 'submittals:read',
     query: LogTypeQuerySchema,
     response: FilterOptionsSchema,
+    // D68 / ADR-0029 Q2: the concurrency cap of the heavy portfolio routes (503 + Retry-After).
+    problems: ['SERVICE_BUSY'],
   },
   {
     method: 'get',
@@ -94,18 +94,6 @@ export const PROJECTS_ENDPOINTS: readonly Endpoint[] = [
   },
   {
     method: 'get',
-    path: '/portfolio/exports/submittals',
-    tag: 'Portfolio',
-    summary:
-      'Register across the visible projects as .xlsx: one log type (logType, SD when absent), the filters and sort of /portfolio/submittals, a leading Project column',
-    access: 'submittals:read',
-    query: PortfolioFiltersSchema,
-    file: true,
-    // D68: the concurrency cap of the heavy portfolio routes (503 + Retry-After).
-    problems: ['SERVICE_BUSY'],
-  },
-  {
-    method: 'get',
     path: '/portfolio/snapshots/{month}',
     tag: 'Portfolio',
     summary: 'Portfolio month-end snapshot of one log type',
@@ -117,19 +105,10 @@ export const PROJECTS_ENDPOINTS: readonly Endpoint[] = [
     method: 'post',
     path: '/portfolio/snapshots/{month}/close',
     tag: 'Portfolio',
-    summary: 'Close a month for every project',
+    summary: 'Close a month for every project (queued: one background job per project)',
     access: 'snapshot:close',
-    response: listOf(MonthEndSnapshotSchema),
-    status: 201,
-  },
-  {
-    method: 'get',
-    path: '/mapping-profiles',
-    tag: 'Reference',
-    summary: 'Mapping profiles',
-    access: 'mapping:read',
-    query: MappingProfileQuerySchema,
-    response: MappingProfileListSchema,
+    response: PortfolioCloseQueuedSchema,
+    status: 202,
   },
   {
     method: 'get',
@@ -157,15 +136,6 @@ export const PROJECTS_ENDPOINTS: readonly Endpoint[] = [
     status: 204,
   },
   {
-    method: 'post',
-    path: `${P}/approve`,
-    tag: 'Projects',
-    summary: 'Approve a pending project',
-    access: 'projects:approve',
-    body: ProjectMembersSchema,
-    response: ProjectSchema,
-  },
-  {
     method: 'put',
     path: `${P}/members`,
     tag: 'Projects',
@@ -190,6 +160,8 @@ export const PROJECTS_ENDPOINTS: readonly Endpoint[] = [
     access: 'submittals:read',
     query: LogTypeQuerySchema,
     response: FilterOptionsSchema,
+    // D68 / ADR-0029: the concurrency cap of the heavy routes (503 + Retry-After).
+    problems: ['SERVICE_BUSY'],
   },
   {
     method: 'get',

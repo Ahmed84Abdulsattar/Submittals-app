@@ -1,40 +1,13 @@
 import { ImportAttentionSchema } from '@innovo/contracts';
-import { buildUnifiedWorkbook, msSampleRows } from '@innovo/importer/fixtures';
-import { UNIFIED_MS_V1 } from '@innovo/importer';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { FakeGraphTenant } from '../../src/modules/integrations/sharepoint/infrastructure/graph/fake-graph.fixture';
 import { SHAREPOINT_SIGN_IN, type SharePointSignIn } from '../../src/modules/integrations/sharepoint/application/ports';
 import type { DeviceCodeSignIn } from '../../src/modules/integrations/sharepoint/infrastructure/graph/device-code-sign-in';
-import { JOB_QUEUE } from '../../src/platform/jobs';
-import type { InMemoryJobQueue } from '../../src/platform/jobs/testing';
+import { FILE_REPOSITORY, type FileRepository } from '../../src/modules/importing/application/ports';
+import { SyncSharePointFile } from '../../src/modules/importing/application/sync-share-point-file.use-case';
 import { startTestDatabase, type TestDatabase } from '../db/test-database';
-import { adminClient, type TestApp } from '../http/test-app';
-import { startImportingApp } from './app';
-import { UploadClient } from './uploads';
+import { bootSharePoint, msFile, pollNow, type SharePointApp, type SharePointAuth } from './sharepoint-tenant';
 import { asSystem } from '../db/system-actor';
-
-const header = (code: string) => ({ name: 'SP', code, client: 'C', consultant: 'K', mainContractor: 'M', reviewDaysRev0: 14, reviewDaysResubmission: 14 });
-const msFile = (code: string, rows: number): Uint8Array =>
-  buildUnifiedWorkbook({ profile: UNIFIED_MS_V1, header: header(code), rows: msSampleRows().slice(0, rows) });
-
-const envFor = (tenant: FakeGraphTenant, auth: 'app' | 'delegated'): Record<string, string> => ({
-  SHAREPOINT_ENABLED: 'true',
-  SHAREPOINT_AUTH: auth,
-  SHAREPOINT_TENANT_ID: tenant.tenantId,
-  SHAREPOINT_CLIENT_ID: tenant.clientId,
-  SHAREPOINT_CLIENT_SECRET: 'client-secret',
-  SHAREPOINT_TOKEN_KEY: 'k'.repeat(40),
-  SHAREPOINT_SITE_URL: tenant.siteUrl,
-  SHAREPOINT_SD_FOLDER: tenant.folderPaths.SD,
-  SHAREPOINT_MS_FOLDER: tenant.folderPaths.MS,
-});
-
-/** The poll endpoint only queues the job; draining runs the poll and the syncs it announced. */
-async function pollNow(admin: UploadClient, queue: InMemoryJobQueue): Promise<void> {
-  const reply = await admin.send('post', '/integrations/sharepoint/poll');
-  expect(reply).toMatchObject({ status: 202, body: { status: 'accepted' } });
-  await queue.drain();
-}
 
 /** SharePoint to the register: the Graph adapter on a fake tenant, the poll, the event, the job and the sync on PostgreSQL. */
 describe('SharePoint sync (HTTP, PostgreSQL, fake tenant)', () => {
@@ -50,12 +23,7 @@ describe('SharePoint sync (HTTP, PostgreSQL, fake tenant)', () => {
     await db.reset();
   });
 
-  async function boot(tenant: FakeGraphTenant, auth: 'app' | 'delegated'): Promise<{ app: TestApp; admin: UploadClient; queue: InMemoryJobQueue }> {
-    const app = await startImportingApp(db.url, envFor(tenant, auth), tenant.fetch);
-    await adminClient(app, db.prisma);
-    const admin = await UploadClient.signIn(app, 'admin@innovogroup.com');
-    return { app, admin, queue: app.app.get<InMemoryJobQueue>(JOB_QUEUE) };
-  }
+  const boot = (tenant: FakeGraphTenant, auth: SharePointAuth): Promise<SharePointApp> => bootSharePoint(db, tenant, auth);
 
   it('polls the watched folder, announces the file, syncs it as the system, then only what changed', async () => {
     const tenant = new FakeGraphTenant();
@@ -129,6 +97,81 @@ describe('SharePoint sync (HTTP, PostgreSQL, fake tenant)', () => {
     }
   });
 
+  it('a complete listing marks the known items not in it; never a listed one, an upload without item id or a file written later', async () => {
+    const tenant = new FakeGraphTenant();
+    const { app, admin, queue } = await boot(tenant, 'app');
+    const files = asSystem(app.app.get<FileRepository>(FILE_REPOSITORY));
+    const file = (data: { sharepointItemId: string | null; missingSince?: Date }) =>
+      db.prisma.sourceFile.create({ data: { logType: 'MS', origin: data.sharepointItemId === null ? 'UPLOAD' : 'SHAREPOINT', path: 'p', fileName: 'f.xlsx', lastModifiedAt: new Date(), status: 'REJECTED', ...data } });
+    const pause = () => new Promise((resolve) => setTimeout(resolve, 20));
+    try {
+      const [listed, gone] = [tenant.put('MS', 'i705 MS.xlsx', msFile('i705', 5)), tenant.put('MS', 'i706 MS.xlsx', msFile('i706', 5))];
+      await pollNow(admin, queue);
+      const earlier = new Date('2026-12-01T00:00:00.000Z');
+      const [missing, upload] = [await file({ sharepointItemId: 'gone-before', missingSince: earlier }), await file({ sharepointItemId: null })];
+      await pause();
+      const listedAt = new Date();
+      await pause();
+      const late = await file({ sharepointItemId: 'read-after-the-listing' });
+      const at = new Date('2026-12-18T08:00:00.000Z');
+      await files.markGoneExcept([listed, 'not-known'], listedAt, at);
+      const since = async (id: string) => (await db.prisma.sourceFile.findUniqueOrThrow({ where: { id } })).missingSince?.toISOString() ?? null;
+      const ofItem = async (itemId: string) => (await db.prisma.sourceFile.findFirstOrThrow({ where: { sharepointItemId: itemId } })).id;
+      expect(await since(await ofItem(listed))).toBeNull();
+      expect(await since(await ofItem(gone))).toBe(at.toISOString());
+      expect([await since(missing.id), await since(upload.id), await since(late.id)]).toEqual([earlier.toISOString(), null, null]);
+    } finally {
+      await app.close();
+    }
+  });
+
+  it('a log deleted while the change link was expired is shown as missing after the listing', async () => {
+    const tenant = new FakeGraphTenant();
+    const { app, admin, queue } = await boot(tenant, 'app');
+    try {
+      const id = tenant.put('MS', 'i708 MS.xlsx', msFile('i708', 5));
+      await pollNow(admin, queue);
+      tenant.remove(id);
+      tenant.expireDeltaLinks();
+      await pollNow(admin, queue);
+      const body = ImportAttentionSchema.parse((await admin.send('get', '/imports/attention')).body);
+      expect(body).toMatchObject({ missingLogs: 1, missingFiles: [{ fileName: 'i708 MS.xlsx', project: { code: 'i708' } }] });
+    } finally {
+      await app.close();
+    }
+  });
+
+  it('a version that keeps failing keeps one file and one FAILED run; a later success makes a new ACTIVE file', async () => {
+    const tenant = new FakeGraphTenant();
+    const { app, admin, queue } = await boot(tenant, 'app');
+    const sharePointFile = asSystem(app.app.get(SyncSharePointFile));
+    try {
+      tenant.put('MS', 'i709 MS.xlsx', msFile('i709', 5));
+      await pollNow(admin, queue);
+      await db.prisma.project.update({ where: { code: 'i709' }, data: { status: 'ARCHIVED' } });
+      tenant.put('MS', 'i709 MS.xlsx', msFile('i709', 6)); // one row more: no hold once the project is active again
+      await expect(pollNow(admin, queue)).rejects.toMatchObject({ code: 'PROJECT_ARCHIVED' });
+      const failed = await db.prisma.sourceFile.findFirstOrThrow({ where: { project: { code: 'i709' }, status: 'REJECTED' } });
+      const version = {
+        sourceFileRef: `sp:${failed.sharepointItemId ?? ''}`, logType: 'MS' as const, eTag: failed.eTag ?? '', fileName: 'i709 MS.xlsx',
+        folderPath: tenant.folderPaths.MS, lastModifiedAt: failed.lastModifiedAt.toISOString(), sizeBytes: null,
+      };
+      for (let retry = 0; retry < 2; retry += 1) await expect(sharePointFile.execute(version, true)).rejects.toMatchObject({ code: 'PROJECT_ARCHIVED' });
+      const ofVersion = { sharepointItemId: failed.sharepointItemId, eTag: failed.eTag };
+      expect(await db.prisma.sourceFile.findMany({ where: ofVersion, select: { id: true, status: true } })).toEqual([{ id: failed.id, status: 'REJECTED' }]);
+      expect(await db.prisma.syncRun.findMany({ where: { fileId: failed.id }, select: { status: true } })).toEqual([{ status: 'FAILED' }]);
+
+      await db.prisma.project.update({ where: { code: 'i709' }, data: { status: 'ACTIVE' } });
+      expect(await sharePointFile.execute(version, true)).toBe('applied');
+      const read = await db.prisma.sourceFile.findMany({ where: ofVersion, orderBy: { createdAt: 'asc' }, select: { id: true, status: true } });
+      expect(read.map((f) => f.status)).toEqual(['REJECTED', 'ACTIVE']);
+      expect(read[0]?.id).toBe(failed.id);
+      expect(await sharePointFile.execute(version, true)).toBe('already-read');
+    } finally {
+      await app.close();
+    }
+  });
+
   it('shows a file that names no project to the admins until a later version can be read', async () => {
     const tenant = new FakeGraphTenant();
     const { app, admin, queue } = await boot(tenant, 'app');
@@ -154,17 +197,29 @@ describe('SharePoint sync (HTTP, PostgreSQL, fake tenant)', () => {
     }
   });
 
-  it('a manual sync of a SharePoint file fetches its current version again', async () => {
+  // Moved from sync-acceptance (18 Dec 2026): an own upload is never held (D30), so the hold comes from SharePoint.
+  it('holds a version that drops most rows, applies nothing, and applies it only after a confirmation', async () => {
     const tenant = new FakeGraphTenant();
     const { app, admin, queue } = await boot(tenant, 'app');
     try {
       tenant.put('MS', 'i701 MS.xlsx', msFile('i701', 51));
       await pollNow(admin, queue);
-      const project = await db.prisma.project.findFirstOrThrow({ where: { code: 'i701' } });
-      tenant.put('MS', 'i701 MS.xlsx', msFile('i701', 48), '2026-10-19T10:00:00.000Z');
-      const run = await admin.send('post', `/projects/${project.id}/sync`, { logType: 'MS' });
-      expect(run.status).toBe(202);
-      expect(run.body).toMatchObject({ trigger: 'MANUAL', counts: { removed: 3 } });
+      const { id } = await db.prisma.project.findFirstOrThrow({ where: { code: 'i701' } });
+      const live = () => db.prisma.submittalRow.count({ where: { projectId: id, removedAt: null } });
+      tenant.put('MS', 'i701 MS.xlsx', msFile('i701', 14), '2026-10-19T10:00:00.000Z');
+      await pollNow(admin, queue);
+      const held = await db.prisma.syncRun.findFirstOrThrow({ where: { projectId: id, status: 'NEEDS_CONFIRMATION' } });
+      const run = (await admin.send('get', `/projects/${id}/sync-runs/${held.id}`)).body;
+      expect(run).toMatchObject({ status: 'NEEDS_CONFIRMATION', holds: [{ code: 'MANY_ROWS_REMOVED' }] });
+      expect(await live()).toBe(51);
+      const confirmed = await admin.send('post', `/projects/${id}/sync-runs/${held.id}/confirm`);
+      expect(confirmed.status, JSON.stringify(confirmed.body)).toBe(200);
+      expect(String(confirmed.body['status'])).toMatch(/SUCCEEDED/);
+      expect(await live()).toBe(14);
+      const audit = await db.prisma.auditLog.findMany({ where: { projectId: id, entityId: held.id } });
+      expect(audit.map((a) => a.action)).toEqual(['sync.hold.confirmed']);
+      expect(audit[0]?.after).toMatchObject({ holds: 'MANY_ROWS_REMOVED', removed: 51 - 14 });
+      expect(await db.prisma.submittalRow.count({ where: { projectId: id, removedAt: { not: null } } })).toBe(51 - 14);
     } finally {
       await app.close();
     }

@@ -1,7 +1,6 @@
-import { PhotoFacts, type PhotoFact } from '@innovo/ui';
+import { PhotoFacts, formatCount, formatDateTime, formatPercentTrim, type PhotoFact } from '@innovo/ui';
 import type { ExcelAge, LogType, Project } from '@innovo/contracts';
-import { formatSavedShort } from '@/shared/kpi';
-import { differenceText, differencesOf, excelCheckText, formatCount, formatPercent } from '@/shared/project';
+import { differenceText, differencesOf, excelCheckText } from '@/shared/project';
 import { dashboardMessages } from '../messages';
 
 const text = dashboardMessages.titleBlock;
@@ -43,14 +42,14 @@ function savedFact(project: Project | undefined, logType: LogType): PhotoFact {
     const age = project.excelAge[logType];
     const value = (
       <>
-        <span>{formatSavedShort(file.lastModified)}</span>
+        <span>{formatDateTime(file.lastModified)}</span>
         {age && <Age age={age} limit={project.settings.excelAgeWarningDays} />}
       </>
     );
     return { id: 'saved', label: text.saved, value };
   }
   const old = oldFormatFile(project, logType);
-  if (old) return { id: 'saved', label: text.uploaded, value: formatSavedShort(old.lastModified) };
+  if (old) return { id: 'saved', label: text.uploaded, value: formatDateTime(old.lastModified) };
   return { id: 'saved', label: text.saved, value: text.noFile };
 }
 
@@ -118,7 +117,7 @@ export function ProjectFacts({ project, logType, logName, total }: ProjectFactsP
       label: text.reviewDays,
       value: project ? text.reviewDaysValue(project.reviewDaysRev0, project.reviewDaysResubmission) : pending,
     },
-    { id: 'target', label: text.target, value: project ? formatPercent(project.settings.rejectionTarget) : pending },
+    { id: 'target', label: text.target, value: project ? formatPercentTrim(project.settings.rejectionTarget) : pending },
     savedFact(project, logType),
     ...checkFact(project, logType),
   ];

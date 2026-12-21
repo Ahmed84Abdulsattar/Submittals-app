@@ -26,10 +26,6 @@ export class ProjectsAdapter implements ProjectsDirectory, ProjectVisibility {
     return this.registry.registerFromFile(input);
   }
 
-  activateFromSharePoint(projectId: string): Promise<void> {
-    return this.registry.activateFromSharePoint(projectId);
-  }
-
   async ensureFromFile(input: { readonly code: string; readonly name: string | null; readonly actor: Actor }) {
     const { userId, isAdmin } = input.actor;
     return this.registry.ensureProjectFromFile({

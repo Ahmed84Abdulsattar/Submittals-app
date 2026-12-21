@@ -1,6 +1,6 @@
 import { StatusChip } from '@innovo/ui';
 import type { CSSProperties } from 'react';
-import { formatDate } from '../lib/labels';
+import { dateOrDash } from '../lib/labels';
 import type { RibbonItem } from '../lib/ribbon';
 import { registerMessages } from '../messages';
 import { RowMarkers } from './row-markers';
@@ -79,7 +79,7 @@ function VerticalNode({ item, current, onSelect }: { item: RibbonItem; current: 
           <RowMarkers submittal={item.submittal} showLatest />
         </span>
         <span className="text-xs text-fg-muted">
-          {text.dates(formatDate(item.submitted), formatDate(item.returned), item.days)}
+          {text.dates(dateOrDash(item.submitted), dateOrDash(item.returned), item.days)}
           {item.responseRef && ` · ${text.responseRef(item.responseRef)}`}
         </span>
       </span>

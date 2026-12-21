@@ -9,7 +9,7 @@ import {
   type Shared,
 } from './helpers';
 
-/** One-step import (D30) and the admin controls of D31: analyse, edit, commit, undo, delete. */
+/** One-step import (D30) and its undo on the Files page (D32): analyse, edit, commit, undo. */
 export function describeImportFlow(clients: Clients, shared: Shared): void {
   const { admin, engineer, viewer } = clients;
   const NEW_CODE = 'ctr3';
@@ -105,33 +105,22 @@ export function describeImportFlow(clients: Clients, shared: Shared): void {
     });
   });
 
-  describe('admin controls (D31)', () => {
+  describe('undo from the Files page (D32)', () => {
     it('only an admin may undo an import or delete a file', async () => {
-      await expectProblem(engineer.undoImport(projectId, runId), 403, 'FORBIDDEN');
       const files = await admin.listSourceFiles(projectId);
       const active = files.items.find((f) => f.status === 'ACTIVE');
       expect(active).toBeDefined();
-      await expectProblem(engineer.deleteSourceFile(projectId, active?.id ?? ''), 403, 'FORBIDDEN');
+      await expectProblem(engineer.runFileAction(active?.id ?? '', 'UNDO'), 403, 'FORBIDDEN');
+      await expectProblem(engineer.runFileAction(active?.id ?? '', 'DELETE'), 403, 'FORBIDDEN');
     });
 
-    it('refuses to delete the active file: 409 FILE_NOT_DELETABLE', async () => {
-      const active = (await admin.listSourceFiles(projectId)).items.find(
-        (f) => f.status === 'ACTIVE',
-      );
-      await expectProblem(
-        admin.deleteSourceFile(projectId, active?.id ?? ''),
-        409,
-        'FILE_NOT_DELETABLE',
-      );
-    });
-
-    it('undoes the import: the run is DISCARDED and a second undo is 409 IMPORT_UNDO_NOT_POSSIBLE', async () => {
-      const result = await admin.undoImport(projectId, runId);
-      expect(result.run).toMatchObject({ id: runId, status: 'DISCARDED' });
-      expect(result.restoredFileId).toBeNull();
+    it('undoes the import: the log is empty and a second undo is 409 FILE_ACTION_NOT_ALLOWED', async () => {
+      const file = (await admin.listSourceFiles(projectId)).items.find((f) => f.lastSyncRunId === runId);
+      const result = await admin.runFileAction(file?.id ?? '', 'UNDO');
+      expect(result).toMatchObject({ action: 'UNDO', file: { status: 'UNDONE' }, nowInUse: null });
       expect((await admin.getKpis(projectId, MS)).tiles.total).toBe(0);
-      await expectProblem(admin.undoImport(projectId, runId), 409, 'IMPORT_UNDO_NOT_POSSIBLE');
-      await expectProblem(admin.undoImport(projectId, 'nope'), 404, 'NOT_FOUND');
+      await expectProblem(admin.runFileAction(file?.id ?? '', 'UNDO'), 409, 'FILE_ACTION_NOT_ALLOWED');
+      await expectProblem(admin.runFileAction('nope', 'UNDO'), 404, 'NOT_FOUND');
     });
   });
 }

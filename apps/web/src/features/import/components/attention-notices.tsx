@@ -2,9 +2,8 @@
 
 import Link from 'next/link';
 import type { FileStatus, FileSummary, MonthAwaitingClose } from '@innovo/contracts';
-import { ErrorState, formatDateTime, inlineLinkClass, linkClass } from '@innovo/ui';
+import { ErrorState, formatDateTime, formatMonth, inlineLinkClass, linkClass } from '@innovo/ui';
 import { monthEndHref } from '@/shared/filters';
-import { formatMonth } from '@/shared/kpi';
 import { hubLogNames, hubMessages } from '../hub-messages';
 
 const m = hubMessages.attention;

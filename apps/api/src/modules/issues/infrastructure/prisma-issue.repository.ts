@@ -2,13 +2,10 @@ import type { IssueListQuery, IssueType } from '@innovo/contracts';
 import type { IssueCategoryCount, IssueStatus } from '@innovo/domain';
 import { Injectable } from '@nestjs/common';
 import { TransactionRunner, type DbClient, type Prisma, isUuid } from '../../../database';
+import { dateColumnOf, dayOfDateColumn } from '../../../platform/clock';
 import type { IssueFieldsPatch, IssueRepository, NewIssueFields, StoredIssue } from '../application/ports';
 
 type IssueRecord = Prisma.IssueGetPayload<Record<string, never>>;
-
-const isoDate = (d: Date | null): string | null => (d === null ? null : d.toISOString().slice(0, 10));
-const toDate = (value: string | null): Date | null =>
-  value === null ? null : new Date(`${value}T00:00:00Z`);
 
 export const toIssue = (r: IssueRecord): StoredIssue => ({
   id: r.id,
@@ -16,9 +13,9 @@ export const toIssue = (r: IssueRecord): StoredIssue => ({
   title: r.title,
   buildingCodes: r.buildingCodes,
   status: r.status,
-  issuedAt: isoDate(r.issuedAt),
+  issuedAt: dayOfDateColumn(r.issuedAt),
   actionBy: r.actionBy,
-  targetDate: isoDate(r.targetDate),
+  targetDate: dayOfDateColumn(r.targetDate),
   suggestion: r.suggestion,
   letterReference: r.letterReference,
   eiNo: r.eiNo,
@@ -67,8 +64,8 @@ function dataOf(input: NewIssueFields | IssueFieldsPatch): Prisma.IssueUnchecked
   const { issuedAt, targetDate, ...rest } = input;
   return {
     ...rest,
-    ...(issuedAt === undefined ? {} : { issuedAt: toDate(issuedAt) }),
-    ...(targetDate === undefined ? {} : { targetDate: toDate(targetDate) }),
+    ...(issuedAt === undefined ? {} : { issuedAt: dateColumnOf(issuedAt) }),
+    ...(targetDate === undefined ? {} : { targetDate: dateColumnOf(targetDate) }),
   };
 }
 

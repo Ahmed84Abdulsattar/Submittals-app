@@ -14,6 +14,8 @@ erDiagram
   SUBMITTAL_ROW ||--o{ COMMENT : "app-only"
   SUBMITTAL_ROW ||--o{ ATTACHMENT : "app-only"
   SUBMITTAL_ROW ||--o{ CORRECTION : "TM overrides (ADR-0012)"
+  SUBMITTAL_ROW ||--o| REGISTER_ROW : "filter and sort keys (ADR-0029)"
+  PROJECT ||--o{ REGISTER_LOG : "index stamp + KPI digest per log (ADR-0030)"
   SOURCE_FILE ||--o{ SUBMITTAL_ROW : "rows from"
   MAPPING_PROFILE ||--o{ SOURCE_FILE : "read with"
   PROJECT ||--o{ PROJECT_MEMBER : "assigned users"

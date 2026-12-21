@@ -1,6 +1,5 @@
-import { BarChart, DonutChart, PercentBarChart, formatAxisPercent } from '@innovo/ui';
+import { BarChart, DonutChart, PercentBarChart, formatAxisPercent, formatCount, formatPercentTrim } from '@innovo/ui';
 import type { KpiSummary } from '@innovo/contracts';
-import { formatCount, formatPercent } from '@/shared/project';
 import { BreakdownChart, openBar } from '@/shared/kpi';
 import { useOpenRows } from '../hooks/use-open-rows';
 import { useWideScreen } from '../hooks/use-wide-screen';
@@ -45,7 +44,7 @@ export function RejectionChart({ kpis }: { kpis: KpiSummary }) {
   const limit = rejectionLimit(rows);
   const overall = kpis.rejection.rate === null ? '' : ` ${text.rejectionOverall(percentLabel(kpis.rejection.rate * 100))}`;
   // The target is a setting ("10%"), not a measured rate: no forced decimal.
-  const targetText = target === null ? '' : formatPercent(target);
+  const targetText = target === null ? '' : formatPercentTrim(target);
   const base = target === null ? text.rejectionNoTarget : text.rejectionDescription(targetText);
   return (
     <BarChart

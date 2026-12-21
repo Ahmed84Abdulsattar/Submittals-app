@@ -46,7 +46,10 @@ export interface ProjectInput {
   readonly files: readonly SourceFileStamp[];
 }
 
-/** Effective rows (corrections in effect applied) that count in KPIs: retired legacy rows are left out. */
+/**
+ * Effective rows (corrections in effect applied) that count in KPIs: retired legacy rows are left out. The stored KPI
+ * digest is built from the same rows by `kpiDigestOfLog` in submittals (ADR-0030); change both together.
+ */
 export function effectiveRowsOf(input: ProjectInput): DomainProjectRows {
   const { rows, corrections } = input.data;
   return {
@@ -56,7 +59,7 @@ export function effectiveRowsOf(input: ProjectInput): DomainProjectRows {
 }
 
 /** The oldest "last saved" time among the files of the log type in scope: how current the Overdue figures are. */
-export function fileLastSavedAt(inputs: readonly ProjectInput[], logType: LogType): string | null {
+export function fileLastSavedAt(inputs: readonly { readonly files: readonly SourceFileStamp[] }[], logType: LogType): string | null {
   const times = inputs.flatMap((i) => i.files.filter((f) => f.logType === logType).map((f) => f.lastSavedAt));
   const known = times.filter((t): t is string => t !== null).sort();
   return known[0] ?? null;

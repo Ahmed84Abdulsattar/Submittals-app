@@ -17,6 +17,10 @@ export const filterMessages = {
   /** In a filter that is off. */
   noValues: 'None in this log',
   loadingValues: 'Loading…',
+  /** The filter lists did not load (after the automatic retries). */
+  optionsBusy: 'Filter lists are being prepared. Try again in a few seconds.',
+  optionsFailed: 'Filter lists could not be loaded.',
+  optionsRetry: 'Retry',
   discipline: 'Discipline',
   allDisciplines: 'All disciplines',
   group: 'Group',

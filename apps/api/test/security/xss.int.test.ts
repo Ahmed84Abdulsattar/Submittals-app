@@ -3,7 +3,8 @@ import { buildUnifiedWorkbook, msSampleRows } from '@innovo/importer/fixtures';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Hit } from './attack-client';
 import { leaksInternals } from './probes';
-import { publishLesson, startWorld, type World } from './world';
+import { importLog, publishLesson, startWorld, type World } from './world';
+import { columnOf, exportSheets } from '../support/export-sheets';
 import { readZip } from './zip';
 
 /**
@@ -87,7 +88,7 @@ describe('stored XSS and formula injection are kept as data (A03)', () => {
       profile: UNIFIED_MS_V1, rows,
       header: { name: XSS[2] ?? '', code: world.ids.p1Code, client: XSS[0] ?? '', consultant: 'K', mainContractor: 'M', reviewDaysRev0: 14, reviewDaysResubmission: 7 },
     });
-    const uploaded = await world.as.admin.upload(`/projects/${world.ids.p1}/source-files/upload`, [{ name: '<svg onload=alert(1)>.xlsx', bytes }]);
+    const uploaded = await importLog(world.as.admin, '<svg onload=alert(1)>.xlsx', bytes);
     expect(uploaded.status, uploaded.text).toBe(202);
     const register = await world.as.viewer.get(`/projects/${world.ids.p1}/submittals?logType=MS&pageSize=200`);
     assertJsonData(register);
@@ -102,20 +103,16 @@ describe('stored XSS and formula injection are kept as data (A03)', () => {
     assertJsonData(files);
   });
 
-  it('the Excel export writes formula-looking text as text: no <f> cell, the value is quoted', async () => {
+  it('the Excel export writes formula-looking text as text: no formula cell, the value unchanged', async () => {
     const exported = await world.as.viewer.get(`/projects/${world.ids.p1}/exports/submittals?logType=MS`);
     expect(exported.status).toBe(200);
     expect(String(exported.headers['content-disposition'])).toMatch(/^attachment;/);
     const parts = readZip(exported.bytes);
     const sheets = [...parts].filter(([name]) => name.startsWith('xl/worksheets/')).map(([, data]) => data.toString('utf8'));
-    const strings = parts.get('xl/sharedStrings.xml')?.toString('utf8') ?? '';
-    const xml = sheets.join('\n') + strings;
-    // SheetJS escapes ' and " in cell text (&apos; &quot;): compare the decoded text.
-    const text = xml.replace(/&apos;/g, "'").replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
     expect(sheets.join('\n')).not.toMatch(/<f[ >]/);
-    for (const formula of FORMULAS) expect(text, formula).toContain(`'${formula}`);
-    expect(xml).not.toMatch(/<t[^>]*>=HYPERLINK/);
-    expect(xml).not.toMatch(/<t[^>]*>\+cmd/);
+    // The styled writer stores every string as a string cell (never a formula), so the text comes back exactly as stored.
+    const subcontractors = (await exportSheets(exported.bytes)).flatMap((sheet) => columnOf(sheet, 'Subcontractor'));
+    for (const formula of FORMULAS) expect(subcontractors, formula).toContain(formula);
   });
 
   it('downloads an attachment with HTML inside as text/plain attachment, never inline HTML', async () => {

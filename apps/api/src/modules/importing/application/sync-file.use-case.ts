@@ -217,7 +217,8 @@ export class SyncFile {
   }
 
   /** The apply threw: the transaction rolled back (last good data stays); record a FAILED run for the sync status. */
-  private async recordFailure(ctx: RunContext, cause: FailureCause): Promise<void> {
+  private async recordFailure(failed: RunContext, cause: FailureCause): Promise<void> {
+    const ctx = await this.againFailed(failed);
     const project = ctx.project;
     const write = this.rejectedWrite(ctx, project, { code: 'FILE_UNREADABLE', message: failedRunMessage(cause) }, 'FAILED');
     if ((project !== null || ctx.origin === 'SHAREPOINT') && !ctx.dryRun) {
@@ -227,6 +228,16 @@ export class SyncFile {
       });
     }
     await this.events.announce(write);
+  }
+
+  /**
+   * A SharePoint version that failed before is retried on every try and every daily listing: each new failure updates the
+   * record of the earlier one (same file and run), so the failure stays visible without a new file row each time.
+   */
+  private async againFailed(ctx: RunContext): Promise<RunContext> {
+    if (ctx.origin !== 'SHAREPOINT' || ctx.sharepoint === null || ctx.dryRun) return ctx;
+    const earlier = await this.files.failedSharePointVersion(ctx.sharepoint.itemId, ctx.sharepoint.eTag);
+    return earlier === null ? ctx : { ...ctx, fileId: earlier.fileId, runId: earlier.runId };
   }
 
   private rejectedWrite(

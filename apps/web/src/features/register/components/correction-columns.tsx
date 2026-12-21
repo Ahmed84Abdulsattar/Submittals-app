@@ -1,9 +1,8 @@
 import type { Correction } from '@innovo/contracts';
-import { inlineLinkClass, type Column } from '@innovo/ui';
+import { formatDateTime, inlineLinkClass, type Column } from '@innovo/ui';
 import Link from 'next/link';
 import { SubmittalRef } from '@/shared/project';
 import { describeField, displayField } from '../lib/fields';
-import { formatDateTime } from '../lib/labels';
 import { registerMessages } from '../messages';
 
 const text = registerMessages.corrections;

@@ -50,7 +50,7 @@ Cross-module events (in process, after commit, ADR-0014): `SourceFileChanged`, `
 1. `POST /api/imports/analyse` (multipart, `sync:run`) → `importing/application/analyse-upload.use-case.ts`: type and size
    checks, bytes stored through `StoragePort`, workbook parsed by `packages/importer` in a worker thread pool
    (`importing/infrastructure/workbook-thread-pool.ts`: 120 s timeout, heap cap → 422 `IMPORT_FILE_INVALID`).
-2. Project resolved from cell C4 (unknown code → PENDING project, admins only, D7).
+2. Project resolved from cell C4 (unknown code → a new ACTIVE project without members; no approval step since 18 Dec 2026).
 3. `POST /api/imports/{uploadId}/commit` → `commit-import.use-case.ts` → `SyncFile` (4.2).
 
 ### 4.2 Sync pipeline (`importing/application/sync-file.use-case.ts`)

@@ -43,6 +43,20 @@ describe('Menu', () => {
     expect(button).toHaveFocus();
   });
 
+  it('Tab closes the menu and moves on from its button, not from the end of the page', async () => {
+    const user = userEvent.setup();
+    render(
+      <>
+        <Menu label="More" items={[{ id: 'rename', label: 'Rename', onSelect: () => undefined }]} />
+        <button type="button">Next control</button>
+      </>,
+    );
+    await user.click(screen.getByRole('button', { name: 'More' }));
+    await user.tab();
+    expect(screen.queryByRole('menu')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Next control' })).toHaveFocus();
+  });
+
   it('runs the item and closes', async () => {
     const user = userEvent.setup();
     const { onDelete } = setup();

@@ -1,10 +1,11 @@
 # Data model
 
-Source of truth: [`apps/api/prisma/schema.prisma`](../../apps/api/prisma/schema.prisma) (32 models, 20 enums) and the SQL
+Source of truth: [`apps/api/prisma/schema.prisma`](../../apps/api/prisma/schema.prisma) (41 models, 22 enums) and the SQL
 migrations in `apps/api/prisma/migrations/` (CHECK constraints, partial unique indexes, triggers, views and row-level
 security cannot be expressed in Prisma). Design notes, index list, backup and restore:
 [docs/data/database.md](../data/database.md). Decisions: ADR-0007 (import contract), ADR-0010 (snapshots), ADR-0011
-(legacy importer), ADR-0012 (corrections), ADR-0017 (disciplines, company-wide issues), ADR-0019 (row-level security).
+(legacy importer), ADR-0012 (corrections), ADR-0017 (disciplines, company-wide issues), ADR-0019 (row-level security),
+ADR-0020 (log versions), ADR-0029 (register index), ADR-0030 (KPI digest per log).
 
 Conventions: UUID primary keys (`gen_random_uuid()`), snake_case tables and columns, `created_at` / `updated_at` /
 `created_by` where it makes sense, timestamps `timestamptz(3)`, business dates `date`. Code lists (status codes,
@@ -50,6 +51,9 @@ erDiagram
   SUBMITTAL_ROW ||--o{ CORRECTION : corrections
   SUBMITTAL_ROW ||--o{ COMMENT : comments
   SUBMITTAL_ROW ||--o{ ATTACHMENT : attachments
+  SUBMITTAL_ROW ||--o| REGISTER_ROW : "index keys"
+  PROJECT ||--o{ REGISTER_ROW : "register index"
+  PROJECT ||--o{ REGISTER_LOG : "index stamp, KPI digest"
   PROJECT ||--o{ MONTH_SNAPSHOT : "closed months"
   MONTH_SNAPSHOT ||--o{ MONTH_SNAPSHOT_ROW : "frozen L rows"
   PROJECT |o--o{ ISSUE : "legacy link"
@@ -288,6 +292,32 @@ erDiagram
     string storage_key
     int size_bytes
   }
+  REGISTER_ROW {
+    uuid id PK "FK submittal_rows, cascade"
+    uuid project_id FK
+    text log_type "SD MS AB (CHECK)"
+    RevisionState revision_state
+    boolean removed
+    boolean retired
+    string status "exact filter"
+    string ref_key "whole Ref."
+    string_array subcontractor_keys
+    string_array search_values "lower-cased in TS"
+    string submittal_ref_sort "sort key, COLLATE C"
+    int overdue_age_days
+    string content_hash
+  }
+  REGISTER_LOG {
+    uuid project_id PK
+    LogType log_type PK
+    bigint log_version "stamp, 0 = none"
+    string settings_hash "stamp"
+    date business_day "stamp"
+    int rules_revision "stamp"
+    json filter_values
+    json kpi_digest "ADR-0030, null until built"
+    int digest_revision
+  }
   SOURCE_FILE ||--o{ SYNC_RUN : runs
   SOURCE_FILE |o--o{ SOURCE_FILE : replaces
   SYNC_RUN ||--o{ SYNC_HOLD : holds
@@ -298,6 +328,7 @@ erDiagram
   SUBMITTAL_ROW ||--o{ CORRECTION : corrections
   SUBMITTAL_ROW ||--o{ COMMENT : comments
   SUBMITTAL_ROW ||--o{ ATTACHMENT : attachments
+  SUBMITTAL_ROW ||--o| REGISTER_ROW : "index keys"
 ```
 - **One Excel row = one `submittal_rows` row** (one revision of one Submittal Ref. No.), all log types in one table. The
   idempotent upsert key is `row_key`, built by `packages/domain` (`rowKeyOf` / `assignRowKeys`): log type, source (+ file
@@ -307,7 +338,8 @@ erDiagram
   partial unique index `corrections_one_open_per_field`; reason required by CHECK).
 - `revision_state`, `status`, `discipline` and `group_name` are a **read model** rebuilt from the effective values on
   every sync and correction, for filters and indexes. Values that depend on today (due date status, days under review,
-  submission delay) are computed at query time by `packages/domain`.
+  submission delay) are computed at query time by `packages/domain`; the register index stores them for one business
+  day (section 5.1).
 - Rows that disappear from the file get `removed_at`; legacy rows replaced by the unified file get `retired_at`. A sync
   never hard-deletes a row.
 - At most one ACTIVE unified file per project + log type (`source_files_one_active_unified`) and one RUNNING run per file
@@ -392,11 +424,35 @@ erDiagram
 | `refresh_log_kpis(project, log type)` | SECURITY DEFINER function | counts one log again, in the transaction that changed it (sync, correction, reclassification) |
 | `refresh_kpi_views()` | SECURITY DEFINER function | counts every log again; only after a restore or an anonymised copy |
 | `log_versions` | table | a number per project and log type that six statement triggers on `submittal_rows` and `corrections` change with every write; taken from a sequence, never used twice (ADR-0020) |
+| `register_rows` | table | the register index: per `submittal_rows` row (same id, deleted with it), what the register filters and sorts by, written by the application (ADR-0029) |
+| `register_logs` | table | per project and log type: the stamp the index was built for, the filter option values and the KPI digest (ADR-0029, ADR-0030) |
 
 The views hold **counts only**. Every rate (approval rate, rejection rate, cumulative approval %) is computed in
 `packages/domain` (CONTRIBUTING.md §4.6). Dashboards and the register compute from the effective rows with
 `packages/domain`; the counts feed the project-list figures. The API keeps the evaluated rows of a log in memory and
 checks its version (`log_versions`), the project settings and the business day on every request (ADR-0020, amendment A1).
+
+### 5.1 Register index and KPI digest (ADR-0029, ADR-0030)
+The register (project and portfolio), its filter options and its Excel export are filtered, sorted, counted and paged in
+SQL over `register_rows`; only the rows of the page (with the other rows of their Refs) are evaluated in the API. The
+unfiltered portfolio KPIs and subcontractor pages read the stored digest of each log. Every value is computed by
+`packages/domain` and only stored here: SQL compares, it never derives a value.
+
+| Table | Columns |
+|---|---|
+| `register_rows` | `id` (FK `submittal_rows`, ON DELETE CASCADE), `project_id`, `log_type` (TEXT with a CHECK on the enum's values: text `=` is LEAKPROOF, so an index condition under RLS); lifecycle `removed`, `retired`, `revision_state`; `status` (exact filter); filter keys `ref_key`, `discipline_key`, `category_key`, `group_key`, `subcontractor_keys[]`, `location1_key` .. `location3_key` (NULL for MS); dates `range_date`, `planned_submission_date`, `date_submitted`, `date_returned`, `due_date`; numbers `rev`, `days_under_review`, `submission_delay_days`, `overdue_days`, `overdue_age_days`; flags `late_vs_plan`, `rejected_twice`, `look_ahead[]`; `search_values[]` (lower-cased in TypeScript, searched with `strpos`); sort keys `submittal_ref_sort`, `discipline_sort`, `category_sort`, `group_sort`, `subcontractor_sort`, `status_sort`; `content_hash` (only changed rows are written). Indexes: `(project_id, log_type, ref_key)`; partial `(log_type, submittal_ref_sort COLLATE "C", rev, id) INCLUDE (project_id) WHERE revision_state = 'L' AND NOT removed AND NOT retired` (page 1 in the default order, the count of the latest live rows; ADR-0029 WP-D3) |
+| `register_logs` | PK `(project_id, log_type)`, FK `projects` (CASCADE); stamp `log_version` (0 = no `log_versions` row), `settings_hash`, `business_day`, `rules_revision`; `filter_values` jsonb (option values of the live rows in first-seen order); `row_count`, `rebuilt_at`; `kpi_digest` jsonb (opaque value of `digestOf`, NULL until built) and `digest_revision` (0 = never built) |
+
+- **Freshness.** A log is fresh when its stamp equals the current version, settings hash, business day and rules
+  revision (for the digest also `digest_revision` and a stored digest). Every writing transaction rebuilds its log; a
+  worker job (every 10 minutes and at start-up) and a guard before each read rebuild stale logs. A missed write path
+  costs one rebuild, never a wrong answer. No backfill in SQL: empty tables are stale.
+- **Text order.** The `*_sort` columns hold keys built by `sortKeyOf` in `packages/domain`, ordered with
+  `COLLATE "C"` (code point order) written in every ORDER BY, as `compareSortKeys` does in code. No ICU collation:
+  PostgreSQL's and Node's ICU versions order some text differently (ADR-0029 R1). A NULL key is empty and goes last in
+  both directions; equal keys mean equal text, and no sort column is unique, so Ref., Rev. and id break ties.
+- SQL: `apps/api/src/database/queries/register-index.queries.ts` (stamps, hashes, batch upsert, digests) and
+  `register-read.queries.ts` (count + page ids in one statement, all ids for the export, the ids of whole Refs).
 
 ## 6. Row-level security
 Every table in `public` has **ENABLE + FORCE ROW LEVEL SECURITY** (ADR-0019 and amendment A1). The database, not only the
@@ -462,6 +518,8 @@ sequenceDiagram
 | `login_attempts` | `AUTH`, privileged | `AUTH`, privileged |
 | `audit_log` | privileged, own entries, entries of your projects | INSERT as yourself; no UPDATE / DELETE |
 | `integration_state` | privileged | privileged |
+| `log_versions`, `kpi_latest_counts` | privileged, or member of the ACTIVE project | none for the runtime (owner triggers and functions only) |
+| `register_rows`, `register_logs` | privileged, or member of the ACTIVE project | same (the application writes them: a sync as SYSTEM, a correction as the Technical Manager, the read guard as the reader; no TRUNCATE) |
 
 Foreign-key checks bypass RLS (a PostgreSQL rule), so referential integrity works across policies. DELETE on
 corrections and snapshots is possible only inside `app_purge_file_corrections()`, `app_purge_project_corrections()` and
@@ -476,6 +534,7 @@ get a policy and call it in its migration; a data migration starts with `SET app
 | Mechanism | Scope | Purpose |
 |---|---|---|
 | Advisory lock `sync:<projectId>:<logType>` (`pg_advisory_xact_lock(hashtextextended(name, 0))`) | one log of one project | Every sync and every Technical Manager correction (create, withdraw, resolve) of that log takes it as the **first** statement of its transaction, before any row lock: they run one after the other, without lost conflicts or deadlocks. A manual sync uses the non-blocking variant and answers `SYNC_IN_PROGRESS`; a correction waits at most 10 s, then answers 409 `SYNC_IN_PROGRESS`. Transaction-scoped, released at COMMIT / ROLLBACK, re-entrant. One definition: `apps/api/src/database/queries/log-lock.queries.ts`. |
+| Same log lock, register index | one log of one project | A rebuild of a log's register index and KPI digest (worker job, read guard, CLI) takes the log lock first; the guard waits a bounded time and checks the stamp again after the lock, as a sync or another request may have rebuilt it. Inside a sync or a correction the rebuild runs in that transaction, under the lock already held. |
 | Advisory lock `lists:<projectId>` | a project's shared Lists | SD, MS and AB syncs hold different log locks but rewrite the same project Lists; this second lock serialises that rewrite. Always taken **after** the log lock, so the two cannot deadlock. |
 | Partial unique index `sync_runs_one_running_per_file` | one source file | at most one RUNNING sync run per file |
 | pg-boss `one-active` + key `sourceFileId` | job queue | one `importing.sync-file` job at a time per file |

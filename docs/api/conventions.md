@@ -15,14 +15,14 @@ The endpoint list is defined in `docs/api/contracts-v2-impact.md` section 3 (the
 | Health, config | `/health`, `/app-config` | impact doc section 3 |
 | Projects, portfolio | `/projects`, `/projects/{projectId}`, `/portfolio/projects`, `/portfolio/kpis`, `/portfolio/submittals` | section 3 |
 | Register | `/projects/{projectId}/submittals` (+ `/{id}`, `/{id}/revisions`, `/{id}/comments`, `/{id}/attachments`) | sections 1.3-1.6, 5 |
-| KPIs, export | `/projects/{projectId}/kpis`, `/projects/{projectId}/exports/submittals` | section 1.7 |
-| Reference data | `/projects/{projectId}/reference-lists`, `/projects/{projectId}/filter-options`, `/portfolio/filter-options`, `/mapping-profiles` | section 3 |
-| Sync | `/projects/{projectId}/source-files`, `.../sync-runs`, `.../row-warnings`, `POST .../sync`, `POST .../source-files/upload` | section 1.8, 3 |
+| KPIs, export | `/projects/{projectId}/kpis`, `/projects/{projectId}/exports/submittals`, `/projects/{projectId}/exports/corrections` | section 1.7; exports in section 3b |
+| Reference data | `/projects/{projectId}/reference-lists`, `/projects/{projectId}/filter-options`, `/portfolio/filter-options` | section 3 |
+| Import, files, sync | `POST /imports/analyse`, `POST /imports/{uploadId}/commit` (D30, unified and old-format logs), `/files` (+ `/{fileId}`, `/undo`, `/reuse`, `DELETE`, D32), `/review-rows`, `/projects/{projectId}/source-files`, `.../sync-runs/{runId}` (+ `/confirm`, `/reject`), `POST /integrations/sharepoint/poll` | section 1.8, 3; the older upload, legacy-files, legacy-mapping, sync-run list, row-warnings, mapping-profiles and manual sync routes were removed 2026-12-18 |
 | Issues, lessons learned | `/issues` (+ `/{issueId}`), `/lessons` (+ `/{lessonId}`) | company-wide, no project in path, body or answer (D46, ADR-0017 B); managed in the app (Q10) |
 | Lessons review | `/lessons/{lessonId}/submit`, `/review`, `/change` | management review (ADR-0022): what the list and the single read answer depends on the caller; 404 for a lesson they may not see, 409 `LESSON_REVIEW_STATE` when its state does not allow the action |
 | Subcontractor merges | `/subcontractor-merges` (+ `POST /{mergeId}/undo`) | company-wide, admins (ADR-0015 A2); undo is a POST because it needs a reason |
 
-Names are plural nouns, kebab-case. Business actions that are not CRUD are sub-resources (`revisions`, `sync`).
+Names are plural nouns, kebab-case. Business actions that are not CRUD are sub-resources (`revisions`, `confirm`, `undo`).
 
 ## 3. Lists
 Query parameters (all optional):
@@ -36,6 +36,17 @@ Envelope:
 ```json
 { "items": [], "page": 1, "pageSize": 50, "total": 250, "totalPages": 5 }
 ```
+
+## 3b. Exports (.xlsx, ADR-0031)
+- Every export is **one project**: `GET /projects/{projectId}/exports/submittals` and `.../exports/corrections`. There is no
+  portfolio export (the `/portfolio/exports/*` routes were removed 18 Dec 2026).
+- An export takes the list's filters and sort, without `page` / `pageSize`, and a period of **whole months**:
+  `fromMonth` / `toMonth` (`YYYY-MM`), both or none. None = the whole project; the same month twice = one month. One month
+  alone, `toMonth` before `fromMonth`, a bad month, or the day parameters `from` / `to` give 400 `VALIDATION_FAILED`.
+- The server turns the months into the first and the last day and applies the register's date rule (Date Submitted, or
+  Planned Submission Date for NS rows). Corrections use the month the correction was made, in the business time zone (`BUSINESS_TIME_ZONE`).
+- The answer is an attachment named by `submittalExportFileName` / `correctionExportFileName` in `packages/contracts`, e.g.
+  `i128-SD-2026-01_to_2026-03.xlsx`, `i128-SD-all.xlsx`, `i128-corrections-2026-02.xlsx`.
 
 ## 4. Errors (RFC 7807, `application/problem+json`)
 ```json

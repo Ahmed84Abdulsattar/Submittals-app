@@ -203,3 +203,18 @@ one-way step, so a wrong file could not be taken back.
 - **What undo does not bring back.** The project's name, client, consultant, review days and lists that the current-template file
   set stay. Overdue days of the old-format rows are therefore calculated with the review days the project has now. The question
   before confirming says that they stay; an administrator can correct them in the project's settings.
+
+## Amendment (2026-12-18): one import route for old-format logs
+The product owner removed the older import routes that no screen used. Old-format logs are no longer uploaded through
+`POST /projects/{projectId}/legacy-files` or mapped through `POST .../legacy-mapping`; the profile list
+`GET /mapping-profiles` is gone too. They are imported on the Import page like every log: `POST /imports/analyse`, then
+`POST /imports/{uploadId}/commit` with the log type and Project Code (D30). A layout nobody registered answers
+`MAPPING_REQUIRED` at the analysis, and the commit carries the admin's `mapping` (saved as the project's profile, audited as
+before). The rules of this ADR are unchanged: `legacy:import` only, refused once the log switched (409
+`LEGACY_UPLOAD_REFUSED`), all revisions, MEP excluded, the `LEGACY_SWITCH` hold. Undo and delete are the Files actions (D32).
+The 2026-11-18 notes above that name the removed routes describe the state of that date.
+
+## Amendment (2026-12-18, product owner): no pending projects
+The "pending (D7)" project of the sections above is gone. An old-format file of a code that does not exist yet creates the
+project **ACTIVE** at the commit, which only an admin may do (`legacy:import` is admin only anyway); `POST .../approve` and
+the Approve action were removed. A project left pending from before is activated by an admin in its settings.

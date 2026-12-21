@@ -1,5 +1,7 @@
-import type { SubmittalRowData } from '@innovo/domain';
 import type { ImportedRecord } from '../unified/read-log';
+import { diffRows, type PreviousRow, type RowPair } from './diff-rows';
+
+export type { PreviousRow } from './diff-rows';
 
 /** Thresholds of the safety holds (ADR-0008 A1): configuration of the deployment, never constants of the rules. */
 export interface HoldThresholds {
@@ -24,14 +26,6 @@ export interface PlannedHold {
   readonly legacyRowsToRetire: number | null;
 }
 
-/** A row already stored for the project + log type (the caller's own row type may carry more). */
-export interface PreviousRow {
-  readonly rowKey: string;
-  readonly data: SubmittalRowData;
-  /** Set when the row was soft-removed by an earlier sync. */
-  readonly removedAt: string | null;
-}
-
 /** The part of a parsed file the plan needs. */
 export interface PlanInput {
   readonly source: 'UNIFIED' | 'LEGACY';
@@ -39,10 +33,7 @@ export interface PlanInput {
   readonly skipped: readonly unknown[];
 }
 
-export interface PlannedChange<S extends PreviousRow> {
-  readonly record: ImportedRecord;
-  readonly existing: S;
-}
+export type PlannedChange<S extends PreviousRow> = RowPair<S, ImportedRecord>;
 
 /** What applying a parsed file would do to the stored rows. Computed without writing anything. */
 export interface SyncPlan<S extends PreviousRow> {
@@ -53,34 +44,6 @@ export interface SyncPlan<S extends PreviousRow> {
   /** Live stored rows that are no longer in the file (soft-removed on apply). */
   readonly removed: S[];
   readonly holds: PlannedHold[];
-}
-
-/** JSON.stringify replacer: object keys in a fixed order (stored rows come back in schema order, imported ones in file order). */
-function sortedKeys(_key: string, value: unknown): unknown {
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) return value;
-  return Object.fromEntries(Object.entries(value).sort(([a], [b]) => a.localeCompare(b)));
-}
-
-/** Compare key: the values of a row, without where it sits in the file (a moved row is not a change). */
-function contentOf(row: SubmittalRowData): string {
-  return JSON.stringify({ ...row, sourceRow: null, sourceFileId: null }, sortedKeys);
-}
-
-function classify<S extends PreviousRow>(records: readonly ImportedRecord[], previous: readonly S[]) {
-  const byKey = new Map(previous.map((r) => [r.rowKey, r]));
-  const seen = new Set<string>();
-  const added: ImportedRecord[] = [];
-  const changed: PlannedChange<S>[] = [];
-  const unchanged: PlannedChange<S>[] = [];
-  for (const record of records) {
-    seen.add(record.rowKey);
-    const stored = byKey.get(record.rowKey);
-    if (stored === undefined) added.push(record);
-    else if (stored.removedAt !== null || contentOf(stored.data) !== contentOf(record.data)) changed.push({ record, existing: stored });
-    else unchanged.push({ record, existing: stored });
-  }
-  const removed = previous.filter((r) => r.removedAt === null && !seen.has(r.rowKey));
-  return { added, changed, unchanged, removed };
 }
 
 const share = (part: number, whole: number): number => (whole === 0 ? 0 : part / whole);
@@ -111,7 +74,7 @@ function holdsOf(parsed: PlanInput, live: number, removed: number, options: Plan
 
 /** Diffs a parsed file against the rows it replaces (`previousRows`) and finds the holds that need a user decision. */
 export function planSync<S extends PreviousRow>(previousRows: readonly S[], parsed: PlanInput, options: PlanOptions): SyncPlan<S> {
-  const diff = classify(parsed.records, previousRows);
+  const diff = diffRows(parsed.records, previousRows);
   const live = previousRows.filter((r) => r.removedAt === null).length;
   return { ...diff, holds: holdsOf(parsed, live, diff.removed.length, options) };
 }

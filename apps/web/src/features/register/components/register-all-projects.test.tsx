@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { LOG_TYPES, type Project } from '@innovo/contracts';
 import { logTypeLabel } from '@/shared/filters';
@@ -6,6 +6,8 @@ import { projectMethods, summaryOf } from '@/shared/project/test-utils';
 import { currentSearch } from '../test/navigation-mock';
 import { TECHNICAL_MANAGER, approvedRow, msRow, pageOf, project, renderRegister, renderRegisterAll, row, sessionMethods } from '../test/harness';
 import { pickProject, chosenProject, projectPicker } from '@/shared/filters/test-pick-project';
+import { afterPaint } from '@/shared/navigation';
+import { chooseOption } from '@/shared/test/choose-option';
 
 vi.mock('next/navigation', async () => (await import('../test/navigation-mock')).navigationMock);
 
@@ -17,6 +19,7 @@ afterEach(() => {
 const second: Project = { ...project, id: 'p2', code: 'i200', name: 'Project two' };
 const otherRow = row({ id: 's9', projectId: 'p2', submittalRef: 'SD-ARC-900', title: 'Lobby ceiling' });
 const twoProjects = () => projectMethods([project, second]);
+const isOff = (button: HTMLElement): boolean => button.hasAttribute('disabled') || button.getAttribute('aria-disabled') === 'true';
 const logRadio = (name: string) => within(screen.getByRole('radiogroup', { name: 'Log' })).getByRole('radio', { name });
 
 describe('register on All projects (D49)', () => {
@@ -105,29 +108,41 @@ describe('register on All projects (D49)', () => {
     expect(currentSearch().get('project')).toBeNull();
   });
 
-  it('exports every visible project in one file, with the log, filters and search, never page by page', async () => {
+  it('exports ONE project: the dialog asks which (Export off until chosen), with the log, filters and search', async () => {
     const clicks: string[] = [];
-    URL.createObjectURL = vi.fn(() => 'blob:portfolio');
+    URL.createObjectURL = vi.fn(() => 'blob:one');
     URL.revokeObjectURL = vi.fn();
     const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function record(this: HTMLAnchorElement) {
       clicks.push(this.download);
     });
-    const exportPortfolioSubmittals = vi.fn().mockResolvedValue(new Blob(['xlsx']));
-    const exportSubmittals = vi.fn();
-    renderRegisterAll({ exportPortfolioSubmittals, exportSubmittals }, 'status=B&q=ARC&page=2');
+    const exportSubmittals = vi.fn().mockResolvedValue(new Blob(['xlsx']));
+    renderRegisterAll({ ...twoProjects(), exportSubmittals }, 'status=B&q=ARC&page=2');
     await screen.findByText('SD-ARC-001');
 
-    const button = screen.getByRole('button', { name: 'Export to Excel' });
-    expect(button.hasAttribute('disabled')).toBe(false);
-    expect(button.getAttribute('aria-disabled')).toBeNull();
-    fireEvent.click(button);
+    fireEvent.click(screen.getByRole('button', { name: 'Export to Excel' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Export to Excel' });
+    const exportButton = within(dialog).getByRole('button', { name: 'Export' });
+    expect(isOff(exportButton)).toBe(true);
+    expect(within(dialog).getByText('Choose a project to export.')).toBeTruthy();
 
-    await waitFor(() => expect(clicks).toHaveLength(1));
-    expect(exportPortfolioSubmittals).toHaveBeenCalledWith({ logType: 'SD', status: ['B'], q: 'ARC' });
-    expect(exportSubmittals).not.toHaveBeenCalled();
-    expect(clicks[0]).toMatch(/^submittals-all-projects-sd-\d{4}-\d{2}-\d{2}\.xlsx$/);
-    expect(screen.queryByText('Choose a project to export')).toBeNull();
+    chooseOption(await within(dialog).findByRole('combobox', { name: 'Project' }), 'p2');
+    await act(() => new Promise<void>((done) => afterPaint(done)));
+    await waitFor(() => expect(isOff(within(dialog).getByRole('button', { name: 'Export' }))).toBe(false));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Export' }));
+
+    await waitFor(() => expect(clicks).toEqual(['i200-SD-all.xlsx']));
+    expect(exportSubmittals).toHaveBeenCalledWith('p2', { logType: 'SD', status: ['B'], q: 'ARC' });
+    expect(chosenProject()).toBe('');
     click.mockRestore();
+  });
+
+  it('presets the project of the export when the register holds one project only', async () => {
+    renderRegisterAll();
+    await screen.findByText('SD-ARC-001');
+    fireEvent.click(screen.getByRole('button', { name: 'Export to Excel' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Export to Excel' });
+    expect((await within(dialog).findByRole('combobox', { name: 'Project' })).getAttribute('data-value')).toBe('p1');
+    expect(isOff(within(dialog).getByRole('button', { name: 'Export' }))).toBe(false);
   });
 
   it('keeps the project and status of a dashboard link ("Open these in the register")', async () => {

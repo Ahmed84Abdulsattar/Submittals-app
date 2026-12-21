@@ -5,28 +5,6 @@ import { failedSyncEntries, unmatchedEntries } from './attention-summary.use-cas
 import { ADMIN, ENGINEER, buildWorld } from './importing.fixture';
 import { NOT_A_WORKBOOK, emptySdWorkbook, msWorkbook, upload } from './workbooks.fixture';
 
-describe('TriggerSync: re-read the active file', () => {
-  it('re-applies the kept copy as a MANUAL run that reports every row as unchanged', async () => {
-    const w = buildWorld();
-    const project = w.projects.add('i200');
-    await w.sync.execute(upload(msWorkbook('i200'), { projectId: project.id }));
-    const run = await w.trigger.execute(ADMIN, project.id, 'MS');
-    expect(run).toMatchObject({ trigger: 'MANUAL', status: 'SUCCEEDED' });
-    expect(run.counts).toMatchObject({ new: 0, changed: 0, removed: 0, unchanged: 51 });
-    expect([...w.files.files.values()].filter((f) => f.status === 'ACTIVE')).toHaveLength(1);
-  });
-
-  it('refuses when nothing is active (409) or a sync is already running (SYNC_IN_PROGRESS)', async () => {
-    const w = buildWorld();
-    const project = w.projects.add('i200');
-    await expect(w.trigger.execute(ADMIN, project.id, null)).rejects.toMatchObject({ code: 'NO_SOURCE_FILE' });
-    await w.sync.execute(upload(msWorkbook('i200'), { projectId: project.id }));
-    w.lock.busy = true;
-    await expect(w.trigger.execute(ADMIN, project.id, null)).rejects.toMatchObject({ code: 'SYNC_IN_PROGRESS' });
-    expect([...w.runs.runs.values()].filter((r) => r.status === 'FAILED')).toHaveLength(0);
-  });
-});
-
 describe('SyncSharePointFile: one SharePoint version', () => {
   const version = (eTag: string) => ({
     sourceFileRef: 'sp:item-1',
@@ -169,27 +147,18 @@ describe('SyncSharePointFile: one SharePoint version', () => {
     expect(new Set([...w.files.files.values()].map((f) => f.projectId)).size).toBe(1);
   });
 
-  it('makes a PENDING project active once a log of it is applied, also when the same file had been uploaded', async () => {
+  it('reads a file that had been uploaded before as that file, without a second run', async () => {
     const w = buildWorld();
     const bytes = msWorkbook('i200');
     await w.sync.execute(upload(bytes));
-    const status = () => [...w.projects.projects.values()].map((p) => p.status);
-    expect(status()).toEqual(['PENDING']);
     w.sharepoint.set('item-1', bytes);
     await w.sharePointFile.execute(version('"e1"'));
-    expect(status()).toEqual(['ACTIVE']);
+    expect([...w.projects.projects.values()].map((p) => p.status)).toEqual(['ACTIVE']);
     expect(w.runs.runs.size).toBe(1);
   });
 
-  it('a held file leaves a PENDING project as it is; an archived project stays archived', async () => {
+  it('a SharePoint file of an archived project is refused; the project stays archived', async () => {
     const w = buildWorld();
-    const pending = w.projects.add('i200', 'PENDING');
-    await w.sync.execute(upload(msWorkbook('i200')));
-    w.sharepoint.set('item-1', msWorkbook('i200', 5));
-    await w.sharePointFile.execute(version('"e1"'));
-    expect([...w.runs.runs.values()].at(-1)?.status).toBe('NEEDS_CONFIRMATION');
-    expect((await w.projects.findById(pending.id))?.status).toBe('PENDING');
-
     const archived = w.projects.add('i300', 'ARCHIVED');
     w.sharepoint.set('item-3', msWorkbook('i300'));
     await expect(w.sharePointFile.execute({ ...version('"a1"'), sourceFileRef: 'sp:item-3' })).rejects.toMatchObject({ code: 'PROJECT_ARCHIVED' });

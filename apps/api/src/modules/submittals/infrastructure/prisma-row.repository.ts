@@ -45,6 +45,18 @@ export class PrismaRowRepository implements RowRepository {
     return rows.map(toStoredRow);
   }
 
+  async loadByIds(rowIds: readonly string[]): Promise<StoredRow[]> {
+    const ids = rowIds.filter(isUuid);
+    if (ids.length === 0) return [];
+    const rows = await this.tx.current().submittalRow.findMany({
+      where: { id: { in: ids } },
+      include: WITH_FILE,
+      omit: ROW_OMIT,
+      orderBy: [...ORDER],
+    });
+    return rows.map(toStoredRow);
+  }
+
   async findById(projectId: string, rowId: string): Promise<StoredRow | null> {
     if (!isUuid(rowId)) return null;
     const row = await this.tx

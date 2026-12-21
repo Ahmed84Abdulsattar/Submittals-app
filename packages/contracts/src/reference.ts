@@ -51,6 +51,7 @@ export const FilterOptionsSchema = z.object({
 /** Permissions the UI branches on. The server checks one per route; roles are an assignment of these. */
 export const PERMISSIONS = [
   'projects:read',
+  /** Admin project management: members, settings, status, files (the name is from the former approval step). */
   'projects:approve',
   'projects:create',
   'projects:delete',

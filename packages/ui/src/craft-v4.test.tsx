@@ -1,16 +1,14 @@
-import { act, render, renderHook, screen, within } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { EmptyState } from './components/empty-state/empty-state';
-import { ChartSkeleton, LedgerSkeleton, useLoadingGate } from './components/feedback/skeleton-layouts';
+import { ChartSkeleton } from './components/feedback/skeleton-layouts';
 import { LifecycleTrack } from './components/lifecycle-track/lifecycle-track';
 import { RevisionRibbon } from './components/revision-ribbon/revision-ribbon';
 import { TitleBlock } from './components/title-block/title-block';
 
 const css = readFileSync(resolve(__dirname, 'craft.css'), 'utf8');
-
-afterEach(() => vi.useRealTimers());
 
 describe('TitleBlock (section 14.3)', () => {
   it('is a header with the H1, the code tag and label / value cells', () => {
@@ -92,34 +90,8 @@ describe('EmptyState v4 (section 14.5)', () => {
 });
 
 describe('Skeleton layouts (section 14.4.6)', () => {
-  it('waits 200 ms before showing and then keeps the skeleton at least 300 ms', () => {
-    vi.useFakeTimers();
-    const { result, rerender } = renderHook(({ loading }) => useLoadingGate(loading), { initialProps: { loading: true } });
-    expect(result.current).toBe(false);
-    act(() => vi.advanceTimersByTime(210));
-    expect(result.current).toBe(true);
-    rerender({ loading: false });
-    act(() => vi.advanceTimersByTime(100));
-    expect(result.current).toBe(true);
-    act(() => vi.advanceTimersByTime(250));
-    expect(result.current).toBe(false);
-  });
-  it('never flashes for a quick load', () => {
-    vi.useFakeTimers();
-    const { result, rerender } = renderHook(({ loading }) => useLoadingGate(loading), { initialProps: { loading: true } });
-    act(() => vi.advanceTimersByTime(100));
-    rerender({ loading: false });
-    act(() => vi.advanceTimersByTime(500));
-    expect(result.current).toBe(false);
-  });
-  it('draws the ledger and chart skeletons in their final shapes', () => {
-    const { container } = render(
-      <>
-        <LedgerSkeleton />
-        <ChartSkeleton kind="rows" height={120} />
-      </>,
-    );
-    expect(container.querySelectorAll('.ui-skeleton').length).toBeGreaterThanOrEqual(8);
+  it('draws the chart skeleton in its final shape', () => {
+    const { container } = render(<ChartSkeleton kind="rows" height={120} />);
     expect(container.querySelectorAll('.ui-ghost').length).toBe(8);
   });
 });

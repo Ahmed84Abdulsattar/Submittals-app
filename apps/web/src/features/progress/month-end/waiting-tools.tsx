@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import type { MonthAwaitingClose } from '@innovo/contracts';
-import { Input, Select } from '@innovo/ui';
-import { formatMonth } from '@/shared/kpi';
+import { Input, Select, formatMonth } from '@innovo/ui';
 import { monthEndMessages } from './messages';
 import { filterWaiting, monthsIn, type MonthCount, type WaitingFilter } from './waiting-months';
 

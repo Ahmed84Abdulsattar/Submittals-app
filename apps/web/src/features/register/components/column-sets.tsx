@@ -1,6 +1,6 @@
 import type { Submittal } from '@innovo/contracts';
-import type { Column } from '@innovo/ui';
-import { formatDate, formatShortDate, formatValue, titleOf } from '../lib/labels';
+import { formatDate, formatShortDate, type Column } from '@innovo/ui';
+import { dateOrDash, formatValue, titleOf } from '../lib/labels';
 import { registerMessages } from '../messages';
 import { OverdueCell } from './row-markers';
 
@@ -88,7 +88,7 @@ function ReviewDates({ row }: { row: Submittal }) {
   }
   const returned = row.dateReturned === null ? null : formatShortDate(row.dateReturned);
   return (
-    <span title={c.reviewDatesFull(formatDate(row.dateSubmitted), formatDate(row.dateReturned))} className="whitespace-nowrap">
+    <span title={c.reviewDatesFull(formatDate(row.dateSubmitted), dateOrDash(row.dateReturned))} className="whitespace-nowrap">
       {formatShortDate(row.dateSubmitted)}
       <span className="text-fg-muted">{' · '}</span>
       {returned ?? <span className="text-fg-muted">{c.notReturned}</span>}

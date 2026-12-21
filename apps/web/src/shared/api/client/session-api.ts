@@ -8,8 +8,6 @@ import type {
   HealthResponse,
   Login,
   LogType,
-  MappingProfileList,
-  MappingProfileQuery,
   Me,
   Project,
   ProjectAdminList,
@@ -74,12 +72,10 @@ export interface ProjectsApi {
   /** Admin (D34): every project, whatever its status, with files, rows to review and members. */
   listAdminProjects(): Promise<ProjectAdminList>;
   /**
-   * Admin (D34): name, review days, rejection target, Active / Archived. At least one field. A PENDING project becomes
-   * ACTIVE only through `approveProject` (409 CONFLICT otherwise).
+   * Admin (D34): name, review days, rejection target, Active / Archived. At least one field. There is no approval step
+   * (18 Dec 2026): a project left PENDING from before is activated here.
    */
   updateProject(projectId: string, input: UpdateProject): Promise<Project>;
-  /** Admin: PENDING -> ACTIVE and assigns users. */
-  approveProject(projectId: string, input: ProjectMembers): Promise<Project>;
   /** Admin: changes the users of a project. */
   setProjectMembers(projectId: string, input: ProjectMembers): Promise<Project>;
   /** Admin (`projects:delete`): what deleting the project removes for good, for the confirm dialog. */
@@ -105,5 +101,4 @@ export interface ProjectsApi {
   getFilterOptions(projectId: string, logType: LogType): Promise<FilterOptions>;
   /** The same across every active project the caller may see, in one request. */
   getPortfolioFilterOptions(logType: LogType): Promise<FilterOptions>;
-  listMappingProfiles(query?: MappingProfileQuery): Promise<MappingProfileList>;
 }

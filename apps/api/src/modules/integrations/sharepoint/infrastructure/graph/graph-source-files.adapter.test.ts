@@ -84,6 +84,22 @@ describe('GraphSourceFilesAdapter', () => {
     warn.mockRestore();
   });
 
+  it('a listing (first poll, expired link) is complete, a delta poll is not; a listing that fails gives no answer', async () => {
+    const warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    const { tenant, adapter } = setup();
+    const kept = tenant.put('SD', 'a.xlsx', bytes('1'));
+    const first = await adapter.pollChanges(null);
+    expect(first).toMatchObject({ complete: true, files: [{ itemId: kept }] });
+    expect((await adapter.pollChanges(first.nextToken)).complete).toBeUndefined();
+    tenant.remove(kept);
+    tenant.expireDeltaLinks();
+    // What left while the link was expired is not named, but the listing is complete: the caller can tell.
+    expect(await adapter.pollChanges(first.nextToken)).toMatchObject({ complete: true, files: [], goneItemIds: [] });
+    tenant.failNext(403, 1);
+    await expect(adapter.pollChanges(null)).rejects.toBeInstanceOf(GraphRequestError);
+    warn.mockRestore();
+  });
+
   it('any other refusal of the delta link still fails the poll', async () => {
     const { tenant, adapter } = setup();
     const { nextToken } = await adapter.pollChanges(null);

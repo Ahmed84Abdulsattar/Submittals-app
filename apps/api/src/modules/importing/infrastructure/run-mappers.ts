@@ -1,4 +1,4 @@
-import type { RowWarning, SkippedRow, SyncCounts, SyncRun } from '@innovo/contracts';
+import type { SyncCounts, SyncRun } from '@innovo/contracts';
 import type { Prisma } from '../../../database';
 
 /** Rows of the run tables to contract shapes (and the JSON columns back to typed values). */
@@ -33,25 +33,3 @@ export function toRunView(row: RunRow): SyncRun {
     createdProject: row.createdProject,
   };
 }
-
-export const toWarningView = (row: Prisma.RowWarningGetPayload<object>): RowWarning => ({
-  id: row.id,
-  syncRunId: row.syncRunId,
-  fileId: row.fileId,
-  logType: row.logType,
-  row: row.rowNumber,
-  code: jsonAs<RowWarning['code']>(row.code),
-  field: row.field,
-  message: row.message,
-  details: row.details === null ? null : jsonAs<NonNullable<RowWarning['details']>>(row.details),
-});
-
-export const toSkippedView = (row: Prisma.SkippedRowGetPayload<object>): SkippedRow => ({
-  syncRunId: row.syncRunId,
-  fileId: row.fileId,
-  sheet: row.sheet,
-  row: row.rowNumber,
-  ref: row.ref,
-  reason: jsonAs<SkippedRow['reason']>(row.reason),
-  fields: row.fields,
-});

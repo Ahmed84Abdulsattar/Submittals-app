@@ -1,15 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { storageProbe } from './health-probes.module';
+import { storageKeySegments } from './modules/files/infrastructure/storage-key';
+import { probeKeyOf, storageProbe } from './health-probes.module';
 import type { StoragePort } from './modules/files';
 
-function memoryStorage(fail = { put: false }): StoragePort & { writes: number; keys: Set<string> } {
-  const keys = new Set<string>();
+function memoryStorage(fail = { put: false }, keys = new Set<string>()): StoragePort & { writes: number; keys: Set<string>; written: string[] } {
   const store = {
     writes: 0,
     keys,
+    written: [] as string[],
     put: (key: string) => {
       if (fail.put) return Promise.reject(new Error('container not found'));
       store.writes += 1;
+      store.written.push(key);
       keys.add(key);
       return Promise.resolve();
     },
@@ -45,5 +47,40 @@ describe('storage readiness probe', () => {
     await expect(probe.ping()).rejects.toThrow();
     fail.put = false;
     await expect(probe.ping()).resolves.toBeUndefined();
+  });
+});
+
+describe('storage readiness probe: one file per process (L3)', () => {
+  it('two replicas on one storage never read or delete each other\'s probe file', async () => {
+    const shared = new Set<string>();
+    const a = memoryStorage({ put: false }, shared);
+    const b = memoryStorage({ put: false }, shared);
+    const one = storageProbe(a, () => 0, probeKeyOf('api-1', 7));
+    const two = storageProbe(b, () => 0, probeKeyOf('api-2', 7));
+    // Replica one deletes its file while replica two is between its put and its read back.
+    const get = b.get.bind(b);
+    b.get = async (key) => {
+      await one.ping();
+      return get(key);
+    };
+    await expect(two.ping()).resolves.toBeUndefined();
+    expect(new Set([...a.written, ...b.written]).size).toBe(2);
+    expect(shared.size).toBe(0);
+  });
+
+  it('the key names the host and the process, with only the characters a storage key allows', () => {
+    expect(probeKeyOf('api-7f9c', 42)).toBe('health/ready-probe-api-7f9c-42.txt');
+    expect(probeKeyOf('Worker.Prod_01.internal', 1)).toBe('health/ready-probe-Worker-Prod-01-internal-1.txt');
+    expect(probeKeyOf('../..', 3)).toBe('health/ready-probe-host-3.txt');
+    expect(probeKeyOf('x'.repeat(300), 9)).toHaveLength('health/ready-probe-'.length + 63 + '-9.txt'.length);
+    for (const host of ['api-7f9c', 'Worker.Prod_01.internal', '../..', 'ü ß', 'x'.repeat(300)]) {
+      expect(() => storageKeySegments(probeKeyOf(host, 12345))).not.toThrow();
+    }
+  });
+
+  it('by default the key of this process', async () => {
+    const storage = memoryStorage();
+    await storageProbe(storage, () => 0).ping();
+    expect(storage.written).toEqual([expect.stringMatching(new RegExp(`^health/ready-probe-[A-Za-z0-9-]+-${process.pid}\\.txt$`))]);
   });
 });

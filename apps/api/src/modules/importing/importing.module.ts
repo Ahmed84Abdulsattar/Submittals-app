@@ -45,9 +45,9 @@ import { SyncFile } from './application/sync-file.use-case';
 import { SyncJobsRegistration } from './application/sync-jobs.registration';
 import { SyncQueries } from './application/sync-queries.use-case';
 import { PruneRunDetails, PruneRunDetailsRegistration, RUN_DETAILS } from './application/prune-run-details.use-case';
+import { FILE_HISTORY, PruneFileHistory, PruneFileHistoryRegistration } from './application/prune-file-history.use-case';
 import { KEPT_UPLOADS, SweepUploads, SweepUploadsRegistration } from './application/sweep-uploads.use-case';
 import { SyncSharePointFile } from './application/sync-share-point-file.use-case';
-import { TriggerSync } from './application/trigger-sync.use-case';
 import { UnreadSharePointFile } from './application/unread-share-point-file';
 import { WORKBOOK_READER } from './application/workbook-jobs';
 import { ImportingErrorInterceptor } from './http/importing-error.interceptor';
@@ -66,6 +66,7 @@ import { PrismaImportProjectData } from './infrastructure/prisma-project-purge';
 import { PrismaReviewRows } from './infrastructure/prisma-review-rows';
 import { PrismaFileRepository } from './infrastructure/prisma-file.repository';
 import { PrismaRunDetails } from './infrastructure/prisma-run-details';
+import { PrismaFileHistory } from './infrastructure/prisma-file-history';
 import { PrismaRunRepository } from './infrastructure/prisma-run.repository';
 import { ProjectsAdapter } from './infrastructure/projects.adapter';
 import { ImportUnitOfWork, PgRunLock } from './infrastructure/run-lock';
@@ -107,6 +108,9 @@ import { WorkbookThreadPool } from './infrastructure/workbook-thread-pool';
     PruneRunDetails,
     PruneRunDetailsRegistration,
     { provide: RUN_DETAILS, useClass: PrismaRunDetails },
+    PruneFileHistory,
+    PruneFileHistoryRegistration,
+    { provide: FILE_HISTORY, useClass: PrismaFileHistory },
     { provide: PENDING_UPLOADS, useClass: PrismaPendingUploads },
     { provide: KEPT_UPLOADS, useClass: PrismaKeptUploads },
     { provide: IMPORT_UNIT_OF_WORK, useClass: ImportUnitOfWork },
@@ -136,7 +140,6 @@ import { WorkbookThreadPool } from './infrastructure/workbook-thread-pool';
     PreviewFileAction,
     DecideReviewRows,
     GetAttentionSummary,
-    TriggerSync,
     SyncQueries,
     SweepUploads,
     SweepUploadsRegistration,

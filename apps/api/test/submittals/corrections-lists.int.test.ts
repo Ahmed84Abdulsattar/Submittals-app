@@ -1,12 +1,13 @@
-import { CorrectionPageSchema } from '@innovo/contracts';
-import { workbookSheets } from '@innovo/importer';
+import { CorrectionPageSchema, correctionExportFileName } from '@innovo/contracts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { SubmittalLog } from '../../src/modules/submittals';
 import { createProject, createSourceFile } from '../db/factories';
 import { asSystem } from '../db/system-actor';
 import { startTestDatabase, type TestDatabase } from '../db/test-database';
 import { record, startHarness, type Client, type Harness } from './support';
+import { exportSheets, metaOf, sheetCounts } from '../support/export-sheets';
 
+const DAY_MS = 86_400_000;
 const REASON = 'The consultant stamp was read from the wrong transmittal.';
 
 /** The Corrections page: the list across projects, its paging and the .xlsx exports, for the projects the caller may see. */
@@ -61,20 +62,33 @@ describe('corrections across projects (HTTP, PostgreSQL)', () => {
   it('keeps a member to their own projects, and the conflicts to the Technical Manager', async () => {
     expect((await list(engineer)).items.every((c) => c.projectId === h.projectId)).toBe(true);
     expect((await list(engineer, `?projectIds=${other.id}`)).total).toBe(0);
-    for (const path of ['/portfolio/corrections', '/portfolio/exports/corrections', `/projects/${h.projectId}/exports/corrections`])
+    for (const path of ['/portfolio/corrections', `/projects/${h.projectId}/exports/corrections`])
       expect((await engineer.get(`${path}?status=CONFLICT`)).body, path).toMatchObject({ code: 'FORBIDDEN' });
     expect((await engineer.get(`/projects/${other.id}/exports/corrections`)).status).toBe(404);
   });
 
-  it('exports every match as one sheet', async () => {
-    const rowsOf = async (path: string) => {
-      const reply = await tm.get(path);
-      expect(reply.status).toBe(200);
-      expect(String(reply.headers['content-disposition'])).toContain('corrections.xlsx');
-      return workbookSheets(reply.bytes, '').map((s) => [s.name, s.rows - 1]);
+  it('exports every match of one project as one sheet, the whole project or whole months (ADR-0031)', async () => {
+    const code = (await db.prisma.project.findUniqueOrThrow({ where: { id: h.projectId } })).code;
+    const base = `/projects/${h.projectId}/exports/corrections?status=ACTIVE`;
+    const rowsOf = async (query: string, fileName: string) => {
+      const reply = await tm.get(`${base}${query}`);
+      expect(reply.status, query).toBe(200);
+      expect(String(reply.headers['content-disposition'])).toContain(`filename="${fileName}"`);
+      return sheetCounts(reply.bytes);
     };
-    expect(await rowsOf('/portfolio/exports/corrections?status=ACTIVE')).toEqual([['Corrections', 3]]);
-    expect(await rowsOf(`/projects/${h.projectId}/exports/corrections?status=ACTIVE`)).toEqual([['Corrections', 2]]);
+    // The corrections were made now: the months around today (in any business time zone) hold them, an old month none.
+    const monthOf = (shiftMs: number) => new Date(Date.now() + shiftMs).toISOString().slice(0, 7);
+    const around = { fromMonth: monthOf(-DAY_MS), toMonth: monthOf(DAY_MS) };
+    const named = correctionExportFileName(code, undefined, around);
+    expect(await rowsOf('', `${code}-corrections-all.xlsx`)).toEqual([['Corrections', 2]]);
+    const [sheet] = await exportSheets((await tm.get(base)).bytes);
+    expect(sheet?.title).toBe(`${code} · Corrections`);
+    expect(sheet === undefined ? null : [metaOf(sheet, 'Period'), metaOf(sheet, 'Filters applied')]).toEqual(['Whole project', 'State: In force']);
+    expect(await rowsOf(`&fromMonth=${around.fromMonth}&toMonth=${around.toMonth}`, named)).toEqual([['Corrections', 2]]);
+    expect(await rowsOf('&fromMonth=2020-01&toMonth=2020-03', `${code}-corrections-2020-01_to_2020-03.xlsx`)).toEqual([['Corrections', 0]]);
+    for (const query of ['&fromMonth=2026-03', '&fromMonth=2026-03&toMonth=2026-01', '&projectIds=x'])
+      expect((await tm.get(`${base}${query}`)).status, query).toBe(400);
+    expect((await tm.get(`/portfolio/exports/corrections?status=ACTIVE`)).status).toBe(404);
   });
 
   it('a row that left the Excel has no sheet and row any more', async () => {

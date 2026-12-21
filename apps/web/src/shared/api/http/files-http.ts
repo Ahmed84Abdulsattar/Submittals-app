@@ -51,22 +51,14 @@ export abstract class FilesHttp extends ReportingHttp implements FilesApi {
     );
   }
 
-  undoFile(fileId: string): Promise<FileActionResult> {
-    return this.transport.json('POST', `${filePath(fileId)}/undo`, FileActionResultSchema);
-  }
-
-  reuseFile(fileId: string): Promise<FileActionResult> {
-    return this.transport.json('POST', `${filePath(fileId)}/reuse`, FileActionResultSchema);
-  }
-
-  deleteFile(fileId: string): Promise<FileActionResult> {
-    return this.transport.json('DELETE', filePath(fileId), FileActionResultSchema);
-  }
-
   runFileAction(fileId: string, action: FileAction): Promise<FileActionResult> {
-    if (action === 'UNDO') return this.undoFile(fileId);
-    if (action === 'REUSE') return this.reuseFile(fileId);
-    return this.deleteFile(fileId);
+    if (action === 'DELETE')
+      return this.transport.json('DELETE', filePath(fileId), FileActionResultSchema);
+    return this.transport.json(
+      'POST',
+      `${filePath(fileId)}/${SEGMENT[action]}`,
+      FileActionResultSchema,
+    );
   }
 
   listFileReviewRows(

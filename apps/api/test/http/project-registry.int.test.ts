@@ -31,34 +31,31 @@ describe('project registry and config (what importing and submittals use)', () =
   const header = { name: 'Tower One', code: 'i999', client: 'Acme', consultant: null, mainContractor: null, reviewDays: { rev0: 21, resubmission: 7 } };
 
   const uploaded = (code: string, withLists: ReferenceLists | null = null) =>
-    ({ code, header, lists: withLists, templateVersion: 'unified-v1', fromSharePoint: false });
+    ({ code, header, lists: withLists, templateVersion: 'unified-v1' });
 
-  it('registers a Project Code from SharePoint as ACTIVE, makes a PENDING one ACTIVE, and leaves an archived one', async () => {
+  it('registers a Project Code from SharePoint as ACTIVE, once whatever the case, and leaves an archived one archived', async () => {
     const registry = asSystem(testApp.app.get(ProjectRegistry));
-    const [a, b] = await Promise.all(['i998', 'I998'].map((code) => registry.registerFromFile({ ...uploaded(code), fromSharePoint: true })));
+    const [a, b] = await Promise.all(['i998', 'I998'].map((code) => registry.registerFromFile(uploaded(code))));
     expect(a).toMatchObject({ status: 'ACTIVE' });
     expect(b?.id).toBe(a?.id);
     expect(await db.prisma.auditLog.count({ where: { action: 'project.created', actorId: null } })).toBe(1);
-    const { id } = await registry.registerFromFile(uploaded('i999'));
-    await registry.activateFromSharePoint(id);
-    expect(await db.prisma.project.findUniqueOrThrow({ where: { id } })).toMatchObject({ status: 'ACTIVE', approvedBy: null });
-    await db.prisma.project.update({ where: { id }, data: { status: 'ARCHIVED' } });
-    await registry.activateFromSharePoint(id);
-    expect((await registry.findById(id))?.status).toBe('ARCHIVED');
+    expect(await db.prisma.project.findUniqueOrThrow({ where: { id: a?.id ?? '' } })).toMatchObject({ status: 'ACTIVE', approvedBy: null });
+    await db.prisma.project.update({ where: { id: a?.id ?? '' }, data: { status: 'ARCHIVED' } });
+    expect((await registry.registerFromFile(uploaded('i998'))).status).toBe('ARCHIVED');
   });
 
-  it('registers an uploaded, unknown Project Code as PENDING once, whatever the case, with its own Lists', async () => {
+  it('registers an unknown Project Code once, whatever the case, ACTIVE with its own Lists (no approval step)', async () => {
     await seedReference(db.prisma);
     const registry = asSystem(testApp.app.get(ProjectRegistry));
     const first = await registry.registerFromFile(uploaded('i999', lists('Phase 1')));
-    const again = await registry.registerFromFile({ ...uploaded('I999'), header: null, templateVersion: null, fromSharePoint: true });
-    expect(first).toMatchObject({ code: 'i999', status: 'PENDING' });
+    const again = await registry.registerFromFile({ ...uploaded('I999'), header: null, templateVersion: null });
+    expect(first).toMatchObject({ code: 'i999', status: 'ACTIVE' });
     expect(again.id).toBe(first.id);
     expect(await registry.findByCode('I999')).toEqual(first);
     expect(await registry.findByCode('nope')).toBeNull();
 
     const config = await asSystem(testApp.app.get<ProjectConfigReader>(PROJECT_CONFIG)).getProjectConfig(first.id);
-    expect(config).toMatchObject({ name: 'Tower One', status: 'PENDING' });
+    expect(config).toMatchObject({ name: 'Tower One', status: 'ACTIVE' });
     expect(config?.settings).toMatchObject({ reviewDaysRev0: 21, reviewDaysResubmission: 7, rejectionTarget: 0.1 });
     expect(config?.settings.statusCodes.map((s) => s.code)).toEqual(['A', 'B', 'C', 'D', 'E', 'TR', 'UR', 'NS']);
     // The file's Default Discipline STR is stored as the canonical STU of the template set (D48); its own table is ignored.
@@ -92,6 +89,8 @@ describe('project registry and config (what importing and submittals use)', () =
   it('says who may see a project: admins any, members only when it is ACTIVE', async () => {
     const registry = asSystem(testApp.app.get(ProjectRegistry));
     const { id } = await registry.registerFromFile(uploaded('i999'));
+    // A new project is ACTIVE at once (18 Dec 2026); a PENDING one can only be left over from before.
+    await db.prisma.project.update({ where: { id }, data: { status: 'PENDING' } });
     const user = await db.prisma.user.create({
       data: { email: 'm@innovogroup.com', name: 'M', role: 'ENGINEER', passwordHash: 'x' },
     });

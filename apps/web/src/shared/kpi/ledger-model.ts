@@ -1,6 +1,6 @@
+import { formatDateTime } from '@innovo/ui';
 import type { CountWithRate, KpiSummary, Rate } from '@innovo/contracts';
 import { categoryLabel } from '../project';
-import { formatSavedShort } from './format';
 import { kpiMessages as text } from './messages';
 import type { TileTarget } from './tile-target';
 
@@ -65,7 +65,7 @@ const SPECS: readonly Spec[] = [
   { id: 'kpi-approved', label: categoryLabel('APPROVED'), letters: ['A', 'B'], figure: (k) => k.tiles.approved, base: (k) => k.bases.total, help: text.help.approved, open: { status: ['A', 'B'] } },
   { id: 'kpi-under-review', label: text.underReviewLabel, letters: ['UR'], figure: (k) => k.tiles.underReview, base: (k) => k.bases.total, help: text.help.underReview, open: { status: ['UR'] } },
   { id: 'kpi-revise-rejected', label: text.reviseOrRejected, letters: ['C', 'D'], figure: (k) => k.tiles.reviseOrRejected, base: (k) => k.bases.total, help: text.help.reviseOrRejected, open: { status: ['C', 'D'] } },
-  { id: 'kpi-overdue', label: text.overdue, letters: [], figure: (k) => k.tiles.overdue, base: (k) => k.bases.withConsultant, help: text.help.overdue, noBase: text.noBase.overdue, open: { overdue: true }, extra: (k) => (k.fileLastSavedAt ? [text.excelSaved(formatSavedShort(k.fileLastSavedAt))] : []) },
+  { id: 'kpi-overdue', label: text.overdue, letters: [], figure: (k) => k.tiles.overdue, base: (k) => k.bases.withConsultant, help: text.help.overdue, noBase: text.noBase.overdue, open: { overdue: true }, extra: (k) => (k.fileLastSavedAt ? [text.excelSaved(formatDateTime(k.fileLastSavedAt))] : []) },
   { id: 'kpi-late-vs-plan', label: text.lateVsPlan, letters: [], figure: (k) => k.tiles.lateVsPlan, base: (k) => k.bases.notSubmitted, help: text.help.lateVsPlan, noBase: text.noBase.lateVsPlan, open: { lateVsPlan: true } },
 ];
 

@@ -21,7 +21,8 @@ flowchart LR
   reset and no e-mail of any kind; a forgotten password is reset by an admin.
 - **Disable, not delete:** a disabled user is signed out at once and sees no rows in the database.
 - **First admin** is created from an interactive terminal (`submittals admin-create` in the api image, or `pnpm db:seed`
-  locally); the password is printed once and never written to central logs. `admin-reset` is the break-glass path.
+  locally: both run `createFirstAdmin` of the one database CLI); the password is printed once and never written to
+  central logs. `admin-reset` is the break-glass path.
 - **No multi-factor authentication at go-live** (requirement D65, accepted risk). Compensating controls: strong
   passwords, lockout, per-address rate limit, absolute session lifetime, domain allow-list, admin-only provisioning. A
   TOTP step (admins first) or OpenID Connect against Entra ID can be added in `identity/infrastructure` without changing
@@ -97,7 +98,7 @@ signed-in database contexts (follow-up: a separate credentials table).
 | CORS | none: the browser reaches the API only through the web's same-origin `/api/*` forwarder; the api has internal ingress only |
 | Errors | RFC 7807 problem+json with a stable `code`; no stack, SQL or driver text; 500s are logged with the request id |
 | Input | Zod pipes on params, query and body; strict objects; unknown query parameters rejected with 400; JSON bodies ≤ 1 MB |
-| Output | React text rendering; Excel exports prefix formula-like text with `'` and write no formula cells; attachments download as files |
+| Output | React text rendering; Excel exports write every text as a string cell, never a formula, so formula-like text (`=`, `+`, `-`, `@`) opens as text unchanged (since 18 Dec 2026 without the old leading `'`; `packages/importer/src/security.test.ts` reads the file back and checks it); attachments download as files |
 | Logs | pino JSON; tokens, cookies, secrets and (in production) e-mail addresses redacted; no request bodies or query strings |
 | Swagger UI | `/api/docs` from the bundled `swagger-ui-dist`; disabled in production (`API_DOCS_ENABLED=false`) |
 | Configuration | validated at start; production refuses placeholder secrets, insecure cookies and `FIXED_TODAY` |
@@ -119,7 +120,8 @@ act on its verdicts yet.
 | Sign-in and password change per client address | `common/auth/login-rate-limit.ts` | `LOGIN_RATE_LIMIT_PER_IP` (default 100) password checks per 15 minutes per address, then 429 + `Retry-After`; not reset by a forged `X-Forwarded-For`. In memory per api replica; the account lockout in PostgreSQL is the shared limit |
 | Password hashing queue | identity | at most 4 argon2 verifications run at once per process, 50 wait, then 429 |
 | Workbook readers | importing | a bounded worker-thread pool; when all readers are busy, 429 + `Retry-After` |
-| Heavy portfolio reads (`GET /portfolio/kpis`, `/portfolio/submittals`, `/portfolio/subcontractors`, the portfolio export) | `common/http/heavy-route.ts` (`@HeavyRoute()`) | at most `PORTFOLIO_MAX_CONCURRENT` (default 2) run per process and `PORTFOLIO_MAX_QUEUED` (default 4) wait up to `PORTFOLIO_QUEUE_WAIT_MS` (default 5,000 ms); the rest answer **503 `SERVICE_BUSY`** with `Retry-After: 5` at once. Portfolio exports have their own limit (`PORTFOLIO_EXPORT_MAX_CONCURRENT`, default 1) |
+| Heavy portfolio reads (`GET /portfolio/kpis`, `/portfolio/submittals`, `/portfolio/subcontractors`) | `common/http/heavy-route.ts` (`@HeavyRoute()`) | at most `PORTFOLIO_MAX_CONCURRENT` (default 2) run per process and `PORTFOLIO_MAX_QUEUED` (default 4) wait up to `PORTFOLIO_QUEUE_WAIT_MS` (default 5,000 ms); the rest answer **503 `SERVICE_BUSY`** with `Retry-After: 5` at once. |
+| Excel exports (`GET /projects/{id}/exports/submittals`, `/exports/corrections`; one project by whole months, there is no portfolio export, ADR-0031) | `common/http/heavy-route.ts` (`@ExcelExportRoute()`) | the styled workbook is built in memory: at most `PORTFOLIO_EXPORT_MAX_CONCURRENT` (default 1) run per process and 2 wait up to `PORTFOLIO_QUEUE_WAIT_MS`; the rest answer **503 `SERVICE_BUSY`** with `Retry-After`. The export gate only, not the portfolio gate |
 | Database pool | Prisma pg adapter | `DATABASE_POOL_MAX` (default 20) connections per process; a request that waits longer than `DATABASE_POOL_WAIT_MS` (default 5,000) for a connection answers **503 `SERVICE_BUSY`** with `Retry-After` instead of hanging or failing with 500 |
 | Graceful drain | api | on SIGTERM `/api/ready` answers 503 while in-flight requests finish |
 | Connection limits | PostgreSQL roles | `innovo_api` 120, `innovo_worker` 40, `innovo_migrator` 5 (sized for 2 api replicas during a rollout overlap) |

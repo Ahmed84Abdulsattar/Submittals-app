@@ -20,6 +20,9 @@ const WINDOWS: Readonly<Record<LookAhead, { kind: NextStepKind; days: number }>>
   RETURN_28: { kind: 'RETURN', days: 28 },
 };
 
+/** Every look-ahead window, in a fixed order. */
+export const LOOK_AHEADS: readonly LookAhead[] = ['SUBMIT_14', 'SUBMIT_28', 'RETURN_14', 'RETURN_28'];
+
 /**
  * Not submitted (NS): its planned date. With the consultant (UR): its due date, also when that date has passed but the
  * Excel, saved before it, does not count the row as overdue yet. Nothing for any other status.

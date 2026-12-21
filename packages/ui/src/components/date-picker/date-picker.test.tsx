@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { DatePicker } from './date-picker';
+import { DatePicker, openDatePicker } from './date-picker';
 
 /** jsdom has no showPicker: install a spy on the prototype for the D51 tests. */
 function stubShowPicker() {
@@ -102,6 +102,18 @@ describe('DatePicker opens the calendar (D51)', () => {
     Object.defineProperty(HTMLInputElement.prototype, 'showPicker', { value: refused, configurable: true, writable: true });
     expect(() => fireEvent.click(screen.getByLabelText('Due'))).not.toThrow();
     expect(refused).toHaveBeenCalled();
+  });
+
+  it('does not hide an error that is not a browser refusal', () => {
+    render(<DatePicker label="Due" />);
+    Object.defineProperty(HTMLInputElement.prototype, 'showPicker', {
+      value: () => {
+        throw new TypeError('a bug');
+      },
+      configurable: true,
+      writable: true,
+    });
+    expect(() => openDatePicker(screen.getByLabelText<HTMLInputElement>('Due'))).toThrow('a bug');
   });
 
   it('still calls the caller handlers and forwards the ref', () => {

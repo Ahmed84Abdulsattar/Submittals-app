@@ -1,8 +1,7 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
-import { canAnimate, cx } from '@innovo/ui';
-import { formatPercent } from '../project';
+import { canAnimate, cx, formatPercentTrim } from '@innovo/ui';
 import { kpiMessages as text } from './messages';
 
 const WIDTH = 240;
@@ -72,7 +71,7 @@ export function Sparkline({ values, className }: SparklineProps) {
   const rates = values.filter((v): v is number => v !== null);
   const label =
     rates.length > 0
-      ? text.trendLabel(formatPercent(rates[0] ?? 0), formatPercent(rates[rates.length - 1] ?? 0))
+      ? text.trendLabel(formatPercentTrim(rates[0] ?? 0), formatPercentTrim(rates[rates.length - 1] ?? 0))
       : text.trendEmpty;
   const last = points[points.length - 1];
   return (

@@ -3,7 +3,6 @@ import { PROJECT_ACCESS } from '../../common';
 import { FilesModule } from '../files';
 import { IdentityModule } from '../identity';
 import {
-  ApproveProject,
   CreateProject,
   GetProject,
   GetReferenceLists,
@@ -58,7 +57,6 @@ import { StorageProjectImageBytes } from './infrastructure/storage-project-image
     ListProjects,
     GetProject,
     GetReferenceLists,
-    ApproveProject,
     CreateProject,
     ReplaceProjectMembers,
     ListAdminProjects,

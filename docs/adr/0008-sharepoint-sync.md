@@ -49,11 +49,19 @@ type that still has active legacy rows waits in `NEEDS_CONFIRMATION` and shows h
 user with `legacy:switch` (admin role, ADR-0011) confirms it (the legacy rows are retired as read-only history) or rejects it (the legacy data stays live).
 
 **A4 (2026-12-17) — nothing is lost, and projects come by themselves (D70).**
+*(2026-12-18, product owner: no approval step. Every new project is ACTIVE, also from the Import page; a SharePoint file no
+longer activates a project left pending from before, an admin does in its settings.)*
 - *Daily listing:* once in 24 hours the poll also announces every file in the watched folders. A version already read is skipped
   without a download, so only a version whose reading was lost is read. Deleting a file or a project in the app while its Excel
   stays in SharePoint therefore lasts a day at most: remove the Excel there first.
 - *Expired change link:* when Graph no longer accepts the stored delta link (410 or a `resync…` code), the same poll lists the
   folders again and stores the new link. A file that left its folder in that time is not marked as missing.
+  *(2026-12-18)* Now it is: every complete listing (first poll, expired link, daily listing) is announced with the ids it found
+  and its start time (`SourceFilesGone.listed`), and importing notes as missing every known SharePoint file that is not in it.
+  A file written after the listing started is left to the next one, and a listing that fails or stops early marks nothing.
+- *Versions read once (2026-12-18):* a SharePoint version whose bytes equal the file in use (also a log first uploaded by hand)
+  is recorded on that file (item id and eTag), so it is not downloaded again every day. A version whose reading failed is
+  still tried again, but each new failure updates the record of the earlier one (same file and run) instead of adding one.
 - *Projects:* a file with an unknown Project Code creates an ACTIVE project at once; a known code updates that project. The example
   code or an empty cell creates nothing: the file is listed for the admins under "Needs your attention". The holds of A1 and A3 stay.
 - *Size:* a file above the import limit is refused without being downloaded.

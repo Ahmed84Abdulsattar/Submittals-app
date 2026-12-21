@@ -50,15 +50,5 @@ export function describeBasics(clients: Clients): void {
       expect((await admin.listUsers()).items.length).toBeGreaterThan(3);
       await expectProblem(engineer.listUsers(), 403, 'FORBIDDEN');
     });
-
-    it('serves the mapping profiles, legacy ones narrowed by kind', async () => {
-      const unified = (await viewer.listMappingProfiles({ kind: 'UNIFIED' })).items;
-      expect(unified.map((p) => p.logType).sort()).toEqual(['AB', 'MS', 'SD']);
-      expect(unified[0]).toMatchObject({ headerRow: 9, firstDataRow: 10, kind: 'UNIFIED' });
-      expect(unified[0]?.projectCells).toMatchObject({ code: 'C4' });
-      const legacy = (await viewer.listMappingProfiles({ kind: 'LEGACY' })).items;
-      expect(legacy.length).toBeGreaterThan(10);
-      expect(legacy.every((p) => p.projectCode !== null)).toBe(true);
-    });
   });
 }

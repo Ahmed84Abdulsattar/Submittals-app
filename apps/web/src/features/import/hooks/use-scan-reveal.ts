@@ -1,11 +1,8 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { canAnimate } from '@innovo/ui';
+import { canAnimateRich } from '@innovo/ui';
 import { SCAN_STEP_MS, STAGE_IDS } from '../lib/scan';
-
-const isLowPerf = (): boolean =>
-  typeof document !== 'undefined' && document.documentElement.dataset.perf === 'low';
 
 /**
  * How many scan stages are resolved. 0 until the analysis has answered (`answered`); then the first at once and one
@@ -19,7 +16,7 @@ export function useScanReveal(answered: boolean, key: unknown): { revealed: numb
   const [state, setState] = useState({ key, revealed: 0 });
   // The workbook stage is the one the answer itself completes: it is done the moment the answer arrives.
   const revealed = Math.max(1, state.key === key ? state.revealed : 0);
-  const instant = answered && (!canAnimate() || isLowPerf());
+  const instant = answered && !canAnimateRich();
 
   useEffect(() => {
     if (!answered || instant || revealed >= steps) return;

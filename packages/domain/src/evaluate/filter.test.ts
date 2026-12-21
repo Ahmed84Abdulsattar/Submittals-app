@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { row, unifiedSettings } from '../__tests__/builders';
 import { evaluateRow } from './evaluate-rows';
-import { matchesDateRange, matchesFilter } from './filter';
+import { matchesDateRange, matchesFilter, rangeDateOf } from './filter';
 
 const settings = unifiedSettings();
 const evaluated = (overrides: Parameters<typeof row>[0]) =>
@@ -31,5 +31,13 @@ describe('matchesDateRange (D5)', () => {
     expect(matchesDateRange(row({ plannedSubmissionDate: '2026-09-01' }), range)).toBe(true);
     expect(matchesDateRange(row(), range)).toBe(false);
     expect(matchesDateRange(row(), { from: null, to: null })).toBe(true);
+  });
+});
+
+describe('rangeDateOf (D5)', () => {
+  it('is Date Submitted, else Planned Submission Date, else none', () => {
+    expect(rangeDateOf(row({ dateSubmitted: '2026-09-30', plannedSubmissionDate: '2026-09-01' }))).toBe('2026-09-30');
+    expect(rangeDateOf(row({ plannedSubmissionDate: '2026-09-01' }))).toBe('2026-09-01');
+    expect(rangeDateOf(row())).toBeNull();
   });
 });

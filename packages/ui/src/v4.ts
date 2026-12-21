@@ -9,7 +9,10 @@ export {
   formatDays,
   formatDelta,
   formatFigure,
+  formatMonth,
+  formatMonthShort,
   formatPercent,
+  formatPercentTrim,
   formatRelative,
   formatShortDate,
   formatTimeZone,
@@ -42,7 +45,7 @@ export { useSwipe } from './lib/use-swipe';
 export type { SwipeOptions } from './lib/use-swipe';
 export type { ToastAction, ToastCloseReason } from './components/toast/toast-item';
 export type { RowGroup } from './components/data-table/types';
-export { StatusLensProvider, inLens, lettersOf, useLensTrigger, useStatusLens } from './lib/status-lens';
+export { StatusLensProvider, inLens, lettersOf, useStatusLens } from './lib/status-lens';
 export type { StatusLensProviderProps, StatusLensState } from './lib/status-lens';
 export { easeMove, easeOutExpo, useTween, useTweenedValues } from './lib/use-tween';
 export { TitleBlock } from './components/title-block/title-block';
@@ -51,8 +54,7 @@ export { RevisionRibbon } from './components/revision-ribbon/revision-ribbon';
 export type { RevisionRibbonProps, RibbonRevision } from './components/revision-ribbon/revision-ribbon';
 export { LifecycleTrack } from './components/lifecycle-track/lifecycle-track';
 export type { LifecycleNode, LifecycleTrackProps } from './components/lifecycle-track/lifecycle-track';
-export { ChartSkeleton, LedgerSkeleton, useLoadingGate } from './components/feedback/skeleton-layouts';
-export type { LoadingGateOptions } from './components/feedback/skeleton-layouts';
+export { ChartSkeleton } from './components/feedback/skeleton-layouts';
 export type { ChartSkeletonKind } from './charts/chart-container';
 export { CommandPalette } from './components/command-palette/command-palette';
 export type { CommandPaletteProps } from './components/command-palette/command-palette';

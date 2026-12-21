@@ -8,7 +8,6 @@ import type {
   IssueType,
   LessonListQuery,
   LogType,
-  MappingProfileQuery,
   PortfolioFilters,
   PortfolioCorrectionQuery,
   PortfolioSubmittalQuery,
@@ -33,7 +32,6 @@ export const queryKeys = {
   appConfig: () => ['app-config'] as const,
   me: () => ['me'] as const,
   users: () => ['users'] as const,
-  mappingProfiles: (query: MappingProfileQuery = {}) => ['mapping-profiles', query] as const,
 
   /** Prefix of every project list (invalidate this one). */
   projects: () => ['projects'] as const,

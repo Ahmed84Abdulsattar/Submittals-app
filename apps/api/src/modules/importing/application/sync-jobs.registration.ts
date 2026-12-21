@@ -13,7 +13,10 @@ import { SyncSharePointFile } from './sync-share-point-file.use-case';
  */
 export const SyncFileJob = defineJob<SharePointVersion>('importing.sync-file', { concurrency: 'one-active' });
 
-/** Notes which files left their watched SharePoint folder (admins see them on the Import page); their data stays live. */
+/**
+ * Notes which files left their watched SharePoint folder (admins see them on the Import page); their data stays live.
+ * After a full listing, every known item that is not in it left too (ADR-0008 A4).
+ */
 export const MarkGoneFilesJob = defineJob<SourceFilesGonePayload>('importing.mark-gone-files');
 
 /**
@@ -36,7 +39,11 @@ export class SyncJobsRegistration implements OnModuleInit {
     this.registry.handle(SyncFileJob, async (data, { retryCount }) => {
       await this.handler.execute(data, retryCount >= SyncFileJob.options.retryLimit);
     });
-    this.registry.handle(MarkGoneFilesJob, ({ itemIds }) => this.files.markGone(itemIds, this.clock.now()));
+    this.registry.handle(MarkGoneFilesJob, async ({ itemIds, listed }) => {
+      const now = this.clock.now();
+      if (itemIds.length > 0) await this.files.markGone(itemIds, now);
+      if (listed !== undefined) await this.files.markGoneExcept(listed.itemIds, new Date(listed.at), now);
+    });
     this.bus.subscribe(SourceFilesGone, async ({ payload }) => {
       await this.queue.send(MarkGoneFilesJob, payload);
     });

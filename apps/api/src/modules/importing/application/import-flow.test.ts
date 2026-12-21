@@ -1,4 +1,4 @@
-import { LEGACY_PROFILES, writeWorkbook } from '@innovo/importer';
+import { LEGACY_PROFILES, writePlainWorkbook } from '@innovo/importer';
 import { buildLegacyWorkbook } from '@innovo/importer/fixtures';
 import { describe, expect, it } from 'vitest';
 import { ADMIN, ENGINEER, buildWorld, type World } from './importing.fixture';
@@ -8,13 +8,13 @@ const serial = (iso: string): number => Math.round((Date.parse(`${iso}T00:00:00Z
 
 /** A material log of a project nobody wrote a profile for (recognisable headers). */
 const oldMaterial = (): Uint8Array =>
-  writeWorkbook([{
+  writePlainWorkbook([{
     name: 'Log',
     header: ['Submittal Reference No', 'Rev', 'Material Description', 'Date Submitted', 'Reply Date', 'Consultant Code'],
     rows: [['P-1', 0, 'Paint', serial('2026-08-01'), serial('2026-08-10'), 'B'], ['P-2', 0, 'Tiles', serial('2026-08-02'), null, null]],
   }]);
 const oldPartial = (): Uint8Array =>
-  writeWorkbook([{
+  writePlainWorkbook([{
     name: 'Log',
     header: ['Submittal Reference No', 'Rev', 'Material Description', 'Date Submitted', 'Reply Date', 'Outcome'],
     rows: [['P-1', 0, 'Paint', serial('2026-08-01'), serial('2026-08-10'), 'C']],
@@ -66,7 +66,7 @@ describe('AnalyseUpload (D30): nothing is written, everything is detected', () =
   it('refuses a file that is not a workbook or not a log', async () => {
     const w = buildWorld();
     expect(await w.analyse.execute(ADMIN, 'x.xlsx', new TextEncoder().encode('nope'))).toMatchObject({ outcome: 'REFUSED', code: 'NOT_XLSX' });
-    const other = writeWorkbook([{ name: 'Sheet1', header: ['foo', 'bar'], rows: [['1', '2']] }]);
+    const other = writePlainWorkbook([{ name: 'Sheet1', header: ['foo', 'bar'], rows: [['1', '2']] }]);
     expect(await w.analyse.execute(ADMIN, 'x.xlsx', other)).toMatchObject({ outcome: 'REFUSED', code: 'LEGACY_PROFILE_NOT_RECOGNISED' });
   });
 
@@ -112,7 +112,7 @@ describe('AnalyseUpload (D30): nothing is written, everything is detected', () =
 describe('CommitImport (D30)', () => {
   it('D33: an old-format row with a Ref but no Date Submitted is to review (analysis + Rows to review), a row without a Ref is skipped', async () => {
     const w = buildWorld();
-    const bytes = writeWorkbook([{
+    const bytes = writePlainWorkbook([{
       name: 'Log',
       header: ['Submittal Reference No', 'Rev', 'Material Description', 'Date Submitted', 'Reply Date', 'Consultant Code'],
       rows: [
@@ -183,7 +183,7 @@ describe('CommitImport (D30)', () => {
     await expect(w.commit.execute(ENGINEER, legacy.uploadId, { logType: 'MS', projectCode: 'i513', projectName: 'x' })).rejects.toMatchObject({ code: 'UPLOAD_EXPIRED' });
     const mine = await ready(w, msWorkbook('i514'), 'x.xlsx', ENGINEER);
     await expect(w.commit.execute(ENGINEER, mine.uploadId, { logType: 'MS', projectCode: 'i514', projectName: 'x' })).rejects.toMatchObject({ code: 'NEW_PROJECT_NEEDS_ADMIN' });
-    const named = writeWorkbook([{ name: 'Log', header: ['Submittal Reference No', 'Rev', 'Material Description', 'Date Submitted', 'Reply Date', 'Consultant Code'], rows: [['P-1', 0, 'Paint', serial('2026-08-01'), null, null]] }]);
+    const named = writePlainWorkbook([{ name: 'Log', header: ['Submittal Reference No', 'Rev', 'Material Description', 'Date Submitted', 'Reply Date', 'Consultant Code'], rows: [['P-1', 0, 'Paint', serial('2026-08-01'), null, null]] }]);
     const old = await ready(w, named, 'i515.xlsx');
     await expect(w.commit.execute(ADMIN, old.uploadId, { logType: 'MS', projectCode: 'i515' })).rejects.toMatchObject({ code: 'PROJECT_NAME_REQUIRED' });
     expect(w.projects.projects.size).toBe(0);

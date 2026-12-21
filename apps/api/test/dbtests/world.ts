@@ -64,6 +64,13 @@ INSERT INTO skipped_rows (sync_run_id, file_id, row_number, reason) VALUES ('${I
 INSERT INTO submittal_rows (id, project_id, log_type, source_file_id, sheet, row_number, row_key, submittal_ref, rev, status, title)
   VALUES ('${ID.row}', '${ID.project}', 'MS', '${ID.file}', 'MS Log', 8, 'MS|UNIFIED|MS-1|0', 'MS-1', 0, 'A', 'Concrete');
 SELECT refresh_kpi_views();
+INSERT INTO register_rows (id, project_id, log_type, removed, retired, revision_state, status, status_sort, submittal_ref_sort,
+  ref_key, rev, discipline_key, category_key, group_key, subcontractor_keys, overdue_days, late_vs_plan, rejected_twice,
+  look_ahead, search_values, content_hash)
+  VALUES ('${ID.row}', '${ID.project}', 'MS', false, false, 'L', 'A', 'a', 'ms-1', 'MS-1', 0, '', '', '', '{}', 0, false, false,
+  '{}', '{ms-1,concrete}', 'h');
+INSERT INTO register_logs (project_id, log_type, log_version, settings_hash, business_day, rules_revision, filter_values, row_count)
+  SELECT project_id, log_type, version, 's', '2026-10-19', 1, '{}', 1 FROM log_versions WHERE project_id = '${ID.project}';
 INSERT INTO corrections (project_id, submittal_id, field, corrected_value, reason, created_by)
   VALUES ('${ID.project}', '${ID.row}', 'subcontractor', '"Gamma"', 'typo', '${ID.user}');
 INSERT INTO comments (project_id, submittal_id, author_id, body) VALUES ('${ID.project}', '${ID.row}', '${ID.user}', 'hello');

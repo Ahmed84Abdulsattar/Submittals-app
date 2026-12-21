@@ -29,7 +29,7 @@ export interface RunContext {
   readonly storageKey: string | null;
   readonly sharepoint: SharePointMeta | null;
   readonly parsed: ParsedFile;
-  /** Null: the Project Code is unknown; a pending project is created (not for a dry run). */
+  /** Null: the Project Code is unknown; an ACTIVE project is created (not for a dry run). */
   readonly project: ProjectRef | null;
   /** A held legacy run that replaces an earlier legacy file. */
   readonly replacesFileId: string | null;

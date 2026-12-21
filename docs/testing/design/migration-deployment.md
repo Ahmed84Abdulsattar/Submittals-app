@@ -17,8 +17,8 @@ project's logs in:
 | Users | created by the admin (no directory import) | ADR-0013 |
 
 ### 1.1 Legacy-importer transition (ADR-0011)
-1. Admin uploads each old log (`legacy:import`, `POST /projects/{p}/legacy-files`), choosing project, log type and legacy
-   profile; SD drawing rows are combined per Ref. + Rev. (Q11), all revisions kept (Q6), MEP rows skipped, Overdue
+1. Admin imports each old log on the Import page (`legacy:import`, `POST /imports/analyse` + `POST /imports/{uploadId}/commit`),
+   choosing project and log type; a layout nobody registered is mapped once (`mapping`) and recognised from then on; SD drawing rows are combined per Ref. + Rev. (Q11), all revisions kept (Q6), MEP rows skipped, Overdue
    calculated and flagged (`overdueSource = CALCULATED`).
 2. When the project's unified file for that log type first syncs, the run is **held** (`LEGACY_SWITCH`) and shows how many
    legacy rows will be retired; nothing changes until an admin confirms (`legacy:switch`).

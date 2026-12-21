@@ -63,7 +63,7 @@ describe('Portfolio dashboard', () => {
     const hero = screen.getByTestId('kpi-hero');
     expect(hero.firstElementChild?.getAttribute('data-testid')).toBe('kpi-approved');
     expect(screen.getByTestId('kpi-approved-count').textContent).toBe('1,614 of 1,695');
-    expect(screen.getByTestId('kpi-overdue-count').textContent).toBe('12 of 50 · Excel 19 Oct 09:30');
+    expect(screen.getByTestId('kpi-overdue-count').textContent).toBe('12 of 50 (Excel 19 Oct 2026 · 09:30)');
     expect(hero.textContent?.match(/Excel 19 Oct/g)).toHaveLength(1);
   });
 
@@ -148,7 +148,7 @@ describe('Portfolio dashboard', () => {
     const table = await screen.findByRole('table', { name: 'Projects' });
     const link = within(table).getByRole('link', { name: 'Project i128' });
     expect(link.getAttribute('href')).toBe('/projects/i128');
-    expect(within(table).getByText(/19 Oct 2026, 12:15/)).toBeTruthy();
+    expect(within(table).getByText(/19 Oct 2026 · 12:15/)).toBeTruthy();
   });
 
   it('opens a project on the log in view', async () => {

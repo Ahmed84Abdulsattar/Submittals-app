@@ -139,7 +139,6 @@ const BODIES: Readonly<Record<string, Readonly<Record<string, unknown>>>> = {
   'POST /lessons/{lessonId}/review': { decision: 'return', note: 'n', expectedUpdatedAt: '2026-01-01T00:00:00.000Z' },
   'PUT /lessons/{lessonId}/change': { title: 'L', date: '2026-10-01', description: 'd', recommendation: 'r' },
   'POST /projects': { code: 'i990', name: 'Pen project' },
-  'POST /projects/{projectId}/approve': { userIds: [] },
   'PUT /projects/{projectId}/members': { userIds: [] },
   'PATCH /projects/{projectId}/image': { focalX: 0.5, focalY: 0.5 },
   'POST /projects/{projectId}/submittals/{submittalId}/corrections': { field: 'title', value: 'x', reason: 'Pen test correction reason' },
@@ -152,15 +151,9 @@ const BODIES: Readonly<Record<string, Readonly<Record<string, unknown>>>> = {
   'PATCH /issues/{issueId}': { title: 'Pen issue' },
   'POST /projects/{projectId}/snapshots/{month}/close': { logType: 'MS' },
   'POST /projects/{projectId}/snapshots/{month}/reclose': { logType: 'MS', reason: 'Pen test reclose reason' },
-  'POST /projects/{projectId}/sync': { logType: 'MS' },
-  'POST /projects/{projectId}/legacy-mapping': { uploadId: '00000000-0000-4000-8000-000000000003', logType: 'MS', sheet: 'S', headerRow: 1, columns: {} },
 };
 
 export const bodyOf = (op: Operation): Record<string, unknown> => ({ ...(BODIES[op.key] ?? {}) });
-
-/** Text fields of a multipart operation (the file itself is sent by the caller). */
-export const multipartFieldsOf = (op: Operation): Record<string, string> =>
-  op.path.endsWith('/legacy-files') ? { logType: 'MS' } : {};
 
 /** Whether a role holds the operation's permission (ROLE_PERMISSIONS of packages/contracts, the API's own table). */
 export function allowed(role: Role, op: Operation): boolean {

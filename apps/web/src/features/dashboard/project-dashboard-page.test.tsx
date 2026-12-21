@@ -57,7 +57,7 @@ describe('Project dashboard', () => {
     expect(await screen.findByText('Rev 0 14 · Resub 7')).toBeTruthy();
     const facts = screen.getByRole('region', { name: 'Project facts' });
     expect(within(facts).getByText('10%')).toBeTruthy();
-    expect(within(facts).getByText('19 Oct 09:00')).toBeTruthy();
+    expect(within(facts).getByText('19 Oct 2026 · 09:00')).toBeTruthy();
     expect(within(facts).getByText('Excel saved · UTC')).toBeTruthy();
     expect(screen.getByTestId('kpi-total-value').textContent).toBe('1,695');
     expect(screen.getByTestId('dashboard-log').textContent).toBe('Materials');
@@ -113,7 +113,7 @@ describe('Project dashboard', () => {
     await loaded();
     const facts = screen.getByRole('region', { name: 'Project facts' });
     expect(await within(facts).findByText('Excel uploaded · UTC')).toBeTruthy();
-    expect(within(facts).getByText('19 Oct 09:00')).toBeTruthy();
+    expect(within(facts).getByText('19 Oct 2026 · 09:00')).toBeTruthy();
     expect(within(facts).queryByText('No file yet')).toBeNull();
   });
 
@@ -124,7 +124,7 @@ describe('Project dashboard', () => {
     await loaded();
     await waitFor(() => expect(currentSearch().get('logType')).toBe('MS'));
     expect(getKpis).toHaveBeenLastCalledWith('p1', { logType: 'MS' });
-    expect(await screen.findByText('19 Oct 09:00')).toBeTruthy();
+    expect(await screen.findByText('19 Oct 2026 · 09:00')).toBeTruthy();
     // One log: no switch, the log is stated as text (D53).
     expect(screen.queryAllByRole('radio')).toHaveLength(0);
     expect(screen.getByRole('group', { name: 'Log' }).textContent).toContain('Materials');

@@ -12,15 +12,6 @@ export class ProjectNotFoundError extends ProjectsError {
   }
 }
 
-export class ProjectAlreadyApprovedError extends ProjectsError {
-  readonly code = 'PROJECT_ALREADY_APPROVED';
-
-  constructor(readonly projectId: string) {
-    super('The project is already approved.');
-    this.name = 'ProjectAlreadyApprovedError';
-  }
-}
-
 /** Members must be existing users (400 on `userIds`). */
 export class UnknownUsersError extends ProjectsError {
   readonly code = 'UNKNOWN_USERS';
@@ -56,12 +47,12 @@ export class ProjectCodeTakenError extends ProjectsError {
   }
 }
 
-/** Status may only move ACTIVE <-> ARCHIVED here; PENDING becomes ACTIVE through approve (409 CONFLICT). */
+/** Status moves between ACTIVE and ARCHIVED; nothing becomes PENDING (409 CONFLICT). */
 export class ProjectStatusChangeNotAllowedError extends ProjectsError {
   readonly code = 'PROJECT_STATUS_CHANGE_NOT_ALLOWED';
 
   constructor(from: string, to: string) {
-    super(`A ${from} project cannot be changed to ${to} here. Approve a pending project first.`);
+    super(`A ${from} project cannot be changed to ${to}.`);
     this.name = 'ProjectStatusChangeNotAllowedError';
   }
 }

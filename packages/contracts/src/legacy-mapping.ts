@@ -1,16 +1,12 @@
 import { z } from 'zod';
-import { IdSchema, ShortTextSchema } from './common';
 import { LegacyLogTypeSchema } from './enums';
-import { SyncRunSchema } from './sync';
 
 /**
  * Generic legacy import for any project (D23, ADR-0011 amendment): an old-format log whose layout is not a registered
- * profile is not rejected. The upload detects the layout. When every required field is found the file is imported with
- * the saved mapping profile (answer: the sync run). Otherwise nothing is read into the register and the upload answers
- * `MAPPING_REQUIRED` with what was detected; the admin completes the mapping and `POST .../legacy-mapping` saves it as the
- * project's profile and imports the stored upload. A mapping names the HEADER TEXT of each field, not a column letter, so
- * it keeps working when someone inserts a column. A file in which no sheet looks like a log is rejected (422
- * IMPORT_FILE_INVALID), not answered with MAPPING_REQUIRED.
+ * profile is not rejected. `POST /imports/analyse` detects the layout; when a required field is missing it answers
+ * `MAPPING_REQUIRED` (import-flow.ts) with the sheets below and the fields to map, and `POST /imports/{uploadId}/commit`
+ * takes the admin's `mapping`, saves it as the project's profile and imports the file. A mapping names the HEADER TEXT of
+ * each field, not a column letter, so it keeps working when someone inserts a column.
  */
 
 export const DetectedHeaderSchema = z.object({
@@ -50,43 +46,6 @@ export const LegacyFieldInfoSchema = z.object({
   required: z.boolean(),
 });
 
-/** Answer of a legacy upload that needs the admin's mapping. Nothing was imported. */
-export const LegacyMappingRequiredSchema = z.object({
-  outcome: z.literal('MAPPING_REQUIRED'),
-  /** Handle of the stored upload, sent back to `legacy-mapping`. Expires after 24 hours (then 404 NOT_FOUND). */
-  uploadId: IdSchema,
-  fileName: ShortTextSchema,
-  logType: LegacyLogTypeSchema,
-  /** The best sheet (the one to show first); the admin may confirm another of `sheets`. */
-  sheet: z.string(),
-  /** Every sheet that looks like a log, best first. At least one. */
-  sheets: z.array(DetectedSheetSchema).min(1),
-  /** The fields of this log type with their labels, to render one choice of header per field. */
-  fields: z.array(LegacyFieldInfoSchema),
-});
-
-/** The legacy upload answers a sync run (202, imported) or the detection (200, mapping required). */
-export const LegacyUploadResultSchema = z.union([LegacyMappingRequiredSchema, SyncRunSchema]);
-
-/** POST /projects/{projectId}/legacy-mapping (admin, `legacy:import`): saves the mapping and imports the stored upload. */
-export const ConfirmLegacyMappingSchema = z.strictObject({
-  uploadId: IdSchema,
-  logType: LegacyLogTypeSchema,
-  sheet: z.string().min(1).max(200),
-  headerRow: z.number().int().min(1).max(1000),
-  /** field -> header text of `headerRow`. 400 VALIDATION_FAILED (rule LEGACY_MAPPING_INVALID) when a header is not in the row or a required field is missing. */
-  columns: z
-    .record(z.string().max(100), ShortTextSchema)
-    .refine((c) => Object.keys(c).length > 0, 'Map at least one field'),
-  replacesFileId: IdSchema.optional(),
-});
-
-export const isMappingRequired = (result: LegacyUploadResult): result is LegacyMappingRequired =>
-  'outcome' in result && result.outcome === 'MAPPING_REQUIRED';
-
 export type DetectedHeader = z.infer<typeof DetectedHeaderSchema>;
 export type DetectedSheet = z.infer<typeof DetectedSheetSchema>;
 export type LegacyFieldInfo = z.infer<typeof LegacyFieldInfoSchema>;
-export type LegacyMappingRequired = z.infer<typeof LegacyMappingRequiredSchema>;
-export type LegacyUploadResult = z.infer<typeof LegacyUploadResultSchema>;
-export type ConfirmLegacyMapping = z.infer<typeof ConfirmLegacyMappingSchema>;

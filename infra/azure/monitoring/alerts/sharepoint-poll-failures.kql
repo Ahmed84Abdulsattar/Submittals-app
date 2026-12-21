@@ -1,0 +1,6 @@
+// Failed polls of the SharePoint folders (the poll runs every few minutes and is not retried): an expired secret, a
+// removed permission or no route to Microsoft Graph stops every sync; the Import page says so, this alert tells IT.
+ContainerAppConsoleLogs_CL
+| where ContainerAppName_s == "__WORKER__"
+| extend j = parse_json(Log_s)
+| where tostring(j.level) in ("error", "fatal") and tostring(j.job) == "integrations/sharepoint.poll"

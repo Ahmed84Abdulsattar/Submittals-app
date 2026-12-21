@@ -3,17 +3,11 @@
 import type { PortfolioSubmittalQuery, Project, SubmittalPage } from '@innovo/contracts';
 import type { SortState } from '@innovo/ui';
 import { keepPreviousData, useQueries, useQuery, type UseQueryResult } from '@tanstack/react-query';
-import { SUBMITTAL_SORT_FIELDS } from '@innovo/contracts';
 import { useState } from 'react';
 import { queryKeys, useApiClient } from '@/shared/api';
+import { submittalSort } from '../lib/sort';
 
 const PAGE_SIZE = 25;
-
-type SortField = (typeof SUBMITTAL_SORT_FIELDS)[number];
-
-function isSortField(value: string): value is SortField {
-  return (SUBMITTAL_SORT_FIELDS as readonly string[]).includes(value);
-}
 
 interface View {
   /** The filters the view was made for: new filters start again on page 1. */
@@ -54,7 +48,7 @@ export function useRecordsPage(filters: PortfolioSubmittalQuery): RecordsPage {
     setPage: (page) => update({ page }),
     setPageSize: (pageSize) => update({ pageSize, page: 1 }),
     setSort: (sort) =>
-      update({ page: 1, sort: sort && isSortField(sort.columnId) ? { field: sort.columnId, direction: sort.direction } : undefined }),
+      update({ page: 1, sort: submittalSort(sort) }),
   };
 }
 

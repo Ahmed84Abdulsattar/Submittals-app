@@ -16,7 +16,7 @@ import { ProjectRegistryService } from './project-registry';
 function build() {
   const rows: ProjectHeader[] = [];
   const audit: AuditEntry[] = [];
-  const row = (code: string, name: string, status: 'ACTIVE' | 'PENDING'): ProjectHeader => {
+  const row = (code: string, name: string, status: 'ACTIVE'): ProjectHeader => {
     const r: ProjectHeader = {
       id: `p${rows.length + 1}`, code, name, client: null, consultant: null, mainContractor: null,
       reviewDaysRev0: 14, reviewDaysResubmission: 14, status, rejectionTarget: 0.1, excelAgeWarningDays: 7, lastSyncedAt: null,
@@ -30,16 +30,10 @@ function build() {
     create: async (p: NewProject) => row(p.code, p.name, 'ACTIVE'),
   } as unknown as ProjectRepository;
   const store = {
-    register: async (code: string, approvedAt: Date | null, d: ImportedProjectData) => {
+    register: async (code: string, _at: Date, d: ImportedProjectData) => {
       const existing = await projects.findByCode(code);
       if (existing !== null) return { project: existing, created: false };
-      return { project: row(code, d.header?.name ?? code, approvedAt === null ? 'PENDING' : 'ACTIVE'), created: true };
-    },
-    activatePending: async (id: string) => {
-      const at = rows.findIndex((r) => r.id === id && r.status === 'PENDING');
-      const found = rows[at];
-      if (found !== undefined) rows[at] = { ...found, status: 'ACTIVE' };
-      return found !== undefined;
+      return { project: row(code, d.header?.name ?? code, 'ACTIVE'), created: true };
     },
   } as unknown as ProjectImportStore;
   const service = new ProjectRegistryService(
@@ -50,25 +44,15 @@ function build() {
   return { service, audit };
 }
 
-describe('registerFromFile and activateFromSharePoint', () => {
-  const file = (code: string, fromSharePoint: boolean) => ({ code, header: null, lists: null, templateVersion: null, fromSharePoint });
+describe('registerFromFile', () => {
+  const file = (code: string) => ({ code, header: null, lists: null, templateVersion: null });
 
   it('a SharePoint file makes one ACTIVE project per code, audited once without an actor', async () => {
     const { service, audit } = build();
-    const first = await service.registerFromFile(file('i130', true));
+    const first = await service.registerFromFile(file('i130'));
     expect(first).toMatchObject({ code: 'i130', status: 'ACTIVE' });
-    expect((await service.registerFromFile(file('I130', true))).id).toBe(first.id);
+    expect((await service.registerFromFile(file('I130'))).id).toBe(first.id);
     expect(audit).toMatchObject([{ action: 'project.created', actorId: null, projectId: first.id, after: { status: 'ACTIVE' } }]);
-  });
-
-  it('an uploaded file makes a PENDING project, which the first log from SharePoint makes ACTIVE, once', async () => {
-    const { service, audit } = build();
-    const { id, status } = await service.registerFromFile(file('i131', false));
-    expect(status).toBe('PENDING');
-    await service.activateFromSharePoint(id);
-    await service.activateFromSharePoint(id);
-    expect((await service.findById(id))?.status).toBe('ACTIVE');
-    expect(audit).toMatchObject([{ action: 'project.approved', actorId: null, after: { code: 'i131', status: 'ACTIVE' } }]);
   });
 });
 
@@ -80,10 +64,10 @@ describe('ensureProjectFromFile', () => {
     expect(audit).toEqual([expect.objectContaining({ action: 'project.created', after: expect.objectContaining({ reason: 'created from uploaded file', name: 'i121' }) })]);
   });
 
-  it('an engineer creates a PENDING project', async () => {
+  it('never creates a PENDING project: there is no approval step (product owner, 18 Dec 2026)', async () => {
     const { service, audit } = build();
     const out = await service.ensureProjectFromFile({ code: 'i122', name: 'Tower', actor: { id: 'e', role: 'ENGINEER' } });
-    expect(out.project.status).toBe('PENDING');
+    expect(out.project.status).toBe('ACTIVE');
     expect(audit).toHaveLength(1);
   });
 

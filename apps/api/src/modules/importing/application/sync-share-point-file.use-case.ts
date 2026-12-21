@@ -1,7 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { MAX_IMPORT_BYTES } from '@innovo/importer';
 import { SOURCE_FILES, SourceFileTooLargeError, parseSourceRef, type SourceFilesPort } from '../../integrations/sharepoint';
-import { FILE_REPOSITORY, PROJECTS_DIRECTORY, SYSTEM_ACTOR, type FileRepository, type ProjectsDirectory, type SharePointItem } from './ports';
+import { FILE_REPOSITORY, SYSTEM_ACTOR, type FileRepository, type SharePointItem } from './ports';
 import type { SharePointVersion } from './share-point-version';
 import { SyncFile } from './sync-file.use-case';
 import { UnreadSharePointFile } from './unread-share-point-file';
@@ -11,7 +11,7 @@ export type SharePointSyncResult = 'applied' | 'already-read' | 'not-sharepoint'
 /**
  * The sync job for one SharePoint file version (docs/02 section 6): skip a version already read (same item and eTag),
  * download it, and run the same pipeline as an upload, as the system. The project comes from cell C4; an unknown
- * code starts an ACTIVE project, and a PENDING one becomes active, also when the same file had been uploaded before.
+ * code starts an ACTIVE project.
  * A rejected file is recorded and never replaces the last good data.
  * A file above the import limit is refused without a download. When the last try cannot download the file, that is recorded:
  * nothing announces this version again.
@@ -24,7 +24,6 @@ export class SyncSharePointFile {
     @Inject(SOURCE_FILES) private readonly sources: SourceFilesPort,
     @Inject(SyncFile) private readonly sync: SyncFile,
     @Inject(UnreadSharePointFile) private readonly unread: UnreadSharePointFile,
-    @Inject(PROJECTS_DIRECTORY) private readonly projects: ProjectsDirectory,
   ) {}
 
   /** `lastTry`: the job is not tried again after this one. */
@@ -50,10 +49,7 @@ export class SyncSharePointFile {
       sharepoint: { ...item, lastModifiedAt: version.lastModifiedAt },
       legacy: null,
     });
-    if (outcome.reused) {
-      await this.follow(outcome.run.fileId, item);
-      if (outcome.run.projectId !== null) await this.projects.activateFromSharePoint(outcome.run.projectId);
-    }
+    if (outcome.reused) await this.follow(outcome.run.fileId, item);
     return 'applied';
   }
 
@@ -72,9 +68,12 @@ export class SyncSharePointFile {
     }
   }
 
-  /** The log was deleted and the same file put back as a new item: follow that one, or the log would seem missing for ever. */
+  /**
+   * The same bytes as the file in use: that file now stands for this item and version, whatever its origin, so the version
+   * counts as read (no download every day) and the log is not missing. Two cases: the log was deleted and the same file put
+   * back as a new item, or a log uploaded by hand is found in its SharePoint folder.
+   */
   private async follow(fileId: string, item: SharePointItem): Promise<void> {
-    const file = await this.files.get(fileId);
-    if (file !== null && file.origin === 'SHAREPOINT') await this.files.followItem(fileId, item);
+    if ((await this.files.get(fileId)) !== null) await this.files.followItem(fileId, item);
   }
 }

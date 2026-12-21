@@ -1,6 +1,6 @@
 import type { LogType } from '@innovo/domain';
 import { UNIFIED_PROFILES } from './unified/profiles';
-import type { SheetSpec } from './write-sheets';
+import type { ColumnSpec, SheetSpec } from './write-sheets';
 
 /** One correction as the export writes it (the `Correction` of the API, by shape). */
 export interface CorrectionLine {
@@ -23,10 +23,21 @@ export interface CorrectionLine {
 
 const HEADER = [
   'Project', 'Log', 'Submittal Ref. No.', 'Rev.', 'Field', 'Excel value', 'Corrected value', 'Excel value now (conflict)', 'Reason', 'State',
-  'Corrected by', 'Corrected at (UTC)', 'Excel sheet', 'Excel row', 'Closed by', 'Closed at (UTC)', 'Closing note',
+  'Corrected by', 'Corrected at', 'Excel sheet', 'Excel row', 'Closed by', 'Closed at', 'Closing note',
 ];
 
-const STATES: Readonly<Record<CorrectionLine['status'], string>> = {
+const text: ColumnSpec = { kind: 'text' };
+const at: ColumnSpec = { kind: 'dateTime' };
+const note: ColumnSpec = { kind: 'longText', width: 40 };
+
+/** Kinds of the HEADER columns, in the same order (the times are instants, shown in the workbook's business time zone). */
+const COLUMNS: readonly ColumnSpec[] = [
+  text, text, text, { kind: 'int' }, text, text, text, text, note, text,
+  text, at, text, { kind: 'int' }, text, at, note,
+];
+
+/** The words the app shows for the state of a correction (also used in the export's filter line). */
+export const CORRECTION_STATE_NAMES: Readonly<Record<CorrectionLine['status'], string>> = {
   ACTIVE: 'In force',
   CONFLICT: 'Conflict',
   RESOLVED: 'Closed',
@@ -39,15 +50,13 @@ export function columnTitleOf(logType: LogType, field: string): string {
   return profile?.fields.find((f) => f.field === field)?.header ?? field;
 }
 
-/** "2026-12-17 08:30" from an ISO date-time (UTC). */
-const minute = (iso: string | null): string | null => (iso === null ? null : iso.slice(0, 16).replace('T', ' '));
 
 /** The Corrections page as one sheet: one line per correction, in the order given. */
 export function correctionsSheet(lines: readonly CorrectionLine[], projectCode: (projectId: string) => string): SheetSpec {
   const rows = lines.map((c) => [
     projectCode(c.projectId), c.rowIdentity.logType, c.rowIdentity.submittalRef, c.rowIdentity.rev,
-    columnTitleOf(c.rowIdentity.logType, c.field), c.excelValue, c.correctedValue, c.conflictExcelValue, c.reason, STATES[c.status],
-    c.createdBy.name, minute(c.createdAt), c.sheet, c.rowNumber, c.resolvedBy?.name ?? null, minute(c.resolvedAt), c.resolutionReason,
+    columnTitleOf(c.rowIdentity.logType, c.field), c.excelValue, c.correctedValue, c.conflictExcelValue, c.reason, CORRECTION_STATE_NAMES[c.status],
+    c.createdBy.name, c.createdAt, c.sheet, c.rowNumber, c.resolvedBy?.name ?? null, c.resolvedAt, c.resolutionReason,
   ]);
-  return { name: 'Corrections', header: HEADER, rows };
+  return { name: 'Corrections', header: HEADER, columns: COLUMNS, frozenColumns: 4, rows };
 }

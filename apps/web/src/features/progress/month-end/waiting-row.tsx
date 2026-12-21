@@ -1,9 +1,8 @@
 import Link from 'next/link';
 import type { MonthAwaitingClose } from '@innovo/contracts';
 import { lastConfirmDayOf } from '@innovo/domain';
-import { Icon, Tag, cx } from '@innovo/ui';
+import { Icon, Tag, cx, formatDate, formatMonth } from '@innovo/ui';
 import { logTypeLabel, monthEndHref } from '@/shared/filters';
-import { formatDate, formatMonth } from '@/shared/kpi';
 import { monthEndMessages } from './messages';
 import { isLate } from './waiting-months';
 

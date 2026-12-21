@@ -59,8 +59,10 @@ test('a figure opens its rows in the register; a row opens its details; the regi
   await kpiTile(page, 'approved').getByRole('button', { name: /^Approved\b/ }).click();
   await expect(page).toHaveURL(/\/submittals\?/);
   await expectRegisterTotal(page, kpis.approved);
-  const [file] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Export to Excel' }).click()]);
-  expect(file.suggestedFilename()).toMatch(/\.xlsx$/);
+  await page.getByRole('button', { name: 'Export to Excel' }).click();
+  const exportDialog = page.getByRole('dialog', { name: 'Export to Excel' });
+  const [file] = await Promise.all([page.waitForEvent('download'), exportDialog.getByRole('button', { name: 'Export', exact: true }).click()]);
+  expect(file.suggestedFilename()).toBe(`${MATERIALS.code}-MS-all.xlsx`);
   await openFirstRow(page);
 });
 

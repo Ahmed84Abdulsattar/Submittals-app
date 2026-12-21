@@ -5,7 +5,7 @@ import type {
 } from '@innovo/contracts';
 import { Inject, Injectable } from '@nestjs/common';
 import { SubmittalNotFoundError } from '../domain/errors';
-import { pageWindow, slicePage } from './paging';
+import { pageWindow, slicePage } from '../../../platform/paging';
 import {
   AUDIT_TRAIL,
   COMMENT_REPOSITORY,

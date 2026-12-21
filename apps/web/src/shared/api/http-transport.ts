@@ -62,7 +62,7 @@ async function readProblem(response: Response): Promise<ProblemDetails | null> {
 export class HttpTransport {
   constructor(
     private readonly baseUrl: string,
-    /** Added to every request (the contract tests use it to act as a given demo user). */
+    /** Added to every request (e.g. a fixed header in a test). */
     private readonly extraHeaders: Readonly<Record<string, string>> = {},
     /** The fetch to use; tests pass one with a cookie jar to act as a signed-in browser. */
     private readonly fetcher: typeof fetch = (input, init) => fetch(input, init),

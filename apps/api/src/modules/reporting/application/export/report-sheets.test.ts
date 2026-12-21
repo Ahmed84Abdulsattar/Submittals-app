@@ -16,7 +16,7 @@ const report: StoredReportVersion = {
 };
 
 describe('month change sheet', () => {
-  it('keeps counts as numbers and shows the approval rate in percent, its change in points', () => {
+  it('keeps counts as numbers and the approval rate as a percent cell of the frozen fraction, its change in points', () => {
     const sheet = changeSheet('2026-10', {
       previousMonth: '2026-09',
       figures: [
@@ -26,25 +26,30 @@ describe('month change sheet', () => {
         { id: 'APPROVAL_RATE', before: 0.8, now: 0.8125, change: 0.0125 },
       ],
     });
-    expect(sheet.header).toEqual(['Figure', '2026-09', '2026-10', 'Change']);
+    expect(sheet.header).toEqual(['Figure', 'September 2026', 'October 2026', 'Change']);
+    expect(sheet.columns?.map((c) => c.kind)).toEqual(['text', 'int', 'int', 'text']);
     expect(sheet.rows).toEqual([
       ['Total', 1200, 1234, '+34'],
       ['Overdue', 5, 2, '–3'],
       ['Approved', 7, 7, 'No change'],
-      ['Approval rate', '80.0%', '81.3%', '+1.3 pts'],
+      ['Approval rate', { value: 0.8, kind: 'percent' }, { value: 0.8125, kind: 'percent' }, '+1.3 pts'],
     ]);
   });
 
   it('shows a dash for a rate there was nothing to compute from', () => {
     const { rows } = changeSheet('2026-10', { previousMonth: '2026-09', figures: [{ id: 'APPROVAL_RATE', before: null, now: 0.5, change: null }] });
-    expect(rows).toEqual([['Approval rate', '–', '50.0%', '–']]);
+    expect(rows).toEqual([['Approval rate', '–', { value: 0.5, kind: 'percent' }, '–']]);
   });
 });
 
 describe('written report export', () => {
-  it('puts the text and the issues on their own sheets', () => {
+  it('puts the text and the issues on their own sheets, the issue dates as real dates', () => {
     const [text, issues] = reportSheets(report);
     expect(text?.rows).toHaveLength(3);
-    expect(issues?.rows[0]).toEqual(['Late podium approval', 'Impact', 'Late approval', '2026-09-10', '2026-09-28', 'Approved as Rev C.', '']);
+    expect(issues?.rows[0]).toEqual([
+      'Late podium approval', 'Impact', 'Late approval', new Date('2026-09-10T00:00:00.000Z'), new Date('2026-09-28T00:00:00.000Z'),
+      'Approved as Rev C.', null,
+    ]);
+    expect(issues?.columns?.map((c) => c.kind)).toEqual(['longText', 'text', 'text', 'date', 'date', 'longText', 'longText']);
   });
 });

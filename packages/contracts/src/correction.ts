@@ -10,6 +10,7 @@ import {
   pageOf,
 } from './common';
 import { LogTypeSchema } from './enums';
+import { checkExportPeriod, exportPeriodFields } from './export-period';
 import { queryFromParams, queryToParams, type QueryShape } from './query-string';
 
 /** Technical Manager corrections: field-level overrides on top of the Excel value, never written back (ADR-0012). */
@@ -99,9 +100,14 @@ export const PortfolioCorrectionQuerySchema = z.strictObject({
   ...PageParamsSchema.shape,
 });
 
-/** The .xlsx exports hold every matching correction: the filters without paging. */
-export const CorrectionFiltersSchema = z.strictObject(correctionFilters);
-export const PortfolioCorrectionFiltersSchema = z.strictObject({ ...correctionFilters, projectIds: IdListSchema.optional() });
+/**
+ * GET /projects/{projectId}/exports/corrections (ADR-0031): every matching correction of ONE project, without paging; the
+ * period as whole months (`fromMonth` / `toMonth`, both or none) matches the month the correction was made, in the
+ * business time zone (BUSINESS_TIME_ZONE).
+ */
+export const CorrectionExportQuerySchema = z
+  .strictObject({ ...correctionFilters, ...exportPeriodFields })
+  .superRefine(checkExportPeriod);
 
 const CORRECTION_SHAPE: QueryShape = {
   listKeys: ['status', 'projectIds'],
@@ -109,16 +115,14 @@ const CORRECTION_SHAPE: QueryShape = {
   sortKey: 'sort',
 };
 
-export const correctionQueryToParams = (q: CorrectionListQuery | PortfolioCorrectionQuery) =>
+export const correctionQueryToParams = (q: CorrectionListQuery | PortfolioCorrectionQuery | CorrectionExportQuery) =>
   queryToParams(q, CORRECTION_SHAPE);
 export const correctionQueryFromParams = (p: URLSearchParams) =>
   queryFromParams(p, CORRECTION_SHAPE, CorrectionListQuerySchema);
 export const portfolioCorrectionQueryFromParams = (p: URLSearchParams) =>
   queryFromParams(p, CORRECTION_SHAPE, PortfolioCorrectionQuerySchema);
-export const correctionFiltersFromParams = (p: URLSearchParams) =>
-  queryFromParams(p, CORRECTION_SHAPE, CorrectionFiltersSchema);
-export const portfolioCorrectionFiltersFromParams = (p: URLSearchParams) =>
-  queryFromParams(p, CORRECTION_SHAPE, PortfolioCorrectionFiltersSchema);
+export const correctionExportQueryFromParams = (p: URLSearchParams) =>
+  queryFromParams(p, CORRECTION_SHAPE, CorrectionExportQuerySchema);
 
 export type CorrectionValue = z.infer<typeof CorrectionValueSchema>;
 export type CorrectionStatus = z.infer<typeof CorrectionStatusSchema>;
@@ -132,5 +136,4 @@ export type ResolveCorrection = z.infer<typeof ResolveCorrectionSchema>;
 export type CorrectionPage = z.infer<typeof CorrectionPageSchema>;
 export type CorrectionListQuery = z.infer<typeof CorrectionListQuerySchema>;
 export type PortfolioCorrectionQuery = z.infer<typeof PortfolioCorrectionQuerySchema>;
-export type CorrectionFilters = z.infer<typeof CorrectionFiltersSchema>;
-export type PortfolioCorrectionFilters = z.infer<typeof PortfolioCorrectionFiltersSchema>;
+export type CorrectionExportQuery = z.infer<typeof CorrectionExportQuerySchema>;

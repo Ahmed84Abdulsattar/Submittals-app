@@ -58,7 +58,7 @@ describe('Packages', () => {
     const podium = within(el).getAllByRole('row')[2] as HTMLElement;
     expect(within(podium).getAllByRole('cell').slice(1).map((c) => c.textContent)).toEqual(['10', '5', '2', '1', '1', '1', '50.0%']);
     expect(screen.getByText('Project i128 · 18 latest submittals')).toBeTruthy();
-    expect(screen.getByText(/as written in the Excel, saved 18 Oct 2026, 09:00/)).toBeTruthy();
+    expect(screen.getByText(/as written in the Excel, saved 18 Oct 2026 · 09:00/)).toBeTruthy();
   });
 
   it('shows counts; the approval rate is the only percentage of a row', async () => {

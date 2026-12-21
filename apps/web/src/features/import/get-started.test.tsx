@@ -13,7 +13,6 @@ afterEach(() => {
 const empty = (extra = {}) => ({
   listProjects: () => Promise.resolve({ items: [] }),
   listUsers: () => Promise.resolve({ items: [] }),
-  listMappingProfiles: () => Promise.resolve({ items: [] }),
   ...extra,
 });
 

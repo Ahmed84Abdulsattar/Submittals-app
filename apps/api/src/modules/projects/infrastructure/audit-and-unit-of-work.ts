@@ -2,7 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { Prisma, TransactionRunner } from '../../../database';
 import type { AuditEntry, AuditTrail, UnitOfWork } from '../application';
 
-/** `audit_log` writer of projects (project.approved, project.members_replaced). */
+/** `audit_log` writer of projects (project.created, project.updated, project.members_replaced, ...). */
 @Injectable()
 export class PrismaProjectsAuditTrail implements AuditTrail {
   constructor(@Inject(TransactionRunner) private readonly runner: TransactionRunner) {}

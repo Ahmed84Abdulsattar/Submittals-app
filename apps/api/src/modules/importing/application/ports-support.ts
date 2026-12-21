@@ -21,6 +21,23 @@ export interface SharePointItem {
   readonly path: string;
 }
 
+/** Where the source files stand in their SharePoint folders (part of `FileRepository`). */
+export interface SharePointFileMarks {
+  /** The items left their watched folder (deleted, moved, renamed): noted once on every version read from them. */
+  markGone(itemIds: readonly string[], at: Date): Promise<void>;
+  /**
+   * After a full listing of every watched folder (taken at `listedAt`): every known item that is not in it left. A file
+   * written after `listedAt` (a new item read, a copy followed) is left to the next listing.
+   */
+  markGoneExcept(listedItemIds: readonly string[], listedAt: Date, at: Date): Promise<void>;
+  /** The item is in its folder (again). */
+  markFound(itemId: string): Promise<void>;
+  /** The same bytes now sit in the folder as another item (a new copy): the stored file follows that one. */
+  followItem(fileId: string, item: SharePointItem): Promise<void>;
+  /** The newest record of a version of the item whose reading FAILED: a new failure of that version updates it. */
+  failedSharePointVersion(itemId: string, eTag: string): Promise<{ readonly fileId: string; readonly runId: string } | null>;
+}
+
 /** One line of the append-only audit trail (who decided what on which run). */
 export interface AuditEntry {
   /** Null only for a deleted file that belonged to no project. */
@@ -51,14 +68,12 @@ export const IMPORT_AUDIT = Symbol('IMPORT_AUDIT');
 /** The column mapping an admin confirmed for a project + log type: data, not code (ADR-0011 amendment, D23). */
 export interface LegacyMappings {
   find(projectCode: string, logType: LogType): Promise<LegacyMapping | null>;
-  /** Every saved mapping of the project (one per log type) with when it was last saved (ISO). */
-  listFor(projectCode: string): Promise<{ readonly mapping: LegacyMapping; readonly savedAt: string }[]>;
   /** Saves (or replaces) the mapping; returns its profile id and the new version (1, 2, ...). */
   save(projectCode: string, mapping: LegacyMapping, userId: string | null): Promise<{ readonly profileId: string; readonly version: number }>;
 }
 export const LEGACY_MAPPINGS = Symbol('LEGACY_MAPPINGS');
 
-/** An upload that needs the admin's mapping: kept for 24 hours so the confirmation does not need the file again. */
+/** An analysed upload (D30): kept for 24 hours so the commit does not need the file again. */
 export interface PendingUpload {
   readonly uploadId: string;
   /** Null for an analysed upload (D30): the project is chosen at the commit. */
@@ -77,8 +92,6 @@ export interface PendingUpload {
 
 export interface PendingUploads {
   save(upload: PendingUpload): Promise<void>;
-  /** Null when unknown, of another project, or older than 24 hours. */
-  find(uploadId: string, projectId: string, now: Date): Promise<PendingUpload | null>;
   /** Null when unknown or older than 24 hours (the analysed upload of D30 has no project yet). */
   findById(uploadId: string, now: Date): Promise<PendingUpload | null>;
   delete(uploadId: string): Promise<void>;

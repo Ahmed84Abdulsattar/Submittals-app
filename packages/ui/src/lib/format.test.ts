@@ -9,7 +9,10 @@ import {
   formatDays,
   formatDelta,
   formatFigure,
+  formatMonth,
+  formatMonthShort,
   formatPercent,
+  formatPercentTrim,
   formatRate,
   formatRelative,
   formatShortDate,
@@ -26,6 +29,12 @@ describe('format.ts (section 14.2)', () => {
     expect(formatPercent(0.5, 0)).toBe('50%');
     expect(formatPercent(null)).toBe(NO_RATE);
     expect(formatPercent(Number.NaN)).toBe(NO_RATE);
+  });
+  it('sets a percent with up to one decimal and no forced zero', () => {
+    expect(formatPercentTrim(0.1)).toBe('10%');
+    expect(formatPercentTrim(0.6)).toBe('60%');
+    expect(formatPercentTrim(0.9522)).toBe('95.2%');
+    expect(formatPercentTrim(null)).toBe(NO_RATE);
   });
   it('sets axis ticks as whole percent', () => {
     expect(formatAxisPercent(25)).toBe('25%');
@@ -60,6 +69,19 @@ describe('format.ts (section 14.2)', () => {
       '19 Oct 2026 · 13:00',
     );
     expect(formatTimeZone()).toBe('Times in UTC');
+  });
+  it('writes September with three letters, midnight as 00 and a date-only value as that day', () => {
+    expect(formatDate('2026-09-08')).toBe('8 Sep 2026');
+    expect(formatShortDate('2026-09-08')).toBe('8 Sep');
+    expect(formatDateTime('2026-09-01T00:05:00.000Z')).toBe('1 Sep 2026 · 00:05');
+  });
+  it('shows a text that is not a date as given instead of failing', () => {
+    expect(formatDate('not a date')).toBe('not a date');
+    expect(formatDateTime('')).toBe('');
+  });
+  it('formats calendar months', () => {
+    expect(formatMonth('2026-10')).toBe('October 2026');
+    expect(formatMonthShort('2026-09')).toBe('Sep 26');
   });
   it('formats relative time for lists', () => {
     const now = new Date('2026-11-20T12:00:00Z');

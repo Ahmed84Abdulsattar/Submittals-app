@@ -95,9 +95,7 @@ export class CommitImport {
       fileName: upload.fileName,
       bytes,
       logType: body.logType,
-      profileId: null,
       replacesFileId: body.replacesFileId ?? (await soleActiveLegacy(this.files, target.project.id, body.logType)),
-      dryRun: false,
       ownUpload: true,
       createdProject: target.created,
     };

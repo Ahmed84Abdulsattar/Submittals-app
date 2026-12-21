@@ -4,7 +4,7 @@ import { AuthGuard } from './auth/auth.guard';
 import { SessionCookies } from './auth/session-cookie';
 import { ConcurrencyGate } from './http/concurrency-gate';
 import { HealthController, Readiness } from './http/health.controller';
-import { DEFAULT_QUEUE_WAIT_MS, EXPORT_MAX_QUEUED, PORTFOLIO_EXPORT_GATE, PORTFOLIO_GATE } from './http/heavy-route';
+import { DEFAULT_QUEUE_WAIT_MS, EXPORT_GATE, EXPORT_MAX_QUEUED, PORTFOLIO_GATE } from './http/heavy-route';
 import { LOGGER, createLogger } from './logging/logger';
 import { COMMON_OPTIONS, type CommonOptions } from './options';
 import { ProblemFilter } from './problem/problem.filter';
@@ -15,7 +15,7 @@ import { ProblemFilter } from './problem/problem.filter';
  * `imports` must provide (and export) the `SESSION_STORE` and `PROJECT_ACCESS` ports (the users/auth and projects
  * modules, backed by the database module) and may provide `HEALTH_PROBES`.
  */
-/** D68: the process-wide gates of the heavy portfolio routes and of the portfolio export. */
+/** D68: the process-wide gates of the heavy portfolio routes and of the Excel exports. */
 function portfolioGates(options: CommonOptions): Provider[] {
   const queueTimeoutMs = options.portfolioQueueWaitMs ?? DEFAULT_QUEUE_WAIT_MS;
   return [
@@ -24,7 +24,7 @@ function portfolioGates(options: CommonOptions): Provider[] {
       useValue: new ConcurrencyGate({ maxConcurrent: options.portfolioMaxConcurrent ?? 2, maxQueued: options.portfolioMaxQueued ?? 4, queueTimeoutMs }),
     },
     {
-      provide: PORTFOLIO_EXPORT_GATE,
+      provide: EXPORT_GATE,
       useValue: new ConcurrencyGate({ maxConcurrent: options.portfolioExportMaxConcurrent ?? 1, maxQueued: EXPORT_MAX_QUEUED, queueTimeoutMs }),
     },
   ];
@@ -47,7 +47,7 @@ export class CommonModule {
         { provide: APP_FILTER, useClass: ProblemFilter },
         ...portfolioGates(options),
       ],
-      exports: [COMMON_OPTIONS, LOGGER, SessionCookies, Readiness, PORTFOLIO_GATE, PORTFOLIO_EXPORT_GATE],
+      exports: [COMMON_OPTIONS, LOGGER, SessionCookies, Readiness, PORTFOLIO_GATE, EXPORT_GATE],
     };
   }
 }

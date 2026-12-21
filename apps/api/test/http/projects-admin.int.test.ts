@@ -98,13 +98,12 @@ describe('admin Projects page (HTTP, PostgreSQL, D34)', () => {
     expect(await db.prisma.auditLog.count({ where: { action: 'project.unarchived' } })).toBe(1);
   });
 
-  it('refuses a status change from or to PENDING (409 CONFLICT): pending projects go through /approve', async () => {
+  it('activates a project left PENDING from before; nothing can be set PENDING (400)', async () => {
     const pending = await createProject(db.prisma, { status: 'PENDING' });
-    const reply = await admin.patch(`/projects/${pending.id}`, { status: 'ACTIVE' });
-    expect(reply.status).toBe(409);
-    expect(reply.body).toMatchObject({ code: 'CONFLICT' });
     expect((await admin.patch(`/projects/${pending.id}`, { status: 'PENDING' })).body).toMatchObject({ code: 'VALIDATION_FAILED' });
-    expect((await db.prisma.project.findUniqueOrThrow({ where: { id: pending.id } })).status).toBe('PENDING');
+    const reply = await admin.patch(`/projects/${pending.id}`, { status: 'ACTIVE' });
+    expect(reply.status, JSON.stringify(reply.body)).toBe(200);
+    expect((await db.prisma.project.findUniqueOrThrow({ where: { id: pending.id } })).status).toBe('ACTIVE');
   });
 
   it('refuses non-admins (403) on the list and on edit', async () => {

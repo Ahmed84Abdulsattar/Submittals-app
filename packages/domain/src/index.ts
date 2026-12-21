@@ -170,11 +170,14 @@ export {
 } from './corrections/values';
 
 // Evaluation, filters, KPIs, progress, snapshots
-export { matchesFlags, type RegisterFlags } from './rules/register-flags';
+export { matchesFlags, overdueAgeOf, type RegisterFlags } from './rules/register-flags';
+export { LOOK_AHEADS, type LookAhead } from './rules/look-ahead';
 export { OVERDUE_AGES, isOverdueWithin, type OverdueAge } from './rules/overdue-age';
 export { effectiveOverdueDays, evaluateRow, evaluateRows } from './evaluate/evaluate-rows';
-export { locationKey, matchesDateRange, matchesFilter } from './evaluate/filter';
+export { locationKey, matchesDateRange, matchesFilter, rangeDateOf } from './evaluate/filter';
 export { subcontractorKey } from './rules/subcontractor-key';
+// The order of text in the register, the same in SQL and in code (ADR-0029 R1)
+export { compareSortKeys, sortKeyOf } from './rules/sort-key';
 // Names merged by an admin (ADR-0015 A2)
 export {
   SubcontractorMergeConflictError,
@@ -218,6 +221,27 @@ export {
   mergeSubcontractors,
   summaryBar,
 } from './kpi/merge';
+// KPI digest per log (ADR-0030): the same results from stored counts, merged in project order
+export { KPI_DIGEST_REVISION, isUnfiltered } from './kpi/digest';
+export type {
+  DigestBucket,
+  KpiDigest,
+  MonthCounts,
+  ProjectDigest,
+  ReviewDigest,
+  SubcontractorBucket,
+  SubcontractorFigures,
+} from './kpi/digest';
+export { digestOf, digestOfEvaluated } from './kpi/digest-build';
+export { kpiSummaryOfDigests, monthlyProgressOfDigests, subcontractorKpisOfDigests } from './kpi/digest-summary';
+export { reviewTimesOfDigests } from './kpi/digest-reviews';
+export {
+  subcontractorDirectoryOfDigests,
+  subcontractorLogPartOfDigests,
+  subcontractorPerformanceOfDigests,
+  subcontractorProfileOfDigests,
+} from './kpi/digest-subcontractors';
+export { tilesOf } from './kpi/tally';
 // Written month-end report (ADR-0010 A4): draft on the 1st, confirm or automatic freeze
 export {
   EMPTY_REPORT_TEXT,

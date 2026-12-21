@@ -1,9 +1,8 @@
 'use client';
 
 import { useRef, type CSSProperties, type KeyboardEvent } from 'react';
-import { cx, threeLetterMonth } from '@innovo/ui';
+import { cx, formatMonth, threeLetterMonth } from '@innovo/ui';
 import type { MonthStatus } from '@innovo/contracts';
-import { formatMonth } from '@/shared/kpi';
 import { progressMessages } from '../messages';
 import { LiveDot, MonthSeal } from './month-seal';
 

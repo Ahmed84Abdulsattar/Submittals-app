@@ -41,7 +41,7 @@ export const projectStatusNames: Record<ProjectStatus, string> = {
 
 export const projectStatusHints: Record<ProjectStatus, string> = {
   ACTIVE: 'Shown on the dashboards.',
-  PENDING: 'Waiting for an administrator to approve it. Only administrators see it.',
+  PENDING: 'Left waiting from before projects needed no approval. Only administrators see it until you activate it.',
   ARCHIVED: 'Hidden from the dashboards and read-only.',
 };
 
@@ -77,19 +77,13 @@ export const settingsMessages = {
   status: {
     activate: 'Activate',
     archive: 'Archive',
-    approve: 'Approve',
     cancel: 'Cancel',
     archiveTitle: 'Archive this project?',
     archiveBody: (name: string) =>
       `${name} will be hidden from the dashboards and become read-only. Its files and submittals are kept, and you can activate it again.`,
     activateTitle: 'Activate this project?',
     activateBody: (name: string) => `${name} will appear on the dashboards again and can be changed.`,
-    approveTitle: 'Approve this project?',
-    approveBody: (name: string, members: number) =>
-      members === 0
-        ? `${name} will appear on the dashboards. Only administrators can see it until you choose its members.`
-        : `${name} will appear on the dashboards for ${members} ${members === 1 ? 'member' : 'members'} and the administrators.`,
-    done: { activate: 'Project activated', archive: 'Project archived', approve: 'Project approved' },
+    done: { activate: 'Project activated', archive: 'Project archived' },
     failed: 'The status could not be changed. Please try again.',
   },
   members: {

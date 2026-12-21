@@ -5,7 +5,7 @@ import {
   SubmittalSchema,
   type LogType,
 } from '@innovo/contracts';
-import { workbookSheets } from '@innovo/importer';
+import { sheetCounts } from '../support/export-sheets';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { SubmittalLog, SubmittalReports } from '../../src/modules/submittals';
 import { createSourceFile } from '../db/factories';
@@ -148,7 +148,7 @@ describe('submittals register (HTTP, PostgreSQL)', () => {
     expect(reply.status).toBe(200);
     expect(reply.bytes.subarray(0, 2).toString()).toBe('PK');
     expect(reply.headers['x-content-type-options']).toBe('nosniff');
-    expect(String(reply.headers['content-disposition'])).toMatch(/^attachment; filename="i\d+-register\.xlsx"/);
+    expect(String(reply.headers['content-disposition'])).toMatch(/^attachment; filename="i\d+-SD-all\.xlsx"/);
     expect((await viewer.get(`${base()}/exports/submittals?colour=red`)).status).toBe(400);
   });
 
@@ -240,7 +240,7 @@ describe('submittals register (HTTP, PostgreSQL)', () => {
 
     const exported = await viewer.get(`${base()}/exports/submittals?logType=AB`);
     expect(exported.status).toBe(200);
-    expect(workbookSheets(exported.bytes, 'AB Log').map((sheet) => [sheet.name, sheet.rows])).toEqual([['AB Log', 3]]);
+    expect(await sheetCounts(exported.bytes)).toEqual([['AB Log', 2]]);
     const portfolio = SubmittalPageSchema.parse((await viewer.get(`/portfolio/submittals?logType=AB&projectIds=${h.projectId}`)).body);
     expect(portfolio.total).toBe(2);
     for (const query of ['logType=SD,AB', 'logType=SD&logType=AB', 'logType=AB&logType=AB'])

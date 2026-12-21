@@ -1,7 +1,7 @@
 import 'reflect-metadata';
 import { describe, expect, it } from 'vitest';
 import { FixedClock } from '../../../platform/clock';
-import { ProjectNotFoundError, ProjectStatusChangeNotAllowedError } from '../domain';
+import { ProjectNotFoundError } from '../domain';
 import type { AuditEntry, ProjectHeader, ProjectPatch, ProjectRepository } from './ports';
 import { UpdateProject } from './admin-project-use-cases';
 import type { ProjectAssembler } from './project-assembler';
@@ -54,8 +54,8 @@ describe('UpdateProject', () => {
     expect(audit.map((e) => e.action)).toEqual(['project.archived', 'project.unarchived']);
   });
 
-  it('refuses status changes of a pending project and unknown projects', async () => {
-    await expect(build('PENDING').useCase.execute('p1', { status: 'ARCHIVED' }, 'a')).rejects.toThrow(ProjectStatusChangeNotAllowedError);
+  it('lets a project left PENDING from before become ACTIVE (nothing becomes PENDING: the contract only takes ACTIVE | ARCHIVED) and refuses unknown projects', async () => {
+    expect(((await build('PENDING').useCase.execute('p1', { status: 'ACTIVE' }, 'a')) as unknown as ProjectHeader).status).toBe('ACTIVE');
     await expect(build().useCase.execute('nope', { name: 'x' }, 'a')).rejects.toThrow(ProjectNotFoundError);
   });
 

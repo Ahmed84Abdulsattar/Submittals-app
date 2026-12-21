@@ -27,6 +27,8 @@ export default defineConfig({
     worker: 'src/worker.ts',
     db: 'src/database/seed/cli.ts',
     'sharepoint-check': 'src/sharepoint-check.ts',
+    // Rebuilds the stored register index of every stale log (ADR-0029; first fill after the migration).
+    'register-index': 'src/register-index-cli.ts',
     // The workbook reader thread (security review L7): loaded by the pool from dist/workbook-worker.js beside main.js.
     'workbook-worker': 'src/modules/importing/infrastructure/workbook-worker.ts',
   },

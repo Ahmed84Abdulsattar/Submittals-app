@@ -1,6 +1,6 @@
+import { formatDate } from '@innovo/ui';
 import type { Submittal } from '@innovo/contracts';
 import type { CSSProperties } from 'react';
-import { formatDate } from '../lib/labels';
 import { registerMessages } from '../messages';
 
 const text = registerMessages.track;

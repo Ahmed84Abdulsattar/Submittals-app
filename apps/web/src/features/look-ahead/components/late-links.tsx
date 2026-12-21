@@ -1,9 +1,8 @@
 import Link from 'next/link';
 import type { KpiSummary } from '@innovo/contracts';
-import { linkClass } from '@innovo/ui';
+import { formatCount, linkClass } from '@innovo/ui';
 import type { ReportFilters } from '@/shared/filters';
 import { figureHref } from '@/shared/kpi';
-import { formatCount } from '@/shared/project';
 import { lookAheadMessages as text } from '../messages';
 
 interface LateLinksProps {

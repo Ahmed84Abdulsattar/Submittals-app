@@ -26,7 +26,6 @@ import { RunEvents } from './run-events';
 import { SyncFile } from './sync-file.use-case';
 import { SyncSharePointFile } from './sync-share-point-file.use-case';
 import { UnreadSharePointFile } from './unread-share-point-file';
-import { TriggerSync } from './trigger-sync.use-case';
 import { InProcessWorkbookReader } from './workbook-jobs';
 
 /** Unit tests read workbooks in this thread; the worker-thread pool has its own tests. */
@@ -53,11 +52,6 @@ export class FakeMappings implements LegacyMappings {
     return Promise.resolve(this.saved.get(customProfileId(projectCode, logType)) ?? null);
   }
 
-  listFor(projectCode: string): Promise<{ mapping: LegacyMapping; savedAt: string }[]> {
-    const prefix = customProfileId(projectCode, 'SD').replace(/-sd$/, '-');
-    return Promise.resolve([...this.saved].filter(([id]) => id.startsWith(prefix)).map(([, mapping]) => ({ mapping, savedAt: '2026-10-19T08:00:00.000Z' })));
-  }
-
   save(projectCode: string, mapping: LegacyMapping): Promise<{ profileId: string; version: number }> {
     const id = customProfileId(projectCode, mapping.logType);
     this.versions.set(id, (this.versions.get(id) ?? 0) + 1);
@@ -72,12 +66,6 @@ export class FakePending implements PendingUploads {
   save(upload: PendingUpload): Promise<void> {
     this.uploads.set(upload.uploadId, upload);
     return Promise.resolve();
-  }
-
-  find(uploadId: string, projectId: string, now: Date): Promise<PendingUpload | null> {
-    const u = this.uploads.get(uploadId);
-    const fresh = u !== undefined && now.getTime() - new Date(u.createdAt).getTime() < 86_400_000;
-    return Promise.resolve(u !== undefined && u.projectId === projectId && fresh ? u : null);
   }
 
   findById(uploadId: string, now: Date): Promise<PendingUpload | null> {
@@ -163,13 +151,12 @@ export function buildWorld() {
   const events = new RunEvents(bus);
   const sync = new SyncFile(clock, projects, projects, files, runs, uow, applier, events, keep, reader);
   const decide = new DecideRun(clock, projects, files, runs, uow, sources, applier, events, audit, mappings, reader);
-  const legacyUpload = new LegacyUpload(clock, projects, files, mappings, pending, audit, sources, keep, sync, reader);
+  const legacyUpload = new LegacyUpload(projects, files, mappings, audit, sync, reader);
   const analyse = new AnalyseUpload(clock, projects, projects, files, rows, pending, { manyRemoved: 0.2, tooManySkipped: 0.25 }, keep, reader, runs);
   const commit = new CommitImport(clock, projects, projects, files, pending, sources, audit, sync, legacyUpload, reader);
   const files2 = fileUseCases({ clock, projects, files, runs, rows, uow, sources, mappings, audit, applier, events, reviews, catalog });
-  const trigger = new TriggerSync(files, sources, sync);
-  const sharePointFile = new SyncSharePointFile(files, sources, sync, new UnreadSharePointFile(clock, files, runs, uow, events), projects);
-  return { analyse, commit, ...files2, reviews, catalog, projects, runs, files, rows, lock, bus, audit, mappings, pending, legacyUpload, stored, sharepoint, sync, decide, trigger, sharePointFile };
+  const sharePointFile = new SyncSharePointFile(files, sources, sync, new UnreadSharePointFile(clock, files, runs, uow, events));
+  return { analyse, commit, ...files2, reviews, catalog, projects, runs, files, rows, lock, bus, audit, mappings, pending, legacyUpload, stored, sharepoint, sync, decide, sharePointFile };
 }
 
 export type World = ReturnType<typeof buildWorld>;

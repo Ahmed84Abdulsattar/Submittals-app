@@ -129,11 +129,16 @@ No MEP (still excluded). Excel file is imported, never written back. Branding an
    its data is synced and stored, but the project is **visible to admins only** and is left out of the portfolio KPIs until
    an admin **approves** it and **assigns users**. *(D70, 17 Dec 2026: from SharePoint the project is live at once, without
    approval; an admin only adds its members. A file whose code matches a project replaces that project's data.)*
+   *(18 Dec 2026, product owner: the pending-approval step is removed. A new project is **active** at once, from SharePoint
+   and from the Import page alike; on the Import page only an admin may import a file of an unknown Project Code (others
+   are refused). The project has no members until an admin adds them. A project left pending from before is activated by
+   an admin in its settings.)*
 8. **Frozen month-end snapshots** (ADR-0010):
    - **Closing is always manual, by an admin** (decision D10, replaces the automatic close and the Technical Manager close
      of D8): the admin closes a finished month when its logs are final, from the latest synced data (the last good data; a
      held run is not included). One action closes the month for one project (both log types) or for all active projects.
-     A month can be closed only after it has ended. Pending projects are closed after they are approved.
+     A month can be closed only after it has ended. Pending projects are closed after they are approved (none are created since
+     18 Dec 2026; one left pending is closed once an admin activates it).
    - Until a past month is closed it is computed from live data and labelled **"not closed"**; admins see a reminder for
      every ended month that is still open.
    - **Contents**, per project and log type: all KPIs of §5, the breakdowns (discipline, category/group, subcontractor,
@@ -213,7 +218,7 @@ Q6 asks for the full history. Q5, Q9 and Q10 add the rules below.
   variants (same value maps as above). If a required column can't be recognised (or two candidates tie), nothing is
   imported and the upload waits with `LEGACY_MAPPING_REQUIRED`: an admin matches the columns **once** in the app, the
   mapping is saved (audited, versioned) as that project's legacy profile, and later uploads of the same format import
-  automatically. Unknown project codes start as **pending** projects (D7); from SharePoint they are live at once (D70). Everything else in this section is unchanged.
+  automatically. Unknown project codes start as **pending** projects (D7); from SharePoint they are live at once (D70). *(18 Dec 2026: no pending step any more; a new project is active at once, and only an admin may create one from an upload.)* Everything else in this section is unchanged.
 
 ### 11.2 Technical Manager corrections (Q9 — ADR-0012)
 - **Excel stays the master record.** For unexpected errors, **only the Technical Manager** may correct log data in the app

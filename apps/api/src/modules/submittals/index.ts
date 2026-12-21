@@ -10,7 +10,9 @@ export { SubmittalsModule } from './submittals.module';
 export { SubmittalLog } from './application/submittal-log';
 export { SubmittalReports } from './application/portfolio-queries';
 /** The register as Excel sheets, also the register part of a closed month's export. */
-export { registerSheets } from './application/register-sheets';
+export { dayCell, registerSheets } from './application/register-sheets';
+/** The title and lines above an exported table (project, log, period, filters, export and Excel times), shared by every export. */
+export { LOG_NAMES, exportMeta, type ExportMetaInput, type ExportedProject } from './application/export-meta';
 export type {
   ApplySyncInput,
   ApplySyncResult,
@@ -27,5 +29,9 @@ export {
 } from './application/events';
 /** Submittals' part of the admin project delete (`project-admin`): rows, corrections, comments, attachment records. */
 export { SubmittalsProjectPurge, type SubmittalsProjectCounts } from './application/project-purge';
+/** The register index of ADR-0029 built for the stale (or every) log: the operations CLI after a deploy (register-index-cli.ts). */
+export { RebuildRegisterIndex, type RegisterIndexRebuild } from './application/rebuild-register-index';
+/** Sent once when the worker starts (ADR-0029 section 2): builds every stale register index. */
+export { RegisterIndexScanJob } from './application/register-freshness';
 /** A submittal by its Ref., for modules that point to one (`issues`, ADR-0017 A2). */
 export { SubmittalLookup, type FoundSubmittal } from './application/submittal-lookup';

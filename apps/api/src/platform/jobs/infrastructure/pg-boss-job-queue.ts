@@ -9,6 +9,7 @@ import type {
   JobQueue,
   JobRegistry,
   ProcessRole,
+  QueueActivity,
   SendJobOptions,
 } from '../job';
 
@@ -39,7 +40,7 @@ export interface PgBossSettings {
 }
 
 /** The only file that imports pg-boss (ADR-0002 §2, ADR-0014). Queue tables live in the `JOBS_SCHEMA` schema. */
-export class PgBossJobQueue implements JobQueue, JobRegistry {
+export class PgBossJobQueue implements JobQueue, JobRegistry, QueueActivity {
   private readonly boss: PgBoss;
   private readonly ensured = new Set<string>();
 
@@ -89,6 +90,12 @@ export class PgBossJobQueue implements JobQueue, JobRegistry {
       await this.ensureQueue(job);
       await this.boss.schedule(job.name, cron, data, { tz: this.settings.timeZone });
     }
+  }
+
+  /** pg-boss's own record: every consuming worker notes each fetch that returned (with or without jobs). */
+  lastFetchAt(): number | null {
+    const fetched = this.boss.getWipData().flatMap((w) => (w.lastFetchedOn === null ? [] : [w.lastFetchedOn]));
+    return fetched.length === 0 ? null : Math.max(...fetched);
   }
 
   async stop(): Promise<void> {

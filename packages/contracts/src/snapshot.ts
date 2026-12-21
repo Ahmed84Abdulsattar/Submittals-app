@@ -122,6 +122,16 @@ export const CloseBaselineSchema = z.strictObject({
 /** The months that were closed, oldest first. */
 export const BaselineResultSchema = z.object({ months: z.array(IsoMonthSchema).min(1) });
 
+/**
+ * POST /portfolio/snapshots/{month}/close (202, system review M4): the close runs in the background, one job per project.
+ * `queued` lists the active projects the caller sees that still had an open log of the month, in the project list's
+ * order; empty = nothing was left to close. Each project's snapshot appears at GET /projects/{projectId}/snapshots/{month}.
+ */
+export const PortfolioCloseQueuedSchema = z.object({
+  month: IsoMonthSchema,
+  queued: z.array(z.object({ projectId: IdSchema, code: z.string() })),
+});
+
 export const SnapshotQuerySchema = z.strictObject({
   /** A snapshot is per log type: the SD, MS and AB reports are separate; SD when absent (ADR-0015 B). */
   logType: LogTypeSchema.default('SD'),
@@ -163,6 +173,7 @@ export type SnapshotRowPage = z.infer<typeof SnapshotRowPageSchema>;
 export type RecloseSnapshot = z.infer<typeof RecloseSnapshotSchema>;
 export type CloseBaseline = z.infer<typeof CloseBaselineSchema>;
 export type BaselineResult = z.infer<typeof BaselineResultSchema>;
+export type PortfolioCloseQueued = z.infer<typeof PortfolioCloseQueuedSchema>;
 export type CloseMonth = z.infer<typeof CloseMonthSchema>;
 export type SnapshotQuery = z.infer<typeof SnapshotQuerySchema>;
 export type SnapshotRowQuery = z.infer<typeof SnapshotRowQuerySchema>;

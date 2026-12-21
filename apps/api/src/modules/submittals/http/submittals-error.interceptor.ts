@@ -6,6 +6,7 @@ import {
   type ExecutionContext,
   type NestInterceptor,
 } from '@nestjs/common';
+import type { Response } from 'express';
 import { catchError, throwError, type Observable } from 'rxjs';
 import { ProblemException } from '../../../common';
 
@@ -21,9 +22,15 @@ const PROBLEMS: Readonly<Record<string, ProblemCode>> = {
   CORRECTION_FIELD_IN_CONFLICT: 'CONFLICT',
   ROW_NOT_CORRECTABLE: 'CONFLICT',
   SYNC_IN_PROGRESS: 'SYNC_IN_PROGRESS',
+  REGISTER_INDEX_BUSY: 'SERVICE_BUSY',
 };
 
+/** Seconds a client waits before it asks again after SERVICE_BUSY (as the portfolio gate answers, D68). */
+const BUSY_RETRY_AFTER_SECONDS = 5;
+
 function toProblem(error: DomainError, code: ProblemCode): ProblemException {
+  if (code === 'SERVICE_BUSY')
+    return new ProblemException(code, error.message, [{ path: '', message: error.message, code: 'SERVER_BUSY' }]);
   return code === 'CONFLICT'
     ? new ProblemException(code, error.message, [{ path: '', message: error.message, code: error.code }])
     : new ProblemException(code, error.message);
@@ -32,12 +39,15 @@ function toProblem(error: DomainError, code: ProblemCode): ProblemException {
 /** Turns the typed domain errors of `submittals` into problem+json; everything else passes on to the global filter. */
 @Injectable()
 export class SubmittalsErrorInterceptor implements NestInterceptor {
-  intercept(_context: ExecutionContext, next: CallHandler): Observable<unknown> {
+  intercept(context: ExecutionContext, next: CallHandler): Observable<unknown> {
     return next.handle().pipe(
       catchError((error: unknown) =>
         throwError(() => {
           const code = error instanceof DomainError ? PROBLEMS[error.code] : undefined;
-          return error instanceof DomainError && code !== undefined ? toProblem(error, code) : error;
+          if (!(error instanceof DomainError) || code === undefined) return error;
+          if (code === 'SERVICE_BUSY')
+            context.switchToHttp().getResponse<Response>().setHeader('Retry-After', String(BUSY_RETRY_AFTER_SECONDS));
+          return toProblem(error, code);
         }),
       ),
     );

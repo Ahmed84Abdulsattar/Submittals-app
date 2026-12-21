@@ -3,11 +3,10 @@
 import { useRouter } from 'next/navigation';
 import type { PackageBreakdown, ProjectSummary } from '@innovo/contracts';
 import { hasLocations } from '@innovo/domain';
-import { Button, EmptyState, Reveal } from '@innovo/ui';
+import { Button, EmptyState, Reveal, formatCount, formatDateTime } from '@innovo/ui';
 import { logTypeLabel, useProjectChoice, useProjectLogTypes, useReportFilters } from '@/shared/filters';
-import { formatSavedAt } from '@/shared/kpi';
 import { Refreshing } from '@/shared/navigation';
-import { NoProjectState, ReportBoundary, ScreenHeader, formatCount } from '@/shared/project';
+import { NoProjectState, ReportBoundary, ScreenHeader } from '@/shared/project';
 import { PackagesControls } from './components/packages-controls';
 import { PackagesTable } from './components/packages-table';
 import { usePackages } from './hooks/use-packages';
@@ -39,7 +38,7 @@ function PackagesContent({ data }: { data: PackageBreakdown }) {
     <div className="space-y-4">
       <p className="max-w-prose text-pretty text-caption text-fg-muted">
         {text.intro}
-        {data.fileLastSavedAt !== null && ` ${text.overdueSaved(formatSavedAt(data.fileLastSavedAt))}`}
+        {data.fileLastSavedAt !== null && ` ${text.overdueSaved(formatDateTime(data.fileLastSavedAt))}`}
       </p>
       {allBlank && (
         <div role="note" className="glass-card rounded-card p-4 text-sm">

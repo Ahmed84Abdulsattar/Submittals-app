@@ -120,9 +120,9 @@ describe('project Lists and canonical disciplines (HTTP, PostgreSQL)', () => {
     const files = await db.prisma.sourceFile.findMany({ where: { projectId: project.id, logType: 'MS' }, orderBy: { createdAt: 'asc' } });
     expect(files.map((f) => [f.id, f.status])).toEqual([[first['fileId'], 'SUPERSEDED'], [second['fileId'], 'ACTIVE']]);
 
-    const undone = await uploader.send('post', `/projects/${project.id}/sync-runs/${String(second['id'])}/undo`);
+    const undone = await uploader.send('post', `/files/${String(second['fileId'])}/undo`);
     expect(undone.status, JSON.stringify(undone.body)).toBe(200);
-    expect(undone.body).toMatchObject({ restoredFileId: first['fileId'] });
+    expect(undone.body).toMatchObject({ action: 'UNDO', nowInUse: { id: first['fileId'] } });
     expect(await msRows(project.id)).toEqual(imported);
   });
 

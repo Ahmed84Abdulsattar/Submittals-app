@@ -1,4 +1,4 @@
-import type { Correction, LogType } from '@innovo/domain';
+import type { Correction, IsoDate, LogType } from '@innovo/domain';
 import { Inject, Injectable } from '@nestjs/common';
 import { CLOCK, type Clock } from '../../../platform/clock';
 import { ProjectNotFoundError } from '../domain/errors';
@@ -15,6 +15,7 @@ import {
   type LoadScope,
   type ProjectContext,
   type ProjectSettingsReader,
+  type RowRead,
   type RowRepository,
 } from './ports';
 
@@ -23,6 +24,13 @@ export interface LoadedViews {
   readonly views: readonly RowView[];
   /** D39: revisions per Ref. of the whole log, whatever scope the views were loaded with. */
   readonly revisions: RevisionCounter;
+}
+
+/** Rows evaluated as the open transaction sees them, with what they were evaluated for. */
+export interface FreshLog {
+  readonly project: ProjectContext;
+  readonly today: IsoDate;
+  readonly views: readonly RowView[];
 }
 
 /** What `reporting` reads of a project: the Excel values and every correction. */
@@ -60,9 +68,9 @@ export class RowViewLoader {
     return { project, views: viewsOf(logs, scope), revisions: revisionsOf(logs) };
   }
 
-  /** The live rows of one log as it stood at the end of `day`. */
-  async forProjectAsAt(projectId: string, logType: LogType, day: string): Promise<LoadedViews> {
-    const { project, logs } = await this.logsOf(projectId, logType);
+  /** The live rows of one log as it stood at the end of `day`; `fresh`: as the open transaction sees them (a month close). */
+  async forProjectAsAt(projectId: string, logType: LogType, day: string, read: RowRead = 'cached'): Promise<LoadedViews> {
+    const { project, logs } = await this.logsOf(projectId, logType, read);
     const views = logs.flatMap((log) =>
       viewRowsAsAt(log.views.map((v) => v.stored), log.corrections, project.settings, day),
     );
@@ -102,9 +110,27 @@ export class RowViewLoader {
     );
   }
 
+  /**
+   * `reportData` of one project as the open transaction sees it, never from the cache nor kept: what a month close freezes
+   * (its snapshot may be older than what the cache holds). A project that does not exist has none.
+   */
+  async freshReportData(projectId: string, logType?: LogType): Promise<ReportData> {
+    const [project] = await this.projects.getMany([projectId]);
+    const logs = project === undefined ? [] : await this.logs.fresh(project, logType);
+    return { rows: logs.flatMap((l) => l.reportRows()), corrections: logs.flatMap((l) => l.corrections) };
+  }
+
   /** Every row (live, retired, removed) as the open transaction sees it, never from the cache: what a sync compares. */
   async fresh(projectId: string, logType?: LogType): Promise<readonly RowView[]> {
-    return (await this.logs.fresh(await this.project(projectId), logType)).flatMap((log) => log.views);
+    return (await this.freshLog(projectId, logType)).views;
+  }
+
+  /** `fresh`, with the settings and the business day the rows were evaluated for (what the register index stamps). */
+  async freshLog(projectId: string, logType?: LogType): Promise<FreshLog> {
+    const project = await this.project(projectId);
+    const today = this.clock.today();
+    const logs = await this.logs.fresh(project, logType, today);
+    return { project, today, views: logs.flatMap((log) => log.views) };
   }
 
   /** Every revision of one Ref. (any state). */
@@ -116,7 +142,11 @@ export class RowViewLoader {
     return { project, views };
   }
 
-  private async logsOf(projectId: string, logType?: LogType) {
+  private async logsOf(projectId: string, logType?: LogType, read: RowRead = 'cached') {
+    if (read === 'fresh') {
+      const project = await this.project(projectId);
+      return { project, logs: await this.logs.fresh(project, logType) };
+    }
     const [versions, project] = await Promise.all([this.logs.versionsOf([projectId]), this.project(projectId)]);
     return { project, logs: (await this.logs.of([project], versions, logType)).get(projectId) ?? [] };
   }

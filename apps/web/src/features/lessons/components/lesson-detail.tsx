@@ -1,6 +1,6 @@
+import { formatDateTime } from '@innovo/ui';
 import type { ReactNode } from 'react';
 import type { Lesson } from '@innovo/contracts';
-import { formatDateTime } from '@/shared/kpi';
 import type { LessonControls } from '../lib/controls';
 import { highlight } from '../lib/highlight';
 import { lessonsMessages as m } from '../messages';

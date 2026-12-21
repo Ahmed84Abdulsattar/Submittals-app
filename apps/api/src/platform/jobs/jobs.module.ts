@@ -11,7 +11,7 @@ import {
 import { APP_CONFIG, type AppConfig } from '../config';
 import { JobCatalog } from './job-catalog';
 import { jobFailureFields } from './job-failure';
-import { JOB_QUEUE, JOB_REGISTRY, type ProcessRole } from './job';
+import { JOB_QUEUE, JOB_REGISTRY, type ProcessRole, type QueueActivity } from './job';
 import { InMemoryJobQueue } from './infrastructure/in-memory-job-queue';
 import { PgBossJobQueue } from './infrastructure/pg-boss-job-queue';
 
@@ -23,6 +23,7 @@ interface Lifecycle {
 }
 
 const isLifecycle = (adapter: object): adapter is Lifecycle => 'start' in adapter && 'stop' in adapter;
+const hasActivity = (adapter: object): adapter is QueueActivity => 'lastFetchAt' in adapter;
 
 /**
  * Starts the queue once every module has registered its handlers (onModuleInit runs before bootstrap). The graceful
@@ -30,13 +31,18 @@ const isLifecycle = (adapter: object): adapter is Lifecycle => 'start' in adapte
  * is still open; the module hook then finds it already stopped. `stop()` is idempotent.
  */
 @Injectable()
-export class JobsLifecycle implements OnApplicationBootstrap, OnModuleDestroy {
+export class JobsLifecycle implements OnApplicationBootstrap, OnModuleDestroy, QueueActivity {
   private stopping: Promise<void> | null = null;
 
   constructor(@Inject(ADAPTER) private readonly adapter: object) {}
 
   async onApplicationBootstrap(): Promise<void> {
     if (isLifecycle(this.adapter)) await this.adapter.start();
+  }
+
+  /** The worker's liveness signal (worker-heartbeat.ts); null for a queue that does not record its fetches. */
+  lastFetchAt(): number | null {
+    return hasActivity(this.adapter) ? this.adapter.lastFetchAt() : null;
   }
 
   stop(): Promise<void> {

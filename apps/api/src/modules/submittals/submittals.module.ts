@@ -4,8 +4,9 @@ import { ProjectsModule } from '../projects';
 import { AddComment, ListComments } from './application/comments';
 import { CreateCorrectionUseCase } from './application/create-correction';
 import { CorrectionDecisions } from './application/decide-correction';
-import { ExportPortfolioRegister, ExportRegister } from './application/export-register';
+import { ExportRegister } from './application/export-register';
 import { ExportCorrections, ListCorrections, ListRowCorrections } from './application/list-corrections';
+import { LOG_FILE_READER } from './application/log-file.port';
 import {
   AUDIT_TRAIL,
   COMMENT_REPOSITORY,
@@ -23,6 +24,13 @@ import { SubmittalsProjectPurge } from './application/project-purge';
 import { ReadModelRefresher } from './application/read-model-refresher';
 import { FindLogsToReclassify, RECLASSIFY_STORE, ReclassifyLog } from './application/reclassify';
 import { ReclassifyJobsRegistration } from './application/reclassify-jobs.registration';
+import { RebuildRegisterIndex, RebuildRegisterIndexService } from './application/rebuild-register-index';
+import { RegisterFreshness } from './application/register-freshness';
+import { RegisterIndexJobsRegistration } from './application/register-index-jobs.registration';
+import { REGISTER_INDEX_READER, REGISTER_INDEX_STORE } from './application/register-index.port';
+import { RegisterIndexer } from './application/register-indexer';
+import { RegisterPages } from './application/register-pages';
+import { KpiDigests } from './application/kpi-digests';
 import { CorrectionReconciler } from './application/reconcile-corrections';
 import { GetRevisionHistory, GetSubmittal, ListSubmittals } from './application/register-queries';
 import { EvaluatedLogs } from './application/evaluated-logs';
@@ -41,6 +49,8 @@ import { UpdatesController } from './http/updates.controller';
 import { SubmittalsController } from './http/submittals.controller';
 import { PgLogLock } from './infrastructure/pg-log-lock';
 import { PgLogVersionReader } from './infrastructure/pg-log-version.reader';
+import { PgRegisterIndexStore } from './infrastructure/pg-register-index.store';
+import { PrismaLogFileReader } from './infrastructure/prisma-log-file.reader';
 import { PrismaLogRowWriter } from './infrastructure/prisma-log-row.writer';
 import { PrismaCorrectionRepository } from './infrastructure/prisma-correction.repository';
 import { PrismaSubmittalsProjectPurge } from './infrastructure/prisma-project-purge';
@@ -70,6 +80,18 @@ import { ProjectSettingsAdapter } from './infrastructure/project-settings.adapte
     { provide: LogCache, useFactory: () => new LogCache() },
     { provide: LOG_VERSION_READER, useClass: PgLogVersionReader },
     ReadModelRefresher,
+    // The register index (ADR-0029): written with every log write, kept fresh by a guard and a scan job.
+    PgRegisterIndexStore,
+    { provide: REGISTER_INDEX_STORE, useExisting: PgRegisterIndexStore },
+    { provide: REGISTER_INDEX_READER, useExisting: PgRegisterIndexStore },
+    RegisterIndexer,
+    RegisterFreshness,
+    RegisterPages,
+    // The KPI digest per log (ADR-0030): written by RegisterIndexer, read by `reporting` through SubmittalReports.
+    KpiDigests,
+    RegisterIndexJobsRegistration,
+    RebuildRegisterIndexService,
+    { provide: RebuildRegisterIndex, useExisting: RebuildRegisterIndexService },
     ReclassifyLog,
     FindLogsToReclassify,
     ReclassifyJobsRegistration,
@@ -83,7 +105,7 @@ import { ProjectSettingsAdapter } from './infrastructure/project-settings.adapte
     GetPortfolioUpdates,
     GetDataChecks,
     ExportRegister,
-    ExportPortfolioRegister,
+    { provide: LOG_FILE_READER, useClass: PrismaLogFileReader },
     ListComments,
     AddComment,
     CreateCorrectionUseCase,

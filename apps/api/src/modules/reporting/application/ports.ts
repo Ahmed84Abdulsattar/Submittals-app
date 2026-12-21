@@ -3,6 +3,7 @@ import type {
   Correction,
   IsoDate,
   IsoMonth,
+  KpiDigest,
   ProjectSettings,
   SubmittalRowData,
 } from '@innovo/domain';
@@ -38,13 +39,24 @@ export interface ProjectRows {
   readonly corrections: readonly Correction[];
 }
 
+/**
+ * How rows are read: `cached` may answer from the log cache (ADR-0020); `fresh` reads them as the open transaction sees
+ * them and keeps nothing. A month close reads `fresh`: the cache may hold rows newer than the close's own snapshot.
+ */
+export type RowRead = 'cached' | 'fresh';
+
 export interface SubmittalReader {
   /** `logType` narrows the load to one log (D52): revision states are per log type, so the figures are the same. */
-  loadProjectRows(projectId: string, logType?: LogType): Promise<ProjectRows>;
+  loadProjectRows(projectId: string, logType?: LogType, read?: RowRead): Promise<ProjectRows>;
   /** `loadProjectRows` of many projects in a fixed number of reads (P1: the portfolio reads 40+ projects at once). */
   loadProjectsRows(projectIds: readonly string[], logType?: LogType): Promise<ReadonlyMap<string, ProjectRows>>;
   /** Contract rows of the live latest (L) revisions of one log type, evaluated for `asOf` (frozen into snapshots). */
-  presentLatestRows(projectId: string, logType: LogType, asOf: IsoDate): Promise<readonly Submittal[]>;
+  presentLatestRows(projectId: string, logType: LogType, asOf: IsoDate, read?: RowRead): Promise<readonly Submittal[]>;
+  /**
+   * ADR-0030: the stored KPI digest of one log type of each project (live rows, corrections applied, no filter, today),
+   * kept fresh by `submittals`; in the order of `projectIds`. RegisterIndexBusy (503) when it cannot be brought up to date.
+   */
+  loadKpiDigests(projectIds: readonly string[], logType: LogType): Promise<ReadonlyMap<string, KpiDigest>>;
 }
 
 export interface SourceFileStamp {
@@ -94,6 +106,8 @@ export interface SnapshotStore {
   find(key: SnapshotKey): Promise<StoredSnapshot | null>;
   /** Versions of a project (oldest first); filtered by month and log type when given. */
   versions(projectId: string, filter: { month?: IsoMonth; logType?: LogType }): Promise<readonly StoredVersion[]>;
+  /** The versions of one month of many projects, in one read (the portfolio close, M4). */
+  versionsOfMonth(projectIds: readonly string[], month: IsoMonth): Promise<readonly StoredVersion[]>;
   rows(key: SnapshotKey, window: RowWindow): Promise<{ readonly items: readonly Submittal[]; readonly total: number } | null>;
 }
 

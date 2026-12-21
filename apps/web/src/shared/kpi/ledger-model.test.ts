@@ -33,7 +33,7 @@ describe('ledgerOf', () => {
   it('adds the Excel saved time to Overdue only, never a combined log split (D40)', () => {
     const ledger = ledgerOf(withTrend);
     expect(ledger.lead.extra).toEqual([]);
-    expect(ledger.rest[2]?.extra).toEqual(['Excel 19 Oct 09:00']);
+    expect(ledger.rest[2]?.extra).toEqual(['Excel 19 Oct 2026 · 09:00']);
     expect(ledger.rest[0]?.extra).toEqual([]);
     expect(ledgerOf({ ...withTrend, fileLastSavedAt: null }).rest[2]?.extra).toEqual([]);
   });

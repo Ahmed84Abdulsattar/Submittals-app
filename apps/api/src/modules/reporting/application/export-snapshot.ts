@@ -1,10 +1,13 @@
 import type { LogType, SnapshotExportFormat } from '@innovo/contracts';
-import { writeWorkbook, type SheetSpec } from '@innovo/importer';
+import { writeWorkbook, type MetaLine, type SheetSpec } from '@innovo/importer';
 import { MonthNotClosedError, type IsoMonth } from '@innovo/domain';
 import { Inject, Injectable } from '@nestjs/common';
+import { CLOCK, type Clock } from '../../../platform/clock';
+import { APP_CONFIG, type AppConfig } from '../../../platform/config';
 import { withCurrentDiscipline } from '../domain/snapshot-disciplines';
+import { monthText } from './export/format';
 import { changeSheet, reportSheets } from './export/report-sheets';
-import { snapshotSheets } from './export/snapshot-sheets';
+import { snapshotMeta, snapshotSheets, snapshotTitle } from './export/snapshot-sheets';
 import { requireProject } from './load-project';
 import { MonthDocuments } from './month-documents';
 import { MonthReportPdf } from './month-report-pdf';
@@ -32,6 +35,14 @@ const ALL_ROWS = 1_000_000;
 const prefixed = (logType: LogType, sheets: readonly SheetSpec[]): SheetSpec[] =>
   sheets.map((s) => ({ ...s, name: `${logType} ${s.name}`.slice(0, 31) }));
 
+/** The summary carries every line above it; the other sheets name the project, log and month only. */
+const BRIEF = new Set(['Project', 'Log', 'Period']);
+const briefOf = (meta: readonly MetaLine[]): MetaLine[] => meta.filter((line) => BRIEF.has(line.label));
+
+/** `title` on every sheet; `first` lines on the first one, `rest` on the others. */
+const headed = (sheets: readonly SheetSpec[], title: string, first: readonly MetaLine[], rest: readonly MetaLine[]): SheetSpec[] =>
+  sheets.map((sheet, i) => ({ ...sheet, title, meta: i === 0 ? first : rest }));
+
 /**
  * GET /projects/{id}/snapshots/{month}/export.xlsx | export.pdf: the frozen figures and rows of a closed month, never
  * recomputed, with the change since the closed month before it and the newest written report of
@@ -44,6 +55,8 @@ export class ExportSnapshot {
     @Inject(SNAPSHOT_STORE) private readonly store: SnapshotStore,
     @Inject(MonthDocuments) private readonly documents: MonthDocuments,
     @Inject(MonthReportPdf) private readonly pdf: MonthReportPdf,
+    @Inject(CLOCK) private readonly clock: Clock,
+    @Inject(APP_CONFIG) private readonly config: Pick<AppConfig, 'businessTimeZone'>,
   ) {}
 
   async execute(input: ExportSnapshotInput): Promise<ExportFile> {
@@ -56,9 +69,14 @@ export class ExportSnapshot {
     if (input.format === 'pdf') return { bytes: this.pdf.render([document]), contentType: 'application/pdf', fileName: `${base}.pdf` };
     const rows = await this.store.rows({ projectId: project.id, logType: snapshot.logType, month: input.month, version: snapshot.version }, { skip: 0, take: ALL_ROWS });
     const shown = (rows?.items ?? []).map((row) => withCurrentDiscipline(row, disciplines));
-    const [summary, ...details] = snapshotSheets(snapshot, shown, closedOn);
+    const [summary, ...details] = snapshotSheets(snapshot, shown);
     const ofLog = [...(summary === undefined ? [] : [summary]), ...(change === null ? [] : [changeSheet(input.month, change)]), ...details];
-    const sheets = [...prefixed(snapshot.logType, ofLog), ...(written === null ? [] : reportSheets(written))];
-    return { bytes: writeWorkbook(sheets), contentType: XLSX_TYPE, fileName: `${base}.xlsx` };
+    const now = this.clock.now();
+    const meta = snapshotMeta(project, snapshot, closedOn, now);
+    const brief = briefOf(meta);
+    const logSheets = headed(prefixed(snapshot.logType, ofLog), snapshotTitle(project.code, snapshot), meta, brief);
+    const report = headed(written === null ? [] : reportSheets(written), `${project.code} · ${monthText(input.month)} month-end report`, brief, brief);
+    const sheets = [...logSheets, ...report];
+    return { bytes: await writeWorkbook(sheets, { createdAt: now, timeZone: this.config.businessTimeZone }), contentType: XLSX_TYPE, fileName: `${base}.xlsx` };
   }
 }

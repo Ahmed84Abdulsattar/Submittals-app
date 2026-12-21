@@ -1,8 +1,9 @@
 import type { KpiSummary, PortfolioFilters } from '@innovo/contracts';
 import { Inject, Injectable } from '@nestjs/common';
 import { CLOCK, type Clock } from '../../../platform/clock';
+import { digestsFor, portfolioKpiSummaryOf } from './kpi-digest-source';
 import { buildKpiSummary, type KpiFilters } from './kpi-summary';
-import { loadProjectInput, loadProjectInputs, requireProject } from './load-project';
+import { loadProjectInput, requireProject } from './load-project';
 import {
   PROJECT_DIRECTORY,
   SOURCE_FILE_DIRECTORY,
@@ -35,7 +36,10 @@ export interface PortfolioKpiInput {
   readonly filters: PortfolioFilters;
 }
 
-/** GET /portfolio/kpis: counts summed over the selected ACTIVE projects, rates recomputed from the sums. */
+/**
+ * GET /portfolio/kpis: counts summed over the selected ACTIVE projects, rates recomputed from the sums. From the KPI
+ * digest of each project's log (ADR-0030): stored when no filter is set, else computed one project at a time.
+ */
 @Injectable()
 export class GetPortfolioKpis {
   constructor(
@@ -52,7 +56,8 @@ export class GetPortfolioKpis {
         input.visibleProjectIds.includes(p.id) &&
         (projectIds === undefined || projectIds.length === 0 || projectIds.includes(p.id)),
     );
-    const inputs = await loadProjectInputs(this.submittals, this.files, wanted, filters.logType);
-    return buildKpiSummary({ inputs, filters, reportDate: this.clock.today(), portfolio: true });
+    const today = this.clock.today();
+    const inputs = await digestsFor({ submittals: this.submittals, files: this.files, projects: wanted, filters, today });
+    return portfolioKpiSummaryOf({ inputs, filters, reportDate: today });
   }
 }
