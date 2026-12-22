@@ -22,8 +22,8 @@ export function uploadStorageKey(ref: string): string | null {
 }
 
 /**
- * Notes about uploads are rows of `integration_state` under this prefix, with the uploader in the value: the row-level
- * policy of that table lets a user write only such rows, and only their own.
+ * Notes about uploads are rows of `upload_notes` (importing's table, ADR-0032 A1) under this prefix, with the uploader in
+ * the value: the row-level policy of that table lets a user write only such rows, and only their own.
  */
 export const UPLOAD_NOTE_PREFIX = 'legacy-upload.';
 

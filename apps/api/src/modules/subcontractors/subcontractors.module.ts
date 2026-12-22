@@ -8,7 +8,7 @@ import { PrismaSubcontractorMergeRepository } from './infrastructure/prisma-subc
 import { SubmittalNamesSource } from './infrastructure/submittal-names.source';
 
 /**
- * Bounded context `subcontractors` (docs/02 §3). Owner: backend-engineer (be-reporting).
+ * Bounded context `subcontractors` (docs/02 §3).
  * Subcontractor names as they appear in the logs (filter values), exposed as `ListSubcontractors`, and the names an admin
  * merged by hand (ADR-0015 A2). `projects` reads the merged names into the rule settings, so every figure follows them.
  */

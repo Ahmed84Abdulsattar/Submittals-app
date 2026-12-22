@@ -35,9 +35,10 @@ const count = (n: number) => <span className="tabular-nums">{formatCount(n)}</sp
 
 function columnsFor(log: LogType, onDelete: OnDelete): Column<ProjectAdminRow>[] {
   const columns: Column<ProjectAdminRow>[] = [
-    { id: 'project', header: m.columns.project, sortable: true, cell: (p) => <ProjectNameCell project={p} /> },
+    // The name wraps (two lines at most) and takes the width the fixed columns leave: it is never cut mid-word.
+    { id: 'project', header: m.columns.project, sortable: true, wrap: true, cell: (p) => <ProjectNameCell project={p} /> },
     { id: 'status', header: m.columns.status, sortable: true, width: '8rem', cell: (p) => <ProjectStatusChip status={p.status} /> },
-    { id: 'file', header: m.columns.file(logTypeLabel(log)), hideBelow: 'lg', cell: (p) => <LogFileCell file={p.files[log]} /> },
+    { id: 'file', header: m.columns.file(logTypeLabel(log)), width: '13rem', hideBelow: 'lg', cell: (p) => <LogFileCell file={p.files[log]} /> },
     { id: 'submittals', header: m.columns.submittals, sortable: true, align: 'end', width: '7rem', muteZero: true, cell: (p) => count(submittalsOf(p, log)) },
     { id: 'rowsToReview', header: m.columns.rowsToReview, sortable: true, align: 'end', width: '7rem', hideBelow: 'md', cell: (p) => count(p.rowsToReview) },
     { id: 'lastImport', header: m.columns.lastImport, sortable: true, width: '11rem', hideBelow: 'xl', cell: (p) => lastImport(p) },

@@ -16,15 +16,10 @@ import { REQUEST_TIMEOUT_MS, configureApp } from './configure-app';
 
 /** D58 hardening of the shared HTTP layer: headers, body limits, errors without internals, sign-in rate limit, cookies. */
 const options: CommonOptions = {
-  nodeEnv: 'production',
-  cookieSecure: true,
-  hostPrefixedCookies: true,
-  sessionIdleMinutes: 30,
-  csrfSecret: 'z'.repeat(32),
-  allowedOrigins: ['https://submittals.example.com'],
-  docsEnabled: false,
+  env: 'production',
   logLevel: 'silent',
-  loginRateLimitPerIp: 3,
+  http: { allowedOrigins: ['https://submittals.example.com'], docsEnabled: false },
+  auth: { sessionSecret: 'z'.repeat(32), sessionIdleMinutes: 30, cookieSecure: true, loginRateLimitPerIp: 3 },
 };
 
 @Controller('auth')

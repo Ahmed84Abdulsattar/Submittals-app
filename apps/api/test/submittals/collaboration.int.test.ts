@@ -47,7 +47,7 @@ describe('comments and attachments (HTTP, PostgreSQL, local storage)', () => {
     await db?.stop();
   });
 
-  it('adds and lists comments with the author from the session, oldest first', async () => {
+  it('adds and lists comments with the author from the session, the latest page first, oldest to newest inside it', async () => {
     const reply = await engineer.post(`${base()}/comments`, { body: 'Please check the sample location.' });
     expect(reply.status).toBe(201);
     const comment = SubmittalCommentSchema.parse(reply.body);
@@ -55,7 +55,18 @@ describe('comments and attachments (HTTP, PostgreSQL, local storage)', () => {
     await other.post(`${base()}/comments`, { body: 'Second comment' });
     const page = SubmittalCommentPageSchema.parse((await viewer.get(`${base()}/comments`)).body);
     expect(page.items.map((c) => c.body)).toEqual(['Please check the sample location.', 'Second comment']);
-    expect(page).toMatchObject({ page: 1, pageSize: 200, total: 2 });
+    expect(page).toMatchObject({ page: 1, pageSize: 50, total: 2, totalPages: 1 });
+  });
+
+  it('pages comments back from the newest, and refuses a query it does not know', async () => {
+    const read = async (query: string) => SubmittalCommentPageSchema.parse((await viewer.get(`${base()}/comments?${query}`)).body);
+    const latest = await read('pageSize=1');
+    expect(latest.items.map((c) => c.body)).toEqual(['Second comment']);
+    expect(latest).toMatchObject({ page: 1, pageSize: 1, total: 2, totalPages: 2 });
+    expect((await read('pageSize=1&page=2')).items.map((c) => c.body)).toEqual(['Please check the sample location.']);
+    expect((await read('pageSize=1&page=3')).items).toEqual([]);
+    for (const bad of ['page=0', 'pageSize=201', 'sort=-createdAt'])
+      expect((await viewer.get(`${base()}/comments?${bad}`)).body, bad).toMatchObject({ code: 'VALIDATION_FAILED' });
   });
 
   it('refuses viewers, empty bodies, unknown fields and unknown rows', async () => {

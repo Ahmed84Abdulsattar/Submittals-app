@@ -87,3 +87,9 @@ teal mesh, top light, grain tile and circle watermark behind the content). Value
   charts draw in (lines 900 ms, each marker when the line reaches it). The page entrance no longer animates. Changes
   after load (a filter, a hover, an update) still morph or dim briefly. With `prefers-reduced-motion` every animation
   shows its final state at once, the draw-in included.
+  **Second exception (product owner, 22 Dec 2026): the dashboard hero.** The project photo banner is back at the top of
+  the dashboards. On All projects it plays by itself, slowly: one project cross-fades into the next about every 8 s
+  (900 ms fade, no zoom, no blur). It always has a visible pause / play button (WCAG 2.2.2) and waits while it is
+  hovered, focused or touched. With `prefers-reduced-motion` it does not play at all and a slide chosen with the arrows
+  or dots swaps without a fade. A project's own dashboard shows its one photo, still. The code and name sit on a slate
+  plate (85 % slate, 8 px radius), so they pass AA on any photo (`project-photo.contrast.test.ts`).

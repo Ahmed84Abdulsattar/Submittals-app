@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CreateCommentSchema } from './collaboration';
+import { CreateCommentSchema, commentQueryFromParams, commentQueryToParams } from './collaboration';
 import { MAX_ID_LIST, MAX_SHORT_TEXT } from './common';
 import { IssueCreateSchema } from './issue';
 import { ProjectMembersSchema } from './project';
@@ -101,6 +101,14 @@ describe('size limits (security review M2)', () => {
     );
     const codes = Array.from({ length: 51 }, (_, i) => `B${i}`);
     expect(IssueCreateSchema.safeParse({ ...issue, buildingCodes: codes }).success).toBe(false);
+  });
+
+  it('reads the page of a comment list from the URL and refuses anything else', () => {
+    const read = (text: string) => commentQueryFromParams(new URLSearchParams(text));
+    expect(read('').data).toEqual({});
+    expect(read('page=2&pageSize=50').data).toEqual({ page: 2, pageSize: 50 });
+    expect(commentQueryToParams({ page: 3 }).toString()).toBe('page=3');
+    for (const bad of ['page=0', 'pageSize=201', 'page=x', 'sort=-createdAt']) expect(read(bad).success, bad).toBe(false);
   });
 
   it('bounds corrections, comments and id lists', () => {

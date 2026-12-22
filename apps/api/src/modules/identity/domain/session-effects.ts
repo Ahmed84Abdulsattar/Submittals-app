@@ -1,4 +1,4 @@
-import type { AccountStatus, UserRole } from './account';
+import { isAdminRole, type AccountStatus, type UserRole } from './account';
 
 export interface AccountPatch {
   readonly name?: string | undefined;
@@ -29,8 +29,8 @@ export function patchRemovesAdmin(
   current: { readonly role: UserRole; readonly status: AccountStatus },
   patch: AccountPatch,
 ): boolean {
-  const wasAdmin = current.role === 'ADMIN' && current.status === 'ACTIVE';
+  const wasAdmin = isAdminRole(current.role) && current.status === 'ACTIVE';
   const role = patch.role ?? current.role;
   const status = patch.status ?? current.status;
-  return wasAdmin && !(role === 'ADMIN' && status === 'ACTIVE');
+  return wasAdmin && !(isAdminRole(role) && status === 'ACTIVE');
 }

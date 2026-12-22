@@ -2,7 +2,7 @@ import type { LogType } from '@innovo/domain';
 import { defineEvent } from '../../../../platform/events';
 
 /**
- * Published events of `integrations/sharepoint` (ADR-0009, ADR-0014). Owner: data-engineer. Payloads may gain
+ * Published events of `integrations/sharepoint` (ADR-0009, ADR-0014). Payloads may gain
  * fields (additive); renaming or removing a field needs the architect's approval.
  */
 

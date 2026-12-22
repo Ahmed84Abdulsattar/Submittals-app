@@ -56,6 +56,15 @@ export interface IntegrationStateStore {
 }
 export const INTEGRATION_STATE = Symbol('INTEGRATION_STATE');
 
+/**
+ * Where the note of a kept upload is written before its bytes are stored. The notes are importing's (its nightly sweep
+ * deletes the copies nothing refers to); they are not part of the integration state above.
+ */
+export interface UploadNoteWriter {
+  set(key: string, value: string): Promise<void>;
+}
+export const UPLOAD_NOTES = Symbol('UPLOAD_NOTES');
+
 /** Where manual uploads are kept until the sync has read them (adapter over the files module's StoragePort). */
 export interface UploadFileStore {
   put(key: string, bytes: Uint8Array): Promise<void>;

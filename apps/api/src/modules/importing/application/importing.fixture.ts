@@ -122,7 +122,7 @@ export function buildWorld() {
   const keep = new RegisterUpload({
     put: (key, bytes) => Promise.resolve(void stored.set(key, bytes)),
     get: (key) => Promise.resolve(stored.get(key) ?? null),
-  }, { get: () => Promise.resolve(null), set: () => Promise.resolve(), delete: () => Promise.resolve() });
+  }, { set: () => Promise.resolve() });
   const sharepoint = new Map<string, Uint8Array>();
   const sources: SourceFilesPort = {
     pollChanges: () => Promise.resolve({ files: [], goneItemIds: [], nextToken: '' }),

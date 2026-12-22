@@ -119,7 +119,7 @@ export const ProjectSummarySchema = z.object({
   overdue: z.number().int().min(0),
   /** Approved / total latest rows; null when there are none. */
   approvalRate: z.number().min(0).max(1).nullable(),
-  /** The project photo (D43): portfolio mosaic, project switcher, command palette; null = none. */
+  /** The project photo (D43): dashboard hero banner, project switcher, command palette; null = none. */
   image: ProjectImageSchema.nullable(),
 });
 

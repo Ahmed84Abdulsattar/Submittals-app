@@ -37,6 +37,11 @@ Envelope:
 { "items": [], "page": 1, "pageSize": 50, "total": 250, "totalPages": 5 }
 ```
 
+Comments of a row (`GET /projects/{projectId}/submittals/{id}/comments`) take `page` and `pageSize` only, and their pages
+count back from the newest: page 1 is the latest `pageSize` comments (so a comment just posted always shows), page 2 the
+ones before them. Inside a page the items run oldest to newest; a client that shows older comments puts the higher page
+above. `total` is the number of comments on the row.
+
 ## 3b. Exports (.xlsx, ADR-0031)
 - Every export is **one project**: `GET /projects/{projectId}/exports/submittals` and `.../exports/corrections`. There is no
   portfolio export (the `/portfolio/exports/*` routes were removed 18 Dec 2026).

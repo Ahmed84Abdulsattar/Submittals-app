@@ -31,10 +31,10 @@ const REDACT_PERSONAL = ['to', 'email', '*.email', '*.to'];
  * redacted. Every line written inside a request or a job carries its request id, or its job name and id.
  */
 export function createLogger(
-  options: Pick<CommonOptions, 'logLevel'> & Partial<Pick<CommonOptions, 'nodeEnv'>>,
+  options: Pick<CommonOptions, 'logLevel'> & Partial<Pick<CommonOptions, 'env'>>,
   destination?: DestinationStream,
 ): Logger {
-  const paths = options.nodeEnv === 'production' ? [...REDACT, ...REDACT_PERSONAL] : REDACT;
+  const paths = options.env === 'production' ? [...REDACT, ...REDACT_PERSONAL] : REDACT;
   const settings = {
     level: options.logLevel,
     redact: { paths, censor: '[redacted]' },

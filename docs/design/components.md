@@ -20,7 +20,7 @@ UX v2 ("Lightbox", `docs/design/v2-direction.md`): letters only in legends, chip
 
 ## Status and tiles
 - `StatusChip code description size tooltip`: round letter chip (11 px, 600). Shows the **letter only** (`A`, `B`, `C`, `D`, `E`, `UR`, `NS`, `TR`, or a bucket `A·B` `C·D` `E·TR`); `description` (project data from the API) is the `title`, the accessible name (`"B, Approved as noted"`) and, with `tooltip`, a hover and keyboard-focus tooltip (Esc closes). Fill, ink and edge ring come from the status map; `TR` is an outline chip; a code outside the palette renders a grey `?` chip, warns once in the console and never gets a fallback colour. Use `tooltip` in legends and tiles, leave it off in dense table cells.
-- `statusColor[code]` (`{mark, ink, edge, tint}` CSS variables), `statusKeyOf(code)`, `statusColorOf(code)`, `bucketCodes`, `bucketStatus`, `statusPalette` (hex per theme), `statusCodes`: the ONE status to colour map. Never pick a status colour by hand.
+- `statusColor[code]` (`{mark, ink, edge, tint}` CSS variables), `statusKeyOf(code)`, `statusColorOf(code)` (both also take the bucket codes `A·B`, `C·D`, `E·TR`), `statusPalette` (hex per theme), `statusCodes`: the ONE status to colour map. Never pick a status colour by hand.
 - `Badge status={{ code, label, tone }}`: a known letter takes tint and edge from the status map; other codes fall back to the tone (`approved | rejected | underReview | notSubmitted | information | terminated | neutral`). `display` full | label | code. Icon + text always, so colour is never the only signal. Build the descriptor from the project's code list; example values are only in `src/stories/fixtures.ts`.
 - `Card title description actions headingLevel flush lift`: 16 px radius, hairline, ambient shadow, no sheen. `lift` (default off) is for clickable cards.
 - `Tabs items=[{id,label,count?,disabled?,panel}] label value defaultValue onValueChange`.
@@ -91,14 +91,15 @@ Series and slices carry letters-only metadata: `ChartSeries { key, label, color,
 - Markers (all icon + text): `RevisionBadge state="L"|"S"|"X"`, `SourceTag` ("Legacy"), `CorrectedBadge fields?`, `MonthStateTag state={{kind:'live'}|{kind:'notClosed'}|{kind:'closed',version}}`, `CalculatedMarker`. `Tag` is the base. Default English words can be overridden with `label`.
 - Formatters: `formatRate` ("62.5%" since v4, `null` gives "–"), `formatCountOf` ("25 of 40"), `formatCount`.
 
-## v4 craft (section 14 of `v2-direction.md`; exported from `packages/ui/src/v4.ts`)
+## v4 craft (section 14 of `v2-direction.md`; `packages/ui/src/v4.ts` was removed on 22 Dec 2026, the pieces still in use are exported from the package index)
 | Piece | API | Notes |
 |---|---|---|
 | Formats | `formatPercent` "56.3%" · `formatAxisPercent` "25%" · `formatCount` "1,240" · `formatDelta` "+440 / −3" · `formatDays` "12 d" · `formatDate` "19 Oct 2026" · `formatShortDate` "25 May" · `formatDateTime` "19 Oct 2026 · 09:00" · `formatRelative` "31 d ago" · `formatTimeZone` | no thin spaces (not in the font subset); U+2212 minus, U+00B7 dot, U+00A0 before units. Values come from `packages/domain` |
 | `Figure` | `value format="percent\|count\|days\|delta" precision animate="roll\|tween\|none" unitClassName mutedZero` | fixed 0.62em digit slots; DOM text is always one copy of the final value |
 | `CountOf` | `value base` | "71 of 126", numbers 500, "of" muted |
 | `useViewTransition` / `runViewTransition` | `run(update, { from, to })` | shared names `ref status kpi-value kpi-chip file-name file-status project-code project-name review-count file-card`; `main.ui-vt-page` |
-| `StatusLensProvider` / `useStatusLens` / `useLensTrigger` / `inLens` | `pinned? onPinChange?` | every chart dims other statuses to 24 % |
+| `ProjectCarousel` | `slides label linkComponent? onOpen? openLabel? dwellMs?` | All projects hero: one project at a time, 8 s auto-play with pause / play, arrows, dots, swipe; still with reduced motion; no heading inside |
+| `ProjectHero` / `ProjectHeroSkeleton` | `code name photoUrl focal?` | one project's photo banner, still; the skeleton holds its height while loading |
 | `Toast` | `show({ title, action: { label, onClick }, onClose(reason) })` | stack of 3, timer hairline, swipe; undo 8 s |
 | `Modal` / `Drawer` | unchanged API | trigger-origin scale, opacity in 120 ms, exit, clip FLIP on height change, bottom sheet + drag under 768 px |
 | `Button loading` | any variant | spinner, aria-busy; blocks its form's submit (click and Enter) |

@@ -18,6 +18,21 @@ describe('HttpApiClient', () => {
     await expect(new HttpApiClient(BASE_URL).health()).resolves.toEqual({ status: 'ok' });
   });
 
+  it('asks for a page of the comments of a row, and for the latest ones when no page is named', async () => {
+    const asked: string[] = [];
+    const empty = { items: [], page: 1, pageSize: 50, total: 0, totalPages: 1 };
+    server.use(
+      http.get(`${BASE_URL}/projects/p1/submittals/s1/comments`, ({ request }) => {
+        asked.push(new URL(request.url).search);
+        return HttpResponse.json(empty);
+      }),
+    );
+    const client = new HttpApiClient(BASE_URL);
+    await client.listComments('p1', 's1', { page: 2, pageSize: 50 });
+    await client.listComments('p1', 's1');
+    expect(asked).toEqual(['?page=2&pageSize=50', '']);
+  });
+
   it('throws a typed ApiError on a non-2xx status', async () => {
     server.use(http.get(`${BASE_URL}/health`, () => new HttpResponse(null, { status: 503 })));
     await expect(new HttpApiClient(BASE_URL).health()).rejects.toMatchObject({

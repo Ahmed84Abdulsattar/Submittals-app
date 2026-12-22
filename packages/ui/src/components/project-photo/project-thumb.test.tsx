@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { clampFocal, focalPosition, focalText } from './focal';
@@ -40,9 +42,44 @@ describe('ProjectThumb', () => {
   });
 });
 
+describe('ProjectThumb code size', () => {
+  const css = readFileSync(resolve(process.cwd(), 'src/project-thumb-field.css'), 'utf8');
+  const rule = /\.ui-thumb__code \{[^}]*font-size: min\(var\(--thumb-code-max, (\d+)px\), calc\(\(var\(--thumb-size, 36px\) - (\d+)px\) \/ \(var\(--thumb-chars, 4\) \* ([\d.]+)\)\)\)/.exec(css);
+  const lgMax = /\[data-size='lg'\] \.ui-thumb__code \{\s*--thumb-code-max: (\d+)px/.exec(css);
+  /** Advance of the widest digit of the brand face at weight 600, in em. */
+  const WIDEST_DIGIT = 0.68;
+
+  it('tells the stylesheet how many characters the code has', () => {
+    const { container, rerender } = render(<ProjectThumb photoUrl={null} code="i100" size="sm" />);
+    const chars = () => container.querySelector<HTMLElement>('.ui-thumb__code')?.style.getPropertyValue('--thumb-chars');
+    expect(chars()).toBe('4');
+    rerender(<ProjectThumb photoUrl={null} code="i100-B" size="sm" />);
+    expect(chars()).toBe('6');
+  });
+
+  it('keeps a code of up to 6 characters inside the square at 28, 36 and 48 px', () => {
+    expect(rule).not.toBeNull();
+    const [max, clear, perChar] = [Number(rule?.[1]), Number(rule?.[2]), Number(rule?.[3])];
+    for (const [size, cap] of [[28, max], [36, max], [48, Number(lgMax?.[1])]] as const) {
+      for (let chars = 1; chars <= 6; chars += 1) {
+        const fontSize = Math.min(cap, (size - clear) / (chars * perChar));
+        expect(chars * WIDEST_DIGIT * fontSize, `${chars} characters at ${size}px`).toBeLessThanOrEqual(size - clear);
+      }
+    }
+  });
+
+  it('sizes the code in the stylesheet itself, not from a text token the theme reset removes', () => {
+    expect(css).not.toMatch(/\.ui-thumb__code[^}]*var\(--text-/);
+  });
+});
+
 describe('ThumbPreview', () => {
   it('shows one thumbnail per place, cropped at the focal point, with the place named beside it', () => {
-    const { container } = render(<ThumbPreview url="/t.jpg" focal={{ x: 20, y: 70 }} code="i128" />);
+    const places = [
+      { size: 'lg', label: 'Project dashboard' },
+      { size: 'sm', label: 'Lists and project picker' },
+    ] as const;
+    const { container } = render(<ThumbPreview url="/t.jpg" focal={{ x: 20, y: 70 }} code="i128" places={places} />);
     const items = screen.getAllByRole('listitem');
     expect(items.map((li) => li.textContent)).toEqual(['i128Project dashboard', 'i128Lists and project picker']);
     expect([...container.querySelectorAll('.ui-thumb')].map((t) => t.getAttribute('data-size'))).toEqual(['lg', 'sm']);

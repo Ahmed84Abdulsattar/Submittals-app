@@ -62,12 +62,23 @@ function ExtraPart({ part }: { part: string }) {
   );
 }
 
+/**
+ * Where the status letters sit in a column, the same for every column at each width: from 1280 px beside the figure
+ * (value row), below that at the end of the count line, where the narrower columns (about 100 px on a tablet, still
+ * tight at 1024 px) have no room beside "30.0%". One element moved by the grid, so the letters are in the page once.
+ */
+const LETTERS_PLACE = 'col-start-2 row-start-3 self-start justify-self-end xl:row-start-2 xl:self-center';
+/** A row of the column that shares its line with the letters at these widths keeps to the first track. */
+const VALUE_PLACE = { withLetters: 'col-start-1 col-end-3 row-start-2 xl:col-end-2', alone: 'col-start-1 col-end-3 row-start-2' };
+const FOOT_PLACE = 'col-start-1 col-end-3 row-start-4';
+const COUNT_PLACE = { withLetters: 'col-start-1 col-end-2 row-start-3 xl:col-end-3', alone: 'col-start-1 col-end-3 row-start-3' };
+
 /** The figure's status letters, as text: a click on the figure opens its rows in the register. */
 function Letters({ figure }: { figure: LedgerFigure }) {
   if (figure.codes.length === 0) return null;
   // A space between the chips: the visible text is "A B", not "AB".
   return (
-    <span className="inline-flex shrink-0 items-center gap-1 p-1">
+    <span data-testid={`${figure.id}-letters`} className={cx('inline-flex shrink-0 items-center gap-1 p-1', LETTERS_PLACE)}>
       {figure.codes.map((c, i) => (
         <Fragment key={c.code}>
           {i > 0 && ' '}
@@ -140,7 +151,7 @@ function Value({ figure, lead, onOpen, variant, frozen, settle }: ColumnProps) {
 /** The column head: the label and its "How is this counted?" button. */
 function ColumnHead({ figure, labelId, onOpen }: { figure: ColumnProps['figure']; labelId: string; onOpen?: () => void }) {
   return (
-    <div className="flex min-h-7 min-w-0 items-center gap-1.5">
+    <div className="col-start-1 col-end-3 row-start-1 flex min-h-7 min-w-0 items-center gap-1.5">
       <span id={labelId} className="whitespace-nowrap text-sm font-medium text-fg-muted">
         {figure.label}
       </span>
@@ -153,37 +164,37 @@ function Column(props: ColumnProps) {
   const { figure, lead, loading, onOpen, foot } = props;
   const labelId = useId();
   const clickable = Boolean(onOpen && figure.open);
+  const place = figure.codes.length > 0 ? 'withLetters' : 'alone';
   return (
     <div
       data-testid={figure.id}
       className={cx(
         // Subgrid (4 rows: head, value, count, foot): a head that wraps lines up every value in the strip row.
-        'ui-ledger-col relative row-span-4 grid min-w-0 grid-rows-subgrid gap-y-1 p-4 transition-colors duration-(--motion-hover)',
+        // Two tracks of its own: the content, and the status letters at the end of the value or the count row.
+        'ui-ledger-col relative row-span-4 grid min-w-0 grid-cols-[minmax(0,1fr)_auto] grid-rows-subgrid gap-x-2 gap-y-1 p-4 transition-colors duration-(--motion-hover)',
         lead ? LEAD_SPAN : REST_SPAN,
         clickable && 'hover:bg-hover',
       )}
     >
-      {/* Design review P1: the letters left the head row (in the 2-of-12 columns they wrapped onto a second head line
-          pushed to the end, so every column's head had a different shape): value row first, count line elsewhere. */}
+      {/* The letters are not in the head row: in the narrow columns they wrapped onto a second head line, so every
+          column's head had a different shape. */}
       <ColumnHead figure={figure} labelId={labelId} onOpen={clickable && figure.open ? () => onOpen?.(figure.open as TileTarget) : undefined} />
       {loading ? (
-        <Skeleton className={cx('my-1', lead ? 'h-10 w-32' : 'h-8 w-24')} />
+        <Skeleton className={cx('my-1', VALUE_PLACE.alone, lead ? 'h-10 w-32' : 'h-8 w-24')} />
       ) : (
-        <div className="flex min-w-0 items-center justify-between gap-x-2">
+        <div className={cx('min-w-0 self-center', VALUE_PLACE[place])}>
           <Value {...props} />
-          {lead && <Letters figure={figure} />}
         </div>
       )}
-      {/* The other columns are too narrow for "30.0%" and two letters: there they end the count line ("6 of 20  C D"). */}
       {loading ? (
-        <span />
+        <span className={COUNT_PLACE.alone} />
       ) : (
-        <div className="flex min-w-0 items-start justify-between gap-x-2">
+        <div className={cx('min-w-0', COUNT_PLACE[place])}>
           <Secondary figure={figure} />
-          {!lead && <Letters figure={figure} />}
         </div>
       )}
-      {foot ? <div className="self-end pt-3">{foot}</div> : <span aria-hidden="true" />}
+      {!loading && <Letters figure={figure} />}
+      {foot ? <div className={cx(FOOT_PLACE, 'self-end pt-3')}>{foot}</div> : <span aria-hidden="true" className={FOOT_PLACE} />}
     </div>
   );
 }

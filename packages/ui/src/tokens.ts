@@ -27,23 +27,6 @@ export const chartColors = {
 /** Brand-approved font weights (no Bold 700+). */
 export const fontWeights = { light: 300, regular: 400, medium: 500, semibold: 600 } as const;
 
-/** Type scale in px (brand-notes) plus the v2 roles: chip 11, caption 13, KPI 28 on phones, 40 on desktop. */
-export const fontSizes = {
-  chip: 12,
-  xs: 12,
-  caption: 12,
-  sm: 14,
-  base: 16,
-  xl: 20,
-  '2xl': 24,
-  kpiSm: 32,
-  '3xl': 32,
-  '4xl': 40,
-} as const;
-
-/** Radius in px: tags 4, controls 8, cards and tables 12, dialogs, drawers and popovers 16. */
-export const radii = { sm: 4, md: 8, lg: 12, xl: 16, '2xl': 16 } as const;
-
 /** Motion durations in ms and easings (docs/design/motion.md). */
 export const motion = {
   instant: 100,
@@ -85,7 +68,6 @@ export const motionTimings = {
   morph: 360,
   arc: 420,
   dim: 120,
-  lens: 160,
   routeOut: 120,
   fastPath: 160,
 } as const;

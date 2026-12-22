@@ -15,7 +15,7 @@ import { createStorage } from './infrastructure/create-storage';
 import { PrismaAttachmentRepository } from './infrastructure/prisma-attachment.repository';
 
 /**
- * Bounded context `files` (docs/02 §3). Owner: backend-engineer (be-submittals).
+ * Bounded context `files` (docs/02 §3).
  * Attachments (app-only, always allowed) and the `StoragePort` that `importing` also uses for the log files it keeps.
  * The adapter is chosen by `STORAGE_DRIVER` (ADR-0002): `local` disk or `azure-blob`. The optional malware scan of
  * attachments by `MALWARE_SCAN_DRIVER`: `none` (default) or `clamav`.

@@ -31,9 +31,8 @@
   /* Chart updates (bars, lines, recharts) and the donut's angle tween. */
   --dur-morph: 360ms;
   --dur-arc: 420ms;
-  /* Chart hover dims other marks; the status lens dims other statuses (24 %). */
+  /* Chart hover dims other marks. */
   --dur-dim: 120ms;
-  --dur-lens: 160ms;
   --dur-route-out: 120ms;
   --dur-fast-path: 160ms;
 }

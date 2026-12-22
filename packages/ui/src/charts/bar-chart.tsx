@@ -10,7 +10,6 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { inLens, useStatusLens } from '../lib/status-lens';
 import { useElementWidth } from '../lib/use-element-width';
 import { ChartContainer, type ChartContainerProps } from './chart-container';
 import { ChartLegend } from './chart-legend';
@@ -121,23 +120,22 @@ function emphasisCells(p: PlotProps, s: ChartSeries) {
   });
 }
 
-function barSeries(p: PlotProps, motion: ChartMotion, lens: readonly string[] | null) {
+function barSeries(p: PlotProps, motion: ChartMotion) {
   const [first, ...rest] = p.series;
   if (isCut(p) && first && p.emphasis) {
     const cut = { rows: p.data, series: first, below: p.emphasis.below, above: p.emphasis.above, barSize: BAR };
-    return [...cutSeries({ ...cut, horizontal: Boolean(p.horizontal), motion, lens }), ...plainBars({ ...p, series: rest }, motion, lens, 1)];
+    return [...cutSeries({ ...cut, horizontal: Boolean(p.horizontal), motion }), ...plainBars({ ...p, series: rest }, motion, 1)];
   }
-  return plainBars(p, motion, lens, 0);
+  return plainBars(p, motion, 0);
 }
 
-function plainBars(p: PlotProps, motion: ChartMotion, lens: readonly string[] | null, offset: number) {
+function plainBars(p: PlotProps, motion: ChartMotion, offset: number) {
   return p.series.map((s, j) => ({ s, i: j + offset })).map(({ s, i }) => (
     <Bar
       key={s.key}
       dataKey={s.key}
       name={s.label}
       fill={chartColor[s.color]}
-      opacity={s.code && !inLens(lens, s.code) ? 0.24 : 1}
       stackId={p.stacked ? 'stack' : undefined}
       stroke={surfaceStroke}
       strokeWidth={2}
@@ -195,7 +193,6 @@ function axesOf(p: PlotProps) {
 
 function BarPlot(props: PlotProps) {
   const motion = useChartMotion();
-  const lens = useStatusLens()?.lens ?? null;
   const cut = isCut(props);
   const firstKey = props.series[0]?.key ?? '';
   const p = cut && props.target ? { ...props, data: cutRows(props.data, firstKey, props.target.value) } : props;
@@ -226,7 +223,7 @@ function BarPlot(props: PlotProps) {
           formatter={(v, _name, item) => p.valueFormatter(wholeValue(v, item, firstKey))}
         />
         {valueColumn(p)}
-        {barSeries(p, motion, lens)}
+        {barSeries(p, motion)}
         {p.target && (cut ? labelledTargetLine : targetLine)(p.target, p.horizontal ? 'x' : 'y')}
       </RBarChart>
     </ResponsiveContainer>

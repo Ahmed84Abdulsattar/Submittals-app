@@ -27,12 +27,12 @@ export function isPasswordChangeRoute(request: Request): boolean {
  * Defence in depth for writes: a browser `Origin`, when sent, must be an allowed origin (or, with no list configured,
  * the API's own host). Requests without `Origin` (curl, server to server) pass; they cannot ride a victim's cookie.
  */
-export function assertOriginAllowed(request: Request, options: CommonOptions): void {
+export function assertOriginAllowed(request: Request, options: Pick<CommonOptions, 'http'>): void {
   const origin = request.header('origin');
   if (origin === undefined || !isWrite(request)) return;
   const allowed =
-    options.allowedOrigins.length > 0
-      ? options.allowedOrigins.includes(origin)
+    options.http.allowedOrigins.length > 0
+      ? options.http.allowedOrigins.includes(origin)
       : hostOf(origin) === request.header('host');
   if (!allowed) throw forbidden('Request origin is not allowed.', 'ORIGIN_NOT_ALLOWED');
 }

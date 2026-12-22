@@ -7,11 +7,11 @@
 /** Shown for a rate whose base is zero: never 0 % or 100 % (docs/05 section 10.9). */
 export const NO_RATE = '–';
 /** U+2212, the real minus sign. */
-export const MINUS = '−';
+const MINUS = '−';
 /** U+00B7 between parts: "19 Oct 2026 · 09:00", "SD 62 · MS 64". */
 export const DOT = ' · ';
 /** No-break space between a number and its unit ("12 d"), so they never wrap apart. */
-export const NBSP = ' ';
+const NBSP = ' ';
 
 export type FigureFormat = 'percent' | 'count' | 'days' | 'delta';
 

@@ -1,11 +1,12 @@
 import type {
   CreateComment,
+  PageParams,
   SubmittalComment,
   SubmittalCommentPage,
 } from '@innovo/contracts';
 import { Inject, Injectable } from '@nestjs/common';
 import { SubmittalNotFoundError } from '../domain/errors';
-import { pageWindow, slicePage } from '../../../platform/paging';
+import { pageOf, pageWindow } from '../../../platform/paging';
 import { AUDIT_TRAIL, UNIT_OF_WORK, type AuditTrail, type UnitOfWork } from '../../../platform/persistence';
 import {
   COMMENT_REPOSITORY,
@@ -15,8 +16,6 @@ import {
   type RowRepository,
 } from './ports';
 
-const COMMENT_PAGE_SIZE = 200;
-
 const present = (record: CommentRecord): SubmittalComment => ({
   id: record.id,
   submittalId: record.submittalId,
@@ -25,7 +24,11 @@ const present = (record: CommentRecord): SubmittalComment => ({
   createdAt: record.createdAt.toISOString(),
 });
 
-/** GET .../comments, oldest first. App-only data: always readable and writable (also with ALLOW_LOG_EDITS=false). */
+/**
+ * GET .../comments: one page read by the database, counted back from the newest (page 1 = the latest comments, so a
+ * comment just posted always shows; higher pages are older). Inside a page: oldest to newest. `total` counts the thread.
+ * App-only data: always readable and writable (also with ALLOW_LOG_EDITS=false).
+ */
 @Injectable()
 export class ListComments {
   constructor(
@@ -33,15 +36,16 @@ export class ListComments {
     @Inject(COMMENT_REPOSITORY) private readonly comments: CommentRepository,
   ) {}
 
-  async execute(projectId: string, submittalId: string): Promise<SubmittalCommentPage> {
+  async execute(projectId: string, submittalId: string, page: PageParams = {}): Promise<SubmittalCommentPage> {
     if ((await this.rows.findById(projectId, submittalId)) === null)
       throw new SubmittalNotFoundError(submittalId);
-    const all = await this.comments.list(projectId, submittalId);
-    return slicePage(all.map(present), pageWindow({ pageSize: COMMENT_PAGE_SIZE }));
+    const window = pageWindow(page);
+    const { items, total } = await this.comments.list(projectId, submittalId, window);
+    return pageOf(items.map(present), total, window);
   }
 }
 
-/** POST .../comments: the author comes from the session, never from the body. Audited (`comment.created`, L5). */
+/** POST .../comments: the author comes from the session, never from the body. Audited (`comment.created`). */
 @Injectable()
 export class AddComment {
   constructor(

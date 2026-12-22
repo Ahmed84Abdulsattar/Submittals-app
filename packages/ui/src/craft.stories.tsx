@@ -10,8 +10,6 @@ import { LifecycleTrack } from './components/lifecycle-track/lifecycle-track';
 import { Modal } from './components/modal/modal';
 import { TitleBlock } from './components/title-block/title-block';
 import { ToastProvider, useToast } from './components/toast/toast-provider';
-import { PercentBarChart } from './charts/percent-bar-chart';
-import { StatusLensProvider, useLensTrigger } from './lib/status-lens';
 
 const meta = { title: 'Patterns/Craft', parameters: { layout: 'padded' } } satisfies Meta;
 export default meta;
@@ -99,39 +97,6 @@ export const Skeletons: Story = {
       <ChartSkeleton kind="rows" height={160} />
       <DataTable caption="Loading" columns={[{ id: 'a', header: 'Ref', cell: () => '' }]} rows={[]} getRowId={() => ''} loading />
     </div>
-  ),
-};
-
-function LensChip({ codes }: { codes: string[] }) {
-  return (
-    <button type="button" className="ui-focus ui-press rounded-full bg-tint px-3 py-1" {...useLensTrigger(codes)}>
-      {codes.join(' · ')}
-    </button>
-  );
-}
-
-/** Hover a letter or a segment: every chart dims the other statuses to 24 %. Click pins, Esc unpins. */
-export const StatusLens: Story = {
-  render: () => (
-    <StatusLensProvider>
-      <div className="mb-3 flex gap-2">
-        <LensChip codes={['A', 'B']} />
-        <LensChip codes={['C', 'D']} />
-      </div>
-      <PercentBarChart
-        title="Status by discipline"
-        description="Latest revisions, excludes S and X"
-        series={[
-          { key: 'ab', label: 'Approved', color: 'approved', code: 'A·B' },
-          { key: 'cd', label: 'Revise / rejected', color: 'rejected', code: 'C·D' },
-          { key: 'ur', label: 'Under review', color: 'underReview', code: 'UR' },
-        ]}
-        data={[
-          { label: 'Architecture', total: 40, ab: 0.6, cd: 0.15, ur: 0.25 },
-          { label: 'Structure', total: 22, ab: 0.4, cd: 0.3, ur: 0.3 },
-        ]}
-      />
-    </StatusLensProvider>
   ),
 };
 

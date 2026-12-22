@@ -1242,6 +1242,18 @@ model IntegrationState {
   @@map("integration_state")
 }
 
+/// Notes about the kept copies of uploaded log files (importing, ADR-0032): an analysed upload waiting for its import
+/// ('legacy-upload.<upload id>'), the note made of every copy before it is stored ('legacy-upload.copy.<key>') and the
+/// copy of a deleted file handed to the nightly sweep ('legacy-upload.pruned.<file id>'). The value is JSON text that
+/// names the uploader ("uploadedBy", row-level security goes by it) and the copy ("storageKey").
+model UploadNote {
+  key       String   @id
+  value     String
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@map("upload_notes")
+}
+
 model AuditLog {
   id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   projectId  String?  @map("project_id") @db.Uuid

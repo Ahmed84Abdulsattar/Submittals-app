@@ -39,6 +39,7 @@
 @import './canvas.css';
 @import './project-photo.css';
 @import './project-thumb-field.css';
+@import './project-hero.css';
 @import './glass-fallback.css';
 
 @theme static {

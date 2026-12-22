@@ -125,7 +125,7 @@ export class AuthGuard implements CanActivate {
   private async touch(session: SessionRecord, token: string, response: Response): Promise<void> {
     const now = Date.now();
     if (now - session.lastSeenAt.getTime() < TOUCH_INTERVAL_MS) return;
-    const idleEnd = now + this.options.sessionIdleMinutes * 60_000;
+    const idleEnd = now + this.options.auth.sessionIdleMinutes * 60_000;
     const expiresAt = Math.min(idleEnd, this.absoluteEnd(session));
     await this.sessions.extend(session.id, new Date(expiresAt), new Date(now));
     this.cookies.issue(response, token, expiresAt - now);
@@ -133,7 +133,7 @@ export class AuthGuard implements CanActivate {
 
   /** Sign-in time + SESSION_ABSOLUTE_HOURS: activity never keeps a session alive past it. */
   private absoluteEnd(session: SessionRecord): number {
-    const hours = this.options.sessionAbsoluteHours ?? DEFAULT_SESSION_ABSOLUTE_HOURS;
+    const hours = this.options.auth.sessionAbsoluteHours ?? DEFAULT_SESSION_ABSOLUTE_HOURS;
     return session.createdAt.getTime() + hours * 3_600_000;
   }
 

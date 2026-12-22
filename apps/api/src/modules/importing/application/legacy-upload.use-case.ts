@@ -2,7 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { AUDIT_TRAIL, type AuditTrail } from '../../../platform/persistence';
 import { importAuditRecord } from './import-audit';
 import type { ImportMapping } from '@innovo/contracts';
-import { sameProjectCode } from '@innovo/domain';
+import { LOG_TYPE_SINGULAR_NAMES, sameProjectCode } from '@innovo/domain';
 import { LEGACY_FIELD_LABELS, LEGACY_PROFILES, type LegacyAutoResult, type LegacyField, type LegacyLogType, type LegacyMapping } from '@innovo/importer';
 import { LegacyMappingInvalidError, ProjectNotFoundError } from '../domain/errors';
 import { assertNotSwitched } from './legacy-checks';
@@ -106,7 +106,7 @@ export class LegacyUpload {
       return this.run(input, { profileId: null, mapping: found.mapping, replacesFileId: input.replacesFileId });
     }
     if (found.detection.sheets.length > 0) return { kind: 'mapping-required' };
-    const message = `No sheet of the file looks like a ${input.logType === 'SD' ? 'Shop Drawing' : 'Material'} log (no header row with a Submittal Ref. was found).`;
+    const message = `No sheet of the file looks like a ${LOG_TYPE_SINGULAR_NAMES[input.logType]} log (no header row with a Submittal Ref. was found).`;
     return { kind: 'rejected', rejection: { code: 'LEGACY_PROFILE_NOT_RECOGNISED', message } };
   }
 

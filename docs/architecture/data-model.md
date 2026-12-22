@@ -518,6 +518,7 @@ sequenceDiagram
 | `login_attempts` | `AUTH`, privileged | `AUTH`, privileged |
 | `audit_log` | privileged, own entries, entries of your projects | INSERT as yourself; no UPDATE / DELETE |
 | `integration_state` | privileged | privileged |
+| `upload_notes` | the uploader named in the note, ADMIN, SYSTEM | same |
 | `log_versions`, `kpi_latest_counts` | privileged, or member of the ACTIVE project | none for the runtime (owner triggers and functions only) |
 | `register_rows`, `register_logs` | privileged, or member of the ACTIVE project | same (the application writes them: a sync as SYSTEM, a correction as the Technical Manager, the read guard as the reader; no TRUNCATE) |
 

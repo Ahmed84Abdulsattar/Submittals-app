@@ -26,8 +26,8 @@ export interface PhotoFieldProps extends PhotoRules {
   onRemove: () => void;
   /** Project Code, on the thumbnail tile while the photo loads. */
   code: string;
-  /** The places named beside the thumbnail previews (default THUMB_PLACES). */
-  thumbPlaces?: readonly ThumbPlace[];
+  /** The places named beside the thumbnail previews. */
+  thumbPlaces: readonly ThumbPlace[];
   /** Upload or save refusal from the server (problem+json message). Shown with an icon and announced. */
   error?: string;
   /** Uploading or saving: controls are disabled and the status line says so (no spinner). */

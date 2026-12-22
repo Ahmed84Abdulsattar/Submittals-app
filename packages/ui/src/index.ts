@@ -6,16 +6,12 @@
 export {
   chartColors,
   colors,
-  fontSizes,
   motion,
-  radii,
   statusCodes,
   statusPalette,
 } from './tokens';
-export type { StatusCode, StatusSwatch } from './tokens';
+export type { StatusCode } from './tokens';
 export {
-  bucketCodes,
-  bucketStatus,
   statusColor,
   statusColorDark,
   statusColorOf,
@@ -24,7 +20,6 @@ export {
 export type { BucketCode, StatusColour } from './status-map';
 export type { StatusTone } from './tokens';
 export { cx } from './lib/cx';
-export { contrastRatio } from './lib/contrast';
 export { foldText } from './lib/fold-text';
 
 export { Icon } from './icons/icon';
@@ -191,16 +186,12 @@ export type { ChartMotion } from './charts/chart-theme';
 /* Formatting, motion helpers, page parts, the command palette and shortcuts. */
 export {
   DOT,
-  MINUS,
-  NBSP,
   formatAxisPercent,
   formatDate,
   formatDateTime,
-  formatDays,
   formatFigure,
   formatMonth,
   formatMonthShort,
-  formatPercent,
   formatPercentTrim,
   formatRelative,
   formatShortDate,
@@ -217,8 +208,6 @@ export { canViewTransition, runViewTransition, useViewTransition } from './lib/v
 export type { SharedElements, SharedName, ViewTransitionOptions } from './lib/view-transition';
 export type { ToastAction, ToastCloseReason } from './components/toast/toast-item';
 export type { RowGroup } from './components/data-table/types';
-export { StatusLensProvider, inLens, lettersOf, useStatusLens } from './lib/status-lens';
-export type { StatusLensProviderProps, StatusLensState } from './lib/status-lens';
 export { TitleBlock } from './components/title-block/title-block';
 export type { TitleBlockCell, TitleBlockProps } from './components/title-block/title-block';
 export { LifecycleTrack } from './components/lifecycle-track/lifecycle-track';
@@ -239,7 +228,7 @@ export { Kbd } from './components/kbd/kbd';
 export type { KbdProps } from './components/kbd/kbd';
 export { useApplePlatform, useShortcut, useShortcutList } from './lib/use-shortcut';
 export type { ShortcutOptions } from './lib/use-shortcut';
-export { isTypingTarget, shortcutLabels, shortcutText } from './lib/shortcuts';
+export { shortcutLabels, shortcutText } from './lib/shortcuts';
 export type { ShortcutInfo } from './lib/shortcuts';
 export { useSlidingHighlight } from './lib/use-sliding-highlight';
 export { useUndoableAction } from './components/toast/use-undoable-action';

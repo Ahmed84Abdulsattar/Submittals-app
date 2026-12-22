@@ -19,7 +19,7 @@ export interface SessionRecord {
   readonly user: SessionUser;
   /** Sliding expiry: the store keeps the latest value written by `extend`. */
   readonly expiresAt: Date;
-  /** Sign-in time: + SESSION_ABSOLUTE_HOURS is the end of the session however active it is (security review M1). */
+  /** Sign-in time: + SESSION_ABSOLUTE_HOURS is the end of the session however active it is. */
   readonly createdAt: Date;
   readonly lastSeenAt: Date;
 }

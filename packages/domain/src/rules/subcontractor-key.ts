@@ -1,6 +1,7 @@
 import { NO_SUBCONTRACTOR } from '../codes';
 
-const NO_SUBCONTRACTOR_KEY = NO_SUBCONTRACTOR.toLowerCase();
+/** The key of a blank Subcontractor: never ranked, never a profile, never merged. */
+export const NO_SUBCONTRACTOR_KEY = NO_SUBCONTRACTOR.toLowerCase();
 
 /**
  * "M/s ABC", "M/S. ABC", "Messrs ABC", "Messers. ABC": the courtesy prefix, not part of the name. Only with the slash:

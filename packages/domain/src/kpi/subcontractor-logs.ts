@@ -1,5 +1,5 @@
-import { LOG_TYPES, NO_SUBCONTRACTOR, type LogType } from '../codes';
-import { subcontractorKey } from '../rules/subcontractor-key';
+import { LOG_TYPES, type LogType } from '../codes';
+import { NO_SUBCONTRACTOR_KEY, subcontractorKey } from '../rules/subcontractor-key';
 import { digestsOfProjects } from './digest-build';
 import { subcontractorLogPartOfDigests } from './digest-subcontractors';
 import type { KpiOptions, ProjectRows } from './select';
@@ -22,7 +22,7 @@ export function combineSubcontractorLogs(
   parts: readonly SubcontractorLogPart[],
 ): SubcontractorLogs | null {
   const key = parts[0]?.key ?? subcontractorKey(nameOrKey);
-  if (key === subcontractorKey(NO_SUBCONTRACTOR)) return null;
+  if (key === NO_SUBCONTRACTOR_KEY) return null;
   const ordered = LOG_TYPES.flatMap((t) => parts.filter((p) => p.logType === t));
   const counts = new Map<string, number>();
   for (const [name, rows] of ordered.flatMap((p) => p.spellings))

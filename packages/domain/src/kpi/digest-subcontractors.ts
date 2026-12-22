@@ -1,8 +1,8 @@
-import { NO_SUBCONTRACTOR, type LogType } from '../codes';
+import type { LogType } from '../codes';
 import { monthOf, type IsoDate } from '../dates';
 import type { ProjectSettings } from '../project';
 import { resolveSubcontractorKey } from '../rules/subcontractor-alias';
-import { subcontractorKey } from '../rules/subcontractor-key';
+import { NO_SUBCONTRACTOR_KEY, subcontractorKey } from '../rules/subcontractor-key';
 import { mergeSubcontractorBuckets, sumTallies, type ProjectDigest, type SubcontractorFigures } from './digest';
 import { aliasesOf, subcontractorRowsOf } from './digest-summary';
 import { progressOfMonths } from './progress';
@@ -14,8 +14,6 @@ import type {
   SubcontractorProjectKpis,
 } from './subcontractor-types';
 import { tilesOf } from './tally';
-
-const NONE_KEY = subcontractorKey(NO_SUBCONTRACTOR);
 
 /** The key of a name or key: every project carries the same merged names, so the first project's are read. */
 export const subcontractorKeyIn = (projects: readonly { readonly settings: ProjectSettings }[], nameOrKey: string): string =>
@@ -68,7 +66,7 @@ export function subcontractorProfileOfDigests(
   today: IsoDate,
 ): SubcontractorProfile | null {
   const key = subcontractorKeyIn(projects, nameOrKey);
-  if (key === NONE_KEY) return null;
+  if (key === NO_SUBCONTRACTOR_KEY) return null;
   const mine = mineOf(projects, key)
     .filter((m) => m.rows > 0)
     .sort((a, b) => b.rows - a.rows);

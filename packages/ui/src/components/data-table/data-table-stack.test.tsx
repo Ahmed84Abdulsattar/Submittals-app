@@ -111,4 +111,13 @@ describe('DataTable stacked rows (phones)', () => {
     expect(css).toMatch(/td\[data-label\]::after \{\s*content: attr\(data-label\);/);
     expect(css).toMatch(/td\[data-stack='hide'\] \{\s*display: none;/);
   });
+
+  it('lets a stacked cell grow with its text: the fixed row height of the table does not apply on phones', () => {
+    const tableCss = readFileSync(resolve(__dirname, '../../data-table.css'), 'utf8');
+    // The heights this must undo, and the rule that outweighs both of them (tr.ui-row + table.ui-stack).
+    expect(tableCss).toMatch(/\.ui-row > td \{\s*block-size: 3rem;/);
+    expect(tableCss).toMatch(/table\.ui-compact \.ui-row > td \{\s*block-size: 2\.5rem;/);
+    const phone = css.slice(css.indexOf('@media (max-width: 639.98px)'));
+    expect(phone).toMatch(/table\.ui-stack > tbody > tr\.ui-row > td \{\s*block-size: auto;\s*min-block-size: 1\.75rem;\s*\}/);
+  });
 });

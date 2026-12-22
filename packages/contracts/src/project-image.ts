@@ -3,7 +3,7 @@ import { IsoDateTimeSchema } from './common';
 
 /**
  * Project photo (D43): one per project, set by admins only (`projects:image`), re-encoded by the server (metadata
- * stripped) and stored behind the StoragePort (ADR-0008). Two renditions: `banner` (dashboard banner, portfolio mosaic,
+ * stripped) and stored behind the StoragePort (ADR-0008). Two renditions: `banner` (the dashboard hero banner,
  * at most 1920 px on the long side) and `thumb` (Projects table, project switcher, command palette, at most 320 px).
  * Never enlarged, aspect kept: the UI crops with `object-fit: cover` and the focal point.
  *

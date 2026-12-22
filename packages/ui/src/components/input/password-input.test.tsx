@@ -6,6 +6,12 @@ import { PasswordInput } from './password-input';
 const eye = () => screen.getByRole('button', { name: /password$/ });
 
 describe('PasswordInput (D61b)', () => {
+  it('centres the eye button without a translate, which reduced motion clears on pressable controls', () => {
+    render(<PasswordInput label="Password" />);
+    expect(eye()).toHaveClass('ui-press', 'inset-y-0', 'my-auto');
+    expect(eye().className).not.toMatch(/translate/);
+  });
+
   it('keeps the label as the field name and starts hidden', () => {
     render(<PasswordInput label="Password" autoComplete="current-password" />);
     const input = screen.getByLabelText('Password');

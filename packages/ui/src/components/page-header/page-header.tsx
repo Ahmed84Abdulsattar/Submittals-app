@@ -25,7 +25,8 @@ export interface PageHeaderProps {
 }
 
 /**
- * The one page header: optional breadcrumbs, title 24 / 600, subtitle 14 muted, actions at the end; no outer margin.
+ * The one page header: optional breadcrumbs, title 24 / 600 in a 44 px row, subtitle 14 muted, actions at the end; no
+ * outer margin. The title row is the same with or without a subtitle or actions, so the h1 never moves between pages.
  * Dashboard, Register, Lessons and every other screen use it, so titles and actions never differ by a few pixels.
  * The colour comes from the theme text token, so it is readable in both themes.
  */
@@ -33,13 +34,15 @@ export function PageHeader({ title, subtitle, meta, actions, breadcrumbs, linkCo
   return (
     <header
       className={cx(
-        'flex flex-col gap-3 text-fg sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-x-4',
+        // Top-aligned: with centring, a title without a subtitle sat 6 px lower than one with a subtitle.
+        'flex flex-col gap-3 text-fg sm:flex-row sm:flex-wrap sm:items-start sm:justify-between sm:gap-x-4',
         className,
       )}
     >
       <div className="min-w-0">
         {breadcrumbs && <Breadcrumbs items={breadcrumbs} linkComponent={linkComponent} />}
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        {/* 44 px like the action buttons, so the h1 sits at the same height on every page and level with them. */}
+        <div className="flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1" data-testid="page-header-title-row">
           <h1 className="ui-page-title min-w-0 wrap-anywhere text-page font-semibold tracking-[-0.02em] text-fg">{title}</h1>
           {meta && (
             <div className="ui-page-header-meta flex shrink-0 items-center gap-2" data-testid="page-header-meta">

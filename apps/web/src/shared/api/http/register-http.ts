@@ -12,6 +12,7 @@ import {
   IssueSchema,
   RevisionHistorySchema,
   SubmittalCommentPageSchema,
+  commentQueryToParams,
   SubmittalCommentSchema,
   SubmittalHistorySchema,
   SubmittalPageSchema,
@@ -49,6 +50,7 @@ import {
   type Submittal,
   type SubmittalHistory,
   type SubmittalComment,
+  type CommentListQuery,
   type SubmittalCommentPage,
   type SubmittalExportQuery,
   type SubmittalListQuery,
@@ -106,11 +108,12 @@ export abstract class RegisterHttp extends CorrectionsHttp implements RegisterAp
     });
   }
 
-  listComments(projectId: string, submittalId: string): Promise<SubmittalCommentPage> {
+  listComments(projectId: string, submittalId: string, query?: CommentListQuery): Promise<SubmittalCommentPage> {
     return this.transport.json(
       'GET',
       `${submittalPath(projectId, submittalId)}/comments`,
       SubmittalCommentPageSchema,
+      query ? { params: commentQueryToParams(query) } : undefined,
     );
   }
 

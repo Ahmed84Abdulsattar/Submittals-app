@@ -1,5 +1,4 @@
-import type { ReactNode } from 'react';
-import { ProjectThumb, TitleBlock, formatCount, formatMonth } from '@innovo/ui';
+import { TitleBlock, formatCount, formatMonth } from '@innovo/ui';
 import type { KpiSummary, LogType, Project, ProjectSummary } from '@innovo/contracts';
 import { logTypeLabel } from '@/shared/filters';
 import { dashboardMessages } from '../messages';
@@ -20,8 +19,8 @@ interface PortfolioTitleProps {
 
 /**
  * The header of the All projects dashboard: a compact title block, "All projects" as the h1, with the active projects,
- * the log in view, the latest submittals (the base of every rate) and the report month. No photo carousel: the KPI
- * strip and the first charts stay above the fold on a 768 px laptop.
+ * the log in view, the latest submittals (the base of every rate) and the report month. The photo carousel sits
+ * above it (`PortfolioHero`).
  */
 export function PortfolioTitle({ activeProjects, logType, kpis }: PortfolioTitleProps) {
   const month = kpis?.monthlyProgress.reportMonth;
@@ -45,22 +44,10 @@ interface ProjectTitleProps {
   kpis: KpiSummary | undefined;
 }
 
-/** The project's photo as a 48 px thumbnail beside the title block (the code tile when it has none). Decorative. */
-function Thumb({ summary, project }: Pick<ProjectTitleProps, 'summary' | 'project'>): ReactNode {
-  const image = project?.image ?? summary.image;
-  return (
-    <ProjectThumb
-      photoUrl={image?.thumbUrl ?? null}
-      {...(image ? { focal: { x: image.focalX * 100, y: image.focalY * 100 } } : {})}
-      code={summary.code}
-      size="lg"
-    />
-  );
-}
-
 /**
  * The header of a project's dashboard: a compact title block with the project code, the name as the h1 and the facts
- * the page is judged by, and the project's photo as a small thumbnail (no photo banner).
+ * the page is judged by. The photo is the banner above it, so the block carries no thumbnail: the code shows once
+ * here, as the tag beside the name.
  */
 export function ProjectTitle({ summary, project, logType, kpis }: ProjectTitleProps) {
   const cells = projectCells({
@@ -72,7 +59,6 @@ export function ProjectTitle({ summary, project, logType, kpis }: ProjectTitlePr
   });
   return (
     <TitleBlock
-      leading={<Thumb summary={summary} project={project} />}
       code={summary.code}
       title={summary.name}
       cells={cells}

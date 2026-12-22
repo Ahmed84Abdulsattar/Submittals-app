@@ -86,8 +86,9 @@ function useLinkClicks(navigate: Navigate, start: (href: string) => void) {
  * the root named `page` (`ui-vt-page`): the old page fades out in 120 ms, the new one runs its entrance. In-app link
  * clicks are taken over in the capture phase (Next's Link sees `defaultPrevented` and stands down); code navigates with
  * `useNavigate()`. No API, reduced motion or a low-performance device: links and `router.push` work as they always did.
+ * `progressOffset`: the margin classes that keep the progress bar clear of the side panel (the content column's own).
  */
-export function RouteTransitionProvider({ children }: { children: ReactNode }) {
+export function RouteTransitionProvider({ children, progressOffset }: { children: ReactNode; progressOffset?: string }) {
   const router = useRouter();
   const { pending, start, done } = usePendingNavigation();
   const committed = useCommitSignal(done);
@@ -111,7 +112,7 @@ export function RouteTransitionProvider({ children }: { children: ReactNode }) {
   return (
     <NavigateContext.Provider value={navigate}>
       <PendingContext.Provider value={pending}>
-        {pending !== null && <RouteProgress />}
+        {pending !== null && <RouteProgress offset={progressOffset ?? ''} />}
         {children}
       </PendingContext.Provider>
     </NavigateContext.Provider>
@@ -152,11 +153,16 @@ const LOADING_PAGE = 'Loading the page';
 
 /**
  * Thin bar along the top while the next page is on its way; it fades in after 100 ms, so a fast page never flashes it.
- * Aqua over the slate top bar of phones and tablets, slate over the light page from 1024 px.
+ * Aqua over the slate top bar of phones and tablets, slate over the light page from 1024 px. There the bar starts
+ * where the side panel ends (`offset`): drawn over the slate panel, the slate bar could not be seen in the light theme.
  */
-function RouteProgress() {
+function RouteProgress({ offset }: { offset: string }) {
   return (
-    <div role="progressbar" aria-label={LOADING_PAGE} className="route-progress pointer-events-none fixed inset-x-0 top-0 z-[200] h-0.5 overflow-hidden">
+    <div
+      role="progressbar"
+      aria-label={LOADING_PAGE}
+      className={`route-progress pointer-events-none fixed inset-x-0 top-0 z-[200] h-0.5 overflow-hidden ${offset}`}
+    >
       <span className="route-progress-bar block h-full w-1/3 rounded-full bg-aqua lg:bg-primary" />
     </div>
   );

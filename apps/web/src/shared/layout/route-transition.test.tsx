@@ -130,6 +130,13 @@ describe('RouteTransitionProvider', () => {
 describe('pending navigation', () => {
   const bar = () => screen.queryByRole('progressbar', { name: 'Loading the page' });
 
+  it('starts the bar where the side panel ends, so the slate bar is never drawn on the slate panel', () => {
+    render(<RouteTransitionProvider progressOffset="lg:ms-[72px] xl:ms-[248px]"><Row /></RouteTransitionProvider>);
+    fireEvent.click(screen.getByRole('button', { name: 'open' }));
+    const classes = bar()?.className.split(' ') ?? [];
+    expect(classes).toEqual(expect.arrayContaining(['fixed', 'inset-x-0', 'lg:ms-[72px]', 'xl:ms-[248px]']));
+  });
+
   it('shows the progress bar from the navigate call until the new page has committed', async () => {
     const { rerender } = render(<RouteTransitionProvider><Row /></RouteTransitionProvider>);
     expect(bar()).toBeNull();
@@ -139,6 +146,8 @@ describe('pending navigation', () => {
     const fill = bar()?.firstElementChild?.className ?? '';
     expect(fill).toContain('bg-aqua');
     expect(fill).toContain('lg:bg-primary');
+    // No side panel was named, so the bar spans the window.
+    expect(bar()?.className).not.toContain('ms-[');
     pathname = '/import/files/f1';
     await act(async () => rerender(<RouteTransitionProvider><Row /></RouteTransitionProvider>));
     expect(bar()).toBeNull();

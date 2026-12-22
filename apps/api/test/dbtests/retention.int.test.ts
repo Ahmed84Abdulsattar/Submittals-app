@@ -121,7 +121,7 @@ describe('what the nightly clean-up forgets', () => {
     expect(await new PruneFileHistory(history, clock).execute()).toEqual({ deleted: 0, kept: 4 });
 
     // Two nights later the sweep deletes the copies no file names any more, and only those (notes dated by the test clock).
-    await db.prisma.$executeRaw`UPDATE integration_state SET updated_at = ${NOW} WHERE key LIKE 'legacy-upload.pruned.%'`;
+    await db.prisma.$executeRaw`UPDATE upload_notes SET updated_at = ${NOW} WHERE key LIKE 'legacy-upload.pruned.%'`;
     const remove = vi.fn<(key: string) => Promise<void>>(() => Promise.resolve());
     const uploads = new PrismaKeptUploads(runner(db.prisma), { delete: remove } as unknown as StoragePort);
     const later = new FixedClock(new Date(NOW.getTime() + 3 * 86_400_000));

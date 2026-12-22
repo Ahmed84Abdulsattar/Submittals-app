@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { colors, fontWeights, motion, radii } from './tokens';
+import { colors, fontWeights, motion } from './tokens';
 
 describe('brand tokens', () => {
   it('uses the Innovo primary colours', () => {
@@ -11,10 +11,6 @@ describe('brand tokens', () => {
 
   it('never exposes a weight above SemiBold', () => {
     expect(Math.max(...Object.values(fontWeights))).toBe(600);
-  });
-
-  it('uses the three-step radius scale: 4 tags, 8 controls, 12 cards, 16 overlays (2xl is an alias)', () => {
-    expect(radii).toEqual({ sm: 4, md: 8, lg: 12, xl: 16, '2xl': 16 });
   });
 });
 

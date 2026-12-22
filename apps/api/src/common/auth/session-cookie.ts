@@ -15,7 +15,7 @@ export interface CookieNames {
 }
 
 /** The cookie names in use: `__Host-` prefixed in production behind HTTPS, plain otherwise. */
-export function cookieNames(options: Pick<CommonOptions, 'hostPrefixedCookies' | 'cookieSecure'>): CookieNames {
+export function cookieNames(options: { readonly hostPrefixedCookies?: boolean; readonly cookieSecure: boolean }): CookieNames {
   const prefix = options.hostPrefixedCookies === true && options.cookieSecure ? HOST_PREFIX : '';
   return { session: `${prefix}${SESSION_COOKIE}`, csrf: `${prefix}${CSRF_COOKIE}` };
 }
@@ -55,7 +55,7 @@ export class SessionCookies {
   readonly names: CookieNames;
 
   constructor(@Inject(COMMON_OPTIONS) private readonly options: CommonOptions) {
-    this.names = cookieNames(options);
+    this.names = cookieNames({ hostPrefixedCookies: options.env === 'production', cookieSecure: options.auth.cookieSecure });
   }
 
   /** A new random session token and the hash the database stores. */
@@ -66,14 +66,14 @@ export class SessionCookies {
 
   /** The CSRF token of a session: an HMAC of the session's token hash, so an attacker without the session cannot forge it. */
   csrfTokenFor(tokenHash: string): string {
-    return createHmac('sha256', this.options.csrfSecret).update(tokenHash).digest('base64url');
+    return createHmac('sha256', this.options.auth.sessionSecret).update(tokenHash).digest('base64url');
   }
 
   /** Sets both cookies; `lifetimeMs` defaults to the idle time (sign-in) and is the session's remaining time on a refresh. */
-  issue(response: Response, token: string, lifetimeMs: number = this.options.sessionIdleMinutes * 60_000): void {
+  issue(response: Response, token: string, lifetimeMs: number = this.options.auth.sessionIdleMinutes * 60_000): void {
     const maxAge = Math.max(0, lifetimeMs);
     const base = {
-      secure: this.options.cookieSecure,
+      secure: this.options.auth.cookieSecure,
       sameSite: 'strict' as const,
       path: '/',
       maxAge,
@@ -84,7 +84,7 @@ export class SessionCookies {
   }
 
   clear(response: Response): void {
-    const base = { secure: this.options.cookieSecure, sameSite: 'strict' as const, path: '/' };
+    const base = { secure: this.options.auth.cookieSecure, sameSite: 'strict' as const, path: '/' };
     response.clearCookie(this.names.session, { ...base, httpOnly: true });
     response.clearCookie(this.names.csrf, { ...base, httpOnly: false });
   }

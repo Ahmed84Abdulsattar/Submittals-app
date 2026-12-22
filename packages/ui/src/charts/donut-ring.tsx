@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { cx } from '../lib/cx';
 import { canAnimateRich } from '../lib/motion';
-import { inLens, lettersOf, useStatusLens } from '../lib/status-lens';
 import { useTweenedValues } from '../lib/use-tween';
 import { motionTimings } from '../tokens';
 import { chartColor } from './chart-theme';
@@ -42,9 +41,7 @@ function SweepMask({ id }: { id: string }) {
   );
 }
 
-type Dim = 'hover' | 'lens' | false;
-
-function ArcPath(props: { arc: Arc; count: number; slice: DonutSlice; dim: Dim } & Hover) {
+function ArcPath(props: { arc: Arc; count: number; slice: DonutSlice; dim: boolean } & Hover) {
   const { arc, count, slice, dim, onActive } = props;
   return (
     <path
@@ -53,15 +50,9 @@ function ArcPath(props: { arc: Arc; count: number; slice: DonutSlice; dim: Dim }
       stroke={chartColor[slice.color]}
       strokeWidth={RING_W}
       onPointerEnter={() => onActive(arc.index)}
-      className={cx('ui-lens-mark', dim === 'hover' && 'opacity-40', dim === 'lens' && 'ui-lens-out')}
+      className={cx('ui-dim-mark', dim && 'opacity-40')}
     />
   );
-}
-
-/** Lens first (24 %), then the local hover (40 %). */
-function dimOf(slice: DonutSlice, index: number, active: number | null, lens: readonly string[] | null): Dim {
-  if (!inLens(lens, slice.code)) return 'lens';
-  return active !== null && active !== index && !lens ? 'hover' : false;
 }
 
 function Letter({ arc, code }: { arc: Arc; code: string }) {
@@ -84,11 +75,8 @@ export function Ring({ data, active, onActive, maskId }: { data: readonly DonutS
   const [rich] = useState(canAnimateRich);
   const values = useTweenedValues(data.map((d) => d.value), rich, motionTimings.arc);
   const arcs = arcsOf(values);
-  const lens = useStatusLens();
   const enter = (i: number | null) => {
-    if (i === active) return;
-    onActive(i);
-    lens?.hover(i === null ? null : lettersOf(data[i]?.code));
+    if (i !== active) onActive(i);
   };
   return (
     <svg viewBox={`0 0 ${VIEW} ${VIEW}`} aria-hidden="true" className="size-full">
@@ -96,7 +84,8 @@ export function Ring({ data, active, onActive, maskId }: { data: readonly DonutS
       <g mask={`url(#${maskId})`} onPointerLeave={() => enter(null)}>
         {arcs.map((arc) => {
           const slice = data[arc.index];
-          const dim = slice ? dimOf(slice, arc.index, active, lens?.lens ?? null) : false;
+          // While one arc is hovered the others drop to 40 %.
+          const dim = active !== null && active !== arc.index;
           return (
             slice && (
               <ArcPath

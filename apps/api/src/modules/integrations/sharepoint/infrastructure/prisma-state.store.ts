@@ -3,7 +3,8 @@ import { PrismaService } from '../../../../database';
 import type { IntegrationStateStore } from '../application/ports';
 
 /**
- * `integration_state` (key, value, updated_at): Graph delta link and the encrypted delegated token. Shared by the API
+ * `integration_state` (key, value, updated_at): Graph delta link and the encrypted delegated token, nothing of another
+ * module (the upload notes of importing have their own table, ADR-0032). Shared by the API
  * (sign-in writes the token) and the worker (polling reads it), so it lives in the database, not in memory.
  */
 @Injectable()

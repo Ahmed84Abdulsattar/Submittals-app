@@ -1,5 +1,6 @@
 import { Button, ErrorState, Textarea, formatDateTime } from '@innovo/ui';
 import { useState } from 'react';
+import type { SubmittalComment } from '@innovo/contracts';
 import type { RegisterAccess } from '../hooks/use-access';
 import { useAddComment, useComments } from '../hooks/use-collaboration';
 import { registerMessages } from '../messages';
@@ -44,27 +45,77 @@ function NewComment({ projectId, submittalId }: Omit<CommentsPanelProps, 'access
   );
 }
 
-/** App-only comments on the row (never written to Excel). Reading needs `comments:read`, posting `comments:write`. */
+interface OlderCommentsProps {
+  shown: number;
+  total: number;
+  loading: boolean;
+  /** The last try to bring older comments failed: the comments shown stay, with a line that says so. */
+  failed: boolean;
+  onMore: () => void;
+}
+
+/**
+ * The comments before the ones shown: how many are shown of how many, and the button that brings the next page.
+ * When that fails, an alert line beside it with Retry; what is shown stays.
+ */
+function OlderComments({ shown, total, loading, failed, onMore }: OlderCommentsProps) {
+  return (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+      <Button variant="secondary" size="sm" loading={loading} onClick={onMore}>
+        {text.showOlder}
+      </Button>
+      {failed && !loading ? (
+        <p role="alert" className="m-0 flex flex-wrap items-center gap-x-2 text-sm font-medium">
+          {text.olderFailed}
+          <Button variant="secondary" size="sm" onClick={onMore}>
+            {text.retry}
+          </Button>
+        </p>
+      ) : (
+        <p role="status" className="m-0 text-xs text-fg-muted">{text.shown(shown, total)}</p>
+      )}
+    </div>
+  );
+}
+
+function CommentList({ comments }: { comments: readonly SubmittalComment[] }) {
+  return (
+    <ul aria-label={text.heading} className="flex flex-col gap-2">
+      {comments.map((comment) => (
+        <li key={comment.id} className="rounded-md border border-line p-3 text-sm">
+          <p className="whitespace-pre-wrap break-words">{comment.body}</p>
+          <p className="mt-1 text-xs text-fg-muted">
+            {comment.author.name}, {formatDateTime(comment.createdAt)}
+          </p>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/**
+ * App-only comments on the row (never written to Excel). Reading needs `comments:read`, posting `comments:write`.
+ * The latest comments show first, oldest to newest with the newest above the form; older ones come a page at a time.
+ */
 export function CommentsPanel({ projectId, submittalId, access }: CommentsPanelProps) {
-  const { data, isPending, isError, error, refetch } = useComments(projectId, submittalId);
-  if (isPending) return <PanelSkeleton label={text.loading} />;
-  if (isError) return <ErrorState title={text.loadFailedTitle} message={busyMessageOf(error)} onRetry={() => void refetch()} />;
+  const thread = useComments(projectId, submittalId);
+  const { comments, total } = thread;
+  if (thread.isPending) return <PanelSkeleton label={text.loading} />;
+  if (thread.isError && comments.length === 0) {
+    return <ErrorState title={text.loadFailedTitle} message={busyMessageOf(thread.error)} onRetry={() => void thread.refetch()} />;
+  }
   return (
     <div className="flex flex-col gap-4">
-      {data.items.length === 0 ? (
-        <p className="text-sm text-fg-muted">{text.empty}</p>
-      ) : (
-        <ul aria-label={text.heading} className="flex flex-col gap-2">
-          {data.items.map((comment) => (
-            <li key={comment.id} className="rounded-md border border-line p-3 text-sm">
-              <p className="whitespace-pre-wrap break-words">{comment.body}</p>
-              <p className="mt-1 text-xs text-fg-muted">
-                {comment.author.name}, {formatDateTime(comment.createdAt)}
-              </p>
-            </li>
-          ))}
-        </ul>
+      {thread.hasNextPage && (
+        <OlderComments
+          shown={comments.length}
+          total={total}
+          loading={thread.isFetchingNextPage}
+          failed={thread.isFetchNextPageError}
+          onMore={() => void thread.fetchNextPage()}
+        />
       )}
+      {comments.length === 0 ? <p className="text-sm text-fg-muted">{text.empty}</p> : <CommentList comments={comments} />}
       {access.has('comments:write') && <NewComment projectId={projectId} submittalId={submittalId} />}
     </div>
   );

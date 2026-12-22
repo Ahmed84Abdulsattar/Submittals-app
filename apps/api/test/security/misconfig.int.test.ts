@@ -6,7 +6,7 @@ import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import type { Logger } from 'pino';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { AppModule, toCommonOptions } from '../../src/app.module';
+import { AppModule } from '../../src/app.module';
 import { LOGGER, configureApp } from '../../src/common';
 import { loadConfig } from '../../src/platform/config';
 import { PRODUCTION } from '../../src/platform/config/production.fixture';
@@ -55,7 +55,7 @@ describe('production configuration as seen from outside (A05)', () => {
     const config = loadConfig(env);
     const moduleRef = await Test.createTestingModule({ imports: [AppModule.forRoot(config, 'api', { jobsDriver: 'in-memory' })] }).compile();
     app = moduleRef.createNestApplication({ bodyParser: false });
-    configureApp(app, toCommonOptions(config), app.get<Logger>(LOGGER), '1.0.0');
+    configureApp(app, config, app.get<Logger>(LOGGER), '1.0.0');
     await app.init();
     const server = app.getHttpServer() as ReturnType<INestApplication['getHttpServer']>;
     client = () => new AttackClient(server, 'prod');

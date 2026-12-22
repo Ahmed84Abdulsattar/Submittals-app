@@ -99,6 +99,9 @@ revision including S and X rows, with `revisionState` on each. `CreateRevision` 
 
 ### 1.5 Comments and attachments (new, always allowed)
 `SubmittalComment { id, submittalId, author: {id, name}, body (max 4000), createdAt }`, `CreateComment { body }`.
+`GET .../comments?page=&pageSize=` (amended 22 Dec 2026; `CommentListQuery`, defaults 1 and 50, at most 200) answers the usual
+page envelope, counted back from the newest: page 1 = the latest `pageSize` comments, page 2 = the ones before them. Inside a
+page the comments run oldest to newest; `total` is the number of comments on the row. See conventions.md section 3.
 `Attachment { id, submittalId, fileName, contentType, sizeBytes, uploadedBy, createdAt, downloadUrl }`. They hang off the stable
 row identity (project, logType, submittalRef, rev), not the row id, so they survive a re-sync.
 

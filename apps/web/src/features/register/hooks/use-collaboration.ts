@@ -1,21 +1,45 @@
 'use client';
 
-import type { Attachment, AttachmentList, SubmittalComment, SubmittalCommentPage } from '@innovo/contracts';
+import type { Attachment, AttachmentList, SubmittalComment } from '@innovo/contracts';
 import {
+  useInfiniteQuery,
   useQuery,
   useQueryClient,
   type UseMutationResult,
   type UseQueryResult,
 } from '@tanstack/react-query';
+import { useMemo } from 'react';
 import { queryKeys, useApiClient, useSingleMutation } from '@/shared/api';
 
-/** App-only comments and attachments: always allowed, even with the corrections kill switch off. */
-export function useComments(projectId: string, submittalId: string): UseQueryResult<SubmittalCommentPage> {
+/** How many comments one request brings: the latest ones first, then as many older ones per "Show older comments". */
+export const COMMENTS_PAGE_SIZE = 50;
+
+/**
+ * App-only comments and attachments: always allowed, even with the corrections kill switch off.
+ * The comments of a row, latest first by page: page 1 is the newest ones (a comment just posted is among them after
+ * the refetch), each further page the ones before. `comments` is everything loaded so far in reading order, oldest
+ * to newest; `total` counts every comment of the row.
+ */
+export function useComments(projectId: string, submittalId: string) {
   const api = useApiClient();
-  return useQuery({
+  const query = useInfiniteQuery({
     queryKey: queryKeys.comments(projectId, submittalId),
-    queryFn: () => api.listComments(projectId, submittalId),
+    queryFn: ({ pageParam }) => api.listComments(projectId, submittalId, { page: pageParam, pageSize: COMMENTS_PAGE_SIZE }),
+    initialPageParam: 1,
+    getNextPageParam: (last) => (last.page < last.totalPages ? last.page + 1 : undefined),
   });
+  const comments = useMemo(() => threadOf(query.data?.pages ?? []), [query.data]);
+  return { ...query, comments, total: query.data?.pages[0]?.total ?? 0 };
+}
+
+/**
+ * The loaded pages as one thread: the oldest page on top, each page oldest to newest. A comment posted while older
+ * pages were being read moves the page borders by one, so a comment met twice is kept once.
+ */
+function threadOf(pages: readonly { items: readonly SubmittalComment[] }[]): SubmittalComment[] {
+  const byId = new Map<string, SubmittalComment>();
+  for (const page of [...pages].reverse()) for (const comment of page.items) if (!byId.has(comment.id)) byId.set(comment.id, comment);
+  return [...byId.values()];
 }
 
 export function useAddComment(

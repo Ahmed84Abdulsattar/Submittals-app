@@ -25,13 +25,10 @@ import { DOMAIN_PROBLEM_TABLES } from '../../../domain-problems';
 import { sessionStub } from '../../../../test/support/session-stub';
 
 const options: CommonOptions = {
-  nodeEnv: 'test',
-  cookieSecure: true,
-  sessionIdleMinutes: 30,
-  csrfSecret: 'q'.repeat(32),
-  allowedOrigins: [],
-  docsEnabled: false,
+  env: 'test',
   logLevel: 'silent',
+  http: { allowedOrigins: [], docsEnabled: false },
+  auth: { sessionSecret: 'q'.repeat(32), sessionIdleMinutes: 30, cookieSecure: true },
 };
 const ROLES = { admin: 'ADMIN', engineer: 'ENGINEER', viewer: 'VIEWER' } as const;
 const { sessions, as } = sessionStub(ROLES, options, (role) => `u-${role}`);

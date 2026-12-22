@@ -12,12 +12,12 @@ interface Note {
 }
 type Upsert = { where: { key: string }; create: { key: string; value: string } };
 
-/** `integration_state` plus the deletes of `deleteWithRuns`, in memory; `refuse` makes the file delete hit a foreign key. */
+/** `upload_notes` plus the deletes of `deleteWithRuns`, in memory; `refuse` makes the file delete hit a foreign key. */
 function fakeDb(storageKey: string | null, refuse = false) {
   const notes = new Map<string, Note>();
   const ok = () => Promise.resolve({ count: 0 });
   const db = {
-    integrationState: {
+    uploadNote: {
       upsert: ({ create }: Upsert) => Promise.resolve(void notes.set(create.key, { ...create, updatedAt: new Date('2026-12-20T00:00:00Z') })),
       findMany: () => Promise.resolve([...notes.values()]),
     },

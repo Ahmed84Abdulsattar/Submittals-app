@@ -120,15 +120,27 @@ describe('stored XSS and formula injection are kept as data (A03)', () => {
     }
   });
 
+  const HTML_PAGE = Buffer.from('<html><body><script>window.__pwned=1</script></body></html>');
+  const HTML_NAME = '"><img src=x onerror=alert(1)>.txt';
+  const attachmentsOf = (w: World): string => `/projects/${w.ids.p1}/submittals/${w.ids.p1Submittal}/attachments`;
+
+  it('refuses an attachment the client declares as text/html, and stores nothing', async () => {
+    const base = attachmentsOf(world);
+    const before = ((await world.as.viewer.get(base)).json as { items: unknown[] }).items.length;
+    const refused = await world.as.engineer.upload(base, [{ name: HTML_NAME, bytes: HTML_PAGE, type: 'text/html' }]);
+    expect(refused.status, refused.text).toBe(400);
+    expect(refused.json).toMatchObject({ code: 'VALIDATION_FAILED' });
+    expect(String(refused.headers['content-type'])).not.toMatch(/html/);
+    expect(leaksInternals(refused)).toBeNull();
+    const after = ((await world.as.viewer.get(base)).json as { items: unknown[] }).items.length;
+    expect(after).toBe(before);
+  });
+
   it('downloads an attachment with HTML inside as text/plain attachment, never inline HTML', async () => {
-    const base = `/projects/${world.ids.p1}/submittals/${world.ids.p1Submittal}/attachments`;
-    const html = Buffer.from('<html><body><script>window.__pwned=1</script></body></html>');
-    const stored = await world.as.engineer.upload(base, [{ name: '"><img src=x onerror=alert(1)>.txt', bytes: html, type: 'text/html' }]);
-    // The client's text/html is refused, or ignored for the type of the extension.
-    if (stored.status !== 201) {
-      expect([400, 415]).toContain(stored.status);
-      return;
-    }
+    const base = attachmentsOf(world);
+    // The same bytes under an allowed declaration: they are stored, so the download is what must keep them harmless.
+    const stored = await world.as.engineer.upload(base, [{ name: HTML_NAME, bytes: HTML_PAGE, type: 'text/plain' }]);
+    expect(stored.status, stored.text).toBe(201);
     const attachment = stored.json as { id: string; fileName: string };
     expect(attachment.fileName).toMatch(/^[A-Za-z0-9._-]+$/);
     const download = await world.as.viewer.get(`${base}/${attachment.id}`);
@@ -136,5 +148,6 @@ describe('stored XSS and formula injection are kept as data (A03)', () => {
     expect(download.headers['x-content-type-options']).toBe('nosniff');
     expect(String(download.headers['content-disposition'])).toMatch(/^attachment; filename="[A-Za-z0-9._-]+"/);
     expect(String(download.headers['content-security-policy'])).toContain("default-src 'none'");
+    expect(download.bytes.equals(HTML_PAGE)).toBe(true);
   });
 });

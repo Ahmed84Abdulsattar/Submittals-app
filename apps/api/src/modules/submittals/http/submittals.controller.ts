@@ -1,7 +1,9 @@
 import {
   CreateCommentSchema,
+  commentQueryFromParams,
   CreateCorrectionSchema,
   submittalQueryFromParams,
+  type CommentListQuery,
   type CreateComment,
   type CreateCorrection,
   type Correction,
@@ -77,8 +79,9 @@ export class SubmittalsController {
   listComments(
     @Param('projectId') projectId: string,
     @Param('submittalId') submittalId: string,
+    @Query(new ZodQuery(commentQueryFromParams)) query: CommentListQuery,
   ): Promise<SubmittalCommentPage> {
-    return this.comments.execute(projectId, submittalId);
+    return this.comments.execute(projectId, submittalId, query);
   }
 
   @Post(':submittalId/comments')

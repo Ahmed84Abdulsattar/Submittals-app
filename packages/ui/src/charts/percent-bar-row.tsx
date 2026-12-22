@@ -3,7 +3,6 @@ import { StatusChip } from '../components/status-chip/status-chip';
 import { Tooltip } from '../components/tooltip/tooltip';
 import { cx } from '../lib/cx';
 import { formatCount } from '../lib/format';
-import { inLens, lettersOf, useStatusLens } from '../lib/status-lens';
 import {
   chartColor,
   chartEdge,
@@ -84,8 +83,8 @@ export interface PercentRowProps {
 
 function Segment(props: {
   segment: PercentSegment;
-  /** hover: another segment of this bar is hovered (40 %); lens: the page's status lens excludes it (24 %). */
-  dimmed: 'hover' | 'lens' | false;
+  /** Another segment of this bar is hovered: this one drops to 40 %. */
+  dimmed: boolean;
   showLetter: boolean;
   onEnter: () => void;
 }) {
@@ -105,8 +104,7 @@ function Segment(props: {
       style={style}
       className={cx(
         'ui-seg inline-flex min-w-0 items-center justify-center overflow-hidden rounded-[2px] text-chip font-semibold first:rounded-s-sm last:rounded-e-sm',
-        props.dimmed === 'hover' && 'opacity-40',
-        props.dimmed === 'lens' && 'ui-lens-out',
+        props.dimmed && 'opacity-40',
       )}
     >
       {/* Drawn by CSS, not DOM text: the letters repeat the bar's name ("Architecture: A·B 62.5%, …"), and as text
@@ -136,33 +134,20 @@ interface TrackProps {
   onOpen?: () => void;
 }
 
-/** Lens first (24 %), then the local hover (40 %). */
-function dimOf(s: PercentSegment, active: string | null, lens: readonly string[] | null): 'hover' | 'lens' | false {
-  if (!inLens(lens, s.series.code)) return 'lens';
-  return active !== null && active !== s.series.key && !lens ? 'hover' : false;
-}
-
 /** The focusable bar: stacked segments with 2 px gaps, a dashed target line when there is one. */
 function BarTrack(p: TrackProps) {
   const rest = Math.max(0, 1 - p.segments.reduce((sum, s) => sum + s.fraction, 0));
   // v4: rows 24 ms apart, capped at 240 ms.
   const delay = { '--ui-delay': `${Math.min(p.index * 24, 240)}ms` } as CSSProperties;
-  const lens = useStatusLens();
-  const dim = (s: PercentSegment) => dimOf(s, p.active, lens?.lens ?? null);
   const enter = (s: PercentSegment) => {
-    if (p.active === s.series.key) return;
-    p.onActive(s.series.key);
-    if (s.series.code) lens?.hover(lettersOf(s.series.code));
+    if (p.active !== s.series.key) p.onActive(s.series.key);
   };
   return (
     <button
       type="button"
       aria-label={summary(p.label, p.segments, p.total, p.format)}
       onClick={p.onOpen}
-      onMouseLeave={() => {
-        p.onActive(null);
-        lens?.hover(null);
-      }}
+      onMouseLeave={() => p.onActive(null)}
       style={gridlines}
       className={cx('ui-focus relative flex min-h-6 w-full items-center py-0.5 shadow-[inset_-1px_0_0_var(--line)]', p.onOpen && 'cursor-pointer')}
     >
@@ -171,7 +156,7 @@ function BarTrack(p: TrackProps) {
           <Segment
             key={s.series.key}
             segment={s}
-            dimmed={dim(s)}
+            dimmed={p.active !== null && p.active !== s.series.key}
             showLetter={Boolean(s.series.code) && s.fraction * p.plotWidth >= MIN_LETTER_WIDTH}
             onEnter={() => enter(s)}
           />

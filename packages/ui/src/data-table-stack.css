@@ -59,6 +59,14 @@
     white-space: normal;
     overflow-wrap: anywhere;
   }
+  /*
+   * The table's fixed row height (3rem, 2.5rem compact) is a real height on these flex cells: a title of three lines
+   * would spill over the next line. A cell is as tall as its text; `tr.ui-row` outweighs the compact rule.
+   */
+  table.ui-stack > tbody > tr.ui-row > td {
+    block-size: auto;
+    min-block-size: 1.75rem;
+  }
   table.ui-stack > tbody > tr > td > * {
     min-inline-size: 0;
   }

@@ -6,9 +6,8 @@
 @theme static {
   /* Photo fade-in. */
   --dur-photo-in: 420ms;
-  /* Code on a 28 / 36 px thumbnail fallback (decorative: the name is next to it). */
-  --text-thumb-code: 0.625rem;
-  --text-thumb-code--line-height: 0.75rem;
+  /* Hero carousel: one project cross-fades into the next. */
+  --dur-hero-fade: 900ms;
 }
 
 :root {
@@ -20,6 +19,12 @@
   --photo-pill-edge: #ffffff3d;
   /* The focal handle of the settings picker. */
   --photo-tile-label: #122023d9;
+  /* Hero banner: the plate under the caption and the controls, its second-line text, the accent, a control's hover and the soft scrim. */
+  --photo-plate: #122023d9;
+  --photo-fg-muted: #ffffffd1;
+  --photo-accent: #9ef3ee;
+  --photo-hover: #ffffff24;
+  --photo-scrim: #12202399;
 }
 
 /* Cover-cropped at the focal point (thumbnails); fades in once loaded, no spinner. */

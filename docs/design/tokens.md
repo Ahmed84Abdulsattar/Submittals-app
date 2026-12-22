@@ -11,7 +11,7 @@ Source of the decisions: `docs/design/v2-direction.md` (UX v2 "Lightbox"). Brand
 | `tokens.css` | brand palette, type scale, radius, shadows, nav widths, semantic surfaces (light + dark), Tailwind utilities, focus ring. Imports the two files below |
 | `tokens-status.css` | the status palette v2: `--status-{a,b,c,d,e,ur,ns,tr}` with `-ink`, `-edge`, `-tint`, light and dark |
 | `tokens-motion.css` | motion durations and easings, keyframes, `.ui-lift`, `.ui-hero-tile`, `.ui-rail-*`, reduced motion |
-| `tokens.ts` | the same values for TypeScript: `colors`, `chartColors`, `fontSizes`, `radii`, `motion`, `statusPalette`, `statusCodes` |
+| `tokens.ts` | the same values for TypeScript: `colors`, `chartColors`, `fontWeights`, `motion`, `statusPalette`, `statusCodes` |
 | `status-map.ts` | THE status to colour map (`statusColor`, `statusKeyOf`, `statusColorOf`, bucket aliases) as CSS variables |
 
 `tokens.contrast.test.ts` parses all three CSS files and fails when `tokens.ts` drifts or any text/background pair drops below AA.

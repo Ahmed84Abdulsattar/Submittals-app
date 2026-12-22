@@ -36,6 +36,11 @@ export const dashboardMessages = {
     reportMonth: 'Report month',
     log: 'Log',
   },
+  /** The photo banner over the dashboards. */
+  hero: {
+    carousel: 'Active projects',
+    open: 'Open project',
+  },
   /** The line under the key figures: what the files changed in the last 7 days. */
   recent: {
     line: (what: string, projects: number) => `Last 7 days: ${what}, in ${plural(projects, 'project')}.`,

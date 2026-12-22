@@ -65,8 +65,8 @@ describe('hostile uploads (A04, A05, A08)', () => {
     const declared = writeZip([{ name: 'xl/workbook.xml', data: Buffer.from('<x/>'), declaredSize: 0xfffffff0 }]);
     for (const route of LOG_ROUTES()) {
       for (const [label, bytes] of [['real', real], ['lying', lying], ['declared', declared]] as const) {
-        // The scan checks the DECLARED sizes (zip-scan.ts): a real or declared bomb is TOO_LARGE before inflating; a lying
-        // header passes the scan and is inflated in the bounded worker (heap limit + timeout), then refused on its content.
+        // The scan inflates every part bounded by its declared size (zip-scan.ts): a real or declared bomb is TOO_LARGE; a
+        // part whose header lies about its size is cut at that size and the file is refused on its content.
         expectRefusedQuickly(await sendLog(route, `${label}.xlsx`, bytes), `${label} bomb ${route}`, label === 'lying' ? undefined : ['TOO_LARGE']);
       }
     }

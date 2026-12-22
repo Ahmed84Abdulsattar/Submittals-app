@@ -12,24 +12,24 @@ const NOW = new Date('2026-12-17T02:40:00Z');
 const hoursAgo = (hours: number): Date => new Date(NOW.getTime() - hours * 3_600_000);
 
 interface Query {
-  readonly where: { key: string | { startsWith: string }; updatedAt?: { lt?: Date; gte?: Date }; storageKey?: { in: string[] } };
+  readonly where: { key?: string; updatedAt?: { lt?: Date; gte?: Date }; storageKey?: { in: string[] } };
 }
 
-/** `integration_state`, `source_files` and the storage in memory, under the real adapter. */
+/** `upload_notes`, `source_files` and the storage in memory, under the real adapter. */
 function setup() {
   const notes = new Map<string, { value: string; updatedAt: Date }>();
   const files: { storageKey: string | null }[] = [];
   const stored = new Set(['attachments/a.pdf', 'project-images/p.png']);
   const remove = vi.fn((key: string) => Promise.resolve(void stored.delete(key)));
   const db = {
-    integrationState: {
-      findMany: ({ where: { key, updatedAt } }: Query) =>
+    uploadNote: {
+      findMany: ({ where: { updatedAt } }: Query) =>
         Promise.resolve(
           [...notes]
-            .filter(([k, n]) => typeof key !== 'string' && k.startsWith(key.startsWith) && (updatedAt?.lt === undefined || n.updatedAt < updatedAt.lt) && (updatedAt?.gte === undefined || n.updatedAt >= updatedAt.gte))
+            .filter(([, n]) => (updatedAt?.lt === undefined || n.updatedAt < updatedAt.lt) && (updatedAt?.gte === undefined || n.updatedAt >= updatedAt.gte))
             .map(([k, n]) => ({ key: k, ...n })),
         ),
-      deleteMany: ({ where: { key } }: Query) => Promise.resolve(void (typeof key === 'string' && notes.delete(key))),
+      deleteMany: ({ where: { key } }: Query) => Promise.resolve(void (key !== undefined && notes.delete(key))),
     },
     sourceFile: { findMany: ({ where }: Query) => Promise.resolve(files.filter((f) => f.storageKey !== null && where.storageKey?.in.includes(f.storageKey))) },
   };

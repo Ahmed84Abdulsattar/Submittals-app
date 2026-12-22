@@ -171,7 +171,7 @@ ADR-0029's optional B6 and B7 come after K5.
 
 - **WP-K1 Domain** (architect; DONE 18 Dec 2026). New files only: `packages/domain/src/kpi/digest.ts` (types,
   `KPI_DIGEST_REVISION`, `isUnfiltered`, merging), `digest-build.ts` (`digestOf`), `digest-summary.ts` (summary, monthly
-  progress, subcontractor table), `digest-reviews.ts` (review times), `digest-subcontractors.ts` (directory, profile, log
+  progress, subcontractor table), `review-times.ts` (review times; was `digest-reviews.ts`), `digest-subcontractors.ts` (directory, profile, log
   part, performance), `digest.test.ts` with its snapshot (the golden test) and the generator
   `src/__tests__/portfolio.generator.ts`; export lines in `packages/domain/src/index.ts` (also `tilesOf`, for the tiles of
   each project). No existing function changed. The property test compares 30 generated portfolios x 12 filters and is in
@@ -206,3 +206,36 @@ ADR-0029's optional B6 and B7 come after K5.
   (`src/database/queries/sync-rows.queries.ts`).
 - Verify on the 100-project data set with the other budgets (WP-K5): API memory during `GET /portfolio/updates` stays
   within the per-project bound, and its answer equals the previous implementation's.
+
+## Amendment A2 (2026-12-22): the project list still reads the KPI counts table; why, and the planned way
+"`kpi_latest_counts` and `refresh_log_kpis` stay for the project list; they can later be read from the digest"
+(Consequences) was looked at on 22 Dec 2026 and NOT done in this release. No code changed. What was found:
+- **Module cycle.** The guarded reader of the digest is `SubmittalReports.kpiDigests` (`submittals`). The project list
+  is built in `projects`, and `submittals` imports `projects` (`apps/api/arch-rules.cjs`: `projects` may import only
+  `files` and `identity`). So `projects` cannot call it; it could only read `register_logs.kpi_digest` directly, which
+  is a read without the freshness guard of section 3.
+- **Two rules for one figure today.** The list's overdue count is SQL: `overdue_days > 0` on any latest row
+  (`refresh_log_kpis`, read through `v_kpi_latest`). The dashboard's is the domain rule (`addRow` in
+  `packages/domain/src/kpi/tally.ts`: overdue only among the rows with the consultant; retired legacy rows never
+  count). The list and the dashboard can therefore show different overdue counts for the same project. Known, and the
+  reason the counts table must go.
+- **Options.**
+  1. `projects` reads the stored digest directly (a listed cross-module read of `register_logs` in place of the one
+     of `v_kpi_latest`), only the five integers the list shows, whatever the `digest_revision`. One source, but no
+     guard: a log with rows and no stored digest (first fill, a restore) shows zeros until the worker's scan, a bump of
+     `KPI_DIGEST_REVISION` leaves old digests until the scan, and day or settings changes lag until then.
+  2. As 1, falling back to `v_kpi_latest` for a log without a usable digest. Keeps both sources alive.
+  3. Assemble the project list above both modules (a read model exposed by `reporting` or `submittals`, as ADR-0032
+     "Later" already plans), so its counts come from `SubmittalReports.kpiDigests` behind the freshness guard.
+- **Decision (lead, 22 Dec 2026): option 3, in a later release.** Options 1 and 2 were refused for this release: zeros
+  after a revision bump until the scan, and the overdue figures of the list would change on release day.
+- **Follow-up `project_list_from_kpi_digest` (expand, one release):** build option 3; prove with an integration test that
+  the project-list figures equal the dashboard's tiles for every seeded project (total, approved, under review, revise
+  or rejected, overdue), also for a member of one project; the writers keep calling `refresh_log_kpis` in that release,
+  so a rollback still finds fresh counts.
+- **Follow-up `drop_kpi_latest_counts` (contract, the release after that, never the same one):** remove the calls of
+  `refreshLogKpis` (`read-model-refresher.ts`, `reclassify.ts`, the port and repository method) and
+  `kpiLatestCountsOfProjects`; a migration drops `v_kpi_latest`, `refresh_log_kpis(uuid, "LogType")`,
+  `refresh_kpi_views()` (or reduces it to nothing a script still calls) and `kpi_latest_counts`, and takes them out of
+  `app_grant_runtime_privileges`; update `table-ownership.ts`, the row-level security tests that name `v_kpi_latest`,
+  ADR-0020 A1.7 and `docs/data/database.md`.

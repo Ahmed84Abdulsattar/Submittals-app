@@ -1,0 +1,207 @@
+/*
+ * ProjectHero and ProjectCarousel (product owner, 22 Dec 2026): the project photo across the top of the dashboards.
+ * Colours are the --photo-* tokens of project-photo.css (slate, aqua, white only). The text never lies on the bare
+ * photo: it sits on a slate plate, so it passes AA on a pure white picture too (project-photo.contrast.test.ts). No
+ * blur anywhere.
+ */
+
+/* ---- Frame: about 200 to 240 px on phones, 340 to 480 px with the window from 640 px ---- */
+.ui-photo-hero {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  block-size: clamp(200px, 56vw, 240px);
+  border-radius: var(--radius-card);
+  background: var(--photo-deep);
+  color: var(--photo-fg);
+  box-shadow: var(--glass-card-shadow);
+}
+@media (min-width: 640px) {
+  .ui-photo-hero {
+    block-size: clamp(340px, 40vh, 480px);
+  }
+}
+
+/* ---- One slide: brand surface, photo, scrim, caption at the bottom start ---- */
+.ui-photo-hero-slide {
+  position: absolute;
+  inset: 0;
+  isolation: isolate;
+  display: flex;
+  align-items: flex-end;
+  padding: 12px;
+}
+.ui-photo-hero-slide[data-active] {
+  z-index: 1;
+}
+/* Cross-fade: the new slide fades in over the one before, which stays underneath. */
+.ui-photo-hero-slide[data-enter] {
+  animation: ui-fade-in var(--dur-hero-fade) var(--ease-out-quart) backwards;
+}
+.ui-photo-hero-fallback {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  overflow: hidden;
+  background: linear-gradient(160deg, var(--photo-deep) 0%, var(--photo-deep-end) 100%);
+  color: var(--photo-rings);
+}
+.ui-photo-hero-fallback > svg {
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-end: -8%;
+  translate: 0 -50%;
+  inline-size: auto;
+  block-size: 160%;
+}
+/* Depth under the caption and the controls; the plates, not this, carry the contrast. */
+.ui-photo-hero-scrim {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    linear-gradient(to top, var(--photo-scrim) 0%, transparent 55%),
+    linear-gradient(to bottom, var(--photo-scrim) 0%, transparent 30%);
+}
+
+.ui-photo-hero-caption {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-inline-size: 0;
+  max-inline-size: min(100%, 36rem);
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: var(--radius-md);
+  background: var(--photo-plate);
+  color: var(--photo-fg);
+  text-decoration: none;
+}
+.ui-photo-hero-code {
+  color: var(--photo-accent);
+  font-size: var(--text-caption);
+  line-height: var(--text-caption--line-height);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  font-variant-numeric: tabular-nums;
+}
+.ui-photo-hero-name {
+  font-size: var(--text-base);
+  line-height: 1.5rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+.ui-photo-hero-open {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  color: var(--photo-fg-muted);
+  font-size: var(--text-caption);
+  line-height: var(--text-caption--line-height);
+}
+@media (min-width: 640px) {
+  .ui-photo-hero-slide {
+    padding: 20px;
+  }
+  .ui-photo-hero-caption {
+    padding: 12px 16px;
+  }
+  .ui-photo-hero-name {
+    font-size: var(--text-xl);
+  }
+}
+/* The whole slide opens the project (the controls sit above this layer). */
+.ui-photo-hero-link::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+.ui-photo-hero-link:hover .ui-photo-hero-open {
+  color: var(--photo-fg);
+}
+
+/* ---- Carousel controls: one slate plate at the top end ---- */
+.ui-carousel {
+  /* Up and down still scrolls the page; sideways is the swipe. */
+  touch-action: pan-y;
+}
+.ui-carousel-controls {
+  position: absolute;
+  z-index: 2;
+  inset-block-start: 12px;
+  inset-inline-end: 12px;
+  display: flex;
+  align-items: center;
+  max-inline-size: calc(100% - 24px);
+  border-radius: var(--radius-md);
+  background: var(--photo-plate);
+  color: var(--photo-fg);
+}
+.ui-carousel-button {
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+  inline-size: 44px;
+  block-size: 44px;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--photo-fg);
+  cursor: pointer;
+}
+.ui-carousel-button:hover {
+  background: var(--photo-hover);
+}
+/* An 8 px dot (20 px wide when current) in a 24 x 44 px target. */
+.ui-carousel-dot {
+  display: inline-grid;
+  place-items: center;
+  min-inline-size: 24px;
+  block-size: 44px;
+  padding: 0 8px;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.ui-carousel-dot::before {
+  content: '';
+  inline-size: 8px;
+  block-size: 8px;
+  border-radius: var(--radius-full);
+  background: var(--photo-fg-muted);
+  transition: inline-size var(--dur-move) var(--ease-out-quart);
+}
+.ui-carousel-dot:hover::before {
+  background: var(--photo-fg);
+}
+.ui-carousel-dot[aria-current]::before {
+  inline-size: 20px;
+  background: var(--photo-accent);
+}
+.ui-carousel-button:focus-visible,
+.ui-carousel-dot:focus-visible {
+  outline: 2px solid var(--photo-accent);
+  outline-offset: -2px;
+  border-radius: var(--radius-md);
+}
+.ui-carousel-count {
+  min-inline-size: 4.5em;
+  text-align: center;
+  font-size: var(--text-caption);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Reduced motion: the slide swaps at once (and the component does not play by itself). */
+@media (prefers-reduced-motion: reduce) {
+  .ui-photo-hero-slide[data-enter] {
+    animation: none;
+  }
+  .ui-carousel-dot::before {
+    transition: none;
+  }
+}

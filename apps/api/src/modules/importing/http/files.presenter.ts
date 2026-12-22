@@ -9,19 +9,13 @@ import type {
   ReviewRow,
   UnmatchedFile,
 } from '@innovo/contracts';
-import type { DashboardCheck, LogType } from '@innovo/domain';
+import { LOG_TYPE_SINGULAR_NAMES, type DashboardCheck, type LogType } from '@innovo/domain';
 import type { FileHistoryEntry } from '../application/file-catalog';
 import type { FileView } from '../application/file-view';
 import type { FileActionPreview } from '../application/preview-file-action.use-case';
 import type { ReviewRowView } from '../application/review-ports';
 
 /** Application views to contract shapes, in the plain words of docs/product/import-area.md. No rules here. */
-
-/**
- * The log inside a sentence ("no Shop Drawing submittals", "used for i128 Shop Drawing"), so singular on purpose;
- * the plural names of the logs as headings are the domain's LOG_TYPE_NAMES.
- */
-const LOG_NAME: Readonly<Record<LogType, string>> = { SD: 'Shop Drawing', MS: 'Material', AB: 'As Built' };
 
 /** A file without a project has not been read yet (or is only an analysis): it is not listed. */
 export function summaryOf(v: FileView): FileSummary | null {
@@ -140,7 +134,7 @@ export function reviewRowOf(row: ReviewRowView): ReviewRow | null {
 }
 
 const noSubmittals = (project: string | null, log: LogType): string =>
-  `Project ${project ?? ''} will have no ${LOG_NAME[log]} submittals until you upload a file.`;
+  `Project ${project ?? ''} will have no ${LOG_TYPE_SINGULAR_NAMES[log]} submittals until you upload a file.`;
 
 const submittalsOf = (n: number): string => `${n.toLocaleString('en-GB')} ${n === 1 ? 'submittal' : 'submittals'}`;
 
@@ -167,7 +161,7 @@ export function consequenceOf(p: FileActionPreview): string {
   const empty = p.logBecomesEmpty ? noSubmittals(p.projectCode, p.logType) : '';
   if (p.action === 'undo') return back !== '' ? back : empty !== '' ? empty : 'Nothing is in use for this log.';
   if (p.action === 'reuse') {
-    return `${p.fileName} will be used for ${p.projectCode ?? 'the project'} ${LOG_NAME[p.logType]}.${replacedOf(p)}`;
+    return `${p.fileName} will be used for ${p.projectCode ?? 'the project'} ${LOG_TYPE_SINGULAR_NAMES[p.logType]}.${replacedOf(p)}`;
   }
   const gone = `${p.fileName} and its ${p.removes?.submittals ?? p.submittalsAffected} submittals will be deleted for good.`;
   return [gone, back, empty].filter((t) => t !== '').join(' ') + sharePoint;

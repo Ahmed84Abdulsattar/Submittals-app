@@ -1,4 +1,5 @@
 import { render, screen, within } from '@testing-library/react';
+import type { ReactElement } from 'react';
 import { describe, expect, it } from 'vitest';
 import type { LinkComponent } from './breadcrumbs';
 import { PageHeader } from './page-header';
@@ -56,5 +57,27 @@ describe('PageHeader breadcrumbs', () => {
   it('has no trail on top-level pages', () => {
     render(<PageHeader title="Dashboard" />);
     expect(screen.queryByRole('navigation')).toBeNull();
+  });
+});
+
+describe('PageHeader title height', () => {
+  const shape = (ui: ReactElement) => {
+    const { container, unmount } = render(ui);
+    const header = container.querySelector('header') as HTMLElement;
+    const row = screen.getByTestId('page-header-title-row');
+    const result = { header: header.className, row: row.className, first: header.firstElementChild?.firstElementChild === row };
+    unmount();
+    return result;
+  };
+
+  it('puts the h1 at the same height with and without a subtitle or actions', () => {
+    const plain = shape(<PageHeader title="Issues" />);
+    const full = shape(<PageHeader title="Import and sync" subtitle="Files and their sync" actions={<button type="button">Upload</button>} />);
+    expect(full).toEqual(plain);
+    // The title row is first, as tall as the action buttons, and the header does not centre it against a taller side.
+    expect(plain.first).toBe(true);
+    expect(plain.row.split(' ')).toEqual(expect.arrayContaining(['min-h-11', 'items-center']));
+    expect(plain.header.split(' ')).toContain('sm:items-start');
+    expect(plain.header).not.toContain('sm:items-center');
   });
 });

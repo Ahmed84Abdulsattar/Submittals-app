@@ -13,7 +13,7 @@ import { PrismaProjectIssues } from './infrastructure/prisma-project-issues';
 import { PrismaIssuesProjectPurge } from './infrastructure/prisma-project-purge';
 
 /**
- * Bounded context `issues` (docs/02 §3). Owner: backend-engineer (be-reporting).
+ * Bounded context `issues` (docs/02 §3).
  * Area of concern + impact log, managed in the app (no Excel import, Q10), company-wide (D46, ADR-0017 B).
  * Status OPEN | CLOSED | REOPENED with audited close / reopen (D57).
  */

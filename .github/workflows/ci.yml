@@ -206,6 +206,6 @@ jobs:
           SESSION_SECRET: dummy-session-secret-for-lint-only-0000000000000000000000
       # Every tracked shell script, including the one shipped in the api image (scripts/ops/clean-start.sh).
       - name: ShellCheck
-        run: git ls-files -z '*.sh' ':!:.claude/**' | xargs -0 shellcheck
+        run: git ls-files -z '*.sh' | xargs -0 shellcheck
       - name: actionlint
         run: docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:1.7.7@sha256:887a259a5a534f3c4f36cb02dca341673c6089431057242cdc931e9f133147e9 -color

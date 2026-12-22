@@ -9,7 +9,7 @@ import { PrismaLessonRepository } from './infrastructure/prisma-lesson.repositor
 import { PrismaLessonsProjectPurge } from './infrastructure/prisma-project-purge';
 
 /**
- * Bounded context `lessons` (docs/02 §3, product-owner decision D17). Owner: backend-engineer (be-reporting).
+ * Bounded context `lessons` (docs/02 §3, product-owner decision D17).
  * Lessons learned, company-wide (D46): title, date, description, recommendation, author; no project.
  * Management review (ADR-0022): anyone but a viewer writes (`lessons:write`), admins approve (`lessons:approve`);
  * everyone with `projects:read` reads the approved lessons. The rules are in packages/domain.

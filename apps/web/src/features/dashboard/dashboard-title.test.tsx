@@ -1,7 +1,7 @@
-import { cleanup, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { KpiSummary, ProjectImage, ProjectList } from '@innovo/contracts';
-import { navigationMock, resetUrl } from '@/shared/filters/test-navigation';
+import { currentPath, currentSearch, navigationMock, resetUrl } from '@/shared/filters/test-navigation';
 import { renderScreen } from '@/shared/filters/test-utils';
 import { kpis, project, projectMethods, summaryOf } from '@/shared/project/test-utils';
 import { DashboardPage } from './dashboard-page';
@@ -56,34 +56,97 @@ const cell = (block: HTMLElement, label: string) => within(block).getByText(labe
 const loaded = () => screen.findByTestId('kpi-approved-count');
 
 describe('Project dashboard title block', () => {
-  it('shows the code, the name as h1 and the facts as cells, with a small thumbnail instead of a photo banner', async () => {
+  it('shows the code once, the name as the only h1 and the facts as cells, under the project photo banner', async () => {
     resetUrl('logType=MS');
     renderScreen(<ProjectDashboardPage projectCode="i128" />, { ...projectMethods([palm]), getKpis: () => Promise.resolve(report) });
     await loaded();
     const block = blockOf(await screen.findByRole('heading', { level: 1, name: 'Project i128' }));
-    // The code over the title, and the thumbnail at the start of the block.
-    const leading = within(block).getByTestId('title-block-leading');
-    expect(within(block).getAllByText('i128').some((el) => !leading.contains(el))).toBe(true);
-    expect(leading.querySelector('img')?.getAttribute('src')).toBe(image.thumbUrl);
+    expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
+    // The photo is the banner above: the block has the code tag and no thumbnail.
+    expect(block.querySelector('[data-shared="project-code"]')?.textContent).toBe('i128');
+    expect(within(block).getAllByText('i128')).toHaveLength(1);
+    expect(within(block).queryByTestId('title-block-leading')).toBeNull();
+    expect(block.querySelector('img')).toBeNull();
     expect(cell(block, 'Client')).toBe('Palm Developments');
     expect(await within(block).findByText('Rev 0 14 · Resub 7')).toBeTruthy();
     expect(cell(block, 'Rejection target')).toBe('10%');
     expect(cell(block, 'Excel saved')).toBe('No file yet');
     expect(within(block).getByTestId('kpi-total-value').textContent).toBe('1,695');
     expect(screen.getByTestId('dashboard-log').textContent).toBe('Materials');
-    // The thumbnail (the small rendition), never the banner photo; no carousel controls.
-    const photo = document.querySelector('img');
-    expect(photo?.getAttribute('src')).toBe(image.thumbUrl);
-    expect(document.querySelector('.ui-photo-banner')).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Next project' })).toBeNull();
   });
 
-  it('leaves the client out when the file names none, and shows the code tile without a photo', async () => {
+  it('leaves the client out when the file names none', async () => {
     renderScreen(<ProjectDashboardPage projectCode="i128" />, { getKpis: () => Promise.resolve(report) });
     await loaded();
     const block = blockOf(screen.getByRole('heading', { level: 1, name: 'Project i128' }));
     expect(within(block).queryByText('Client')).toBeNull();
-    expect(document.querySelector('img')).toBeNull();
+  });
+});
+
+describe('Project dashboard photo banner', () => {
+  const hero = () => document.querySelector<HTMLElement>('[data-hero="i128"]');
+
+  it('shows the project with its banner photo, above the title block and not as a link or a carousel', async () => {
+    renderScreen(<ProjectDashboardPage projectCode="i128" />, { ...projectMethods([palm]), getKpis: () => Promise.resolve(report) });
+    await loaded();
+    const banner = hero() as HTMLElement;
+    expect(banner).toBeTruthy();
+    expect(banner.innerHTML).toContain('size=banner');
+    // The picture alone: the code and the name are in the title block only.
+    expect(banner.textContent).not.toContain('i128');
+    expect(screen.getAllByText('Project i128')).toHaveLength(1);
+    const block = blockOf(screen.getByRole('heading', { level: 1, name: 'Project i128' }));
+    expect(banner.compareDocumentPosition(block) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(banner.querySelector('a')).toBeNull();
+    expect(document.querySelector('[data-carousel]')).toBeNull();
+  });
+
+  it('is the brand banner for a project without a photo', async () => {
+    renderScreen(<ProjectDashboardPage projectCode="i128" />, { getKpis: () => Promise.resolve(report) });
+    await loaded();
+    expect(hero()).toBeTruthy();
+    expect(hero()?.innerHTML).not.toContain('/image?');
+  });
+
+  it('holds its height while the project is looked up', async () => {
+    renderScreen(<ProjectDashboardPage projectCode="i128" />, { listProjects: () => new Promise<never>(() => undefined) });
+    await waitFor(() => expect(document.querySelector('[data-hero-loading]')).toBeTruthy());
+    expect(hero()).toBeNull();
+  });
+});
+
+describe('All projects photo banner', () => {
+  const carousel = () => screen.findByRole('region', { name: 'Active projects' });
+
+  it('has one slide per active project the user sees, above the title block', async () => {
+    renderPortfolio();
+    await loaded();
+    const region = await carousel();
+    expect(region.matches('[data-carousel]')).toBe(true);
+    const names = within(region).getAllByRole('button').map((b) => b.getAttribute('aria-label') ?? b.textContent);
+    expect(names).toEqual(expect.arrayContaining(['i128 Project i128', 'i125 Marina Heights']));
+    expect(names.some((name) => name?.includes('i200'))).toBe(false);
+    expect(region.querySelector('[data-carousel-slide="i128"]')?.innerHTML).toContain('size=banner');
+    const block = blockOf(screen.getByRole('heading', { level: 1, name: 'All projects' }));
+    expect(region.compareDocumentPosition(block) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
+  });
+
+  it('opens the project dashboard of the slide, on the log in view', async () => {
+    resetUrl('logType=MS');
+    renderPortfolio();
+    await loaded();
+    const link = within(await carousel()).getByRole('link');
+    expect(link.getAttribute('href')).toBe('/projects/i128?logType=MS');
+    fireEvent.click(link);
+    expect(currentPath()).toBe('/projects/i128');
+    expect(currentSearch().get('logType')).toBe('MS');
+  });
+
+  it('holds its height while the projects load', async () => {
+    renderScreen(<DashboardPage />, { listPortfolioProjects: () => new Promise<never>(() => undefined), getPortfolioKpis: () => Promise.resolve(report) });
+    await waitFor(() => expect(document.querySelector('[data-hero-loading]')).toBeTruthy());
+    expect(document.querySelector('[data-carousel]')).toBeNull();
   });
 });
 

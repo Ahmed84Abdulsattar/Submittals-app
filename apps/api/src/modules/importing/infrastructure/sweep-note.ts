@@ -14,5 +14,5 @@ export async function handCopyToSweep(db: DbClient, fileId: string, storageRef: 
   if (storageRef === null || uploadStorageKey(storageRef) === null) return;
   const key = deletedFileNoteKey(fileId);
   const value = JSON.stringify({ uploadedBy: null, storageKey: storageRef });
-  await db.integrationState.upsert({ where: { key }, create: { key, value }, update: { value } });
+  await db.uploadNote.upsert({ where: { key }, create: { key, value }, update: { value } });
 }

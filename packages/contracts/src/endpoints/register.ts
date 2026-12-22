@@ -15,6 +15,7 @@ import {
 import {
   AttachmentListSchema,
   AttachmentSchema,
+  CommentListQuerySchema,
   CreateCommentSchema,
   SubmittalCommentPageSchema,
   SubmittalCommentSchema,
@@ -168,8 +169,9 @@ export const REGISTER_ENDPOINTS: readonly Endpoint[] = [
     method: 'get',
     path: `${P}/submittals/{submittalId}/comments`,
     tag: 'Collaboration',
-    summary: 'List comments',
+    summary: 'List comments, the latest first: page 1 is the newest, each page oldest to newest',
     access: 'comments:read',
+    query: CommentListQuerySchema,
     response: SubmittalCommentPageSchema,
   },
   {

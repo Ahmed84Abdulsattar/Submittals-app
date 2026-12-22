@@ -2,7 +2,7 @@ import 'reflect-metadata';
 import type { INestApplication, Type } from '@nestjs/common';
 import { Test, type TestingModuleBuilder } from '@nestjs/testing';
 import type { Logger } from 'pino';
-import { AppModule, toCommonOptions } from '../../src/app.module';
+import { AppModule } from '../../src/app.module';
 import { LOGGER, configureApp, createLogger, type CommonOptions } from '../../src/common';
 import type { Clock } from '../../src/platform/clock';
 import type { AppConfig } from '../../src/platform/config';
@@ -23,7 +23,7 @@ export async function bootAppModule(config: AppConfig, boot: AppModuleBoot = {})
   const builder = Test.createTestingModule({ imports: [AppModule.forRoot(config, 'api', overrides)] });
   const moduleRef = await (boot.configure?.(builder) ?? builder).compile();
   const app = moduleRef.createNestApplication({ bodyParser: false });
-  configureApp(app, toCommonOptions(config), app.get<Logger>(LOGGER), TEST_VERSION);
+  configureApp(app, config, app.get<Logger>(LOGGER), TEST_VERSION);
   await app.init();
   return app;
 }

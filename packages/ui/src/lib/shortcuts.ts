@@ -54,7 +54,7 @@ export function chordMatches(chord: Chord, e: KeyboardEvent): boolean {
 }
 
 /** True while the user is typing: shortcuts without `allowInInputs` stay quiet. */
-export function isTypingTarget(target: EventTarget | null): boolean {
+function isTypingTarget(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false;
   if (target.isContentEditable) return true;
   if (target instanceof HTMLTextAreaElement || target instanceof HTMLSelectElement) return true;

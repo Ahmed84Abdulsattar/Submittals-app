@@ -25,7 +25,7 @@ function securityHeaders(options: CommonOptions) {
     // The API serves JSON and files only; the docs route overrides this with its own policy.
     response.setHeader('content-security-policy', "default-src 'none'; frame-ancestors 'none'");
     response.setHeader('cache-control', 'no-store');
-    if (options.cookieSecure)
+    if (options.auth.cookieSecure)
       response.setHeader('strict-transport-security', 'max-age=31536000; includeSubDomains');
     next();
   };
@@ -74,14 +74,14 @@ export function configureApp(
   express.disable('x-powered-by');
   caseSensitiveRoutes(express);
   limitRequestTime(app);
-  const trust = options.trustProxy ?? false;
+  const trust = options.http.trustProxy ?? false;
   if (trust !== false) express.set('trust proxy', typeof trust === 'number' ? trust : [...trust]);
   express.setGlobalPrefix('api');
   express.use(
     requestLogging(logger),
     securityHeaders(options),
-    loginRateLimit(options.loginRateLimitPerIp ?? DEFAULT_LOGIN_RATE_LIMIT, logger),
+    loginRateLimit(options.auth.loginRateLimitPerIp ?? DEFAULT_LOGIN_RATE_LIMIT, logger),
   );
   express.useBodyParser('json', { limit: JSON_BODY_LIMIT });
-  if (options.docsEnabled) mountDocs(express.getHttpAdapter().getInstance(), version);
+  if (options.http.docsEnabled) mountDocs(express.getHttpAdapter().getInstance(), version);
 }

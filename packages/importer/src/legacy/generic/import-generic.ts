@@ -1,4 +1,4 @@
-import { sameProjectCode } from '@innovo/domain';
+import { LOG_TYPE_SINGULAR_NAMES, sameProjectCode } from '@innovo/domain';
 import { cellText } from '../../cells';
 import { ImportLimitError } from '../../limits';
 import type { Disciplines } from '../../unified/disciplines';
@@ -79,7 +79,7 @@ function withMismatchWarning(result: LegacyImportResult, grid: Grid | undefined,
   const sheet = grid === undefined ? null : detectSheet(grid, null);
   const other = sheet?.logType ?? null;
   if (other === null || other === mapping.logType) return result;
-  const message = `The columns of this file look like a ${other === 'SD' ? 'Shop Drawing' : 'Material'} log, not a ${mapping.logType === 'SD' ? 'Shop Drawing' : 'Material'} log`;
+  const message = `The columns of this file look like a ${LOG_TYPE_SINGULAR_NAMES[other]} log, not a ${LOG_TYPE_SINGULAR_NAMES[mapping.logType]} log`;
   return { ...result, fileWarnings: [...result.fileWarnings, { code: 'LOG_TYPE_MISMATCH', message }] };
 }
 

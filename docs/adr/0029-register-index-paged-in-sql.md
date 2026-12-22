@@ -299,7 +299,7 @@ revision_state = 'L' AND NOT removed AND NOT retired`.
   `packages/importer` (pure, also runs in a browser) but behind a port of `submittals` with the adapter in
   `infrastructure/`. Estimate: 1 to 1.5 days (writer, the same formula neutralising as `writeWorkbook`, a response without
   `Content-Length`, a test that the cells equal those of today's export).
-- **Q2: yes.** `/portfolio/filter-options` lists `SERVICE_BUSY` in the contract (api-engineer, one line).
+- **Q2: yes.** `/portfolio/filter-options` lists `SERVICE_BUSY` in the contract (one line).
 
 ## Work packages
 Order: D1 and B1 in parallel -> B2 -> B3 -> B4 -> B5 -> D3 -> B6. Each file stays under 300 lines, each function under 40.

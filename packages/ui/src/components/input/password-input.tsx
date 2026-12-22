@@ -98,7 +98,8 @@ export const PasswordInput = forwardRef<HTMLInputElement, PasswordInputProps>(fu
             // A pointer press must not take focus from the field (the caret stays where it was).
             onMouseDown={(event) => event.preventDefault()}
             onClick={toggle}
-            className="ui-focus ui-press absolute inset-e-0 top-1/2 inline-flex size-11 -translate-y-1/2 cursor-pointer items-center justify-center rounded-md text-fg-muted hover:text-fg disabled:cursor-not-allowed disabled:opacity-(--opacity-disabled)"
+            // Centred with auto margins, not a translate: ui-press clears `translate` under reduced motion.
+            className="ui-focus ui-press absolute inset-y-0 inset-e-0 my-auto inline-flex size-11 cursor-pointer items-center justify-center rounded-md text-fg-muted hover:text-fg disabled:cursor-not-allowed disabled:opacity-(--opacity-disabled)"
           >
             <Icon name={visible ? 'eye-off' : 'eye'} size={20} />
           </button>

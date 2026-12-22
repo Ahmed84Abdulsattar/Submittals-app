@@ -73,7 +73,8 @@ export const TABLE_OWNERS: Readonly<Record<string, Owner>> = {
   lessons: 'lessons',
   // integrations/sharepoint: delta links and the delegated refresh token
   integration_state: 'integrations/sharepoint',
-  // importing: source files, sync runs and their details, mapping profiles
+  // importing: source files, sync runs and their details, mapping profiles, the notes about kept upload copies
+  upload_notes: 'importing',
   source_files: 'importing',
   sync_runs: 'importing',
   sync_holds: 'importing',
@@ -115,7 +116,7 @@ export const CROSS_MODULE_ACCESS: readonly CrossModuleAccess[] = [
   { module: 'identity', table: 'projects', access: 'read', reason: 'codes and names of the projects a user is a member of (user admin screen, memberships)' },
   { module: 'importing', table: 'users', access: 'read', reason: 'names of the people who ran a sync or decided a review row' },
   { module: 'importing', table: 'submittal_rows', access: 'read', reason: 'file retention: a replaced file that rows still point at is never pruned (database.md §3.18)' },
-  { module: 'importing', table: 'integration_state', access: 'write', reason: 'pending uploads and upload notes (keys legacy-upload.*) are kept in the same key-value table as the SharePoint state; to move to a table of its own' },
+  { module: 'integrations/sharepoint', table: 'upload_notes', access: 'write', reason: 'the manual upload store notes every copy before its bytes are stored, outside the import transaction, so the nightly sweep of importing finds a copy nothing refers to; ends when the manual upload store moves to importing' },
   { module: 'issues', table: 'projects', access: 'read', reason: 'counts the linked projects the user may see (row-level security filters the count)' },
   { module: 'projects', table: 'project_members', access: 'write', reason: 'project delete (D34) removes the memberships of the project in the purge transaction' },
   { module: 'projects', table: 'source_files', access: 'read', reason: 'project list and project files: which log types a project has (ACTIVE files)' },

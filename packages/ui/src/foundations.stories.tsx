@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { StatusChip } from './components/status-chip/status-chip';
-import { chartColors, colors, fontSizes, radii, statusCodes, statusPalette } from './tokens';
+import { chartColors, colors, statusCodes, statusPalette } from './tokens';
 
 function Swatch({ name, value }: { name: string; value: string }) {
   return (
@@ -85,30 +85,6 @@ function Foundations() {
         <ul className="grid gap-2 p-0">
           {[...semantic, ...status].map((n) => (
             <Swatch key={n} name={n} value={`var(--${n})`} />
-          ))}
-        </ul>
-      </section>
-      <section>
-        <h2 className="mb-3 text-xl font-semibold">Radius (px)</h2>
-        <ul className="flex gap-4 p-0">
-          {Object.entries(radii).map(([k, px]) => (
-            <li
-              key={k}
-              style={{ borderRadius: px }}
-              className="flex size-16 items-center justify-center border border-control text-xs"
-            >
-              {k} {px}
-            </li>
-          ))}
-        </ul>
-      </section>
-      <section>
-        <h2 className="mb-3 text-xl font-semibold">Type scale (Poppins 300 to 600)</h2>
-        <ul className="grid gap-2 p-0">
-          {Object.entries(fontSizes).map(([k, px]) => (
-            <li key={k} style={{ fontSize: px }} className="font-medium">
-              {k} / {px}px Submittals register
-            </li>
           ))}
         </ul>
       </section>

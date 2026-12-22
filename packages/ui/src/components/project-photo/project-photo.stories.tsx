@@ -3,6 +3,8 @@ import { useState } from 'react';
 import { samplePhoto, sampleTiles } from '../../stories/photo-fixtures';
 import type { FocalPoint } from './focal';
 import { PhotoField, type PhotoFieldValue } from './photo-field';
+import { ProjectCarousel } from './project-carousel';
+import { ProjectHero, ProjectHeroSkeleton } from './project-hero';
 import { ProjectThumb } from './project-thumb';
 
 /* D43 project photo: thumbnails, their preview and the settings photo field. Switch Theme for light and dark. */
@@ -10,6 +12,26 @@ const meta = { title: 'Patterns/Project photo', parameters: { layout: 'padded' }
 
 export default meta;
 type Story = StoryObj<typeof meta>;
+
+/** All projects: plays every 8 s; hover, focus or touch holds it; pause, arrows, dots and swipe. */
+export const Carousel: Story = {
+  render: () => (
+    <ProjectCarousel
+      label="Project photos"
+      slides={sampleTiles.map((t) => ({ id: t.id, code: t.code, name: t.name, photoUrl: t.photoUrl, href: `#${t.code}` }))}
+    />
+  ),
+};
+
+export const Hero: Story = {
+  render: () => (
+    <div className="grid gap-6">
+      <ProjectHero code="i128" name="Tower Residences" photoUrl={samplePhoto('dusk')} focal={{ x: 50, y: 35 }} />
+      <ProjectHero code="i125" name="A project without a photo" photoUrl={null} />
+      <ProjectHeroSkeleton />
+    </div>
+  ),
+};
 
 export const Thumbnails: Story = {
   render: () => (
@@ -27,6 +49,11 @@ export const Thumbnails: Story = {
     </ul>
   ),
 };
+
+const PLACES = [
+  { size: 'lg', label: 'Project dashboard' },
+  { size: 'sm', label: 'Lists and project picker' },
+] as const;
 
 function PhotoFieldDemo({
   initial,
@@ -50,6 +77,7 @@ function PhotoFieldDemo({
         onFocalChange={save}
         onRemove={() => setValue(null)}
         code="i128"
+        thumbPlaces={PLACES}
         busy={busy}
         error={error}
       />

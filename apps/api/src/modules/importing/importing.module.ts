@@ -69,7 +69,7 @@ import { SubmittalRowsAdapter } from './infrastructure/submittal-rows.adapter';
 import { WorkbookThreadPool } from './infrastructure/workbook-thread-pool';
 
 /**
- * Bounded context `importing` (docs/02 §3). Owner: data-engineer.
+ * Bounded context `importing` (docs/02 §3).
  * Source files, sync runs, row warnings, skipped rows, holds and mapping profiles; the sync pipeline of docs/02 §6
  * (parse with packages/importer, plan, holds, one transaction) and the transitional legacy path (ADR-0011).
  */

@@ -19,6 +19,10 @@ function setup(overrides: Partial<PhotoFieldProps> = {}) {
     onFocalChange: vi.fn(),
     onRemove: vi.fn(),
     code: 'i128',
+    thumbPlaces: [
+      { size: 'lg' as const, label: 'Project dashboard' },
+      { size: 'sm' as const, label: 'Lists and project picker' },
+    ],
     ...overrides,
   };
   const view = render(<PhotoField {...props} />);

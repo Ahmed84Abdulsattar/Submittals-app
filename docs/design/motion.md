@@ -22,7 +22,7 @@ No bounce, no elastic, no `ease` / `linear` for UI (only the loading shimmer is 
 ## What moves
 | Piece | Behaviour |
 |---|---|
-| Hero tiles, first paint | `Reveal index step={40}`: fade + rise 8 px, 40 ms stagger (six tiles land in 200 ms), 400 ms |
+| Hero tiles, first paint (removed 22 Dec 2026: nothing enters on page load) | `Reveal index step={40}`: fade + rise 8 px, 40 ms stagger (six tiles land in 200 ms), 400 ms |
 | Tile hover (clickable) | lift 2 px, top highlight brightens, aqua glare fades in (150 ms). The glare follows the pointer through `--mx` / `--my` written in `requestAnimationFrame` (no re-render), fine pointers only |
 | Cards | static at rest; clickable cards opt in with `lift` (2 px + `shadow-raised`) |
 | Charts, first paint | bars wipe in from the baseline (`.ui-wipe`, 20 ms stagger, capped at 200 ms), donut ring sweeps clockwise from 12 o'clock (`.ui-donut-sweep`), recharts bars and lines animate 600 ms |
@@ -72,14 +72,14 @@ Exits are 60-75 % of entrances; nothing UI-facing is longer than 900 ms (excepti
 ### Primitives
 | Piece | API | Behaviour |
 |---|---|---|
-| Page entrance | `PageEntrance routeKey mode?` (shell, once) + `entranceStep('title' \| 'toolbar' \| 'primary' \| 'surface' \| 'table-row', { index, row, col })` on blocks | title 0 ms (6 px, 280 ms quart, cells 30 ms apart) · toolbar 60 ms (opacity only) · primary 100 ms (10 px, 420 ms expo; its `Figure` rolls from 160 ms) · surfaces 160 + 40 ms x grid row (max 4 rows, end-side card +30 ms) · table rows 100 + 16 ms each (rows 9+ with the 8th). Back / forward or a return within 30 s: one 160 ms fade. Settles after 1 s: later content (data, filters, refetch) mounts without an entrance. CSS: `entrance.css` |
+| Page entrance (removed 22 Dec 2026, with `entrance.css`) | `PageEntrance routeKey mode?` (shell, once) + `entranceStep('title' \| 'toolbar' \| 'primary' \| 'surface' \| 'table-row', { index, row, col })` on blocks | title 0 ms (6 px, 280 ms quart, cells 30 ms apart) · toolbar 60 ms (opacity only) · primary 100 ms (10 px, 420 ms expo; its `Figure` rolls from 160 ms) · surfaces 160 + 40 ms x grid row (max 4 rows, end-side card +30 ms) · table rows 100 + 16 ms each (rows 9+ with the 8th). Back / forward or a return within 30 s: one 160 ms fade. Settles after 1 s: later content (data, filters, refetch) mounts without an entrance. CSS: `entrance.css` |
 | Numbers | `Figure value format precision animate="roll \| tween \| none" unitClassName mutedZero`, `CountOf value base` | fixed `0.62em` digit slots. roll: 0-9 strips, 800 ms expo, 30 ms apart from the most significant digit, unchanged digits still, a new leading slot fades in 160 ms, first paint from 0. tween: rAF 500 ms expo in the same slots. Last frame is exactly the formatted value; the DOM text is always one copy of the final value (roll glyphs are CSS-generated; sr-only final while moving). Reduced motion or `data-perf=low`: none. Formats: `lib/format.ts` |
 | Continuity | `useViewTransition()` / `runViewTransition(update, { from, to })` | `document.startViewTransition` when the API exists, no reduced motion and `data-perf` not low; else `update()` directly. Names (`ref`, `status`, `kpi-value`, `kpi-chip`, `file-name`, `file-status`, `project-code`, `project-name`, `review-count`, `file-card`) set on the source before, on the target after the update, removed at the end; max 4. CSS (`view-transitions.css`): root not captured (side panel and canvas stay live), `main.ui-vt-page` is `page`; old page fades 120 ms, new page has no VT animation (the entrance runs); shared groups 320 ms `--ease-move` |
 | Rich-motion guard | `canAnimateRich()` | VT shared elements, digit animation, chart stagger and toast stack scaling need it; off with reduced motion only (no `data-perf` flag any more) |
 
 ### Reduced motion (amends the section above)
 Nothing changes position or size. What remains: opacity cross-fades of at most 150 ms for appearing overlays, toasts and
-route changes; colour and tint changes on hover and press; focus rings (instant); the status lens dimming. Numbers,
+route changes; colour and tint changes on hover and press; focus rings (instant). Numbers,
 charts, seals, scans and tracks show their final state at once.
 
 ### Round 2 (D39): palette, menus, selection bar, target cut
@@ -100,4 +100,6 @@ canvas `#061113`, ocean, aqua, white; `project-photo.contrast.test.ts` fails on 
 |---|---|---|
 | Photo (`ProjectThumb`, `ThumbPreview`) | brand surface first; the photo fades in on load, `--dur-photo-in` 420 ms quart; no spinner | 150 ms fade |
 
-Thumbnails crop the photo at its focal point (chosen in Project settings); there is no photo banner.
+Thumbnails crop the photo at its focal point (chosen in Project settings). The dashboards show the photo as the hero banner
+(`ProjectCarousel` / `ProjectHero`, owner decision 22 Dec 2026): a 900 ms cross-fade every 8 s on All projects, paused on
+hover, focus or touch and by its pause button; no auto-play with reduced motion.

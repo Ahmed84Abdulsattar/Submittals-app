@@ -25,6 +25,7 @@ describe('Progress: months', () => {
     renderScreen(<ProgressPage />, { ...api(), listMonths });
     expect(await screen.findByText('Choose a project')).toBeTruthy();
     expect(screen.getByText('Pick a project in the bar at the top of the page to see its months.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Open the project list' })).toBeTruthy();
     expect(listMonths).not.toHaveBeenCalled();
   });
 

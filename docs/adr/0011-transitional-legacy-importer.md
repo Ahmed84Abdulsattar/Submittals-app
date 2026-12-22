@@ -170,7 +170,7 @@ variants; saved profiles are deleted with the rest of the legacy importer when i
   only by a unified upload (C4, pending, D7), so a project that has *only* old-format logs cannot be created yet. That
   would block D23 for such projects. Proposed: an admin-only `POST /projects` (code, name) that creates a **pending**
   project through `projects` (same rules as an unknown C4). This needs a team decision, a contract change and the
-  use case (be-core).
+  use case.
 - *Decision (2026-11-18): admin-created projects.* An admin can create a project with `POST /api/projects`
   (admin only). The project is created **ACTIVE**, because the admin is the approver. The D7 pending state stays for codes
   that appear by themselves in a unified file.
@@ -182,7 +182,7 @@ variants; saved profiles are deleted with the rest of the legacy importer when i
   - **Later unified file:** a unified file whose C4 matches the code (case-insensitive, `findProjectByCode`) syncs into
     this project. There is no pending step, and the `LEGACY_SWITCH` hold applies as usual.
   - **Audit:** the creation is audited as `project.created`, with the actor and the full body.
-  - **Owners:** the use case and controller belong to `projects` (be-core). The contract and endpoint entry belong to the
+  - **Owners:** the use case and controller belong to `projects`. The contract and endpoint entry belong to the
     API engineer, with the architect's approval.
 
 **A4 (2026-12-16): the switch shows its figures, asks first, and can be undone.**

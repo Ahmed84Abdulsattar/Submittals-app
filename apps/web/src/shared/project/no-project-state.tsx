@@ -1,8 +1,9 @@
 'use client';
 
-import { Button, EmptyState } from '@innovo/ui';
+import { Button, Card, EmptyState } from '@innovo/ui';
 import { usePermissions } from '@/shared/session';
 import { projectMessages } from './messages';
+import { openProjectPicker } from './open-project-picker';
 import { useNavigate } from '../layout/route-transition';
 
 interface ProjectNeededStateProps {
@@ -17,16 +18,20 @@ interface ProjectNeededStateProps {
 
 /**
  * A page of one project (Progress, Packages) with All projects in the scope bar: it asks for a project instead of
- * silently opening another one (ADR-0026). Without any project, the first-run state.
+ * silently opening another one (ADR-0026), as a card whose button opens the scope bar's project list. Without any
+ * project, the first-run state.
  */
 export function ProjectNeededState({ hasProjects, what, title, description }: ProjectNeededStateProps) {
   if (!hasProjects) return <NoProjectState title={title} description={description} graphic={false} />;
   return (
-    <EmptyState
-      title={projectMessages.chooseProjectTitle}
-      description={projectMessages.chooseProjectDescription(what)}
-      graphic={false}
-    />
+    <Card flush>
+      <EmptyState
+        title={projectMessages.chooseProjectTitle}
+        description={projectMessages.chooseProjectDescription(what)}
+        graphic={false}
+        action={<Button onClick={() => void openProjectPicker()}>{projectMessages.openProjectList}</Button>}
+      />
+    </Card>
   );
 }
 

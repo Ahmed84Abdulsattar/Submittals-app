@@ -51,6 +51,9 @@ describe('generic legacy import: ties and the log type', () => {
     const asMaterial = run(drawings, 'MS');
     if (asMaterial.kind !== 'imported') throw new TypeError(`expected an import, got ${asMaterial.kind}`);
     expect(asMaterial.result.fileWarnings.map((w) => w.code)).toContain('LOG_TYPE_MISMATCH');
+    expect(asMaterial.result.fileWarnings.find((w) => w.code === 'LOG_TYPE_MISMATCH')?.message).toBe(
+      'The columns of this file look like a Shop Drawing log, not a Material log',
+    );
     const asDrawings = run(drawings, 'SD');
     if (asDrawings.kind !== 'imported') throw new TypeError(`expected an import, got ${asDrawings.kind}`);
     expect(asDrawings.result.fileWarnings.map((w) => w.code)).not.toContain('LOG_TYPE_MISMATCH');

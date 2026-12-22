@@ -41,6 +41,16 @@ describe('Projects page with many projects', () => {
     expect(names()).toEqual(many.slice(50).map((p) => p.name));
   });
 
+  it('lets a long name wrap in its cell, and gives the file column a width so the name keeps the rest', async () => {
+    await open();
+    const cell = screen.getByRole('link', { name: 'Project 0' }).closest('td');
+    expect(cell?.className.split(' ')).toContain('whitespace-normal');
+    expect(cell?.className.split(' ')).not.toContain('whitespace-nowrap');
+    const table = screen.getByRole('table', { name: 'All projects' });
+    const file = within(table).getAllByRole('columnheader').find((h) => /file/i.test(h.textContent ?? ''));
+    expect(file?.style.width).toBe('13rem');
+  });
+
   it('narrows by status, each with its count, and by code or name', async () => {
     await open();
     const status = screen.getByRole('radiogroup', { name: 'Status' });

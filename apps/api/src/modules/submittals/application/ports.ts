@@ -226,9 +226,18 @@ export interface CommentRecord {
   readonly createdAt: Date;
 }
 
+/** Which comments of a row to read, counted back from the newest: skip the latest `skip`, take the `take` before them. */
+export interface CommentWindow {
+  readonly skip: number;
+  readonly take: number;
+}
+export interface CommentList {
+  readonly items: CommentRecord[];
+  readonly total: number;
+}
 export interface CommentRepository {
-  /** Oldest first. */
-  list(projectId: string, submittalId: string): Promise<CommentRecord[]>;
+  /** The window's comments, oldest to newest, with the number of comments on the row: a long thread is never loaded whole. */
+  list(projectId: string, submittalId: string, window: CommentWindow): Promise<CommentList>;
   insert(input: {
     readonly projectId: string;
     readonly submittalId: string;

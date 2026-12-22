@@ -59,7 +59,7 @@ import { ProjectSettingsAdapter } from './infrastructure/project-settings.adapte
 import { ExportAudit } from './application/export-audit';
 
 /**
- * Bounded context `submittals` (docs/02 §3). Owner: backend-engineer (be-submittals).
+ * Bounded context `submittals` (docs/02 §3).
  * SD + MS rows (unified + legacy), revisions, Technical Manager corrections (ADR-0012), comments. No row or revision
  * creation: rows arrive only through `SubmittalLog` (called by `importing` in the sync transaction).
  */

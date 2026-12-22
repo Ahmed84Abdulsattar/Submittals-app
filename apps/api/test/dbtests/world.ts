@@ -90,6 +90,7 @@ INSERT INTO month_reports (project_id, month, auto_freeze_on) VALUES ('${ID.proj
 INSERT INTO month_report_versions (project_id, month, version, trigger, technical_issues, actions_taken, impact_notes, issues, checklist, frozen_by)
   VALUES ('${ID.project}', '2026-09', 1, 'CLOSE', '', '', '', '[]', '[]', '${ID.user}');
 INSERT INTO integration_state (key, value) VALUES ('sharepoint.delta', 'token');
+INSERT INTO upload_notes (key, value) VALUES ('legacy-upload.copy.world', '{"uploadedBy":null,"storageKey":"upload:world"}');
 INSERT INTO audit_log (project_id, actor_id, action, entity_type) VALUES ('${ID.project}', '${ID.user}', 'world.created', 'project');
 INSERT INTO lessons (project_id, author_id, title, date, description, recommendation, status, reviewed_by, reviewed_at,
   change_title, change_date, change_description, change_recommendation, change_status, change_by, change_at)

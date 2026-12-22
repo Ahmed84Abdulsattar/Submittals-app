@@ -109,7 +109,7 @@ codes, disciplines, categories, material items, warning / skip / hold codes are 
 | Identity (ADR-0013) | `users` (argon2id hash, lockout counters, `must_change_password`), `sessions` (token hash only), `login_attempts` |
 | Projects | `projects` (code C4, review days, `status` PENDING / ACTIVE, `rejection_target`, `excel_age_warning_days`), `project_members`, `location_values`, `project_images` (D43) |
 | Reference lists | `template_versions`, `reference_sets` (scope `TEMPLATE` or a project), `disciplines` (`is_fallback`), `discipline_variants` (D48), `category_groups`, `categories`, `material_items`, `status_codes` (code, description, next action, KPI bucket) |
-| Import | `mapping_profiles`, `source_files`, `sync_runs`, `sync_holds`, `row_warnings`, `skipped_rows`, `review_rows` (D49), `integration_state` (SharePoint) |
+| Import | `mapping_profiles`, `source_files`, `sync_runs`, `sync_holds`, `row_warnings`, `skipped_rows`, `review_rows` (D49), `upload_notes` (pending and kept uploads, ADR-0032 A1), `integration_state` (SharePoint) |
 | Log rows | `submittal_rows` (every log type), `log_versions` (ADR-0020), `submittal_changes` (history of a submittal) |
 | Register index (ADR-0029, ADR-0030) | `register_rows` (filter and sort keys of every row), `register_logs` (stamp, filter option values and KPI digest per log) |
 | Overrides and app data | `corrections`, `comments`, `attachments`, `issues`, `issue_submittals` (links), `lessons` (company-wide, D46), `subcontractor_aliases` (merged names) |
@@ -421,7 +421,7 @@ a project's own Lists set readable and writable by its members; `issues` / `less
 readable by signed-in users and `AUTH`, own row writable (trigger `users_guard_privileged_columns`: role, status, e-mail
 only as ADMIN / SYSTEM; `AUTH` only the lock-out columns and the last login); `sessions` own rows (no `AUTH`);
 `login_attempts` `AUTH`, privileged, own; `audit_log` insert as yourself, read privileged / own / your projects;
-`integration_state` privileged only. `corrections`, `month_snapshots`, `month_snapshot_rows` have no DELETE grant: purges
+`integration_state` privileged only; `upload_notes` the uploader named in the note, admins and the system. `corrections`, `month_snapshots`, `month_snapshot_rows` have no DELETE grant: purges
 go through the admin-checked functions (no setting unlocks anything; `app.purge` is gone). Every INSERT through Prisma uses
 RETURNING, so a policy that lets a context insert a row must also let it read that row.
 

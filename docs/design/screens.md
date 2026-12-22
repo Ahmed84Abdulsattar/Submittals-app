@@ -19,11 +19,15 @@ with the Register's status chips. A Register row without a title leads with its 
   moved to the scope bar on 21 Dec 2026). Labels
   on a 20 px line, controls 44 px. One line from 1280 px on the dashboards; on the Register (which holds the search)
   the dates sit behind "Filters" below 1536 px.
-- *Dashboard* (updated 21 Dec 2026): a **compact title block** opens the page, no banner and no carousel, so the KPI strip
-  and the first charts stay above the fold on a 768 px laptop. All projects: "All projects" as the h1 with the active
+- *Dashboard* (updated 22 Dec 2026): the **photo hero** opens the page, above the compact title block (product owner,
+  22 Dec 2026; this reverses "no banner and no carousel" of 21 Dec). It is about 200 to 240 px high on phones and
+  clamp(340px, 40vh, 480px) from 640 px. All projects: `ProjectCarousel`, one project at a time (photo cropped at its
+  focal point, or the brand slate with rings; code and name; the slide opens the project), moving on by itself about
+  every 8 s with a pause button, arrows, dots and touch swipe; still with reduced motion. One project: `ProjectHero`,
+  its one photo, no swapping. The hero holds no heading: the **compact title block** under it keeps the page's h1.
+  All projects: "All projects" as the h1 with the active
   projects, the latest submittals of the log in view and the report month. One project: its code, its name as the h1, the
-  facts the page is judged by, and its photo as a 48 px thumbnail (the code tile when it has none), never cropped into a
-  banner. Then the page's filter row with the status Key, the KPI strip, then three named groups of cards: **Status**
+  and the facts the page is judged by (its photo is the hero above, so the title block shows no thumbnail). Then the page's filter row with the status Key, the KPI strip, then three named groups of cards: **Status**
   (All projects: Projects on the whole width, then Status split | Status by group, then Rejection vs target; one project:
   Status split | Status by group) · **By discipline and category** · **Trend** (Monthly progress | Consultant review time, in
   halves). The cards of a row end together; a group with nothing to show is left out. Status split lists all eight codes

@@ -35,10 +35,9 @@ export const statusColor: Record<StatusCode, StatusColour> = {
 };
 
 /** KPI buckets the API returns when it does not break a figure down by letter. They reuse the letter colours. */
-export const bucketCodes = ['A·B', 'C·D', 'UR', 'NS', 'E·TR'] as const;
-export type BucketCode = (typeof bucketCodes)[number];
+export type BucketCode = 'A·B' | 'C·D' | 'UR' | 'NS' | 'E·TR';
 
-export const bucketStatus: Record<BucketCode, StatusCode> = {
+const bucketStatus: Record<BucketCode, StatusCode> = {
   'A·B': 'A',
   'C·D': 'C',
   UR: 'UR',

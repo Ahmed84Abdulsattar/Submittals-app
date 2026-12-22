@@ -54,7 +54,7 @@ export function AppShell({ children, initialNav = 'expanded' }: AppShellProps) {
   const bare = isBareRoute(pathname);
   useFocusStartOnEnter(bare);
   return (
-    <RouteTransitionProvider>
+    <RouteTransitionProvider progressOffset={bare ? '' : contentOffset(nav.collapsed)}>
       {/* The palette and shortcuts exist inside the app only (not on the sign-in screens). */}
       <CommandCenter enabled={!bare}>
       <div className="min-h-dvh" data-nav={nav.collapsed ? 'collapsed' : 'expanded'}>

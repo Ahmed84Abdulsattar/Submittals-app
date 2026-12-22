@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { LOG_TYPES, type CreateSubcontractorMerge } from '@innovo/contracts';
 import type { ComboboxOption } from '@innovo/ui';
 import { queryKeys, serverSentenceOf, useApiClient, useInvalidateAllData, useSingleMutation, type ApiClient } from '@/shared/api';
-import { NO_SUBCONTRACTOR_KEY } from '../lib/register-link';
+import { NO_SUBCONTRACTOR_KEY } from '@innovo/domain';
 
 export function useMerges(enabled: boolean) {
   const client = useApiClient();

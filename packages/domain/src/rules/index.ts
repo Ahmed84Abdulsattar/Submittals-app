@@ -33,7 +33,7 @@ export { matchesFlags, overdueAgeOf, type RegisterFlags } from './register-flags
 // What comes next (docs/05 section 16)
 export { LOOK_AHEADS, isAhead, nextStepOf, type LookAhead, type NextStep } from './look-ahead';
 export { OVERDUE_AGES, isOverdueWithin, type OverdueAge } from './overdue-age';
-export { subcontractorKey } from './subcontractor-key';
+export { NO_SUBCONTRACTOR_KEY, subcontractorKey } from './subcontractor-key';
 // The order of text in the register, the same in SQL and in code (ADR-0029 R1)
 export { compareSortKeys, sortKeyOf } from './sort-key';
 // Names merged by an admin (ADR-0015 A2)

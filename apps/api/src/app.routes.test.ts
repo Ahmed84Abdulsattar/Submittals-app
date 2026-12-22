@@ -6,7 +6,7 @@ import { Test } from '@nestjs/testing';
 import type { Logger } from 'pino';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { AppModule, toCommonOptions } from './app.module';
+import { AppModule } from './app.module';
 import {
   CSRF_HEADER,
   LOGGER,
@@ -144,7 +144,7 @@ describe('every route is in the endpoint registry or on the reasoned list', () =
       .useValue(everyProject)
       .compile();
     app = moduleRef.createNestApplication({ bodyParser: false });
-    configureApp(app, toCommonOptions(config), app.get<Logger>(LOGGER), '0.0.0-test');
+    configureApp(app, config, app.get<Logger>(LOGGER), '0.0.0-test');
     await app.init();
   });
 

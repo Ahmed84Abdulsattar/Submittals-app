@@ -11,13 +11,10 @@ import type { ProjectAccessStatus, SessionRecord, SessionUser } from './ports';
 import { CSRF_COOKIE, CSRF_HEADER, SESSION_COOKIE, SessionCookies, sha256 } from './session-cookie';
 
 const options: CommonOptions = {
-  nodeEnv: 'test',
-  cookieSecure: true,
-  sessionIdleMinutes: 30,
-  csrfSecret: 'x'.repeat(32),
-  allowedOrigins: [],
-  docsEnabled: false,
+  env: 'test',
   logLevel: 'silent',
+  http: { allowedOrigins: [], docsEnabled: false },
+  auth: { sessionSecret: 'x'.repeat(32), sessionIdleMinutes: 30, cookieSecure: true },
 };
 const cookies = new SessionCookies(options);
 const TOKEN = 'session-token-1';

@@ -898,6 +898,9 @@ submittals). Grid: 12 columns, gap 20, content max 1440; "n" = column span.
   **R1** Projects (8) | Status split (4) with "By log" (the two SD / MS bars) as a hairline-divided foot of the same
   surface; **R2** Rejection vs target (4) | Status by group (8); **R3** By discipline (6) | By category (6, capped at the
   discipline row count, then Show all); **R4** Monthly progress (12).
+- **Removed (22 Dec 2026): the status lens below was never mounted on a page and its code was deleted** (provider,
+  `useStatusLens`, the 24 % dimming in the charts). A chart still dims its own other marks to 40 % on hover. The text
+  is kept as the record of the direction.
 - **Signature: status lens.** Hover or focus a status letter anywhere (hero chip, Key, a segment, a donut slice) and
   every chart on the page dims all other statuses to 24 % opacity in 160 ms while the hero column of that family lifts
   its value to full white and the others drop to 72 %; release restores. Click (or Enter) **pins** the lens: a filter

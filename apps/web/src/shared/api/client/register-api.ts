@@ -32,6 +32,7 @@ import type {
   Submittal,
   SubmittalHistory,
   SubmittalComment,
+  CommentListQuery,
   SubmittalCommentPage,
   SubmittalExportQuery,
   SubmittalListQuery,
@@ -90,7 +91,8 @@ export interface RegisterApi {
     input: ResolveCorrection,
   ): Promise<Correction>;
 
-  listComments(projectId: string, submittalId: string): Promise<SubmittalCommentPage>;
+  /** One page of a row's comments: page 1 (the default) is the latest ones, higher pages the ones before them. */
+  listComments(projectId: string, submittalId: string, query?: CommentListQuery): Promise<SubmittalCommentPage>;
   addComment(
     projectId: string,
     submittalId: string,

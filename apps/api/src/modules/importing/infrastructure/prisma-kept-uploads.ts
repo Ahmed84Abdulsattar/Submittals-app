@@ -2,7 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { z } from 'zod';
 import { TransactionRunner } from '../../../database';
 import { STORAGE_PORT, type StoragePort } from '../../files';
-import { UPLOAD_NOTE_PREFIX, uploadStorageKey } from '../../integrations/sharepoint';
+import { uploadStorageKey } from '../../integrations/sharepoint';
 import type { KeptUploads, UploadNote } from '../application/sweep-uploads.use-case';
 
 /** More than a day ever brings; the rest waits for the next night. */
@@ -19,8 +19,9 @@ function refOf(value: string): string | null {
 }
 
 /**
- * Both kinds of note in `integration_state`: the one `RegisterUpload` makes of every copy, and the analysed uploads that
- * wait for their import (they name the copy too, also those from before copies were noted).
+ * Every note of `upload_notes` (importing's own table, ADR-0032): the one `RegisterUpload` makes of every copy, the
+ * analysed uploads that wait for their import (they name the copy too, also those from before copies were noted) and
+ * the copies of deleted files.
  */
 @Injectable()
 export class PrismaKeptUploads implements KeptUploads {
@@ -30,8 +31,8 @@ export class PrismaKeptUploads implements KeptUploads {
   ) {}
 
   async notedBefore(before: Date): Promise<readonly UploadNote[]> {
-    const rows = await this.tx.current().integrationState.findMany({
-      where: { key: { startsWith: UPLOAD_NOTE_PREFIX }, updatedAt: { lt: before } },
+    const rows = await this.tx.current().uploadNote.findMany({
+      where: { updatedAt: { lt: before } },
       orderBy: { updatedAt: 'asc' },
       take: MAX_NOTES,
     });
@@ -41,12 +42,14 @@ export class PrismaKeptUploads implements KeptUploads {
   async inUse(refs: readonly string[], since: Date): Promise<ReadonlySet<string>> {
     const db = this.tx.current();
     const files = await db.sourceFile.findMany({ where: { storageKey: { in: [...refs] } }, select: { storageKey: true } });
-    const recent = await db.integrationState.findMany({
-      where: { key: { startsWith: UPLOAD_NOTE_PREFIX }, updatedAt: { gte: since } },
+    const recent = await db.uploadNote.findMany({
+      where: { updatedAt: { gte: since } },
       select: { value: true },
     });
     const used = [...files.map((f) => f.storageKey), ...recent.map((r) => refOf(r.value))];
-    return new Set(used.filter((ref): ref is string => ref !== null));
+    // Only the references asked about: a newer note about another copy says nothing of these.
+    const asked = new Set(refs);
+    return new Set(used.filter((ref): ref is string => ref !== null && asked.has(ref)));
   }
 
   /** Only ever below `log-uploads/`: a reference of any other kind has no copy of ours. */
@@ -56,6 +59,6 @@ export class PrismaKeptUploads implements KeptUploads {
   }
 
   async forget(noteId: string): Promise<void> {
-    await this.tx.current().integrationState.deleteMany({ where: { key: noteId } });
+    await this.tx.current().uploadNote.deleteMany({ where: { key: noteId } });
   }
 }

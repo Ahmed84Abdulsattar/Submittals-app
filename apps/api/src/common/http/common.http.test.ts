@@ -32,13 +32,10 @@ import { DomainErrorProbe } from './common.http.fixture';
 import { sessionHeaders, stubSessions, stubUser } from '../../../test/support/session-stub';
 
 const options: CommonOptions = {
-  nodeEnv: 'test',
-  cookieSecure: true,
-  sessionIdleMinutes: 30,
-  csrfSecret: 'y'.repeat(32),
-  allowedOrigins: [],
-  docsEnabled: true,
+  env: 'test',
   logLevel: 'silent',
+  http: { allowedOrigins: [], docsEnabled: true },
+  auth: { sessionSecret: 'y'.repeat(32), sessionIdleMinutes: 30, cookieSecure: true },
 };
 
 const SESSIONS = new Map([

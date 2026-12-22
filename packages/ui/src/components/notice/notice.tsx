@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useId, type ReactNode } from 'react';
 import { Icon, type IconName } from '../../icons/icon';
 import { cx } from '../../lib/cx';
 
@@ -39,10 +39,11 @@ const tones: Record<NoticeTone, { bar: string; icon: IconName }> = {
  */
 export function Notice({ tone = 'info', title, children, action, icon, role = 'note', className }: NoticeProps) {
   const t = tones[tone];
+  const titleId = useId();
   return (
     <div
       role={role}
-      aria-label={title}
+      aria-labelledby={title ? titleId : undefined}
       data-tone={tone}
       className={cx(
         'flex flex-wrap items-start gap-x-3 gap-y-2 rounded-md border border-(--glass-card-edge) border-s-[3px] bg-card px-4 py-3 text-sm text-fg',
@@ -52,7 +53,11 @@ export function Notice({ tone = 'info', title, children, action, icon, role = 'n
     >
       <Icon name={icon ?? t.icon} size={20} className="shrink-0" />
       <div className="min-w-0 flex-1 basis-48 text-pretty">
-        {title && <p className="m-0 font-semibold">{title}</p>}
+        {title && (
+          <p id={titleId} className="m-0 font-semibold">
+            {title}
+          </p>
+        )}
         <div className={cx(title && 'text-fg-muted')}>{children}</div>
       </div>
       {action && <div className="flex shrink-0 items-center gap-2">{action}</div>}

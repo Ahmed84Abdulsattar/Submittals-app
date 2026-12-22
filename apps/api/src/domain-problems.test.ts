@@ -14,14 +14,50 @@ const sourceFiles = (dir: string): string[] =>
     return entry.name.endsWith('.ts') && !/\.(test|fixture)\.ts$/.test(entry.name) ? [path] : [];
   });
 
-/** Every `readonly code = '...'` right below a class that extends an error class: the codes the code base raises. */
-const ERROR_CODE = /class \w+ extends \w*Error \{\s*readonly code = '([A-Z0-9_]+)'/g;
+/** The start of every class declaration, and whether the class extends an error class (`FooError`, `errors.FooError<T>`). */
+const CLASS_START = /\bclass\s+\w+/g;
+const ERROR_CLASS = /^class\s+\w+(?:\s*<[^{]*>)?\s+extends\s+[\w.]*Error\b/;
+/** `readonly code = 'X'` as a class member, however it is written: modifiers, a type, any quote, `as const`. */
+const CODE_MEMBER = /\breadonly\s+code\s*(?::[^=;]+)?=\s*['"`]([A-Z0-9_]+)['"`]/;
+
+/**
+ * The codes the error classes of a source text declare. A class runs to the next class declaration, so the code may sit
+ * anywhere in its body and the layout (line breaks, member order, quotes) does not matter.
+ */
+function errorCodesOf(source: string): string[] {
+  const starts = [...source.matchAll(CLASS_START)].map((m) => m.index);
+  return starts.flatMap((start, i) => {
+    const text = source.slice(start, starts[i + 1] ?? source.length);
+    const code = ERROR_CLASS.test(text) ? CODE_MEMBER.exec(text)?.[1] : undefined;
+    return code === undefined ? [] : [code];
+  });
+}
 
 const raisedCodes = (): Set<string> =>
-  new Set(ROOTS.flatMap(sourceFiles).flatMap((file) => [...readFileSync(file, 'utf8').matchAll(ERROR_CODE)].map((m) => m[1] ?? '')));
+  new Set(ROOTS.flatMap(sourceFiles).flatMap((file) => errorCodesOf(readFileSync(file, 'utf8'))));
 
 const tables = [DOMAIN_ERROR_PROBLEM, ...DOMAIN_PROBLEM_TABLES];
 const tablesListing = (code: string): number => tables.filter((table) => Object.hasOwn(table, code)).length;
+
+describe('reading the error codes of a source file', () => {
+  it('finds the code whatever the formatting of the class', () => {
+    const source = [
+      "export class PlainError extends DomainError { readonly code = 'PLAIN'; }",
+      'export class SpreadError\n  extends SubmittalsError\n{\n  /** Why. */\n  constructor(readonly id: string) { super(id); }\n  override readonly code = "SPREAD" as const;\n}',
+      "class TypedError<T> extends base.ModuleError<T> implements Coded {\n  public readonly code: 'TYPED' = `TYPED`;\n}",
+    ].join('\n');
+    expect(errorCodesOf(source)).toEqual(['PLAIN', 'SPREAD', 'TYPED']);
+  });
+
+  it('reads error classes only, and never the code of the next class', () => {
+    const source = [
+      'export abstract class ModuleError extends Error {\n  abstract readonly code: string;\n}',
+      "class Registry extends Map<string, string> { readonly code = 'NOT_AN_ERROR'; }",
+      "class RealError extends ModuleError { readonly code = 'REAL'; }",
+    ].join('\n');
+    expect(errorCodesOf(source)).toEqual(['REAL']);
+  });
+});
 
 describe('the domain error tables of the problem filter', () => {
   const raised = raisedCodes();

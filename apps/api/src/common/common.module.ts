@@ -18,16 +18,16 @@ import { ProblemFilter } from './problem/problem.filter';
  * tables (the composition root's list): the problem filter answers every typed business error from them.
  */
 /** D68: the process-wide gates of the heavy portfolio routes and of the Excel exports. */
-function portfolioGates(options: CommonOptions): Provider[] {
-  const queueTimeoutMs = options.portfolioQueueWaitMs ?? DEFAULT_QUEUE_WAIT_MS;
+function portfolioGates({ portfolio = {} }: CommonOptions): Provider[] {
+  const queueTimeoutMs = portfolio.queueWaitMs ?? DEFAULT_QUEUE_WAIT_MS;
   return [
     {
       provide: PORTFOLIO_GATE,
-      useValue: new ConcurrencyGate({ maxConcurrent: options.portfolioMaxConcurrent ?? 2, maxQueued: options.portfolioMaxQueued ?? 4, queueTimeoutMs }),
+      useValue: new ConcurrencyGate({ maxConcurrent: portfolio.maxConcurrent ?? 2, maxQueued: portfolio.maxQueued ?? 4, queueTimeoutMs }),
     },
     {
       provide: EXPORT_GATE,
-      useValue: new ConcurrencyGate({ maxConcurrent: options.portfolioExportMaxConcurrent ?? 1, maxQueued: EXPORT_MAX_QUEUED, queueTimeoutMs }),
+      useValue: new ConcurrencyGate({ maxConcurrent: portfolio.exportMaxConcurrent ?? 1, maxQueued: EXPORT_MAX_QUEUED, queueTimeoutMs }),
     },
   ];
 }

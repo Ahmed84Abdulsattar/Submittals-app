@@ -108,6 +108,20 @@ describe('chart data', () => {
     expect(rejectionRows(portfolio).map((r) => r.label)).toEqual(['Project i128']);
   });
 
+  it('draws no bar for a project with no rows in the log in view', () => {
+    const empty = { ...kpis.tiles, total: 0, reviseOrRejected: { count: 0, rate: 0 } };
+    const portfolio = {
+      ...kpis,
+      byProject: [
+        { projectId: 'p1', code: 'i128', name: 'Project i128', tiles: kpis.tiles },
+        { projectId: 'p2', code: 'i125', name: 'Marina Heights', tiles: empty },
+      ],
+    };
+    expect(rejectionRows(portfolio).map((r) => r.label)).toEqual(['Project i128']);
+    // Only projects without rows: no bar at all, never the project's disciplines instead.
+    expect(rejectionRows({ ...portfolio, byProject: portfolio.byProject.slice(1) })).toEqual([]);
+  });
+
   it('shows one bar per discipline in a project, naming rows without a value "Unassigned"', () => {
     expect(rejectionRows(kpis).map((r) => r.label)).toEqual(['Architectural']);
     const withUnknown = { ...kpis, byDiscipline: [{ ...bar, label: '?' }] };

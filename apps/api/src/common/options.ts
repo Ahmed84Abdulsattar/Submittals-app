@@ -1,40 +1,37 @@
-/** Settings the shared HTTP layer needs. The config module maps the environment variables onto this. */
+import type { AppConfig } from '../platform/config';
+
+type Http = AppConfig['http'];
+type Auth = AppConfig['auth'];
+
+/**
+ * Settings the shared HTTP layer needs: the matching parts of the validated configuration, taken as they are (the
+ * composition root passes its `AppConfig`). The parts a test may leave out are optional and have the defaults named here.
+ */
 export interface CommonOptions {
-  readonly nodeEnv: 'development' | 'test' | 'production';
-  /** `Secure` flag of the session and CSRF cookies. Must be true behind HTTPS (production). */
-  readonly cookieSecure: boolean;
-  /** Sliding session lifetime: a session unused this long ends. */
-  readonly sessionIdleMinutes: number;
-  /** Absolute session lifetime from sign-in, however active (security review M1); unset = 12. */
-  readonly sessionAbsoluteHours?: number;
-  /** Server secret that binds the CSRF token to the session (at least 32 characters). */
-  readonly csrfSecret: string;
-  /** Browser origins allowed to call write routes. Empty: the `Origin` must match the request's own `Host`. */
-  readonly allowedOrigins: readonly string[];
-  /** Serves /api/docs (Swagger UI) and /api/docs/openapi.json. */
-  readonly docsEnabled: boolean;
-  /**
-   * Production behind HTTPS: the cookies are named `__Host-innovo_session` / `__Host-innovo_csrf` (Secure, Path=/, no
-   * Domain: the browser refuses them from a sub-domain or over http). Off: `innovo_session` / `innovo_csrf`.
-   */
-  readonly hostPrefixedCookies?: boolean;
-  /**
-   * Express `trust proxy` (TRUST_PROXY): which proxies' X-Forwarded-For / -Proto are believed, so `request.ip` is the
-   * client (rate limit, login attempts, audit). Unset / false: the socket peer.
-   */
-  readonly trustProxy?: false | number | readonly string[];
-  /** Sign-in attempts (login, change-password) per client address per 15 minutes; unset = 100. */
-  readonly loginRateLimitPerIp?: number;
-  /** D68: heavy portfolio requests one process runs at once (PORTFOLIO_MAX_CONCURRENT); unset = 2. */
-  readonly portfolioMaxConcurrent?: number;
-  /** D68: heavy portfolio requests that may wait for a slot (PORTFOLIO_MAX_QUEUED); more are refused at once. Unset = 4. */
-  readonly portfolioMaxQueued?: number;
-  /** D68: how long a queued heavy request waits for a slot before 503 (PORTFOLIO_QUEUE_WAIT_MS). Unset = 5000. */
-  readonly portfolioQueueWaitMs?: number;
-  /** D68: concurrent Excel exports one process prepares (PORTFOLIO_EXPORT_MAX_CONCURRENT, name kept). Unset = 1. */
-  readonly portfolioExportMaxConcurrent?: number;
+  /** `production` also names the cookies `__Host-...` (with Secure cookies) and keeps personal data out of the logs. */
+  readonly env: AppConfig['env'];
   /** pino level. */
-  readonly logLevel: 'fatal' | 'error' | 'warn' | 'info' | 'debug' | 'trace' | 'silent';
+  readonly logLevel: AppConfig['logLevel'];
+  /**
+   * `allowedOrigins`: browser origins allowed to call write routes; empty = the `Origin` must match the request's `Host`.
+   * `docsEnabled`: serves /api/docs (Swagger UI) and /api/docs/openapi.json.
+   * `trustProxy` (TRUST_PROXY): which proxies' X-Forwarded-For / -Proto are believed, so `request.ip` is the client
+   * (rate limit, login attempts, audit). Unset / false: the socket peer.
+   */
+  readonly http: Pick<Http, 'allowedOrigins' | 'docsEnabled'> & Partial<Pick<Http, 'trustProxy'>>;
+  /**
+   * `sessionSecret`: also binds the CSRF token to the session (at least 32 characters).
+   * `cookieSecure`: the `Secure` flag of the session and CSRF cookies; must be true behind HTTPS (production).
+   * `sessionIdleMinutes`: a session unused this long ends. `sessionAbsoluteHours`: the hard end from sign-in, however
+   * active; unset = 12. `loginRateLimitPerIp`: sign-in attempts per client address per 15 minutes; unset = 100.
+   */
+  readonly auth: Pick<Auth, 'sessionSecret' | 'sessionIdleMinutes' | 'cookieSecure'> &
+    Partial<Pick<Auth, 'sessionAbsoluteHours' | 'loginRateLimitPerIp'>>;
+  /**
+   * D68: the per-process caps of the heavy portfolio routes (unset: 2 running, 4 waiting, 5000 ms wait) and of the Excel
+   * exports (`exportMaxConcurrent`, unset = 1).
+   */
+  readonly portfolio?: Partial<AppConfig['portfolio']>;
 }
 
 export const COMMON_OPTIONS = Symbol('COMMON_OPTIONS');

@@ -1,6 +1,5 @@
-import { NO_SUBCONTRACTOR } from '../codes';
 import { ratio } from '../ratio';
-import { subcontractorKey } from '../rules/subcontractor-key';
+import { NO_SUBCONTRACTOR_KEY } from '../rules/subcontractor-key';
 import { sumTallies, type ProjectDigest } from './digest';
 import { digestsOfProjects } from './digest-build';
 import type { KpiOptions, ProjectRows } from './select';
@@ -55,8 +54,6 @@ export interface SubcontractorPerformance {
   readonly wholeLog: WholeLogFigures;
 }
 
-const NONE_KEY = subcontractorKey(NO_SUBCONTRACTOR);
-
 interface Totals {
   tally: Tally;
   reviewedRev0: number;
@@ -95,7 +92,7 @@ function wholeLogOf(all: readonly Totals[]): WholeLogFigures {
 const approvalRateOf = (t: Totals): number => ratio(t.tally.categories.APPROVED, t.tally.total) ?? 0;
 
 function rankingOf(byKey: ReadonlyMap<string, Totals>, key: string): SubcontractorRanking {
-  const ranked = [...byKey].filter(([k, t]) => k !== NONE_KEY && t.tally.total >= MIN_RANKED_SUBMITTALS);
+  const ranked = [...byKey].filter(([k, t]) => k !== NO_SUBCONTRACTOR_KEY && t.tally.total >= MIN_RANKED_SUBMITTALS);
   const mine = byKey.get(key);
   const isRanked = mine !== undefined && ranked.some(([k]) => k === key);
   return {

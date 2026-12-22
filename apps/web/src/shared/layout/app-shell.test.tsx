@@ -155,6 +155,9 @@ describe('side panel', () => {
     expect(main?.getAttribute('aria-busy')).toBeNull();
     fireEvent.click(within(rail()).getByRole('link', { name: 'Issues' }));
     expect(main?.getAttribute('aria-busy')).toBe('true');
+    // The progress bar starts beside the panel, like the content column.
+    const bar = screen.getByRole('progressbar', { name: 'Loading the page' });
+    expect(bar.className.split(' ')).toEqual(expect.arrayContaining(['lg:ms-[72px]', 'xl:ms-[248px]']));
   });
 
   it('starts collapsed when the server read the cookie as collapsed', () => {

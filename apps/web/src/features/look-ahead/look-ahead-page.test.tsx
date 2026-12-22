@@ -93,7 +93,10 @@ describe('Look-ahead', () => {
     const overdueAges = [{ from: 1, to: 7, count: 8 }, { from: 8, to: 14, count: 3 }, { from: 15, to: 30, count: 0 }, { from: 31, to: null, count: 1 }];
     renderScreen(<LookAheadPage />, { ...methods(), getPortfolioKpis: () => Promise.resolve({ ...kpis, overdueAges }) });
     const ages = await screen.findByRole('list', { name: 'How late the consultant is' });
-    expect(within(ages).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['81 to 7 days', '38 to 14 days', '015 to 30 days', '131 days or more']);
+    expect(within(ages).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['1 to 7 days: 8', '8 to 14 days: 3', '15 to 30 days: 0', '31 days or more: 1']);
+    // The count sits on a line of its own under the range.
+    const [range, , count] = Array.from(within(ages).getAllByRole('link')[0]?.children ?? []);
+    expect([range?.className, count?.className].every((c) => c?.split(' ').includes('block'))).toBe(true);
     const hrefs = within(ages).getAllByRole('link').map((a) => a.getAttribute('href'));
     expect(hrefs).toEqual(['/submittals?overdueMin=1&overdueMax=7', '/submittals?overdueMin=8&overdueMax=14', '/submittals?overdueMin=31']);
   });

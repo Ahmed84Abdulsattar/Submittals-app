@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { Prisma, TransactionRunner, lockActiveAdminIds, type DbClient, isUuid } from '../../../database';
-import { EmailTakenError, type Account, type AccountPatch, type LockState } from '../domain';
+import { EmailTakenError, isAdminRole, type Account, type AccountPatch, type LockState } from '../domain';
 import type { NewAccount, UserRepository, UserView } from '../application';
 
 type UserRow = Prisma.UserGetPayload<object>;
@@ -49,7 +49,7 @@ export class PrismaUserRepository implements UserRepository {
     return rows.map((row) =>
       toView(
         row,
-        row.role === 'ADMIN' ? all : links.filter((l) => l.userId === row.id).map((l) => l.projectId),
+        isAdminRole(row.role) ? all : links.filter((l) => l.userId === row.id).map((l) => l.projectId),
       ),
     );
   }
@@ -59,7 +59,7 @@ export class PrismaUserRepository implements UserRepository {
     const row = await this.db.user.findUnique({ where: { id } });
     if (row === null) return null;
     const projects =
-      row.role === 'ADMIN'
+      isAdminRole(row.role)
         ? await this.db.project.findMany({ select: { id: true }, orderBy: { code: 'asc' } })
         : (await this.db.projectMember.findMany({ where: { userId: id }, select: { projectId: true } })).map(
             (m) => ({ id: m.projectId }),

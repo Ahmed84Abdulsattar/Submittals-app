@@ -16,6 +16,7 @@ import { mockClient, projectMethods } from '@/shared/project/test-utils';
 import { fileSummary as sharedFileSummary } from '@/shared/test/files';
 import { meWith as sharedMeWith } from '@/shared/test/me';
 import { ImportPage } from './import-page';
+import { preloadImportDialog } from './components/lazy-import-dialog';
 
 export const ADMIN: readonly Permission[] = [
   'projects:read',
@@ -118,6 +119,9 @@ export const spy = <T,>(value: T) => vi.fn().mockResolvedValue(value);
 
 /** Opens the "Upload Excel" panel (no field is shown before a file is chosen). */
 export async function openUpload(): Promise<HTMLElement> {
+  // The dialog's code loads on demand (next/dynamic); load it first, so a slow first import under a busy test run
+  // does not eat the time the dialog has to appear.
+  await preloadImportDialog();
   fireEvent.click(await screen.findByRole('button', { name: 'Upload Excel' }));
   return screen.findByRole('dialog', { name: 'Upload Excel' });
 }

@@ -132,6 +132,20 @@ describe('Packages', () => {
     expect(await screen.findByText('No submittals in this log')).toBeTruthy();
   });
 
+  it('asks for a project in a card whose button opens the project list of the scope bar', async () => {
+    resetUrl();
+    renderScreen(withScopeBar(<PackagesPage />), { ...methods(), ...projectMethods() });
+    const title = await screen.findByRole('heading', { name: 'Choose a project' });
+    expect(title.closest('.ui-card, section, article')).toBeTruthy();
+    const field = within(screen.getByTestId('scope-bar')).getByRole('combobox', { name: 'Project' });
+    await waitFor(() => expect(field).toHaveProperty('disabled', false));
+    expect(field.getAttribute('aria-expanded')).toBe('false');
+    fireEvent.click(screen.getByRole('button', { name: 'Open the project list' }));
+    expect(document.activeElement).toBe(field);
+    expect(field.getAttribute('aria-expanded')).toBe('true');
+    expect(screen.getByRole('option', { name: /Project i128/ })).toBeTruthy();
+  });
+
   it('asks for a project with All projects, never opening a remembered or a first one; a chosen one opens', async () => {
     const list = (await projectMethods([{ ...project, id: 'p0', code: 'i121' }, project]).listProjects?.())?.items ?? [];
     const items = list.map((p) => ({ ...p, logTypes: p.id === 'p0' ? ['MS' as const] : ['SD' as const, 'MS' as const] }));

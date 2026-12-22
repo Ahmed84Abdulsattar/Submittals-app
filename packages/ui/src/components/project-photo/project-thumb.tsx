@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react';
 import { RingsMark } from '../canvas/rings-mark';
 import { cx } from '../../lib/cx';
 import { focalPosition, type FocalPoint } from './focal';
@@ -23,6 +24,7 @@ export interface ProjectThumbProps {
 /**
  * D43 project thumbnail: an 8 px rounded square with the photo cover-cropped at the focal point, or the deep-ocean
  * tile with the brand rings and the code. The photo fades in when loaded (no spinner); a broken photo keeps the tile.
+ * The stylesheet sizes the code from its length (--thumb-chars), so it fits the square at 28, 36 and 48 px.
  */
 export function ProjectThumb({
   photoUrl,
@@ -43,7 +45,9 @@ export function ProjectThumb({
       aria-hidden={label ? undefined : true}
     >
       <RingsMark size={48} rings={5} />
-      <span className="ui-thumb__code">{code}</span>
+      <span className="ui-thumb__code" style={{ '--thumb-chars': Math.max(code.length, 1) } as CSSProperties}>
+        {code}
+      </span>
       {showPhoto && photoUrl && (
         <img
           ref={ref}

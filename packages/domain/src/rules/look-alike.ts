@@ -1,7 +1,6 @@
 import type { SubcontractorAlias } from '../project';
-import { NO_SUBCONTRACTOR } from '../codes';
 import { subcontractorIdentities } from './subcontractor-alias';
-import { subcontractorKey } from './subcontractor-key';
+import { NO_SUBCONTRACTOR_KEY, subcontractorKey } from './subcontractor-key';
 
 /** Two names that count as two subcontractors and are probably one: a proposal, an admin decides (ADR-0015 A2). */
 export interface LookAlike {
@@ -62,7 +61,7 @@ export function lookAlikeSubcontractors(names: readonly (string | null)[], alias
   const spellings = new Map<string, Map<string, number>>();
   for (const name of names) {
     const { key } = identify(name);
-    if (name === null || key === subcontractorKey(NO_SUBCONTRACTOR)) continue;
+    if (name === null || key === NO_SUBCONTRACTOR_KEY) continue;
     const of = spellings.get(key) ?? new Map<string, number>();
     spellings.set(key, of.set(name, (of.get(name) ?? 0) + 1));
   }

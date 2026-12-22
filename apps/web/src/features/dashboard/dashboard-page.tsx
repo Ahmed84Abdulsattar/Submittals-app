@@ -1,5 +1,6 @@
 'use client';
 
+import type { KpiSummary, LogType } from '@innovo/contracts';
 import {
   ReportFilterBar,
   activeFilterCount,
@@ -10,12 +11,26 @@ import {
 } from '@/shared/filters';
 import { figureHref } from '@/shared/kpi';
 import { useNavigate } from '@/shared/layout';
+import { PortfolioHero } from './components/dashboard-hero';
 import { DashboardLayout } from './components/dashboard-layout';
 import { PortfolioTitle } from './components/dashboard-title';
 import { ProjectRows } from './components/project-rows';
 import { RecentUpdates } from './components/recent-updates';
 import { usePortfolioKpis } from './hooks/use-dashboard-kpis';
 import { DASHBOARD_FIELDS } from './lib/dashboard-fields';
+
+type Projects = ReturnType<typeof useProjectOptions>;
+
+/** The photo banner of the active projects, then the title block that counts them. */
+function Header({ projects, logType, kpis }: { projects: Projects; logType: LogType; kpis: KpiSummary | undefined }) {
+  const active = projects.isLoading ? undefined : projects.projects.filter((p) => p.status === 'ACTIVE').length;
+  return (
+    <>
+      <PortfolioHero projects={projects.projects} isLoading={projects.isLoading} logType={logType} />
+      <PortfolioTitle activeProjects={active} logType={logType} kpis={kpis} />
+    </>
+  );
+}
 
 /**
  * The All projects dashboard `/`: the KPIs of every active project for ONE log, one row per project below the strip.
@@ -32,11 +47,10 @@ export function DashboardPage() {
   const options = useFilterOptions(projects.projects.map((p) => p.id), logType);
   const { kpis, isLoading, refreshing, error, retry } = usePortfolioKpis(filters);
   const rows = kpis?.byProject ?? [];
-  const active = projects.isLoading ? undefined : projects.projects.filter((p) => p.status === 'ACTIVE').length;
   const filtered = activeFilterCount(filters) > 0;
   return (
     <DashboardLayout
-      header={<PortfolioTitle activeProjects={active} logType={logType} kpis={kpis} />}
+      header={<Header projects={projects} logType={logType} kpis={kpis} />}
       filterBar={({ statusKey }) => (
         <ReportFilterBar
           filters={filters}

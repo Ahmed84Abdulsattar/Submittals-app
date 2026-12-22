@@ -4,8 +4,8 @@ import { Test } from '@nestjs/testing';
 import type { Logger } from 'pino';
 import request from 'supertest';
 import { afterEach, describe, expect, it } from 'vitest';
-import { AppModule, toCommonOptions } from './app.module';
-import { configureApp, LOGGER, Readiness } from './common';
+import { AppModule } from './app.module';
+import { COMMON_OPTIONS, configureApp, LOGGER, PORTFOLIO_GATE, Readiness, SessionCookies, type ConcurrencyGate } from './common';
 import { PrismaService } from './database';
 import { CLOCK, FixedClock, type Clock } from './platform/clock';
 import { APP_CONFIG, loadConfig } from './platform/config';
@@ -36,7 +36,7 @@ const compile = (role: ProcessRole, databaseUp = true) =>
 
 const startApi = async (databaseUp = true): Promise<INestApplication> => {
   const nest = (await compile('api', databaseUp)).createNestApplication({ bodyParser: false });
-  configureApp(nest, toCommonOptions(config), nest.get<Logger>(LOGGER), '0.0.0-test');
+  configureApp(nest, config, nest.get<Logger>(LOGGER), '0.0.0-test');
   await nest.init();
   return nest;
 };
@@ -75,6 +75,33 @@ describe('AppModule (composition root)', () => {
     const response = await request(app.getHttpServer()).get('/api/ready');
     expect(response.status).toBe(503);
     expect(response.body).toMatchObject({ detail: 'Not ready: shutting down.' });
+  });
+
+  it('gives the shared HTTP layer the configuration itself: its session, cookie and capacity settings', async () => {
+    const tuned = loadConfig({
+      DATABASE_URL: 'postgresql://app:pw@localhost:5432/submittals',
+      SESSION_SECRET: 'a-very-long-random-session-secret-0123456789',
+      LOG_LEVEL: 'silent',
+      SESSION_COOKIE_SECURE: 'true',
+      PORTFOLIO_MAX_CONCURRENT: '1',
+      PORTFOLIO_MAX_QUEUED: '0',
+    });
+    const built = await Test.createTestingModule({ imports: [AppModule.forRoot(tuned, 'api', { jobsDriver: 'in-memory', clock })] })
+      .overrideProvider(PrismaService)
+      .useValue({ client: {} })
+      .compile();
+    try {
+      expect(built.get(COMMON_OPTIONS)).toBe(tuned);
+      // Outside production the cookies keep their plain names, even with Secure cookies.
+      expect(built.get(SessionCookies).names).toEqual({ session: 'innovo_session', csrf: 'innovo_csrf' });
+      // PORTFOLIO_MAX_CONCURRENT=1 and PORTFOLIO_MAX_QUEUED=0: the second heavy request is refused at once.
+      const gate = built.get<ConcurrencyGate>(PORTFOLIO_GATE);
+      const release = await gate.acquire();
+      await expect(gate.acquire()).rejects.toMatchObject({ reason: 'QUEUE_FULL' });
+      release();
+    } finally {
+      await built.close();
+    }
   });
 
   it('refuses a protected route while no sessions exist (B1 deny-all placeholders)', async () => {

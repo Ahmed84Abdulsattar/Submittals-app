@@ -10,7 +10,7 @@ import {
 import { actorContext } from '../../../platform/actor-context';
 import { CLOCK, type Clock } from '../../../platform/clock';
 import { AUDIT_TRAIL, UNIT_OF_WORK, type AuditTrail, type UnitOfWork } from '../../../platform/persistence';
-import { PasswordTooWeakError, UserNotFoundError, normaliseEmail, type UserRole } from '../domain';
+import { PasswordTooWeakError, UserNotFoundError, isAdminRole, normaliseEmail, type UserRole } from '../domain';
 import { CredentialGuard } from './credential-guard';
 import { ProjectMemberships } from './project-memberships';
 import {
@@ -46,7 +46,7 @@ export class MeBuilder {
 
   async build(subject: MeSubject): Promise<Me> {
     const projectIds =
-      subject.role === 'ADMIN'
+      isAdminRole(subject.role)
         ? await this.memberships.allProjectIds()
         : await this.memberships.activeProjectIdsOfMember(subject.id);
     return {

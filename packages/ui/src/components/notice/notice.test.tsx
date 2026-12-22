@@ -32,9 +32,22 @@ describe('Notice', () => {
     expect(screen.getByRole('alert', { name: 'This file cannot be imported' })).toHaveTextContent('placeholder');
   });
 
+  it('takes its name from the visible title element, not from a second copy of the text', () => {
+    render(<Notice title="No location">Every row has no location.</Notice>);
+    const note = screen.getByRole('note');
+    const title = screen.getByText('No location');
+    expect(title.id).not.toBe('');
+    expect(note).toHaveAttribute('aria-labelledby', title.id);
+    expect(note).not.toHaveAttribute('aria-label');
+    expect(note).toHaveAccessibleName(title.textContent ?? '');
+  });
+
   it('has no name without a title', () => {
     render(<Notice role="status">Saved.</Notice>);
-    expect(screen.getByRole('status')).not.toHaveAttribute('aria-label');
+    const status = screen.getByRole('status');
+    expect(status).not.toHaveAttribute('aria-label');
+    expect(status).not.toHaveAttribute('aria-labelledby');
+    expect(status).not.toHaveAccessibleName();
   });
 
   it('can be a status when it follows an action', () => {

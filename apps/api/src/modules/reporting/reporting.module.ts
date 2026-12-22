@@ -59,7 +59,7 @@ import { SourceFilesAdapter, UserNamesAdapter } from './infrastructure/identity-
 import { SubmittalReaderAdapter } from './infrastructure/submittal-reader.adapter';
 
 /**
- * Bounded context `reporting` (docs/02 §3). Owner: backend-engineer (be-reporting).
+ * Bounded context `reporting` (docs/02 §3).
  * KPIs, monthly progress and the subcontractor drill-down (D42) of ONE log type at a time (D40; every rule from
  * @innovo/domain, computed on effective rows), frozen month-end snapshots per log type incl. As Built
  * (ADR-0010: closed by an admin, or by the month-end job when a draft is not confirmed in time; every version kept), the

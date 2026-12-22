@@ -1,5 +1,5 @@
 import { type DynamicModule, Module } from '@nestjs/common';
-import { CommonModule, type CommonOptions } from './common';
+import { CommonModule } from './common';
 import { PrismaModule } from './database';
 import { DOMAIN_PROBLEM_TABLES } from './domain-problems';
 import { EDGE_PORT_MODULES, FEATURE_MODULES } from './feature-modules';
@@ -8,25 +8,6 @@ import { ClockModule, PinnedDayClock, SystemClock, type Clock } from './platform
 import { AppConfigModule, type AppConfig } from './platform/config';
 import { EventsModule } from './platform/events';
 import { JobsModule, type JobsModuleOptions, type ProcessRole } from './platform/jobs';
-
-/** Maps the validated config onto the options of the shared HTTP layer (src/common). */
-export const toCommonOptions = (config: AppConfig): CommonOptions => ({
-  nodeEnv: config.env,
-  cookieSecure: config.auth.cookieSecure,
-  sessionIdleMinutes: config.auth.sessionIdleMinutes,
-  sessionAbsoluteHours: config.auth.sessionAbsoluteHours,
-  csrfSecret: config.auth.sessionSecret,
-  allowedOrigins: config.http.allowedOrigins,
-  docsEnabled: config.http.docsEnabled,
-  logLevel: config.logLevel,
-  hostPrefixedCookies: config.env === 'production',
-  loginRateLimitPerIp: config.auth.loginRateLimitPerIp,
-  trustProxy: config.http.trustProxy,
-  portfolioMaxConcurrent: config.portfolio.maxConcurrent,
-  portfolioMaxQueued: config.portfolio.maxQueued,
-  portfolioQueueWaitMs: config.portfolio.queueWaitMs,
-  portfolioExportMaxConcurrent: config.portfolio.exportMaxConcurrent,
-});
 
 /** The real clock, or (FIXED_TODAY, tests only; refused in production by the config) one with that business day pinned. */
 export const clockFor = (config: AppConfig): Clock =>
@@ -56,7 +37,8 @@ export class AppModule {
         EventsModule,
         PrismaModule,
         JobsModule.forRoot({ role, driver: overrides.jobsDriver ?? 'pg-boss' }),
-        CommonModule.forRoot(toCommonOptions(config), [...EDGE_PORT_MODULES, HealthProbesModule], DOMAIN_PROBLEM_TABLES),
+        // The shared HTTP layer reads its settings (env, http, auth, portfolio) straight from the config.
+        CommonModule.forRoot(config, [...EDGE_PORT_MODULES, HealthProbesModule], DOMAIN_PROBLEM_TABLES),
         ...FEATURE_MODULES,
       ],
     };

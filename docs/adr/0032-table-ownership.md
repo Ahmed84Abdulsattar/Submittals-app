@@ -85,3 +85,26 @@ data, and nothing stopped the coupling from growing.
   `integration_state`.
 - `src/database/queries`: move each query file next to its owner module's `infrastructure/` once the database layer
   no longer needs to export them.
+
+## Amendment A1 (2026-12-22): upload notes in a table of importing
+The second point of "Later" is done. `integration_state` held two unrelated things: the state of the SharePoint
+integration (delta link, encrypted delegated token) and, under the keys `legacy-upload.*`, the notes `importing` sweeps
+by (analysed uploads waiting for their import, the note of every kept copy, the copies of deleted files).
+- **New table `upload_notes`**, owner `importing` (migration `20261226120000_upload_notes`): same columns (key, JSON
+  value, updated_at), the row-level security these keys had in `integration_state` (the uploader named in the value,
+  admins, the system) and the grants of ADR-0019. `importing`'s repositories (`prisma-pending-uploads.ts`,
+  `prisma-kept-uploads.ts`, `sweep-note.ts`) read and write only this table; the entry `importing` -> `integration_state`
+  is gone from `CROSS_MODULE_ACCESS`.
+- **One listed write remains, in the other direction:** `integrations/sharepoint` -> `upload_notes`. The manual upload
+  store lives in that module (`RegisterUpload`), and it notes every copy before the bytes are stored, outside the
+  import transaction, so a failed import still leaves a note for the sweep. It writes through its own port
+  (`UPLOAD_NOTES`, adapter `prisma-upload-notes.ts`), no longer through `INTEGRATION_STATE`. The entry goes when the
+  manual upload store moves to `importing`.
+- **Expand now, contract later.** The migration copies the existing notes and leaves the old rows, so the previous
+  release still works after a rollback (it reads and writes only `integration_state`; notes written by the new release
+  in between are not seen by it: an analysed upload is uploaded again, a copy is swept after the next roll forward).
+  **Follow-up `integration_state_without_upload_notes`** (a migration of the release after this one, not before):
+  `DELETE FROM integration_state WHERE key LIKE 'legacy-upload.%'`, and the policy `integration_state_privileged`
+  back to admin / system only (drop the `legacy-upload.%` branch of migration 20261125110000).
+- Test: `apps/api/test/db/upload-notes-migration.int.test.ts` (the copy, row-level security and grants, the
+  repositories on the new table only).

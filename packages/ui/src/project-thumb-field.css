@@ -34,16 +34,20 @@
 .ui-thumb > .ui-photo-img {
   z-index: 1;
 }
+/*
+ * The code always fits the square: the font size is the room inside the tile (4 px kept clear) divided by the number
+ * of characters (--thumb-chars, set by ProjectThumb) at 0.68em a character, and never above --thumb-code-max. In px
+ * like the tile, so a larger browser font cannot push the code out of it.
+ */
 .ui-thumb__code {
   position: relative;
-  font-size: var(--text-thumb-code);
-  line-height: var(--text-thumb-code--line-height);
+  font-size: min(var(--thumb-code-max, 10px), calc((var(--thumb-size, 36px) - 4px) / (var(--thumb-chars, 4) * 0.68)));
+  line-height: 1.2;
   font-weight: 600;
-  letter-spacing: 0.01em;
+  white-space: nowrap;
 }
 .ui-thumb[data-size='lg'] .ui-thumb__code {
-  font-size: var(--text-chip);
-  line-height: var(--text-chip--line-height);
+  --thumb-code-max: 12px;
 }
 
 /* ---- PhotoField ---- */

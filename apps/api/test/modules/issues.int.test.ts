@@ -28,13 +28,10 @@ import { startTestDatabase, type TestDatabase } from '../db/test-database';
 import { DOMAIN_PROBLEM_TABLES } from '../../src/domain-problems';
 
 const options: CommonOptions = {
-  nodeEnv: 'test',
-  cookieSecure: true,
-  sessionIdleMinutes: 30,
-  csrfSecret: 'i'.repeat(32),
-  allowedOrigins: [],
-  docsEnabled: false,
+  env: 'test',
   logLevel: 'silent',
+  http: { allowedOrigins: [], docsEnabled: false },
+  auth: { sessionSecret: 'i'.repeat(32), sessionIdleMinutes: 30, cookieSecure: true },
 };
 const ROLES = { admin: 'ADMIN', engineer: 'ENGINEER', viewer: 'VIEWER' } as const;
 const { users: USERS, sessions, as } = sessionStub(ROLES, options);

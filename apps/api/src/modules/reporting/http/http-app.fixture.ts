@@ -42,13 +42,10 @@ import { DOMAIN_PROBLEM_TABLES } from '../../../domain-problems';
 /** The reporting controllers over an in-memory world (test only): sessions by role token, projects p1 and p2 visible. */
 
 const options: CommonOptions = {
-  nodeEnv: 'test',
-  cookieSecure: true,
-  sessionIdleMinutes: 30,
-  csrfSecret: 'z'.repeat(32),
-  allowedOrigins: [],
-  docsEnabled: false,
+  env: 'test',
   logLevel: 'silent',
+  http: { allowedOrigins: [], docsEnabled: false },
+  auth: { sessionSecret: 'z'.repeat(32), sessionIdleMinutes: 30, cookieSecure: true },
 };
 
 const TOKENS = { admin: 'ADMIN', tm: 'TECHNICAL_MANAGER', engineer: 'ENGINEER', viewer: 'VIEWER' } as const;

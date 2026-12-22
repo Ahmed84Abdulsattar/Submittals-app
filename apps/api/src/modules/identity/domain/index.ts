@@ -1,5 +1,6 @@
 export {
   isActive,
+  isAdminRole,
   type Account,
   type AccountStatus,
   type LockState,

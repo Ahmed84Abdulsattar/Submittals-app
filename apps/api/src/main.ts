@@ -3,7 +3,7 @@ import type { Server } from 'node:http';
 import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Logger } from 'pino';
-import { AppModule, toCommonOptions } from './app.module';
+import { AppModule } from './app.module';
 import { runEntryPoint } from './bootstrap';
 import { configureApp, LOGGER, PinoNestLogger, Readiness } from './common';
 import type { AppConfig } from './platform/config';
@@ -22,7 +22,7 @@ const startApi = async (config: AppConfig): Promise<void> => {
   });
   const logger = app.get<Logger>(LOGGER);
   app.useLogger(new PinoNestLogger(logger));
-  configureApp(app, toCommonOptions(config), logger, APP_VERSION);
+  configureApp(app, config, logger, APP_VERSION);
   await app.listen(config.http.port);
   logger.info({ port: config.http.port, version: APP_VERSION }, 'api listening');
   onTerminate(async (signal) => {

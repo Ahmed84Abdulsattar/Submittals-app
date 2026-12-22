@@ -1,5 +1,4 @@
 import { Bar, Rectangle, ReferenceLine, type BarShapeProps } from 'recharts';
-import { inLens } from '../lib/status-lens';
 import type { ChartRow } from './chart-parts';
 import {
   axisStyle,
@@ -48,13 +47,11 @@ export interface CutSeriesInput {
   horizontal: boolean;
   barSize: number;
   motion: ChartMotion;
-  lens: readonly string[] | null;
 }
 
 /** The two stacked bars of the cut series (returned as elements: recharts reads its own components as direct children). */
 export function cutSeries(c: CutSeriesInput) {
-  const opacity = c.series.code && !inLens(c.lens, c.series.code) ? 0.24 : 1;
-  const common = { stackId: 'cut', stroke: surfaceStroke, strokeWidth: 2, barSize: c.barSize, opacity, ...c.motion };
+  const common = { stackId: 'cut', stroke: surfaceStroke, strokeWidth: 2, barSize: c.barSize, ...c.motion };
   const shape = (part: 'below' | 'above') =>
     function CutPart(props: BarShapeProps) {
       return <Rectangle {...props} radius={cutRadius((props.payload ?? {}) as ChartRow, c.horizontal)[part]} />;

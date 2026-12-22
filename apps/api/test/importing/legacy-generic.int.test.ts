@@ -91,7 +91,7 @@ describe('generic legacy import (HTTP, PostgreSQL)', () => {
     expect(gone.status, JSON.stringify(gone.body)).toBe(200);
     expect(await db.prisma.sourceFile.count({ where: { id: fileId } })).toBe(0);
     // The uploaded copy is handed to the nightly sweep (sweep-note.ts); a file without a copy of ours gets no note.
-    const note = await db.prisma.integrationState.findUnique({ where: { key: `legacy-upload.pruned.${fileId}` } });
+    const note = await db.prisma.uploadNote.findUnique({ where: { key: `legacy-upload.pruned.${fileId}` } });
     const noted = note === null ? null : (JSON.parse(note.value) as { storageKey: string }).storageKey;
     expect(noted).toBe(storageRef?.startsWith('upload:') === true ? storageRef : null);
     expect(await db.prisma.correction.count({ where: { projectId: project.id } })).toBe(0);

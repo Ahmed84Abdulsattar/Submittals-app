@@ -24,7 +24,10 @@ export function describeCollaboration(
       });
       expect(comment.author.id).toBeTruthy();
       const page = await viewer.listComments(shared.projectId, rowId);
-      expect(page.items.map((c) => c.id)).toContain(comment.id);
+      // Page 1 is the latest comments, oldest to newest: the one just posted closes it.
+      expect(page.items.at(-1)?.id).toBe(comment.id);
+      expect(page.page).toBe(1);
+      expect(page.total).toBeGreaterThanOrEqual(page.items.length);
       await expectProblem(
         viewer.addComment(shared.projectId, rowId, { body: 'Read only user' }),
         403,

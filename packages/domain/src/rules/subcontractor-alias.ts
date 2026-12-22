@@ -1,7 +1,6 @@
-import { NO_SUBCONTRACTOR } from '../codes';
 import { DomainError } from '../errors';
 import type { SubcontractorAlias } from '../project';
-import { subcontractorKey } from './subcontractor-key';
+import { NO_SUBCONTRACTOR_KEY, subcontractorKey } from './subcontractor-key';
 
 /** Who a row's Subcontractor text stands for, after the names an admin merged by hand (ADR-0015 A2). */
 export interface SubcontractorIdentity {
@@ -76,7 +75,7 @@ export function planSubcontractorMerge(
   toName: string,
 ): SubcontractorAlias {
   const [fromKey, toKey] = [subcontractorKey(fromName), subcontractorKey(toName)];
-  const none = subcontractorKey(NO_SUBCONTRACTOR);
+  const none = NO_SUBCONTRACTOR_KEY;
   if (fromKey === none || toKey === none) throw new SubcontractorMergeInvalidError('Choose two subcontractor names.');
   if (fromKey === toKey)
     throw new SubcontractorMergeInvalidError(`"${fromName}" and "${toName}" already count as one subcontractor.`);

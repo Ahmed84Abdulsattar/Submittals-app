@@ -1,7 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { createHash, randomUUID } from 'node:crypto';
 import { actorContext } from '../../../../platform/actor-context';
-import { INTEGRATION_STATE, UPLOAD_FILE_STORE, type IntegrationStateStore, type UploadFileStore } from './ports';
+import { UPLOAD_FILE_STORE, UPLOAD_NOTES, type UploadFileStore, type UploadNoteWriter } from './ports';
 import { UPLOAD_NOTE_PREFIX, uploadRef } from '../domain/source-ref';
 
 export interface RegisteredUpload {
@@ -21,7 +21,7 @@ export interface RegisteredUpload {
 export class RegisterUpload {
   constructor(
     @Inject(UPLOAD_FILE_STORE) private readonly store: UploadFileStore,
-    @Inject(INTEGRATION_STATE) private readonly state: IntegrationStateStore,
+    @Inject(UPLOAD_NOTES) private readonly notes: UploadNoteWriter,
   ) {}
 
   async execute(bytes: Uint8Array): Promise<RegisteredUpload> {
@@ -29,7 +29,7 @@ export class RegisterUpload {
     const sourceFileRef = uploadRef(key);
     const actor = actorContext.current();
     const uploadedBy = 'userId' in actor ? actor.userId : null;
-    await this.state.set(`${UPLOAD_NOTE_PREFIX}copy.${key}`, JSON.stringify({ uploadedBy, storageKey: sourceFileRef }));
+    await this.notes.set(`${UPLOAD_NOTE_PREFIX}copy.${key}`, JSON.stringify({ uploadedBy, storageKey: sourceFileRef }));
     await this.store.put(key, bytes);
     return {
       sourceFileRef,

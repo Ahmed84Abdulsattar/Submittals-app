@@ -113,7 +113,30 @@ describe('Portfolio dashboard', () => {
     );
   });
 
-  it('heads the page with an All projects title block, no photo banner', async () => {
+  it('puts the status letters in the same place in every figure: beside the value from 1024 px, on the count line below', async () => {
+    renderPortfolio();
+    await loaded();
+    const lead = screen.getByTestId('kpi-approved-letters');
+    const other = screen.getByTestId('kpi-revise-rejected-letters');
+    expect(lead.textContent).toBe('A B');
+    expect(other.textContent).toBe('C D');
+    // The same element in the same grid cell of its column, the lead figure included; once in the page.
+    expect(lead.className).toBe(other.className);
+    expect(lead.className.split(' ')).toEqual(expect.arrayContaining(['row-start-3', 'xl:row-start-2', 'col-start-2']));
+    expect(lead.parentElement).toBe(screen.getByTestId('kpi-approved'));
+    expect(other.parentElement).toBe(screen.getByTestId('kpi-revise-rejected'));
+    // The value keeps the first track from 1024 px and the count line below it, in both.
+    for (const letters of [lead, other]) {
+      const column = letters.parentElement as HTMLElement;
+      const value = within(column).getByTestId(`${column.dataset.testid}-value`).closest('[class*="row-start-2"]');
+      const count = within(column).getByTestId(`${column.dataset.testid}-count`).closest('[class*="row-start-3"]');
+      expect(value?.className).toContain('xl:col-end-2');
+      expect(count?.className).toContain('col-end-2 ');
+    }
+    expect(within(lead).getByText('A').closest('[title], [aria-label]')).toBeTruthy();
+  });
+
+  it('heads the page with an All projects title block that carries no photo of its own', async () => {
     renderPortfolio();
     await loaded();
     const heading = screen.getByRole('heading', { level: 1, name: 'All projects' });
@@ -121,7 +144,6 @@ describe('Portfolio dashboard', () => {
     expect(block.querySelector('img')).toBeNull();
     expect(within(block).getByText('Active projects').nextElementSibling?.textContent).toBe('1');
     expect(within(block).getByText('Report month')).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Next project' })).toBeNull();
   });
 
   it('draws the charts on the v4 grid with the target named on its line, not in a legend', async () => {

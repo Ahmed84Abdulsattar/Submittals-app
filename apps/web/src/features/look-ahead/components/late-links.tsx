@@ -18,11 +18,13 @@ function OverdueAges({ kpis, projectId, filters }: LateLinksProps) {
       {(kpis.overdueAges ?? []).map(({ from, to, count }) => {
         const body = (
           <>
-            <span className="text-lg font-semibold tabular-nums">{formatCount(count)}</span>
-            <span className="text-sm text-fg-muted">{text.late.age(from, to)}</span>
+            {/* The range first and the count on its own line: "1" beside "31 days or more" would read as 131 days. */}
+            <span className="block text-sm text-fg-muted">{text.late.age(from, to)}</span>
+            <span className="sr-only">: </span>
+            <span className="block text-lg font-semibold tabular-nums">{formatCount(count)}</span>
           </>
         );
-        const box = 'flex min-h-11 items-baseline gap-2 rounded-xl border border-edge-tint px-3 py-2';
+        const box = 'block min-h-11 rounded-xl border border-edge-tint px-3 py-2';
         return (
           <li key={from}>
             {count === 0 ? (

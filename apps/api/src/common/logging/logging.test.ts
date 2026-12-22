@@ -24,15 +24,15 @@ function capture(): { stream: Writable; lines: () => Record<string, unknown>[] }
 
 describe('structured logs (D58)', () => {
   it('redacts tokens and secrets in every environment and e-mail addresses in production', () => {
-    for (const nodeEnv of ['development', 'production'] as const) {
+    for (const env of ['development', 'production'] as const) {
       const { stream, lines } = capture();
-      const logger = createLogger({ logLevel: 'info', nodeEnv }, stream);
+      const logger = createLogger({ logLevel: 'info', env }, stream);
       logger.info({ to: ['a@innovogroup.com'], grant: { accessToken: 'tok', clientSecret: 's' } }, 'mail');
       const [line] = lines();
       expect(line?.['level']).toBe('info');
       expect(String(line?.['time'])).toMatch(/^\d{4}-\d{2}-\d{2}T/);
       expect(line?.['grant']).toEqual({ accessToken: '[redacted]', clientSecret: '[redacted]' });
-      expect(line?.['to']).toEqual(nodeEnv === 'production' ? '[redacted]' : ['a@innovogroup.com']);
+      expect(line?.['to']).toEqual(env === 'production' ? '[redacted]' : ['a@innovogroup.com']);
     }
   });
 

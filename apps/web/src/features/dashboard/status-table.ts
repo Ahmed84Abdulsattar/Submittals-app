@@ -1,11 +1,9 @@
-import type { KpiSummary, Rate, Status, StatusByCategoryRow, StatusByGroupRow, StatusShare } from '@innovo/contracts';
+import { STATUS_CODES, type KpiSummary, type Rate, type StatusByCategoryRow, type StatusByGroupRow, type StatusShare } from '@innovo/contracts';
 import { formatCount, formatPercentTrim, type ChartTable } from '@innovo/ui';
 import { displayLabel } from '@/shared/kpi';
 import { dashboardMessages } from './messages';
 
 const text = dashboardMessages.charts.table;
-
-const STATUS_ORDER: readonly Status[] = ['A', 'B', 'C', 'D', 'E', 'TR', 'UR', 'NS'];
 
 interface Line {
   readonly label: string;
@@ -17,7 +15,7 @@ interface Line {
 
 const cellsOf = (line: Line): string[] => [
   line.label,
-  ...STATUS_ORDER.map((code) => formatCount(line.statuses.find((s) => s.status === code)?.count ?? 0)),
+  ...STATUS_CODES.map((code) => formatCount(line.statuses.find((s) => s.status === code)?.count ?? 0)),
   formatCount(line.total),
   line.overdue === null ? '' : formatCount(line.overdue),
   // Blank for a line without submittals, as in the Excel.
@@ -34,7 +32,7 @@ function statusTable(heading: string, lines: readonly Line[], kpis: KpiSummary):
     approvalRate: kpis.approvalRate,
   };
   return {
-    columns: [heading, ...STATUS_ORDER, text.totalColumn, text.overdue, text.approved],
+    columns: [heading, ...STATUS_CODES, text.totalColumn, text.overdue, text.approved],
     rows: [...lines, total].map(cellsOf),
   };
 }
