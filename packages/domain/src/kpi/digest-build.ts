@@ -1,118 +1,18 @@
-import { LOCATION_NOT_SET, NO_SUBCONTRACTOR } from '../codes';
-import { monthOf, type IsoMonth } from '../dates';
-import { locationKey, matchesFilter } from '../evaluate/filter';
+import { matchesFilter } from '../evaluate/filter';
 import type { EvaluatedRow, KpiFilter } from '../evaluate/types';
-import { hasLocations } from '../project';
-import { listKey } from '../rules/classification';
 import { refKeyOf } from '../rules/revision';
-import { selectRows, type KpiOptions, type ProjectRows } from './compute-kpis';
-import {
-  emptyStates,
-  type DigestBucket,
-  type DisciplineReviewCount,
-  type KpiDigest,
-  type ReviewCount,
-  type ReviewDigest,
-  type SubcontractorBucket,
-  type SubcontractorFigures,
-} from './digest';
-import { addRow, emptyTally, isCounted, tallyOf, type Tally } from './tally';
-
-type Read = (e: EvaluatedRow) => string;
-
-/** One bucket per key in first-seen order, labelled by its first row (as `breakdown` and the status tables do). */
-function bucketsOf(rows: readonly EvaluatedRow[], keyOf: Read, labelOf: Read): DigestBucket[] {
-  const buckets = new Map<string, { label: string; tally: Tally }>();
-  for (const e of rows) {
-    const key = keyOf(e);
-    const bucket = buckets.get(key) ?? { label: labelOf(e), tally: emptyTally() };
-    addRow(bucket.tally, e);
-    buckets.set(key, bucket);
-  }
-  return [...buckets].map(([key, bucket]) => ({ key, ...bucket }));
-}
-
-const spellingOf: Read = (e) => e.row.subcontractor?.trim() || NO_SUBCONTRACTOR;
-const subcontractorLabel: Read = (e) => e.subcontractor.mergedName ?? spellingOf(e);
-
-interface Names {
-  mergedName: string | null;
-  spellings: Map<string, number>;
-}
-
-function namesOf(rows: readonly EvaluatedRow[]): Map<string, Names> {
-  const names = new Map<string, Names>();
-  for (const e of rows) {
-    const entry = names.get(e.subcontractor.key) ?? { mergedName: null, spellings: new Map<string, number>() };
-    entry.mergedName = e.subcontractor.mergedName;
-    entry.spellings.set(spellingOf(e), (entry.spellings.get(spellingOf(e)) ?? 0) + 1);
-    names.set(e.subcontractor.key, entry);
-  }
-  return names;
-}
-
-function subcontractorBuckets(counted: readonly EvaluatedRow[]): SubcontractorBucket[] {
-  const names = namesOf(counted);
-  return bucketsOf(counted, (e) => e.subcontractor.key, subcontractorLabel).map((bucket) => {
-    const entry = names.get(bucket.key);
-    return { ...bucket, mergedName: entry?.mergedName ?? null, spellings: [...(entry?.spellings ?? [])] };
-  });
-}
-
-type Months = Record<IsoMonth, [number, number]>;
-
-/** Monthly progress counts (docs/05 section 5): submitted by Date Submitted, approved (A, B) by Date Returned. */
-function addToMonths(months: Months, e: EvaluatedRow): void {
-  const bump = (month: IsoMonth, index: 0 | 1): void => {
-    const at = months[month] ?? [0, 0];
-    at[index] += 1;
-    months[month] = at;
-  };
-  if (e.row.dateSubmitted !== null) bump(monthOf(e.row.dateSubmitted), 0);
-  if (e.kpiCategory === 'APPROVED' && e.row.dateReturned !== null) bump(monthOf(e.row.dateReturned), 1);
-}
-
-function monthsOf(rows: readonly EvaluatedRow[]): Months {
-  const months: Months = {};
-  for (const e of rows) addToMonths(months, e);
-  return months;
-}
-
-const noReviews = (): { answered: number; days: number; inTime: number } => ({ answered: 0, days: 0, inTime: 0 });
-
-function addReview(count: { answered: number; days: number; inTime: number }, days: number, inTime: boolean): void {
-  count.answered += 1;
-  count.days += days;
-  if (inTime) count.inTime += 1;
-}
-
-/** Review times (docs/05 section 19): every answered revision, a terminated one (TR) is no review. */
-function reviewsOf(population: readonly EvaluatedRow[]): ReviewDigest {
-  const [rev0, resubmission] = [noReviews(), noReviews()];
-  const disciplines = new Map<string, ReviewCount & { label: string }>();
-  let undated = 0;
-  for (const e of population) {
-    if (e.row.consultantCode === null || e.row.consultantCode === 'TR') continue;
-    if (e.row.dateReturned === null || e.daysUnderReview === null) {
-      undated += 1;
-      continue;
-    }
-    const inTime = e.daysUnderReview <= e.reviewPeriod;
-    addReview(e.row.rev !== 0 ? resubmission : rev0, e.daysUnderReview, inTime);
-    const key = listKey(e.classification.discipline);
-    const entry = { ...(disciplines.get(key) ?? noReviews()), label: e.classification.discipline };
-    addReview(entry, e.daysUnderReview, inTime);
-    disciplines.set(key, entry);
-  }
-  const byDiscipline: DisciplineReviewCount[] = [...disciplines].map(([key, entry]) => ({ key, ...entry }));
-  return { rev0, resubmission, byDiscipline, undated };
-}
+import { classifiedBuckets, locationBuckets, namesOf, subcontractorBuckets, subcontractorLabel } from './buckets';
+import { emptyStates, type KpiDigest, type ProjectDigest, type SubcontractorFigures } from './digest';
+import { addToMonths, monthCountsOf, type MonthTally } from './progress';
+import { reviewDigestOf } from './review-times';
+import { selectRows, type KpiOptions, type ProjectRows } from './select';
+import { addRow, emptyTally, isCounted, tallyOf } from './tally';
 
 type Mutable<T> = { -readonly [K in keyof T]: T[K] };
-type Figures = Mutable<Omit<SubcontractorFigures, 'spellings' | 'months'>> & { months: Months };
+type Figures = Mutable<Omit<SubcontractorFigures, 'spellings' | 'months'>> & { months: MonthTally };
 
-/** One submittal of one subcontractor on a project (as `computeSubcontractorPerformance` tells them apart). */
-const submittalOf: Read = (e) => `${e.row.logType}|${e.subcontractor.key}|${refKeyOf(e.row.submittalRef)}`;
+/** One submittal of one subcontractor on a project. */
+const submittalOf = (e: EvaluatedRow): string => `${e.row.logType}|${e.subcontractor.key}|${refKeyOf(e.row.submittalRef)}`;
 const isSubmitted = (e: EvaluatedRow): boolean => e.row.dateSubmitted !== null || e.row.consultantCode !== null;
 
 function figuresFor(byKey: Map<string, Figures>, e: EvaluatedRow): Figures {
@@ -164,6 +64,23 @@ function countStates(population: readonly EvaluatedRow[]): KpiDigest['states'] {
   return states;
 }
 
+/** The part of a digest the KPI summary reads. */
+export type SummaryDigest = Pick<KpiDigest, 'states' | 'tally' | 'discipline' | 'group' | 'category' | 'location2' | 'subcontractor'>;
+
+/** The summary part of an evaluated, filtered population (latest rows are picked here). */
+export function summaryDigestOf(population: readonly EvaluatedRow[]): SummaryDigest {
+  const counted = population.filter(isCounted);
+  return {
+    states: countStates(population),
+    tally: tallyOf(counted),
+    discipline: classifiedBuckets(counted, (e) => e.classification.discipline),
+    group: classifiedBuckets(counted, (e) => e.classification.group),
+    category: classifiedBuckets(counted, (e) => e.classification.category),
+    location2: locationBuckets(counted, (e) => e.row.location2),
+    subcontractor: subcontractorBuckets(counted),
+  };
+}
+
 /**
  * The digest of one project's rows that are already evaluated, for a selection (ADR-0030). It selects as the row
  * functions do: the date range applies to the tally, the breakdowns, the review times and the latest rows of the
@@ -178,22 +95,10 @@ export function digestOfEvaluated(evaluated: readonly EvaluatedRow[], filter: Kp
   const chosen: KpiFilter = filter ?? {};
   const everyone: KpiFilter = { ...chosen, subcontractors: undefined };
   const population = select(chosen);
-  const counted = population.filter(isCounted);
-  const classified = (read: (e: EvaluatedRow) => string): DigestBucket[] => bucketsOf(counted, (e) => listKey(read(e)), read);
   return {
-    states: countStates(population),
-    tally: tallyOf(counted),
-    discipline: classified((e) => e.classification.discipline),
-    group: classified((e) => e.classification.group),
-    category: classified((e) => e.classification.category),
-    location2: bucketsOf(
-      counted.filter((e) => hasLocations(e.row.logType)),
-      (e) => locationKey(e.row.location2),
-      (e) => e.row.location2?.trim() || LOCATION_NOT_SET,
-    ),
-    subcontractor: subcontractorBuckets(counted),
-    months: monthsOf(select(chosen, false)),
-    reviews: reviewsOf(population),
+    ...summaryDigestOf(population),
+    months: monthCountsOf(select(chosen, false)),
+    reviews: reviewDigestOf(population),
     subcontractorFigures: subcontractorFigures(select(everyone).filter(isCounted), select(everyone, false)),
   };
 }
@@ -201,4 +106,12 @@ export function digestOfEvaluated(evaluated: readonly EvaluatedRow[], filter: Kp
 /** The digest of one project for a selection (ADR-0030): its rows evaluated (remembered per rows, D52), then digested. */
 export function digestOf(project: ProjectRows, options: KpiOptions): KpiDigest {
   return digestOfEvaluated(selectRows([project], { today: options.today }), options.filter);
+}
+
+/** The digests of projects that hold their rows, in their order: how the row functions reach the digest rules. */
+export function digestsOfProjects(
+  projects: readonly (ProjectRows & { readonly projectId?: string })[],
+  options: KpiOptions,
+): ProjectDigest[] {
+  return projects.map((p) => ({ projectId: p.projectId ?? '', settings: p.settings, digest: digestOf(p, options) }));
 }

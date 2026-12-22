@@ -5,7 +5,10 @@ import { InMemoryJobQueue, JobCatalog } from '../../../platform/jobs/testing';
 import { SourceFilesGone } from '../../integrations/sharepoint';
 import { failedSyncEntries } from './attention-summary.use-case';
 import { ADMIN, buildWorld } from './importing.fixture';
-import { SyncJobsRegistration } from './sync-jobs.registration';
+import { ImportingJobsRegistration } from './jobs.registration';
+import { PruneFileHistory } from './prune-file-history.use-case';
+import { PruneRunDetails } from './prune-run-details.use-case';
+import { SweepUploads } from './sweep-uploads.use-case';
 import { msWorkbook, upload } from './workbooks.fixture';
 
 const version = (eTag: string, itemId = 'item-1') => ({
@@ -66,7 +69,13 @@ describe('a complete listing notes the known files that left (L7)', () => {
     const clock = new FixedClock(new Date('2026-10-20T08:00:00.000Z'));
     const queue = new InMemoryJobQueue(new JobCatalog());
     const bus = new InProcessEventBus(clock, { handlerFailed: () => undefined });
-    new SyncJobsRegistration(bus, queue, queue, w.sharePointFile, w.files, clock).onModuleInit();
+    const runDetails = new PruneRunDetails({ deleteOfReplacedFiles: () => Promise.resolve(0) }, clock);
+    const fileHistory = new PruneFileHistory({ replacedBefore: () => Promise.resolve([]), forget: () => Promise.resolve(false) }, clock);
+    const uploads = new SweepUploads(
+      { notedBefore: () => Promise.resolve([]), inUse: () => Promise.resolve(new Set()), deleteCopy: () => Promise.resolve(), forget: () => Promise.resolve() },
+      clock,
+    );
+    new ImportingJobsRegistration(bus, queue, queue, w.sharePointFile, w.files, clock, runDetails, fileHistory, uploads).onModuleInit();
     w.sharepoint.set('item-1', msWorkbook('i200'));
     w.sharepoint.set('item-2', msWorkbook('i201'));
     await w.sharePointFile.execute(version('"e1"'));

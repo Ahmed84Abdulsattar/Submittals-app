@@ -1,4 +1,5 @@
-import pg from 'pg';
+import type pg from 'pg';
+import { withClient } from '../support/pg-client';
 
 /**
  * One row in EVERY table of the schema (database testing, D63), inserted as the owner with fixed ids, so the
@@ -107,15 +108,7 @@ export async function insertWorld(ownerUrl: string): Promise<void> {
   });
 }
 
-export async function withClient<T>(url: string, work: (client: pg.Client) => Promise<T>): Promise<T> {
-  const client = new pg.Client({ connectionString: url });
-  await client.connect();
-  try {
-    return await work(client);
-  } finally {
-    await client.end();
-  }
-}
+export { withClient };
 
 /** The SQLSTATE and constraint of a statement run in a savepoint (rolled back either way); null when it succeeded. */
 export async function failureOf(client: pg.Client, sql: string): Promise<{ code: string; constraint: string | null; message: string } | null> {

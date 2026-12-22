@@ -1,15 +1,13 @@
 'use client';
 
 import { SidebarItem, SidebarSection } from '@innovo/ui';
-import { useQuery } from '@tanstack/react-query';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { useEffect, useMemo, useSyncExternalStore } from 'react';
-import { queryKeys, useApiClient } from '../api';
+import { useProjects } from '../project/use-projects';
 import { useMe } from '../session';
 import { ApiStatus } from './api-status';
-import { isNavItemActive, navLabel, NAV_SECTIONS, panelItems } from './nav-items';
+import { isNavItemActive, navLabel, NAV_SECTIONS, panelItems, type NavItem } from './nav-items';
 import {
-  dashboardCodeOf,
   parseStoredScope,
   readStoredScope,
   scopeOfPage,
@@ -25,29 +23,43 @@ const never = (): (() => void) => () => undefined;
 
 /**
  * The project and log in view (ADR-0026): read from the page's URL, kept for the tab, so the panel's links open the
- * next page on the same project and log. A project dashboard names its project by code; the project list (already
- * loaded by that page) gives the id. Nobody signed in: nothing is asked, the sign-in page follows.
+ * next page on the same project and log. The project list (shared with the scope bar) gives a dashboard's project id
+ * and a page's project code. Nobody signed in: nothing is asked, the sign-in page follows.
  */
 function useNavScope(pathname: string): NavScope {
   const search = useSearchParams().toString();
-  const client = useApiClient();
   const { me, unauthenticated } = useMe();
   const signedIn = me !== undefined && !unauthenticated;
   const stored = useSyncExternalStore(never, readStoredScope, () => null);
-  const list = useQuery({
-    queryKey: queryKeys.projects(),
-    queryFn: () => client.listProjects(),
-    enabled: signedIn && dashboardCodeOf(pathname) !== null,
-  });
-  const projects = list.data?.items;
-  const scope = useMemo(() => {
-    const idOfCode = (code: string) => projects?.find((p) => p.code.toLowerCase() === code.toLowerCase())?.id;
-    return scopeOfPage(pathname, new URLSearchParams(search), parseStoredScope(stored), idOfCode);
-  }, [pathname, search, stored, projects]);
+  const projects = useProjects(signedIn).data?.items;
+  const scope = useMemo(
+    () => scopeOfPage(pathname, new URLSearchParams(search), parseStoredScope(stored), projects),
+    [pathname, search, stored, projects],
+  );
   useEffect(() => writeStoredScope(scope), [scope]);
   return scope;
 }
 
+interface ItemsProps {
+  items: readonly NavItem[];
+  pathname: string;
+  scope: NavScope;
+}
+
+function Items({ items, pathname, scope }: ItemsProps) {
+  return items.map((item) => (
+    <SidebarItem
+      key={item.href}
+      href={scopedHref(item.href, scope)}
+      icon={item.icon}
+      label={navLabel(item)}
+      current={isNavItemActive(item.href, pathname)}
+      linkComponent={PanelLink}
+    />
+  ));
+}
+
+/** The sections in order; the first (the Dashboard alone) has no label. */
 function SectionList({ pathname, scope }: { pathname: string; scope: NavScope }) {
   const items = panelItems(useNavItems());
   return (
@@ -55,18 +67,17 @@ function SectionList({ pathname, scope }: { pathname: string; scope: NavScope })
       {NAV_SECTIONS.map((section) => {
         const sectionItems = items.filter((item) => item.section === section.id);
         if (sectionItems.length === 0) return null;
+        const list = <Items items={sectionItems} pathname={pathname} scope={scope} />;
+        if (section.label === '') {
+          return (
+            <ul key={section.id} className="m-0 flex list-none flex-col gap-0.5 p-0">
+              {list}
+            </ul>
+          );
+        }
         return (
           <SidebarSection key={section.id} label={section.label}>
-            {sectionItems.map((item) => (
-              <SidebarItem
-                key={item.href}
-                href={scopedHref(item.href, scope)}
-                icon={item.icon}
-                label={navLabel(item)}
-                current={isNavItemActive(item.href, pathname)}
-                linkComponent={PanelLink}
-              />
-            ))}
+            {list}
           </SidebarSection>
         );
       })}

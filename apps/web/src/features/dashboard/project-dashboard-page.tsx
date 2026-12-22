@@ -1,17 +1,17 @@
 'use client';
 
 import Link from 'next/link';
-import { usePathname, useRouter } from 'next/navigation';
-import type { LogType, ProjectSummary } from '@innovo/contracts';
+import { usePathname } from 'next/navigation';
 import { EmptyState, linkClass } from '@innovo/ui';
-import { ReportFilterBar, activeFilterCount, logTypeLabel, useProjectLogTypes, useReportFilters } from '@/shared/filters';
+import { ReportFilterBar, activeFilterCount, useReportFilters } from '@/shared/filters';
 import { figureHref } from '@/shared/kpi';
-import { pushUrl } from '@/shared/navigation';
+import { useNavigate } from '@/shared/layout';
+import { projectCodeOf } from '@/shared/navigation';
 import { ReportBoundary } from '@/shared/project';
 import { DashboardLayout } from './components/dashboard-layout';
-import { ProjectBanner } from './components/project-banner';
+import { ProjectTitle } from './components/dashboard-title';
 import { useProjectDashboard } from './hooks/use-project-dashboard';
-import { projectCodeOf, projectHref } from './lib/project-link';
+import { DASHBOARD_FIELDS } from './lib/dashboard-fields';
 import { dashboardMessages as text } from './messages';
 
 function NotFound({ code }: { code: string }) {
@@ -29,24 +29,19 @@ function NotFound({ code }: { code: string }) {
   );
 }
 
-/** Another project's dashboard on the same log: a new history entry written in the browser (D55). */
-function openProject(next: ProjectSummary | undefined, current: string, logType: LogType): void {
-  if (next && next.id !== current) pushUrl(projectHref(next.code, logType));
-}
-
 /**
- * Project dashboard `/projects/[projectCode]`: the same figures as the portfolio, for one project, one log and the page's
- * filters. Another project from the select is a new history entry written in the browser (D55): no server round trip,
- * no remount, no entrance replay; the previous figures stay dimmed until the new ones arrive.
+ * Project dashboard `/projects/[projectCode]`, the one dashboard of one project (ADR-0026): the same figures as All
+ * projects, for one project, one log and the page's filters. Another project is picked in the scope bar, which writes
+ * the new path in the browser (D55): no server round trip, no remount; the previous figures stay dimmed until the new
+ * ones arrive. The code is read from the pathname for that reason.
  */
 export function ProjectDashboardPage({ projectCode: routeCode }: { projectCode: string }) {
-  const router = useRouter();
+  const navigate = useNavigate();
   const projectCode = projectCodeOf(usePathname()) ?? routeCode;
   const { filters, setFilters, clear } = useReportFilters();
   const data = useProjectDashboard(projectCode, filters);
   const { lookup, summary } = data;
   const { logType } = filters;
-  const logTypes = useProjectLogTypes(summary?.id ?? null, logType, (next) => setFilters({ logType: next }));
   if (lookup.isLoading || lookup.error || !summary) {
     return (
       <ReportBoundary isLoading={lookup.isLoading} error={lookup.error} onRetry={lookup.retry}>
@@ -54,26 +49,23 @@ export function ProjectDashboardPage({ projectCode: routeCode }: { projectCode: 
       </ReportBoundary>
     );
   }
-  const open = (id: string) => openProject(lookup.projects.find((p) => p.id === id), summary.id, logType);
   return (
     <DashboardLayout
-      header={<ProjectBanner {...{ summary, logType }} project={data.project} logName={logTypeLabel(logType)} kpis={data.kpis} />}
-      onClearFilters={clear}
-      filterBar={({ statusKey, onClear, ...chips }) => (
+      header={<ProjectTitle summary={summary} project={data.project} logType={logType} kpis={data.kpis} />}
+      filterBar={({ statusKey }) => (
         <ReportFilterBar
           filters={filters}
-          options={data.options}
+          options={data.options.data}
+          optionsLoading={data.options.isLoading}
           onChange={setFilters}
-          onClear={onClear}
-          {...chips}
-          project={{ value: summary.id, options: lookup.options, isLoading: lookup.isLoading, onChange: open }}
+          onClear={clear}
+          fields={DASHBOARD_FIELDS}
           primaryExtra={statusKey}
-          logTypes={logTypes}
         />
       )}
       {...{ kpis: data.kpis, isLoading: data.isLoading, refreshing: data.refreshing, error: data.error, onRetry: data.retry }}
       filtered={activeFilterCount(filters) > 0}
-      onOpenTile={(target) => router.push(figureHref(summary.id, filters, target))}
+      onOpenTile={(target) => void navigate(figureHref(summary.id, filters, target))}
     />
   );
 }

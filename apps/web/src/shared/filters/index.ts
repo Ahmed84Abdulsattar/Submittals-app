@@ -17,7 +17,7 @@ export type { ReportFilterKey, ReportFilterPatch, ReportFilters } from './report
 export { readParams } from './read-params';
 export { filterMessages, logTypeLabel } from './messages';
 export { filterChips } from './filter-chips';
-export { useFilterOptions } from './use-filter-options';
+export { useFilterOptions, type FilterOptionsState } from './use-filter-options';
 export { useProjectChoice, useProjectOrAll } from './use-project-choice';
 export type { ProjectChoice } from './use-project-choice';
 export { useProjectOptions } from './use-project-options';
@@ -26,7 +26,6 @@ export type { ProjectOptions } from './use-project-options';
 export { useReportFilters } from './use-report-filters';
 export type { ReportFilterState } from './use-report-filters';
 export { PROJECT_PARAM, clearProjectChoice, writeProjectChoice } from './project-choice-store';
-export { monthEndHref } from './month-end-link';
 export { ControlRow } from './control-row';
 export type { ControlRowProps } from './control-row';
 export { LogSwitch } from './log-switch';

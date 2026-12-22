@@ -2,10 +2,12 @@
 export { createPrismaClient, createScopedClient, type PrismaClientOptions } from './create-prisma-client';
 export { settingsOf, type DbSessionSettings } from './db-session';
 export { PrismaModule } from './prisma.module';
+export { PrismaAuditTrail, PrismaUnitOfWork } from './prisma-persistence';
 export { PrismaService } from './prisma.service';
 export { ActorChangedInTransactionError, TransactionRunner } from './transaction-runner';
 export type { DbClient, TransactionOptions } from './transaction-runner';
 export { isUuid, onlyUuids } from './uuid';
+export { isForeignKeyViolation } from './prisma-errors';
 export { ARGON2_OPTIONS, hashPassword } from './password-hash';
 export { Prisma } from './generated/client';
 export type { PrismaClient } from './generated/client';

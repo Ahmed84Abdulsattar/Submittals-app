@@ -12,7 +12,7 @@ name: Deploy to Azure
 #   HEALTH_URL (optional)                                    e.g. https://submittals.innovogroup.com/api/ready; `none` skips
 #   PUBLIC_URL                                               https://<site>; also the base URL of the production smoke
 #   SMOKE_USER_EMAIL, SMOKE_PROJECT_CODE (optional) + secret SMOKE_USER_PASSWORD     enable the smoke step;
-#   the smoke account is a VIEWER member of the smoke project only, never an admin (security review I2)
+#   the smoke account is a VIEWER member of the smoke project only, never an admin (least privilege)
 on:
   workflow_dispatch:
     inputs:
@@ -49,6 +49,8 @@ jobs:
       OWNER: ${{ github.repository_owner }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
 
       - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
         with:
@@ -56,9 +58,14 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Check the tag and that both images exist
+      # release.yml pushes the images before it smoke-tests them; only a published GitHub release (created after the
+      # smoke test passed) proves the images of a tag are good, so the release is checked too.
+      - name: Check the tag, its published release and that both images exist
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]] || { echo "Not a release tag: $TAG"; exit 1; }
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null || { echo "No published release for $TAG"; exit 1; }
           prefix="ghcr.io/${OWNER,,}/innovo-submittals"
           echo "IMAGE_PREFIX=$prefix" >> "$GITHUB_ENV"
           docker manifest inspect "$prefix-api:$TAG" > /dev/null
@@ -85,7 +92,9 @@ jobs:
           bash infra/azure/deploy.sh "${args[@]}"
 
       # Optional read-only production smoke (e2e/smoke): only when the environment secret SMOKE_USER_PASSWORD
-      # exists. A failure here fails the run but does not roll back (the health check already passed).
+      # exists. Then PUBLIC_URL and SMOKE_USER_EMAIL must be set too: with only some of the settings the suite fails
+      # (e2e/smoke/smoke-env.ts) instead of skipping every test. A failure here fails the run but does not roll back
+      # (the health check already passed).
       - name: Check for smoke credentials
         id: smoke
         env:

@@ -7,5 +7,5 @@ import { defineConfig } from 'vitest/config';
 export default defineConfig({
   oxc: { decorator: { legacy: true, emitDecoratorMetadata: true } },
   // Booting Nest modules (first import of @nestjs/*) can exceed Vitest's 5 s default on a busy laptop.
-  test: { include: ['src/**/*.test.ts'], environment: 'node', testTimeout: 20_000 },
+  test: { include: ['src/**/*.test.ts', 'test/architecture/**/*.test.ts'], environment: 'node', testTimeout: 20_000 },
 });

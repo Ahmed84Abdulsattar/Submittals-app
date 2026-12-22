@@ -84,9 +84,11 @@ describe('ProjectSelect', () => {
     expect(container.querySelector('.ui-thumb')).toBeNull();
   });
 
-  it('shows a skeleton, not a select, while loading', () => {
+  it('keeps the field in place while the projects load: off, busy and saying so', () => {
     render(<ProjectSelect value="" options={[]} isLoading onChange={vi.fn()} />);
-    expect(screen.getByRole('status', { name: 'Loading projects' })).toBeTruthy();
-    expect(screen.queryByRole('combobox')).toBeNull();
+    const field = screen.getByRole<HTMLInputElement>('combobox', { name: 'Project' });
+    expect(field.disabled).toBe(true);
+    expect(field.getAttribute('aria-busy')).toBe('true');
+    expect(field.placeholder).toBe('Loading projects');
   });
 });

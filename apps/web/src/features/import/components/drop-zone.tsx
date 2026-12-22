@@ -28,12 +28,10 @@ interface ChosenFileProps {
 /** The file card at the top of the manifest: name, size (and rows read), and a remove button. */
 function ChosenFile({ file, detail, busy, onRemove }: ChosenFileProps) {
   return (
-    <div data-testid="file-card" className="flex items-center gap-3 rounded-[14px] border border-hair bg-tint px-4 py-3">
+    <div data-testid="file-card" className="flex items-center gap-3 rounded-md border border-hair bg-tint px-4 py-3">
       <Icon name="register" size={20} />
       <div className="min-w-0 flex-1">
-        <p className="truncate text-sm font-medium" title={file.name}>
-          {file.name}
-        </p>
+        <p className="line-clamp-2 break-all text-sm font-medium">{file.name}</p>
         <p className="text-xs text-fg-muted">{detail ? `${m.size(file.size)} · ${detail}` : m.size(file.size)}</p>
       </div>
       <IconButton icon="x" label={m.remove(file.name)} disabled={busy} onClick={onRemove} />

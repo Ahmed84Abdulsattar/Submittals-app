@@ -4,15 +4,16 @@ import { project } from '../test/harness';
 import { EXPORT_MONTHS_BACK, WHOLE_PROJECT, currentMonth, exportMonths, monthsFromOn, periodParams, thisMonthPeriod, withFrom, withTo } from './export-period';
 import { exportFilterTexts, hasDayFilter } from './export-summary';
 
-const now = new Date('2026-12-18T10:00:00Z');
+const now = '2026-12-18';
 
 describe('export period (ADR-0031)', () => {
-  it('offers the last 36 months, newest first, ending with the current month (UTC)', () => {
+  it('offers the last 36 months, newest first, ending with the current month of the business day', () => {
     const months = exportMonths(now);
     expect(months).toHaveLength(EXPORT_MONTHS_BACK);
     expect(months[0]).toBe('2026-12');
     expect(months.at(-1)).toBe('2024-01');
-    expect(currentMonth(new Date('2026-12-31T23:30:00Z'))).toBe('2026-12');
+    // 1 Jan 2027 at 03:30 in Dubai is still 31 Dec in UTC: the business day decides.
+    expect(currentMonth('2027-01-01')).toBe('2027-01');
   });
 
   it('starts at the project\'s first month when it is known, never after the current month', () => {

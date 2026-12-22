@@ -1,23 +1,13 @@
-import { Figure, type Column } from '@innovo/ui';
+import { Figure, countColumn as uiCountColumn, type Column } from '@innovo/ui';
 import type { LeagueEntry, LeagueRow } from '../lib/list-view';
 import { subcontractorsMessages } from '../messages';
 import { DistributionBar } from './distribution-bar';
 
 const c = subcontractorsMessages.table.columns;
 
-/** A count as in Excel (detailed tab rule); it tweens when the page filters change it. Zeros are muted. */
-function CountCell({ value }: { value: number }) {
-  return <Figure value={value} format="count" animate="tween" mutedZero />;
-}
-
-const countColumn = (id: string, header: string, width: string, read: (s: LeagueRow) => number): Column<LeagueEntry> => ({
-  id,
-  header,
-  sortable: true,
-  align: 'end',
-  width,
-  cell: (r) => <CountCell value={read(r.row)} />,
-});
+/** A count as in Excel (detailed tab rule), zeros muted: the shared count column, reading the entry's row. */
+const countColumn = (id: string, header: string, width: string, read: (s: LeagueRow) => number): Column<LeagueEntry> =>
+  uiCountColumn<LeagueEntry>({ id, header, width, value: (r) => read(r.row) });
 
 /**
  * Name with its split bar beneath (audit 2026-11-23 P1): the bar used to be its own 11rem column, and with every count
@@ -29,7 +19,6 @@ const nameColumn = (acrossProjects: boolean): Column<LeagueEntry> => ({
   header: c.name,
   sortable: true,
   wrap: true,
-  cellTitle: (r) => r.row.name,
   cell: (r) => (
     <span className="flex min-w-0 flex-col gap-1.5">
       <span className="line-clamp-2 font-semibold">{r.row.name}</span>
@@ -45,7 +34,7 @@ const approvalRateColumn: Column<LeagueEntry> = {
   sortable: true,
   align: 'end',
   width: '8.75rem',
-  cell: (r) => <Figure value={r.row.approvalRate} format="percent" animate="tween" />,
+  cell: (r) => <Figure value={r.row.approvalRate} format="percent" />,
 };
 
 /**

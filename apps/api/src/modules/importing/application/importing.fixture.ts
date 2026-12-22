@@ -16,13 +16,13 @@ import { ReuseFile } from './reuse-file.use-case';
 import { UndoFile } from './undo-file.use-case';
 import { UndoImport } from './undo-import.use-case';
 import { FakeFiles, FakeRuns } from './fake-repositories.fixture';
-import { FakeLock, FakeProjects, FakeRows, FakeUnitOfWork, RecordingBus } from './fake-rows.fixture';
+import { FakeLock, FakeProjects, FakeRows, FakeUnitOfWork } from './fake-rows.fixture';
 import { customProfileId, type LegacyMapping } from '@innovo/importer';
 import type { LogType } from '@innovo/domain';
 import { LegacyUpload } from './legacy-upload.use-case';
-import type { Actor, AuditEntry, ImportAudit, LegacyMappings, PendingUpload, PendingUploads } from './ports';
+import { RecordingAuditTrail } from '../../../platform/persistence/testing';
+import type { Actor, LegacyMappings, PendingUpload, PendingUploads } from './ports';
 import { RunApplier } from './run-applier';
-import { RunEvents } from './run-events';
 import { SyncFile } from './sync-file.use-case';
 import { SyncSharePointFile } from './sync-share-point-file.use-case';
 import { UnreadSharePointFile } from './unread-share-point-file';
@@ -32,16 +32,7 @@ import { InProcessWorkbookReader } from './workbook-jobs';
 const reader = new InProcessWorkbookReader();
 
 /** In-memory doubles of every port of importing, wired into the whole pipeline (with transaction rollback). */
-export { FakeFiles, FakeRuns, FakeLock, FakeProjects, FakeRows, FakeUnitOfWork, RecordingBus };
-
-export class RecordingAudit implements ImportAudit {
-  readonly entries: AuditEntry[] = [];
-
-  record(entry: AuditEntry): Promise<void> {
-    this.entries.push(entry);
-    return Promise.resolve();
-  }
-}
+export { FakeFiles, FakeRuns, FakeLock, FakeProjects, FakeRows, FakeUnitOfWork };
 
 export class FakeMappings implements LegacyMappings {
   readonly saved = new Map<string, LegacyMapping>();
@@ -91,29 +82,28 @@ interface FileDeps {
   readonly uow: FakeUnitOfWork;
   readonly sources: SourceFilesPort;
   readonly mappings: FakeMappings;
-  readonly audit: RecordingAudit;
+  readonly audit: RecordingAuditTrail;
   readonly applier: RunApplier;
-  readonly events: RunEvents;
   readonly reviews: FakeReviewRows;
   readonly catalog: FakeCatalog;
 }
 
 /** The Files and review use cases (D32, D33) on the same doubles. */
 function fileUseCases(d: FileDeps) {
-  const { clock, projects, files, runs, rows, uow, sources, mappings, audit, applier, events, reviews, catalog } = d;
+  const { clock, projects, files, runs, rows, uow, sources, mappings, audit, applier, reviews, catalog } = d;
   const restorer = new FileRestorer(clock, sources, mappings, applier, reader);
   const previousOf = new PreviousFile(files, runs);
   const oldFormat = new OldFormatLog(files, rows, audit);
-  const undo = new UndoImport(clock, projects, files, runs, rows, uow, restorer, previousOf, audit, events, oldFormat);
+  const undo = new UndoImport(clock, projects, files, runs, rows, uow, restorer, previousOf, audit, oldFormat);
   return {
     restorer,
     undo,
     undoFile: new UndoFile(catalog, undo),
-    reuse: new ReuseFile(clock, projects, files, catalog, uow, restorer, audit, events, oldFormat),
-    deleteFile: new DeleteFile(clock, projects, files, catalog, rows, uow, restorer, previousOf, audit, events, oldFormat),
-    decideReview: new DecideReviewRows(clock, projects, catalog, reviews, uow, restorer, audit, events),
+    reuse: new ReuseFile(clock, projects, files, catalog, uow, restorer, audit, oldFormat),
+    deleteFile: new DeleteFile(clock, projects, files, catalog, rows, uow, restorer, previousOf, audit, oldFormat),
+    decideReview: new DecideReviewRows(clock, projects, catalog, reviews, uow, restorer, audit),
     preview: new PreviewFileAction(catalog, files, previousOf, rows, projects, oldFormat),
-    listFiles: new ListFiles(catalog, reviews, projects),
+    listFiles: new ListFiles(catalog, reviews, projects, { businessTimeZone: 'UTC' }),
     attention: new GetAttentionSummary(catalog, reviews),
   };
 }
@@ -125,8 +115,7 @@ export function buildWorld() {
   const files = new FakeFiles(runs);
   const rows = new FakeRows();
   const lock = new FakeLock();
-  const bus = new RecordingBus();
-  const audit = new RecordingAudit();
+  const audit = new RecordingAuditTrail();
   const mappings = new FakeMappings();
   const pending = new FakePending();
   const stored = new Map<string, Uint8Array>();
@@ -148,15 +137,14 @@ export function buildWorld() {
   const catalog = new FakeCatalog(files, runs, projects);
   const uow = new FakeUnitOfWork([projects.snapshot, files.snapshot, runs.snapshot, rows.snapshot, reviews.snapshot]);
   const applier = new RunApplier(lock, projects, rows, files, runs, { manyRemoved: 0.2, tooManySkipped: 0.25 }, reviews);
-  const events = new RunEvents(bus);
-  const sync = new SyncFile(clock, projects, projects, files, runs, uow, applier, events, keep, reader);
-  const decide = new DecideRun(clock, projects, files, runs, uow, sources, applier, events, audit, mappings, reader);
+  const sync = new SyncFile(clock, projects, projects, files, runs, uow, applier, keep, reader);
+  const decide = new DecideRun(clock, projects, files, runs, uow, sources, applier, audit, mappings, reader);
   const legacyUpload = new LegacyUpload(projects, files, mappings, audit, sync, reader);
   const analyse = new AnalyseUpload(clock, projects, projects, files, rows, pending, { manyRemoved: 0.2, tooManySkipped: 0.25 }, keep, reader, runs);
   const commit = new CommitImport(clock, projects, projects, files, pending, sources, audit, sync, legacyUpload, reader);
-  const files2 = fileUseCases({ clock, projects, files, runs, rows, uow, sources, mappings, audit, applier, events, reviews, catalog });
-  const sharePointFile = new SyncSharePointFile(files, sources, sync, new UnreadSharePointFile(clock, files, runs, uow, events));
-  return { analyse, commit, ...files2, reviews, catalog, projects, runs, files, rows, lock, bus, audit, mappings, pending, legacyUpload, stored, sharepoint, sync, decide, sharePointFile };
+  const files2 = fileUseCases({ clock, projects, files, runs, rows, uow, sources, mappings, audit, applier, reviews, catalog });
+  const sharePointFile = new SyncSharePointFile(files, sources, sync, new UnreadSharePointFile(clock, files, runs, uow));
+  return { analyse, commit, ...files2, reviews, catalog, projects, runs, files, rows, lock, audit, mappings, pending, legacyUpload, stored, sharepoint, sync, decide, sharePointFile };
 }
 
 export type World = ReturnType<typeof buildWorld>;

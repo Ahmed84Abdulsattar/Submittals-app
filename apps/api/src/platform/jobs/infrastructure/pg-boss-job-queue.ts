@@ -1,9 +1,9 @@
-import { PgBoss, type Job, type QueuePolicy } from 'pg-boss';
+import { PgBoss, type Job } from 'pg-boss';
 import type { JsonObject } from '../../json';
 import type { JobCatalog, RegisteredHandler } from '../job-catalog';
-import type { JobFailure } from '../job-failure';
+import type { JobFailure, JobRun } from '../job-failure';
+import { queueDrift, queueSettingsOf, staleSchedules, type StoredQueue } from './pg-boss-reconcile';
 import type {
-  JobConcurrency,
   JobDefinition,
   JobHandler,
   JobQueue,
@@ -13,11 +13,13 @@ import type {
   SendJobOptions,
 } from '../job';
 
-const POLICY: Record<JobConcurrency, QueuePolicy> = {
-  parallel: 'standard',
-  'one-active': 'singleton',
-  'one-waiting-one-active': 'stately',
-};
+/** A line for the log: what the worker changed in the stored queues and schedules at start, or could not change. */
+export interface QueueNotice {
+  readonly level: 'info' | 'warn';
+  readonly msg: string;
+  readonly job: string;
+  readonly [field: string]: unknown;
+}
 
 export interface PgBossSettings {
   readonly connectionString: string;
@@ -27,6 +29,10 @@ export interface PgBossSettings {
   readonly onError: (error: Error) => void;
   /** A handler threw: pg-boss only marks the job failed (or to retry) and says nothing, so it is reported here. */
   readonly onJobFailed: (failure: JobFailure) => void;
+  /** A handler finished: with `onJobFailed`, one line per job attempt (name, id, duration, outcome). */
+  readonly onJobDone?: (run: JobRun) => void;
+  /** The worker reconciled a stored schedule or queue with the definitions (ADR-0014). */
+  readonly onNotice?: (notice: QueueNotice) => void;
   /** Graceful stop: how long running jobs may take to finish (SHUTDOWN_GRACE_SECONDS). */
   readonly stopTimeoutMs?: number;
   /**
@@ -81,15 +87,20 @@ export class PgBossJobQueue implements JobQueue, JobRegistry, QueueActivity {
     });
   }
 
-  /** api: start for sending only. worker: also consume every handled queue and apply schedules. */
+  /**
+   * api: start for sending only. worker: also consume every handled queue, apply the schedules and remove the stored
+   * schedules no module declares any more (pg-boss keeps a schedule until it is removed).
+   */
   async start(): Promise<void> {
     await this.boss.start();
     if (this.settings.role !== 'worker') return;
     for (const registered of this.catalog.handlerList()) await this.consume(registered);
-    for (const { job, cron, data } of this.catalog.scheduleList()) {
+    const schedules = this.catalog.scheduleList();
+    for (const { job, cron, data } of schedules) {
       await this.ensureQueue(job);
       await this.boss.schedule(job.name, cron, data, { tz: this.settings.timeZone });
     }
+    await this.removeStaleSchedules(new Set(schedules.map((s) => s.job.name)));
   }
 
   /** pg-boss's own record: every consuming worker notes each fetch that returned (with or without jobs). */
@@ -102,6 +113,13 @@ export class PgBossJobQueue implements JobQueue, JobRegistry, QueueActivity {
     await this.boss.stop({ graceful: true, timeout: this.settings.stopTimeoutMs ?? 30_000 });
   }
 
+  private async removeStaleSchedules(wanted: ReadonlySet<string>): Promise<void> {
+    for (const stale of staleSchedules(await this.boss.getSchedules(), wanted)) {
+      await this.boss.unschedule(stale.name, stale.key);
+      this.settings.onNotice?.({ level: 'info', msg: `Schedule of ${stale.name} removed: no module declares it`, job: stale.name });
+    }
+  }
+
   private async consume({ job, handler }: RegisteredHandler): Promise<void> {
     await this.ensureQueue(job);
     await this.boss.work<JsonObject>(job.name, async (jobs: Job<JsonObject>[]) => {
@@ -109,31 +127,44 @@ export class PgBossJobQueue implements JobQueue, JobRegistry, QueueActivity {
     });
   }
 
-  /** Reports a failure and passes it on: pg-boss must still see it, to retry the job. */
+  /** Reports every attempt; a failure is passed on as well: pg-boss must still see it, to retry the job. */
   private async runOne(name: string, handler: JobHandler<JsonObject>, item: Job<JsonObject>): Promise<void> {
     const { id: jobId, retryCount } = item;
+    const started = performance.now();
+    const ms = (): number => Math.round(performance.now() - started);
     try {
       await handler(item.data, { jobId, retryCount });
     } catch (error) {
-      this.settings.onJobFailed({ job: name, jobId, retryCount, error });
+      this.settings.onJobFailed({ job: name, jobId, retryCount, ms: ms(), error });
       throw error;
     }
+    this.settings.onJobDone?.({ job: name, jobId, retryCount, ms: ms() });
   }
 
   private async ensureQueue(job: JobDefinition<JsonObject>): Promise<void> {
     if (this.ensured.has(job.name)) return;
     const existing = await this.boss.getQueue(job.name);
-    if (existing === null) {
-      // Keep `partition` unset (false): createQueue is then an INSERT into <schema>.queue only, no DDL, so the runtime
-      // roles (DML only, ADR-0019) can create queues. `partition: true` would CREATE a table per queue.
-      await this.boss.createQueue(job.name, {
-        policy: POLICY[job.options.concurrency],
-        retryLimit: job.options.retryLimit,
-        retryDelay: job.options.retryDelaySeconds,
-        retryBackoff: true,
-        expireInSeconds: job.options.expireInSeconds,
+    // Keep `partition` unset (false): createQueue is then an INSERT into <schema>.queue only, no DDL, so the runtime
+    // roles (DML only, ADR-0019) can create queues. `partition: true` would CREATE a table per queue.
+    if (existing === null) await this.boss.createQueue(job.name, queueSettingsOf(job));
+    else if (this.settings.role === 'worker') await this.reconcileQueue(job, existing);
+    this.ensured.add(job.name);
+  }
+
+  /** The worker brings a stored queue's retry and expiry options in line with the definition; a policy it can only report. */
+  private async reconcileQueue(job: JobDefinition<JsonObject>, stored: StoredQueue): Promise<void> {
+    const wanted = queueSettingsOf(job);
+    const { update, storedPolicy } = queueDrift(stored, wanted);
+    if (Object.keys(update).length > 0) {
+      await this.boss.updateQueue(job.name, update);
+      this.settings.onNotice?.({ level: 'info', msg: `Queue ${job.name} options updated`, job: job.name, ...update });
+    }
+    if (storedPolicy !== null) {
+      this.settings.onNotice?.({
+        level: 'warn',
+        msg: `Queue ${job.name} keeps policy ${storedPolicy}; the definition asks for ${wanted.policy} (pg-boss cannot change it in place)`,
+        job: job.name,
       });
     }
-    this.ensured.add(job.name);
   }
 }

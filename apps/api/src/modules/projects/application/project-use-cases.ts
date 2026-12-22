@@ -11,6 +11,7 @@ import type {
 } from '@innovo/contracts';
 import { ProjectMemberships } from '../../identity';
 import { CLOCK, type Clock } from '../../../platform/clock';
+import { AUDIT_TRAIL, UNIT_OF_WORK, type AuditTrail, type UnitOfWork } from '../../../platform/persistence';
 import {
   ProjectCodeTakenError,
   ProjectNotFoundError,
@@ -21,17 +22,13 @@ import {
   type ProjectCounts,
 } from '../domain';
 import {
-  PROJECTS_AUDIT_TRAIL,
-  PROJECTS_UNIT_OF_WORK,
   PROJECT_FIGURES,
   PROJECT_REPOSITORY,
   REFERENCE_READER,
-  type AuditTrail,
   type ProjectFigures,
   type ProjectHeader,
   type ProjectRepository,
   type ReferenceReader,
-  type UnitOfWork,
 } from './ports';
 import { PROJECT_IMAGE_REPOSITORY, type ProjectImageRepository } from './project-image-ports';
 import { imageOf } from './project-image-presenter';
@@ -155,8 +152,8 @@ export class ReplaceProjectMembers extends MembersUseCase {
     @Inject(PROJECT_REPOSITORY) projects: ProjectRepository,
     @Inject(ProjectMemberships) memberships: ProjectMemberships,
     @Inject(ProjectAssembler) assembler: ProjectAssembler,
-    @Inject(PROJECTS_AUDIT_TRAIL) audit: AuditTrail,
-    @Inject(PROJECTS_UNIT_OF_WORK) unitOfWork: UnitOfWork,
+    @Inject(AUDIT_TRAIL) audit: AuditTrail,
+    @Inject(UNIT_OF_WORK) unitOfWork: UnitOfWork,
     @Inject(CLOCK) clock: Clock,
   ) {
     super(projects, memberships, assembler, audit, unitOfWork, clock);
@@ -189,8 +186,8 @@ export class CreateProject {
   constructor(
     @Inject(PROJECT_REPOSITORY) private readonly projects: ProjectRepository,
     @Inject(ProjectAssembler) private readonly assembler: ProjectAssembler,
-    @Inject(PROJECTS_AUDIT_TRAIL) private readonly audit: AuditTrail,
-    @Inject(PROJECTS_UNIT_OF_WORK) private readonly unitOfWork: UnitOfWork,
+    @Inject(AUDIT_TRAIL) private readonly audit: AuditTrail,
+    @Inject(UNIT_OF_WORK) private readonly unitOfWork: UnitOfWork,
     @Inject(CLOCK) private readonly clock: Clock,
   ) {}
 

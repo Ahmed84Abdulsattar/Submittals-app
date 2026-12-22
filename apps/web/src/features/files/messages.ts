@@ -1,10 +1,16 @@
-import type { FileAction, FileStatus, ImportOutcome, ImportTrigger } from '@innovo/contracts';
+import {
+  LOG_TYPE_NAMES,
+  type FileAction,
+  type FileStatus,
+  type ImportOutcome,
+  type ImportTrigger,
+} from '@innovo/contracts';
+import { plural } from '@/shared/i18n';
 
 /** Wording of the Files area (docs/product/import-area.md). Plain words: no "sync run", "source file", "superseded". */
 export const filesMessages = {
   title: 'Files',
-  backToImport: 'Import',
-  subtitle: (total: number, zone: string) => `${total.toLocaleString('en-GB')} file${total === 1 ? '' : 's'} · ${zone}`,
+  subtitle: (total: number) => plural(total, 'file'),
   caption: 'Uploaded files',
   error: { title: 'The files could not be loaded' },
   empty: {
@@ -13,7 +19,10 @@ export const filesMessages = {
     filtered: 'No files match',
     filteredHint: 'Clear the filters to see every file.',
   },
-  noAccess: 'Only administrators can see the uploaded files.',
+  noAccess: {
+    title: 'Only administrators see the uploaded files',
+    description: 'The dashboard and the register show what the files hold.',
+  },
   filters: {
     project: 'Project',
     allProjects: 'All projects',
@@ -31,7 +40,7 @@ export const filesMessages = {
     grouped: 'Grouped',
     list: 'List',
   },
-  logs: { SD: 'Shop Drawings', MS: 'Materials', AB: 'As Built' },
+  logs: LOG_TYPE_NAMES,
   formats: { UNIFIED: 'Current template', LEGACY: 'Old format' },
   sharePointUser: 'SharePoint',
   origins: { UPLOAD: 'Uploaded by hand', SHAREPOINT: 'Read from SharePoint' },
@@ -50,7 +59,7 @@ export const filesMessages = {
   submittalCounts: (added: number, changed: number, removed: number) =>
     `${added} added, ${changed} changed, ${removed} removed`,
   refusedReason: 'Why it was refused',
-  reviewLink: (count: number) => (count === 1 ? '1 row to review' : `${count} rows to review`),
+  reviewLink: (count: number) => plural(count, 'row to review', 'rows to review'),
 } as const;
 
 export const statusNames: Record<FileStatus, string> = {
@@ -83,7 +92,6 @@ export const lifecycleMessages = {
 } as const;
 
 export const detailMessages = {
-  back: 'All files',
   notFound: { title: 'This file no longer exists', description: 'It may have been deleted.' },
   error: { title: 'The file could not be loaded' },
   summaryTitle: 'What this file did',
@@ -125,7 +133,7 @@ export const detailMessages = {
     reviewHint: (n: number) =>
       n === 1
         ? '1 row of this file waits for review. Excel counts it; the app counts it once it is accepted.'
-        : `${n.toLocaleString('en-GB')} rows of this file wait for review. Excel counts them; the app counts them once they are accepted.`,
+        : `${plural(n, 'row')} of this file wait for review. Excel counts them; the app counts them once they are accepted.`,
     notSavedHint: 'The file has no saved totals to compare with. Open it in Excel, save it and import it again.',
   },
   warningsTitle: 'Notes about this file',
@@ -198,12 +206,12 @@ export const dialogMessages = {
   },
   /** "71 submittals, 3 comments and 1 correction will be removed": zero parts are left out. */
   removed: (c: { submittals: number; comments: number; corrections: number; attachments: number }) => {
-    const part = (n: number, one: string, many: string) => (n === 0 ? null : `${n} ${n === 1 ? one : many}`);
+    const part = (n: number, one: string) => (n === 0 ? null : plural(n, one));
     const parts = [
-      part(c.submittals, 'submittal', 'submittals'),
-      part(c.comments, 'comment', 'comments'),
-      part(c.corrections, 'correction', 'corrections'),
-      part(c.attachments, 'attachment', 'attachments'),
+      part(c.submittals, 'submittal'),
+      part(c.comments, 'comment'),
+      part(c.corrections, 'correction'),
+      part(c.attachments, 'attachment'),
     ].filter((p): p is string => p !== null);
     if (parts.length === 0) return null;
     const last = parts.pop();
@@ -243,18 +251,18 @@ export const reviewMessages = {
   acceptSelected: 'Accept selected',
   rejectSelected: 'Reject selected',
   acceptAll: 'Accept all',
-  accepted: (n: number) => (n === 1 ? '1 row accepted' : `${n} rows accepted`),
-  rejected: (n: number) => (n === 1 ? '1 row rejected' : `${n} rows rejected`),
+  accepted: (n: number) => plural(n, 'row accepted', 'rows accepted'),
+  rejected: (n: number) => plural(n, 'row rejected', 'rows rejected'),
   failed: 'The decision could not be saved. Please try again.',
   selectedCount: (n: number) => `${n} selected`,
   acceptedLabel: (what: string) => `Accepted ${what}`,
   rejectedLabel: (what: string) => `Rejected ${what}`,
-  rowsLabel: (n: number) => (n === 1 ? '1 row' : `${n} rows`),
+  rowsLabel: (n: number) => plural(n, 'row'),
   undo: 'Undo',
   rowTag: (sheet: string, row: number) => `${sheet}!${row}`,
   acceptRow: (ref: string, row: number) => `Accept row ${row}, ${ref}`,
   rejectRow: (ref: string, row: number) => `Reject row ${row}, ${ref}`,
-  groupTitle: (missing: string, n: number) => `Missing ${missing} · ${n === 1 ? '1 row' : `${n} rows`}`,
+  groupTitle: (missing: string, n: number) => `Missing ${missing} · ${plural(n, 'row')}`,
   groupNothing: 'Nothing listed as missing',
   acceptGroup: 'Accept group',
   rejectGroup: 'Reject group',
@@ -276,8 +284,5 @@ export const reviewMessages = {
     select: 'Select the row',
   },
   pageTitle: 'Rows to review',
-  pageSubtitle:
-    'Rows held back because something is missing are not counted until you accept them. Rows without a Submittal Ref. No. are always skipped.',
-  allFiles: 'All files',
   controls: 'Rows to review controls',
 } as const;

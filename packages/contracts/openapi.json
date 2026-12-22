@@ -117,13 +117,23 @@
                         "MS",
                         "AB"
                       ]
+                    },
+                    "today": {
+                      "type": "string",
+                      "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                    },
+                    "businessTimeZone": {
+                      "type": "string",
+                      "minLength": 1
                     }
                   },
                   "required": [
                     "allowLogEdits",
                     "sharepointConfigured",
                     "allowedEmailDomain",
-                    "correctableFields"
+                    "correctableFields",
+                    "today",
+                    "businessTimeZone"
                   ]
                 }
               }
@@ -247,6 +257,7 @@
                           "attachments:write",
                           "issues:read",
                           "issues:write",
+                          "issues:manage",
                           "lessons:write",
                           "lessons:approve",
                           "subcontractors:merge"
@@ -497,6 +508,7 @@
                           "attachments:write",
                           "issues:read",
                           "issues:write",
+                          "issues:manage",
                           "lessons:write",
                           "lessons:approve",
                           "subcontractors:merge"
@@ -11679,7 +11691,7 @@
         "tags": [
           "Lessons"
         ],
-        "summary": "Delete a lesson (reviewers; the author until it is approved)",
+        "summary": "Delete a lesson (an admin; or its author while it is a draft or returned)",
         "operationId": "deleteLessonsLessonId",
         "x-permission": "lessons:write",
         "parameters": [
@@ -17084,6 +17096,16 @@
                                 "type": "null"
                               }
                             ]
+                          },
+                          "category": {
+                            "type": "string",
+                            "enum": [
+                              "APPROVED",
+                              "UNDER_REVIEW",
+                              "REJECTED",
+                              "NOT_SUBMITTED",
+                              "OTHER"
+                            ]
                           }
                         },
                         "required": [
@@ -21328,6 +21350,16 @@
                                     "type": "null"
                                   }
                                 ]
+                              },
+                              "category": {
+                                "type": "string",
+                                "enum": [
+                                  "APPROVED",
+                                  "UNDER_REVIEW",
+                                  "REJECTED",
+                                  "NOT_SUBMITTED",
+                                  "OTHER"
+                                ]
                               }
                             },
                             "required": [
@@ -25505,6 +25537,16 @@
                               {
                                 "type": "null"
                               }
+                            ]
+                          },
+                          "category": {
+                            "type": "string",
+                            "enum": [
+                              "APPROVED",
+                              "UNDER_REVIEW",
+                              "REJECTED",
+                              "NOT_SUBMITTED",
+                              "OTHER"
                             ]
                           }
                         },
@@ -38552,9 +38594,9 @@
         "tags": [
           "Issues"
         ],
-        "summary": "Update an issue. Status changes: Open -> Closed, Closed -> Reopened, Reopened -> Closed (D57); others 422 ISSUE_STATUS_TRANSITION_NOT_ALLOWED",
+        "summary": "Update an issue. Status changes: Open -> Closed, Closed -> Reopened, Reopened -> Closed (D57); others 422 ISSUE_STATUS_TRANSITION_NOT_ALLOWED. Admins only.",
         "operationId": "patchIssuesIssueId",
-        "x-permission": "issues:write",
+        "x-permission": "issues:manage",
         "parameters": [
           {
             "name": "issueId",
@@ -39953,6 +39995,16 @@
                                   {
                                     "type": "null"
                                   }
+                                ]
+                              },
+                              "category": {
+                                "type": "string",
+                                "enum": [
+                                  "APPROVED",
+                                  "UNDER_REVIEW",
+                                  "REJECTED",
+                                  "NOT_SUBMITTED",
+                                  "OTHER"
                                 ]
                               }
                             },
@@ -44486,6 +44538,16 @@
                                           "type": "null"
                                         }
                                       ]
+                                    },
+                                    "category": {
+                                      "type": "string",
+                                      "enum": [
+                                        "APPROVED",
+                                        "UNDER_REVIEW",
+                                        "REJECTED",
+                                        "NOT_SUBMITTED",
+                                        "OTHER"
+                                      ]
                                     }
                                   },
                                   "required": [
@@ -47036,6 +47098,16 @@
                                         {
                                           "type": "null"
                                         }
+                                      ]
+                                    },
+                                    "category": {
+                                      "type": "string",
+                                      "enum": [
+                                        "APPROVED",
+                                        "UNDER_REVIEW",
+                                        "REJECTED",
+                                        "NOT_SUBMITTED",
+                                        "OTHER"
                                       ]
                                     }
                                   },

@@ -1,5 +1,6 @@
 import type { SubmittalRowData } from '@innovo/domain';
 import type { StoredRow } from './row-model';
+import { sameList } from './same-list';
 
 /** One record of a file as the importer hands it over: the values, their upsert key and where they sit. */
 export interface FileRecord {
@@ -29,9 +30,6 @@ export interface SyncChanges {
   /** Live stored rows that are no longer in the file. */
   readonly removed: readonly StoredRow[];
 }
-
-const sameList = (a: readonly string[], b: readonly string[]): boolean =>
-  a.length === b.length && a.every((value, i) => value === b[i]);
 
 /** Same values, but the row moved in its file, comes from another file version or has other warnings. */
 export function movedOrRelabelled(row: StoredRow, record: FileRecord, sourceFileId: string): boolean {

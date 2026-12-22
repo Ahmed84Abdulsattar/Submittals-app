@@ -26,3 +26,6 @@ backups/
 
 # local file storage (STORAGE_DRIVER=local)
 var/
+
+# Log files of local runs (dev servers, test runs)
+*.log

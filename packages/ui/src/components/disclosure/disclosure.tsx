@@ -39,7 +39,7 @@ export function Disclosure({
         aria-expanded={isOpen}
         aria-controls={panel}
         onClick={toggle}
-        className="ui-focus ui-press ui-raise inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full border border-edge-tint bg-tint px-4 text-sm font-medium text-fg hover:bg-tint-hover active:bg-tint-press"
+        className="ui-focus ui-press inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-md border border-edge-tint bg-tint px-4 text-sm font-medium text-fg hover:bg-tint-hover active:bg-tint-press"
       >
         <Icon
           name="chevron-right"

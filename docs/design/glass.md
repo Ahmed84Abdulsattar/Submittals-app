@@ -1,5 +1,8 @@
 # Glass (UX v2.1): how the ui package implements section 9 of `v2-direction.md`
 
+> **Superseded in part (21 Dec 2026):** the current look is the quiet-gloss direction in `design-system.md`
+> ("Current direction"). Where this file differs on radius, motion, glare, lift, canvas layers or type sizes, that section wins.
+
 Section 9 of `v2-direction.md` wins over sections 2, 4.5, 5 and 6 where they differ. This file is the builder's reference.
 
 ## Files (`packages/ui/src`)

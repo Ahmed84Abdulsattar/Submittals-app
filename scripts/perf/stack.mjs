@@ -66,26 +66,45 @@ function probeEnv(env, label) {
   return { ...env, PERF_PROBE_FILE: resolve(dir, 'probe.jsonl'), PERF_PROBE_MS: '2000', PERF_PROBE_LABEL: label, PERF_PROBE_GC_MS: values.gc ? '60000' : '0' };
 }
 
-async function up() {
-  const pgPort = await freePort(Number(values['pg-port']), 'PostgreSQL');
-  const apiPort = await freePort(Number(values['api-port']), 'API');
-  const processes = Number(values['api-processes']);
-  mkdirSync(dir, { recursive: true });
-  rmSync(stopFlag, { force: true });
-  ensureBuild(values.build);
-  const secrets = stackSecrets(dir);
-  const pgDir = resolve(dir, 'pg');
-  const fresh = !existsSync(resolve(pgDir, 'PG_VERSION'));
-  const postgres = new EmbeddedPostgres({
-    databaseDir: pgDir, user: 'innovo_perf_super', password: secrets.migrator.slice(0, 16), port: pgPort, persistent: true,
+/** The embedded PostgreSQL cluster of the stack (created on the first run, kept between runs). */
+function embeddedPostgres(pgPort, secrets) {
+  return new EmbeddedPostgres({
+    databaseDir: resolve(dir, 'pg'), user: 'innovo_perf_super', password: secrets.migrator.slice(0, 16), port: pgPort, persistent: true,
     // UTF8 like Azure Database for PostgreSQL (on Windows initdb would take the code page, WIN1252); new clusters only.
     initdbFlags: ['--encoding=UTF8', '--locale=C'],
     postgresFlags: ['-c', 'max_connections=300', '-c', 'shared_buffers=256MB', '-c', 'work_mem=8MB'],
     onLog: () => undefined,
   });
-  if (fresh) await postgres.initialise();
-  await postgres.start();
-  const superUrl = `postgresql://innovo_perf_super:${secrets.migrator.slice(0, 16)}@127.0.0.1:${pgPort}/postgres`;
+}
+
+/** Starts the API (one process or a cluster) and, unless --no-worker, the worker; returns the child processes. */
+function startApps(common, processes) {
+  const execArgv = ['--enable-source-maps', '--import', probeUrl, ...(values.gc ? ['--expose-gc'] : [])];
+  const api = apiEnv({ ...common, role: 'innovo_api' });
+  const main = resolve(PERF_DIST, 'main.js');
+  const children = [processes > 1
+    ? startNode([resolve(import.meta.dirname, 'lib/cluster.mjs')], { ...api, PERF_API_ENTRY: main, PERF_API_PROCESSES: String(processes), PERF_WORKER_EXEC_ARGV: JSON.stringify(execArgv), ...probeEnv(api, 'api') }, 'api')
+    : startNode([...execArgv, main], probeEnv(api, 'api-1'), 'api')];
+  if (!values['no-worker']) {
+    const worker = apiEnv({ ...common, role: 'innovo_worker' });
+    children.push(startNode([...execArgv, resolve(PERF_DIST, 'worker.js')], probeEnv(worker, 'worker'), 'worker'));
+  }
+  return children;
+}
+
+/** Writes var/perf/<name>/stack.json, which the benchmarks read to find the stack. */
+async function writeStackFile({ baseUrl, apiPort, pgPort, superUrl, processes, secrets, children }) {
+  const dbUrl = new URL(superUrl);
+  dbUrl.pathname = `/${DATABASE}`;
+  writeJson(stackFile(values.name), {
+    name: values.name, baseUrl, apiPort, pgPort, database: DATABASE, superUrl: dbUrl.toString(), apiProcesses: processes,
+    worker: !values['no-worker'], gc: values.gc, loginLimit: Number(values['login-limit']), probeFile: resolve(dir, 'probe.jsonl'),
+    admin: secrets.admin, pids: children.map((c) => c.pid), startedAt: new Date().toISOString(), roles: await describeRoles(dbUrl.toString()), encoding: await serverEncoding(dbUrl.toString()),
+  });
+}
+
+/** Runs the started stack until the stop flag appears (`down`) or Ctrl+C. */
+async function serve({ postgres, superUrl, pgPort, apiPort, processes, secrets, fresh }) {
   const children = [];
   const shutdown = async (code) => {
     for (const child of children) stopTree(child);
@@ -100,25 +119,10 @@ async function up() {
       saveSecrets(dir, secrets);
     }
     const common = { dir, pgPort, apiPort, secrets, loginLimit: values['login-limit'], logLevel: values['log-level'] };
-    const execArgv = ['--enable-source-maps', '--import', probeUrl, ...(values.gc ? ['--expose-gc'] : [])];
-    const api = apiEnv({ ...common, role: 'innovo_api' });
-    const main = resolve(PERF_DIST, 'main.js');
-    children.push(processes > 1
-      ? startNode([resolve(import.meta.dirname, 'lib/cluster.mjs')], { ...api, PERF_API_ENTRY: main, PERF_API_PROCESSES: String(processes), PERF_WORKER_EXEC_ARGV: JSON.stringify(execArgv), ...probeEnv(api, 'api') }, 'api')
-      : startNode([...execArgv, main], probeEnv(api, 'api-1'), 'api'));
-    if (!values['no-worker']) {
-      const worker = apiEnv({ ...common, role: 'innovo_worker' });
-      children.push(startNode([...execArgv, resolve(PERF_DIST, 'worker.js')], probeEnv(worker, 'worker'), 'worker'));
-    }
+    children.push(...startApps(common, processes));
     const baseUrl = `http://127.0.0.1:${apiPort}`;
     await waitReady(`${baseUrl}/api/ready`, 90_000);
-    const dbUrl = new URL(superUrl);
-    dbUrl.pathname = `/${DATABASE}`;
-    writeJson(stackFile(values.name), {
-      name: values.name, baseUrl, apiPort, pgPort, database: DATABASE, superUrl: dbUrl.toString(), apiProcesses: processes,
-      worker: !values['no-worker'], gc: values.gc, loginLimit: Number(values['login-limit']), probeFile: resolve(dir, 'probe.jsonl'),
-      admin: secrets.admin, pids: children.map((c) => c.pid), startedAt: new Date().toISOString(), roles: await describeRoles(dbUrl.toString()), encoding: await serverEncoding(dbUrl.toString()),
-    });
+    await writeStackFile({ baseUrl, apiPort, pgPort, superUrl, processes, secrets, children });
     console.log(`[perf:stack] ${values.name} ready: ${baseUrl}/api (${processes} API process(es)${values['no-worker'] ? '' : ' + worker'}), PostgreSQL ${pgPort}`);
     for (const child of children) child.once('exit', (code) => console.error(`[perf:stack] process ${child.pid} exited (${code})`));
     for (;;) {
@@ -129,6 +133,22 @@ async function up() {
     console.error(`[perf:stack] ${error instanceof Error ? error.message : error}`);
     await shutdown(1);
   }
+}
+
+async function up() {
+  const pgPort = await freePort(Number(values['pg-port']), 'PostgreSQL');
+  const apiPort = await freePort(Number(values['api-port']), 'API');
+  const processes = Number(values['api-processes']);
+  mkdirSync(dir, { recursive: true });
+  rmSync(stopFlag, { force: true });
+  ensureBuild(values.build);
+  const secrets = stackSecrets(dir);
+  const fresh = !existsSync(resolve(dir, 'pg', 'PG_VERSION'));
+  const postgres = embeddedPostgres(pgPort, secrets);
+  if (fresh) await postgres.initialise();
+  await postgres.start();
+  const superUrl = `postgresql://innovo_perf_super:${secrets.migrator.slice(0, 16)}@127.0.0.1:${pgPort}/postgres`;
+  await serve({ postgres, superUrl, pgPort, apiPort, processes, secrets, fresh });
 }
 
 async function down() {

@@ -41,9 +41,11 @@ describe('corrections across projects (HTTP, PostgreSQL)', () => {
       });
     await sync(h.projectId, h.fileId, 'SD-100');
     await sync(other.id, file.id, 'SD-200');
-    expect((await correct(h.projectId, 'SD-100', 'remarks')).status).toBe(201);
-    expect((await correct(h.projectId, 'SD-100', 'subcontractor')).status).toBe(201);
-    expect((await correct(other.id, 'SD-200', 'remarks')).status).toBe(201);
+    const setup = [[h.projectId, 'SD-100', 'remarks'], [h.projectId, 'SD-100', 'subcontractor'], [other.id, 'SD-200', 'remarks']];
+    for (const [projectId = '', ref = '', field = ''] of setup) {
+      const created = await correct(projectId, ref, field);
+      if (created.status !== 201) throw new Error(`setup: correcting ${field} on ${ref} answered ${created.status}`);
+    }
   });
   afterAll(async () => {
     await h?.close();

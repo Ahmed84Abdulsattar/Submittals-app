@@ -11,7 +11,6 @@ import {
   type WithdrawCorrection,
 } from '@innovo/contracts';
 import {
-  useMutation,
   useQuery,
   type UseMutationResult,
   type UseQueryResult,
@@ -62,7 +61,8 @@ export interface CorrectionsExportInput {
  */
 export function useCorrectionsExport(): UseMutationResult<void, Error, CorrectionsExportInput> {
   const api = useApiClient();
-  return useMutation({
+  // One file per click: a double click does not build and download the export twice.
+  return useSingleMutation({
     mutationFn: async ({ projectId, projectCode, filters, period }: CorrectionsExportInput) => {
       const exportQuery: CorrectionExportQuery = { ...filters, ...periodParams(period) };
       const blob = await api.exportCorrections(projectId, exportQuery);

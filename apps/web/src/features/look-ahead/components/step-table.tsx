@@ -1,11 +1,12 @@
-import { useRouter } from 'next/navigation';
 import type { ProjectSummary, Submittal, SubmittalPage } from '@innovo/contracts';
 import { DataTable, EmptyState, formatDate, type Column, type RowGroup } from '@innovo/ui';
 import type { ReportFilters } from '@/shared/filters';
 import { SubmittalRef } from '@/shared/project';
 import { figureHref } from '@/shared/kpi';
-import { PAGE_SIZE, dateOf, titleOf, weekStart, type Step } from '../lib/look-ahead';
+import { LIST_PAGE_SIZE } from '@/shared/lists';
+import { dateOf, titleOf, weekStart, type Step } from '../lib/look-ahead';
 import { lookAheadMessages as text } from '../messages';
+import { useNavigate } from '@/shared/layout';
 
 interface StepTableProps {
   step: Step;
@@ -43,14 +44,14 @@ function columnsOf(step: Step, projects: readonly ProjectSummary[], showProject:
       stack: 'title',
       cell: (r) => <SubmittalRef submittalRef={r.submittalRef} rev={r.rev} />,
     },
-    { id: 'title', header: c.title, wrap: true, clamp: 2, cellTitle: (r) => titleOf(r) ?? undefined, cell: (r) => titleOf(r) ?? '–' },
-    { id: 'subcontractor', header: c.subcontractor, width: '13rem', truncate: true, cellTitle: (r) => r.subcontractor ?? undefined, cell: (r) => r.subcontractor ?? <span className="text-fg-muted">{text.noSubcontractor}</span> },
+    { id: 'title', header: c.title, wrap: true, clamp: 2, cell: (r) => titleOf(r) ?? '–' },
+    { id: 'subcontractor', header: c.subcontractor, width: '13rem', wrap: true, clamp: 2, cell: (r) => r.subcontractor ?? <span className="text-fg-muted">{text.noSubcontractor}</span> },
   ];
 }
 
 /** The rows of one list under a header per week (passed due dates first, under their own header); a row opens the submittal in the register. */
 export function StepTable({ step, data, projects, showProject, filters, reportDate, onPageChange }: StepTableProps) {
-  const router = useRouter();
+  const navigate = useNavigate();
   const words = text[step];
   if (data.total === 0) return <EmptyState title={words.empty} description={words.emptyHint} graphic={false} />;
   return (
@@ -60,12 +61,12 @@ export function StepTable({ step, data, projects, showProject, filters, reportDa
       rows={data.items}
       getRowId={(r) => r.id}
       groupBy={(r) => groupOf(step, r, reportDate)}
-      onRowClick={(r) => router.push(figureHref(r.projectId, filters, {}, r.id))}
+      onRowClick={(r) => void navigate(figureHref(r.projectId, filters, {}, r.id))}
       layout="fixed"
       minTableWidth="56rem"
       scroll="page"
       stacked
-      pagination={{ page: data.page, pageSize: PAGE_SIZE, total: data.total, onPageChange }}
+      pagination={{ page: data.page, pageSize: LIST_PAGE_SIZE, total: data.total, onPageChange }}
     />
   );
 }

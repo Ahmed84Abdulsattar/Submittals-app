@@ -3,6 +3,7 @@
  * cache is validated. Sizes and limits are the contract's (`MAX_PROJECT_IMAGE_BYTES`, `PROJECT_IMAGE_MAX_SIDE`...);
  * re-encoding happens behind the `ImageRenderer` port.
  */
+import { FILE_SIGNATURES, startsWithBytes } from '@innovo/domain';
 
 /** The upload types an admin may send, as detected from the first bytes (never from the name or the header). */
 export type ProjectImageSourceType = 'image/jpeg' | 'image/png' | 'image/webp';
@@ -15,19 +16,13 @@ export const PROJECT_IMAGE_SIZES: readonly ProjectImageSize[] = ['banner', 'thum
 /** Every rendition is WebP: one re-encode strips EXIF / GPS / ICC text and anything appended to the file. */
 export const PROJECT_IMAGE_CONTENT_TYPE = 'image/webp';
 
-const startsWith = (bytes: Uint8Array, signature: readonly number[], offset = 0): boolean =>
-  bytes.byteLength >= offset + signature.length && signature.every((b, i) => bytes[offset + i] === b);
-
-const JPEG = [0xff, 0xd8, 0xff];
-const PNG = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
-const RIFF = [0x52, 0x49, 0x46, 0x46];
-const WEBP = [0x57, 0x45, 0x42, 0x50];
+const { JPEG, PNG, RIFF, WEBP } = FILE_SIGNATURES;
 
 /** The image type of the bytes by their magic number, or null (SVG, GIF, HEIC, an .exe renamed .png, text...). */
 export function detectImageType(bytes: Uint8Array): ProjectImageSourceType | null {
-  if (startsWith(bytes, JPEG)) return 'image/jpeg';
-  if (startsWith(bytes, PNG)) return 'image/png';
-  if (startsWith(bytes, RIFF) && startsWith(bytes, WEBP, 8)) return 'image/webp';
+  if (startsWithBytes(bytes, JPEG)) return 'image/jpeg';
+  if (startsWithBytes(bytes, PNG)) return 'image/png';
+  if (startsWithBytes(bytes, RIFF) && startsWithBytes(bytes, WEBP, 8)) return 'image/webp';
   return null;
 }
 

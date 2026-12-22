@@ -25,8 +25,12 @@ export class JobCatalog {
     const typed = handler as JobHandler<JsonObject>;
     this.handlers.set(job.name, {
       job: job as JobDefinition<JsonObject>,
-      // Jobs are system work (ADR-0019): every project, whoever enqueued them.
-      handler: (data, context) => actorContext.runAs({ kind: 'system', userId: null }, () => typed(data, context)),
+      // Jobs are system work (ADR-0019): every project, whoever enqueued them. Log lines of the job carry its id.
+      handler: (data, context) =>
+        actorContext.runAs({ kind: 'system', userId: null }, () => typed(data, context), {
+          job: job.name,
+          jobId: context.jobId,
+        }),
     });
   }
 

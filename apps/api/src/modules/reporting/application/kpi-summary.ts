@@ -15,6 +15,7 @@ import {
   type KpiFilter,
   type ProjectRows as DomainProjectRows,
 } from '@innovo/domain';
+import { kpiFilterOfRequest } from '../../submittals';
 import type { ProjectRows, ReportProject, SourceFileStamp } from './ports';
 
 /**
@@ -23,21 +24,8 @@ import type { ProjectRows, ReportProject, SourceFileStamp } from './ports';
  */
 export type KpiFilters = Omit<SubmittalFilters, 'sort'>;
 
-/** D5: the dimension filters shared by the register and the KPIs, as the domain's `KpiFilter`. */
-export function kpiFilterOf(filters: KpiFilters): KpiFilter {
-  const range = filters.from !== undefined || filters.to !== undefined;
-  return {
-    logTypes: [filters.logType],
-    disciplines: filters.discipline,
-    groups: filters.group,
-    categories: filters.category,
-    subcontractors: filters.subcontractor,
-    location1: filters.location1,
-    location2: filters.location2,
-    location3: filters.location3,
-    ...(range ? { dateRange: { from: filters.from ?? null, to: filters.to ?? null } } : {}),
-  };
-}
+/** D5: the dimension filters shared by the register and the KPIs, as the domain's `KpiFilter` (mapped by submittals). */
+export const kpiFilterOf = (filters: KpiFilters): KpiFilter => kpiFilterOfRequest(filters);
 
 /** One project with its rows, ready for the rules. */
 export interface ProjectInput {

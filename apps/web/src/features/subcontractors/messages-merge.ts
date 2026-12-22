@@ -1,3 +1,5 @@
+import { plural } from '@/shared/i18n';
+
 /** Wording of the merged subcontractor names (admins, ADR-0015 A2). */
 export const mergeMessages = {
   title: 'Merged names',
@@ -21,7 +23,7 @@ export const mergeMessages = {
     placeholder: 'Type a name',
     loadingNames: 'Loading names',
     noMatch: 'No subcontractor with this name',
-    results: (n: number) => `${n} ${n === 1 ? 'name matches' : 'names match'}`,
+    results: (n: number) => plural(n, 'name matches', 'names match'),
     reason: 'Reason',
     reasonHint: 'Kept in the audit log, e.g. "Same trade licence".',
     effect: (from: string, into: string) => `Every submittal of "${from}" will count under "${into}", in all projects and logs.`,

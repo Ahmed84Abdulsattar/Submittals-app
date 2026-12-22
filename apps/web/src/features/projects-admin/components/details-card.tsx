@@ -58,6 +58,8 @@ function useDetailsForm(project: Project) {
   const bind = (field: Field) => ({
     value: values[field],
     error: errors[field],
+    // The fields wait while a save is on its way: a change typed now would not be in it.
+    disabled: update.isPending,
     onChange: (e: { target: { value: string } }) => setValues((v) => ({ ...v, [field]: e.target.value })),
   });
   const submit = (e: FormEvent) => {

@@ -3,6 +3,7 @@ export {
   INITIAL_LESSON_STATUS,
   LESSON_CHANGE_STATUSES,
   LESSON_STATUSES,
+  LESSON_TEXT_FIELDS,
   LessonNotYoursError,
   LessonReviewError,
   LessonReviewNoteRequiredError,
@@ -21,4 +22,5 @@ export type {
   LessonReviewOutcome,
   LessonReviewState,
   LessonStatus,
+  LessonTextField,
 } from './lesson-review';

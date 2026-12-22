@@ -6,12 +6,12 @@ import { submittalKeyOf, titleOfRow } from '@innovo/domain';
 import { Button, IconButton, Input, Select, Spinner } from '@innovo/ui';
 import { useId, useState } from 'react';
 import { logTypeLabel, useProjectOptions } from '@/shared/filters';
-import { useSubmittalSearch } from '../hooks/use-submittal-search';
+import { registerHref } from '@/shared/navigation';
+import { useProjectSubmittalSearch } from '../hooks/use-submittal-search';
 import { issuesMessages as m } from '../messages';
 
 const text = m.form.submittals;
-const hrefOf = (s: IssueSubmittal, id: string) =>
-  `/submittals?${new URLSearchParams({ project: s.projectId, logType: s.logType, open: id }).toString()}`;
+const hrefOf = (s: IssueSubmittal, id: string) => registerHref({ projectId: s.projectId, logType: s.logType, openId: id });
 
 interface LinkedProps {
   submittal: IssueSubmittal;
@@ -47,7 +47,7 @@ interface FinderProps {
   onAdd: (submittal: IssueSubmittal) => void;
 }
 
-type Found = ReturnType<typeof useSubmittalSearch>;
+type Found = ReturnType<typeof useProjectSubmittalSearch>;
 
 function Results({ found, linked, onAdd }: { found: Found } & Pick<FinderProps, 'linked' | 'onAdd'>) {
   if (!found.enabled) return null;
@@ -82,7 +82,7 @@ function Finder({ startProject, linked, onAdd }: FinderProps) {
   const [logType, setLogType] = useState<LogType>('SD');
   const [q, setQ] = useState('');
   const projectId = chosen || startProject;
-  const found = useSubmittalSearch(projectId, logType, q);
+  const found = useProjectSubmittalSearch(projectId, logType, q);
   return (
     <div className="flex flex-col gap-3 rounded-md bg-tint p-3">
       <div className="grid gap-3 sm:grid-cols-2">

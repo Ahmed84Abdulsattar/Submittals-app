@@ -207,7 +207,7 @@ describe('SyncSharePointFile: one SharePoint version', () => {
     expect(await w.deleteFile.execute(ADMIN, id)).toEqual({ restoredFileId: null, submittalsDeleted: 0 });
     expect([w.files.files.size, w.runs.runs.size]).toEqual([0, 0]);
     expect((await w.attention.execute(ADMIN)).allClear).toBe(true);
-    expect(w.audit.entries).toMatchObject([{ projectId: null, action: 'source-file.deleted', runId: id }]);
+    expect(w.audit.entries).toMatchObject([{ projectId: null, action: 'source-file.deleted', entityId: id }]);
     vi.restoreAllMocks();
   });
 

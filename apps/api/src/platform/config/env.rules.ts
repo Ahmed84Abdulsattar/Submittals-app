@@ -49,9 +49,13 @@ const storageIssues = (env: Env): ConfigIssue[] =>
       ]
     : [];
 
+const malwareScanIssues = (env: Env): ConfigIssue[] =>
+  env.MALWARE_SCAN_DRIVER === 'clamav' ? requireAll(env, ['CLAMAV_HOST'], 'MALWARE_SCAN_DRIVER=clamav') : [];
+
 /** Rules that span several variables (Zod checks each variable on its own). */
 export const crossFieldIssues = (env: Env): ConfigIssue[] => [
   ...sharepointIssues(env),
   ...storageIssues(env),
+  ...malwareScanIssues(env),
   ...productionIssues(env),
 ];

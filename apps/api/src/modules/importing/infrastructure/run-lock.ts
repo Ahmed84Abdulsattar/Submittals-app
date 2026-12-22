@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { lockLog, TransactionRunner, tryLockLog } from '../../../database';
-import type { RunLock, UnitOfWork } from '../application/ports';
+import type { RunLock } from '../application/ports';
 
 /**
  * Transaction-scoped advisory lock per project + log (one sync at a time; the API and the worker are separate
@@ -17,15 +17,5 @@ export class PgRunLock implements RunLock {
 
   tryAcquire(key: string): Promise<boolean> {
     return tryLockLog(this.tx.current(), key);
-  }
-}
-
-/** One database transaction per run: file, rows, corrections, project and run record commit together. */
-@Injectable()
-export class ImportUnitOfWork implements UnitOfWork {
-  constructor(@Inject(TransactionRunner) private readonly runner: TransactionRunner) {}
-
-  run<T>(work: () => Promise<T>): Promise<T> {
-    return this.runner.run(() => work());
   }
 }

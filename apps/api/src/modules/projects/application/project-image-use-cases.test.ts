@@ -1,6 +1,7 @@
 import 'reflect-metadata';
 import { MAX_PROJECT_IMAGE_BYTES } from '@innovo/contracts';
 import { describe, expect, it } from 'vitest';
+import { ImmediateUnitOfWork, RecordingAuditTrail } from '../../../platform/persistence/testing';
 import { FixedClock } from '../../../platform/clock';
 import {
   ProjectImageFileMissingError,
@@ -11,7 +12,6 @@ import {
   ProjectNotFoundError,
 } from '../domain';
 import { GetProjectImage } from './get-project-image';
-import type { AuditEntry } from './ports';
 import type { ImageRenderer, NewProjectImage, ProjectImageRepository, StoredProjectImage } from './project-image-ports';
 import { RemoveProjectImage, SetProjectImage, SetProjectImageFocus } from './project-image-use-cases';
 
@@ -22,7 +22,8 @@ const AT = new Date('2026-11-23T09:00:00Z');
 /** In-memory photo table + storage + audit, with the database's version rule (a new key = version + 1). */
 function world(options: { projectExists?: boolean; failSave?: boolean; renderer?: ImageRenderer } = {}) {
   const stored = new Map<string, Uint8Array>();
-  const audit: AuditEntry[] = [];
+  const trail = new RecordingAuditTrail();
+  const audit = trail.entries;
   let row: StoredProjectImage | null = null;
   const toRow = (image: NewProjectImage, previous: StoredProjectImage | null): StoredProjectImage => ({
     id: previous?.id ?? 'img-1',
@@ -63,8 +64,7 @@ function world(options: { projectExists?: boolean; failSave?: boolean; renderer?
   };
   const rendition = (width: number, fill: number) => ({ bytes: new Uint8Array(10).fill(fill), width, height: width / 2 });
   const renderer: ImageRenderer = options.renderer ?? { render: async () => ({ banner: rendition(1920, 1), thumb: rendition(320, 2) }) };
-  const trail = { record: async (entry: AuditEntry) => void audit.push(entry) };
-  const unitOfWork = { run: <T>(work: () => Promise<T>) => work() };
+  const unitOfWork = new ImmediateUnitOfWork();
   const clock = new FixedClock(AT);
   return {
     stored,
@@ -171,7 +171,8 @@ describe('GetProjectImage', () => {
     const current = await w.get.execute(PROJECT, { size: 'thumb', v: 'img-1.1', ifNoneMatch: undefined });
     expect(current).toMatchObject({ kind: 'image', contentType: 'image/webp', etag: '"img-1.1-thumb"' });
     expect(current.cacheControl).toBe('private, max-age=31536000, immutable');
-    if (current.kind === 'image') expect([...current.bytes]).toEqual(new Array(10).fill(2));
+    if (current.kind !== 'image') throw new TypeError(`expected an image, got ${current.kind}`);
+    expect([...current.bytes]).toEqual(new Array(10).fill(2));
     const stale = await w.get.execute(PROJECT, { size: 'banner', v: 'img-0.9', ifNoneMatch: undefined });
     expect(stale.cacheControl).toBe('private, no-cache');
   });

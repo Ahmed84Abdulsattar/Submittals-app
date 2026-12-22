@@ -6,6 +6,8 @@ import { z } from 'zod';
  */
 export const LOG_TYPES = ['SD', 'MS', 'AB'] as const;
 export const LogTypeSchema = z.enum(LOG_TYPES);
+/** "Shop Drawings", "Materials", "As Built": one wording for the web and the API, kept with the domain's log types. */
+export { LOG_TYPE_NAMES } from '@innovo/domain';
 
 /** Log types with an old-format (legacy) importer (ADR-0011); As Built has none (D41). */
 export const LEGACY_LOG_TYPES = ['SD', 'MS'] as const;

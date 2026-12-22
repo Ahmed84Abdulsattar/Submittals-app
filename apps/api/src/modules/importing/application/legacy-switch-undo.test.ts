@@ -58,8 +58,8 @@ describe('undoing the switch to the current template (ADR-0011 A4)', () => {
     expect(w.rows.live(project.id, 'UNIFIED')).toBe(0);
     expect([statusOf(w, oldFile), statusOf(w, newFile)]).toEqual(['ACTIVE', 'REJECTED']);
     expect(w.audit.entries.slice(-2)).toMatchObject([
-      { action: 'legacy.restored', actorId: ADMIN.userId, detail: { logType: 'MS', legacyRowsRestored: 2, files: 'old.xlsx' } },
-      { action: 'import.undone', detail: { fileName: 'new.xlsx', restoredFileId: oldFile } },
+      { action: 'legacy.restored', actorId: ADMIN.userId, after: { logType: 'MS', legacyRowsRestored: 2, files: 'old.xlsx' } },
+      { action: 'import.undone', after: { fileName: 'new.xlsx', restoredFileId: oldFile } },
     ]);
   });
 

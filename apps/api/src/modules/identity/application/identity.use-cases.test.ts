@@ -1,5 +1,6 @@
 import 'reflect-metadata';
 import { describe, expect, it } from 'vitest';
+import { ImmediateUnitOfWork } from '../../../platform/persistence/testing';
 import {
   AccountLockedError,
   EmailDomainNotAllowedError,
@@ -14,7 +15,6 @@ import {
   fakeGenerator,
   fakeHasher,
   fakeTokens,
-  inlineUnitOfWork,
   world,
 } from './identity.fakes.fixture';
 import { CreateUserUseCase, ResetUserPassword, UpdateUserUseCase } from './user-use-cases';
@@ -82,22 +82,27 @@ describe('LoginUser', () => {
 describe('LogoutUser', () => {
   it('ends the session and audits the sign-out (D39)', async () => {
     const w = world();
-    await new LogoutUser(w.sessions, w.audit, inlineUnitOfWork, w.clock).execute('s1', 'u1', meta);
+    await new LogoutUser(w.sessions, w.audit, new ImmediateUnitOfWork(), w.clock).execute('s1', 'u1', meta);
     expect(w.sessions.revoked).toEqual([{ sessionId: 's1' }]);
-    expect(w.audit.entries).toEqual([{ actorId: 'u1', action: 'user.logout', entityType: 'user', entityId: 'u1', ip: '10.0.0.1' }]);
+    expect(w.audit.entries).toEqual([{ actorId: 'u1', action: 'user.logout', entityType: 'user', entityId: 'u1', projectId: null, ip: '10.0.0.1' }]);
   });
 });
 
 describe('ChangePasswordUseCase', () => {
   const build = (w: ReturnType<typeof world>) =>
-    new ChangePasswordUseCase(w.users, w.sessions, fakeHasher, w.audit, inlineUnitOfWork, w.clock, w.credentials);
+    new ChangePasswordUseCase(w.users, w.sessions, fakeHasher, w.audit, new ImmediateUnitOfWork(), w.clock, w.credentials, fakeTokens, settings);
 
-  it('sets the new password, clears the flag, ends the other sessions only and audits without secrets', async () => {
+  it('sets the new password, clears the flag, ends every session, opens a new one and audits without secrets', async () => {
     const w = world();
     const account = w.users.add({ email: 'a@innovogroup.com', passwordHash: 'hash:temp-password-123', mustChangePassword: true });
-    await build(w).execute(account.id, 's1', { currentPassword: 'temp-password-123', newPassword: 'A-brand-new-pass-1' }, meta);
+    const { token } = await build(w).execute(account.id, { currentPassword: 'temp-password-123', newPassword: 'A-brand-new-pass-1' }, meta);
     expect(w.users.accounts.get(account.id)).toMatchObject({ passwordHash: 'hash:A-brand-new-pass-1', mustChangePassword: false });
-    expect(w.sessions.revoked).toEqual([{ userId: account.id, except: 's1' }]);
+    // The current session is not spared: a token taken before the change stops working; the caller gets a new one.
+    expect(w.sessions.revoked).toEqual([{ userId: account.id }]);
+    expect(token).toBe('tok');
+    expect(w.sessions.created).toEqual([
+      { userId: account.id, tokenHash: 'tok-hash', expiresAt: new Date(w.clock.now().getTime() + 30 * 60_000), ip: '10.0.0.1', userAgent: 'vitest' },
+    ]);
     expect(JSON.stringify(w.audit.entries)).not.toContain('A-brand-new-pass-1');
     expect(w.audit.entries[0]?.action).toBe('user.password_changed');
   });
@@ -106,16 +111,16 @@ describe('ChangePasswordUseCase', () => {
     const w = world();
     const account = w.users.add({ email: 'a@innovogroup.com', passwordHash: 'hash:temp-password-123' });
     for (let i = 0; i < 5; i += 1)
-      await expect(build(w).execute(account.id, 's1', { currentPassword: 'nope', newPassword: 'A-brand-new-pass-1' }, meta)).rejects.toBeInstanceOf(InvalidCredentialsError);
-    await expect(build(w).execute(account.id, 's1', { currentPassword: 'temp-password-123', newPassword: 'A-brand-new-pass-1' }, meta)).rejects.toBeInstanceOf(AccountLockedError);
+      await expect(build(w).execute(account.id, { currentPassword: 'nope', newPassword: 'A-brand-new-pass-1' }, meta)).rejects.toBeInstanceOf(InvalidCredentialsError);
+    await expect(build(w).execute(account.id, { currentPassword: 'temp-password-123', newPassword: 'A-brand-new-pass-1' }, meta)).rejects.toBeInstanceOf(AccountLockedError);
     const other = w.users.add({ email: 'b@innovogroup.com', passwordHash: 'hash:Same-Password-123' });
-    await expect(build(w).execute(other.id, 's1', { currentPassword: 'Same-Password-123', newPassword: 'Same-Password-123' }, meta)).rejects.toMatchObject({ failedRules: ['notCurrent'] });
+    await expect(build(w).execute(other.id, { currentPassword: 'Same-Password-123', newPassword: 'Same-Password-123' }, meta)).rejects.toMatchObject({ failedRules: ['notCurrent'] });
   });
 
   it('refuses a weak new password with the failed rules (D61) and keeps the old one', async () => {
     const w = world();
     const account = w.users.add({ email: 'nadia.k@innovogroup.com', passwordHash: 'hash:temp-password-123' });
-    const change = (newPassword: string) => build(w).execute(account.id, 's1', { currentPassword: 'temp-password-123', newPassword }, meta);
+    const change = (newPassword: string) => build(w).execute(account.id, { currentPassword: 'temp-password-123', newPassword }, meta);
     const weak = change('abcdefgh');
     await expect(weak).rejects.toBeInstanceOf(PasswordTooWeakError);
     await expect(weak).rejects.toMatchObject({
@@ -132,9 +137,9 @@ describe('ChangePasswordUseCase', () => {
 
 describe('user management', () => {
   const create = (w: ReturnType<typeof world>) =>
-    new CreateUserUseCase(w.users, w.memberships, fakeHasher, fakeGenerator, w.audit, inlineUnitOfWork, settings);
+    new CreateUserUseCase(w.users, w.memberships, fakeHasher, fakeGenerator, w.audit, new ImmediateUnitOfWork(), settings);
   const update = (w: ReturnType<typeof world>) =>
-    new UpdateUserUseCase(w.users, w.sessions, w.memberships, w.audit, inlineUnitOfWork, w.clock);
+    new UpdateUserUseCase(w.users, w.sessions, w.memberships, w.audit, new ImmediateUnitOfWork(), w.clock);
 
   it('creates a user once with a temporary password and stores only its hash', async () => {
     const w = world();
@@ -194,7 +199,7 @@ describe('user management', () => {
   it('resets a password: new hash, must change, every session ends', async () => {
     const w = world();
     const user = w.users.add({ email: 'e@innovogroup.com', lock: { failedCount: 5, lockedUntil: new Date('2026-11-17T10:10:00Z') } });
-    const reset = new ResetUserPassword(w.users, w.sessions, fakeHasher, fakeGenerator, w.audit, inlineUnitOfWork, w.clock);
+    const reset = new ResetUserPassword(w.users, w.sessions, fakeHasher, fakeGenerator, w.audit, new ImmediateUnitOfWork(), w.clock);
     const { temporaryPassword } = await reset.execute(user.id, 'admin');
     expect(w.users.accounts.get(user.id)).toMatchObject({
       passwordHash: `hash:${temporaryPassword}`,

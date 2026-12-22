@@ -104,7 +104,7 @@ function HelpPanel({ id, panel, place, help, onOpen }: HelpPanelProps) {
       style={{ top: place.top, left: place.left, transformOrigin: 'top left', animation: 'ui-popover var(--motion-popover) var(--ease-panel)' }}
       className="ui-motion fixed z-60 w-72 max-w-[calc(100vw-2rem)] glass-overlay rounded-xl p-3 text-start text-sm font-normal text-fg shadow-overlay outline-none"
     >
-      <span className="mb-1 block text-xs font-semibold uppercase tracking-[0.06em] text-fg-muted">{text.howCounted}</span>
+      <span className="mb-1 block text-xs font-medium text-fg-muted">{text.howCounted}</span>
       <span className="block leading-5">{help}</span>
       {onOpen && (
         <Button variant="secondary" size="sm" className="mt-3" onClick={onOpen}>

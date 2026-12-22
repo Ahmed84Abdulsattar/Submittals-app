@@ -59,18 +59,9 @@ export interface BusinessDay {
   of(instant: string): IsoDate;
 }
 
-/** Snapshots and the written report are frozen in one transaction. */
-export interface ReportingUnitOfWork {
-  /** Each read sees what is committed by then (a text saved meanwhile is noticed). */
-  run<T>(work: () => Promise<T>): Promise<T>;
-  /** Every read sees the database as at the first one, whatever others commit meanwhile. */
-  runConsistent<T>(work: () => Promise<T>): Promise<T>;
-}
-
 export type ReportLog = { readonly logType: LogType; readonly closedVersion: number | null };
 
 export const MONTH_REPORT_STORE = Symbol('REPORTING_MONTH_REPORT_STORE');
 export const REPORT_ISSUES = Symbol('REPORTING_REPORT_ISSUES');
 export const IMPORT_STATE = Symbol('REPORTING_IMPORT_STATE');
 export const BUSINESS_DAY = Symbol('REPORTING_BUSINESS_DAY');
-export const REPORTING_UNIT_OF_WORK = Symbol('REPORTING_UNIT_OF_WORK');

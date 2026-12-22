@@ -13,8 +13,10 @@ import { HEARTBEAT_FILE, STALL_LIMIT_MS, startHeartbeat } from './worker-heartbe
 
 /**
  * Worker entry point (`node dist/worker.js`): the same modules as the API without an HTTP server. In role `worker`
- * the job queue consumes every registered handler and applies the recurring schedules (SharePoint poll, reminders).
- * Scale by running more worker containers; pg-boss hands each job to one of them (ADR-0014).
+ * the job queue consumes every registered handler, applies the recurring schedules (each module's jobs.registration.ts)
+ * and removes stored schedules no module declares any more.
+ * Safe with several worker replicas (pg-boss hands each job to one of them, the poll queue keeps one waiting job, one
+ * sync per file, an advisory lock per log); deployments keep one for memory (ADR-0014).
  * SIGTERM: pg-boss stops fetching, running jobs get SHUTDOWN_GRACE_SECONDS to finish, then the database closes.
  */
 const startWorker = async (config: AppConfig): Promise<void> => {

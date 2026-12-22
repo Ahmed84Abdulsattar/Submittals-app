@@ -56,7 +56,8 @@ describe('detectFile: columns that fit both logs (D30)', () => {
     for (const header of ['Outcome', 'Status']) {
       const found = detectFile(generic(header), 'typed-code.xlsx');
       expect(found, header).toMatchObject({ kind: 'LEGACY', logType: 'SD', logTypeDetected: false, ready: false, profileId: null });
-      if (found.kind === 'LEGACY') expect(found.detection?.sheets[0]?.sheet).toBe('Log');
+      if (found.kind !== 'LEGACY') throw new TypeError(`expected an old-format log, got ${found.kind}`);
+      expect(found.detection?.sheets[0]?.sheet).toBe('Log');
     }
   });
 });

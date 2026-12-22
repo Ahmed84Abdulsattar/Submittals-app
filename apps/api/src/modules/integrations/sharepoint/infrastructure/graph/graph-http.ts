@@ -1,4 +1,5 @@
 import type { ReadableStream } from 'node:stream/web';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { GraphRequestError, SourceFileTooLargeError } from '../../domain/errors';
 
 export type FetchLike = typeof fetch;
@@ -7,12 +8,27 @@ export const GRAPH_ROOT = 'https://graph.microsoft.com/v1.0';
 const GRAPH_HOST = 'https://graph.microsoft.com/';
 const MAX_ATTEMPTS = 4;
 
+/**
+ * Longest wait for one Graph request, the answer's body included: a stalled connection must not hold the poll job (and its
+ * pg-boss slot) for ever. A download gets longer: a log of up to 15 MB on a slow line.
+ */
+export interface GraphTimeouts {
+  readonly jsonMs: number;
+  readonly bytesMs: number;
+}
+export const GRAPH_TIMEOUTS: GraphTimeouts = { jsonMs: 30_000, bytesMs: 120_000 };
+
+/** The rejection of a fetch (or of reading its body) whose AbortSignal ran out. */
+export const isTimeout = (error: unknown): boolean =>
+  error instanceof Error && (error.name === 'TimeoutError' || error.name === 'AbortError');
+
+const pathOf = (url: string): string => new URL(url).pathname.slice(0, 120);
+
 export interface AccessTokenProvider {
   /** A valid Graph access token (refreshed when needed). Never logged. */
   accessToken(): Promise<string>;
 }
 
-const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** Seconds from a `Retry-After` header (delay form), else exponential backoff; capped at 30 s. */
 function retryDelayMs(attempt: number, header: string | null): number {
@@ -61,33 +77,50 @@ export class GraphHttp {
     private readonly fetcher: FetchLike,
     private readonly tokens: AccessTokenProvider,
     private readonly sleeper: (ms: number) => Promise<void> = sleep,
+    private readonly timeouts: GraphTimeouts = GRAPH_TIMEOUTS,
   ) {}
 
-  async json<T>(url: string): Promise<T> {
-    const response = await this.get(url, 'application/json');
-    return (await response.json()) as T;
+  json<T>(url: string): Promise<T> {
+    return this.timed(url, async () => {
+      const response = await this.get(url, 'application/json', this.timeouts.jsonMs);
+      return (await response.json()) as T;
+    });
   }
 
   /** The whole body, never more than `maxBytes` in memory: a huge file in a watched folder must not end the process. */
-  async bytes(url: string, maxBytes: number): Promise<Uint8Array> {
-    const response = await this.get(url, '*/*');
-    if (Number(response.headers.get('content-length') ?? 0) > maxBytes) {
-      await response.body?.cancel();
-      throw new SourceFileTooLargeError(maxBytes);
-    }
-    return readUpTo(response.body as ReadableStream<Uint8Array> | null, maxBytes);
+  bytes(url: string, maxBytes: number): Promise<Uint8Array> {
+    return this.timed(url, async () => {
+      const response = await this.get(url, '*/*', this.timeouts.bytesMs);
+      if (Number(response.headers.get('content-length') ?? 0) > maxBytes) {
+        await response.body?.cancel();
+        throw new SourceFileTooLargeError(maxBytes);
+      }
+      return readUpTo(response.body as ReadableStream<Uint8Array> | null, maxBytes);
+    });
   }
 
-  private async get(url: string, accept: string): Promise<Response> {
+  /** A request that ran out of time fails like any other Graph failure (status 0, TIMEOUT). */
+  private async timed<T>(url: string, work: () => Promise<T>): Promise<T> {
+    try {
+      return await work();
+    } catch (error) {
+      if (isTimeout(error)) throw new GraphRequestError(0, `${pathOf(url)} timed out`, 'TIMEOUT');
+      throw error;
+    }
+  }
+
+  /** Each attempt has its own timeout, which also covers reading the answer's body. */
+  private async get(url: string, accept: string, timeoutMs: number): Promise<Response> {
     for (let attempt = 0; ; attempt += 1) {
       const token = await this.tokens.accessToken();
       const response = await this.fetcher(assertGraphUrl(url), {
         headers: { authorization: `Bearer ${token}`, accept },
+        signal: AbortSignal.timeout(timeoutMs),
       });
       if (response.ok) return response;
       const retryable = response.status === 429 || response.status === 503 || response.status === 504;
       if (!retryable || attempt + 1 >= MAX_ATTEMPTS) {
-        throw new GraphRequestError(response.status, new URL(url).pathname.slice(0, 120), await graphCodeOf(response));
+        throw new GraphRequestError(response.status, pathOf(url), await graphCodeOf(response));
       }
       await this.sleeper(retryDelayMs(attempt, response.headers.get('retry-after')));
     }

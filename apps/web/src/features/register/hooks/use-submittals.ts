@@ -56,9 +56,12 @@ export function useSubmittalHistory(projectId: string, submittalId: string): Use
   });
 }
 
+/** Most issues one submittal can be named in that the drawer lists (one page: a submittal is named in a few at most). */
+const SUBMITTAL_ISSUES_PAGE_SIZE = 100;
+
 /** The issues that affect this submittal (company-wide list, found by its reference). */
 export function useSubmittalIssues(submittalId: string): UseQueryResult<IssuePage> {
   const api = useApiClient();
-  const query = { submittalId, pageSize: 100 };
+  const query = { submittalId, pageSize: SUBMITTAL_ISSUES_PAGE_SIZE };
   return useQuery({ queryKey: queryKeys.issues(query), queryFn: () => api.listIssues(query) });
 }

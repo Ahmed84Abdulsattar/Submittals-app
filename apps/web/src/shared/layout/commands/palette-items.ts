@@ -1,6 +1,7 @@
 import { createElement } from 'react';
 import { LOG_TYPES, STATUS_CODES, type FileSummary, type ProjectImage, type Submittal } from '@innovo/contracts';
 import { ProjectThumb, type CommandGroup, type CommandItem, type TokenVocabulary } from '@innovo/ui';
+import { fileHref, progressHref, projectHref, projectSettingsHref, registerHref, uploadHref } from '../../navigation';
 import type { NavItem } from '../nav-items';
 import { navLabel } from '../nav-items';
 import { GO_TO_KEYS } from './go-to';
@@ -73,10 +74,9 @@ export function addPages(data: PaletteData, pages: readonly NavItem[]): void {
 
 /** Project actions on Tab: Register, Progress and (admins) Settings. */
 export const projectActionHref = (project: PaletteProject, action: string): string | null => {
-  const params = new URLSearchParams({ project: project.id }).toString();
-  if (action === 'register') return `/submittals?${params}`;
-  if (action === 'progress') return `/progress?${params}`;
-  if (action === 'settings') return `/projects/${encodeURIComponent(project.code)}/settings`;
+  if (action === 'register') return registerHref({ projectId: project.id });
+  if (action === 'progress') return progressHref(project.id);
+  if (action === 'settings') return projectSettingsHref(project.code);
   return null;
 };
 
@@ -98,7 +98,7 @@ export function addProjects(data: PaletteData, projects: readonly PaletteProject
       facets: { project: p.code },
       actions,
     };
-    add(data, item, { href: `/projects/${encodeURIComponent(p.code)}` });
+    add(data, item, { href: projectHref(p.code) });
   });
 }
 
@@ -111,7 +111,7 @@ export function addFiles(data: PaletteData, files: readonly FileSummary[]): void
       detail: `${f.project.code} · ${m.logTypes[f.logType]}`,
       facets: { project: f.project.code, log: f.logType },
     };
-    add(data, item, { href: `/import/files/${encodeURIComponent(f.id)}` });
+    add(data, item, { href: fileHref(f.id) });
   });
 }
 
@@ -122,7 +122,6 @@ export function addSubmittals(
   codeOf: (projectId: string) => string,
 ): void {
   rows.forEach((s) => {
-    const params = new URLSearchParams({ project: s.projectId, logType: s.logType, open: s.id });
     const detail = [codeOf(s.projectId), m.logTypes[s.logType], s.status ?? m.noStatus].filter(Boolean).join(' · ');
     add(
       data,
@@ -132,7 +131,7 @@ export function addSubmittals(
         label: `${s.submittalRef} R${s.rev}`,
         detail,
       },
-      { href: `/submittals?${params.toString()}` },
+      { href: registerHref({ projectId: s.projectId, logType: s.logType, openId: s.id }) },
     );
   });
 }
@@ -176,4 +175,4 @@ export function vocabulary(projects: readonly PaletteProject[]): TokenVocabulary
 }
 
 /** Where the "Upload Excel" action goes: the Import hub opens its upload dialog from this parameter. */
-export const UPLOAD_HREF = '/import?upload=1';
+export const UPLOAD_HREF = uploadHref();

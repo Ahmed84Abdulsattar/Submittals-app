@@ -1,6 +1,6 @@
 'use client';
 
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery } from '@tanstack/react-query';
 import type {
   FileAction,
   FileListQuery,
@@ -8,7 +8,7 @@ import type {
   ReviewRowListQuery,
   UserList,
 } from '@innovo/contracts';
-import { queryKeys, useApiClient } from '@/shared/api';
+import { queryKeys, useApiClient, useInvalidateAllData, useSingleMutation } from '@/shared/api';
 import { useUsers } from '@/shared/users';
 
 export function useFiles(query: FileListQuery) {
@@ -36,13 +36,16 @@ export function useFileActionPreview(fileId: string, action: FileAction) {
   });
 }
 
-/** A file action changes dashboards, registers and projects, so the whole cache is refreshed. */
+/**
+ * A file action changes dashboards, registers and projects, so every data query is refreshed (in the background). Sent
+ * once: a second undo or delete of the same file is refused and would show a failure after the success.
+ */
 export function useFileAction(fileId: string, action: FileAction) {
   const client = useApiClient();
-  const queryClient = useQueryClient();
-  return useMutation({
+  const refresh = useInvalidateAllData();
+  return useSingleMutation({
     mutationFn: () => client.runFileAction(fileId, action),
-    onSettled: () => queryClient.invalidateQueries(),
+    onSettled: refresh,
   });
 }
 
@@ -58,12 +61,17 @@ export function useReviewRows(fileId: string | null, query: Omit<ReviewRowListQu
   });
 }
 
+/**
+ * A decision on held rows changes the file and the project's data: every data query is refreshed in the background.
+ * Deliberately NOT single-flight (useSingleMutation): use-deferred-decisions flushes several undo-toast decisions at
+ * once through mutateAsync, and a lock would silently drop every decision after the first.
+ */
 export function useDecideRows() {
   const client = useApiClient();
-  const queryClient = useQueryClient();
+  const refresh = useInvalidateAllData();
   return useMutation({
     mutationFn: (request: ReviewDecisionRequest) => client.decideReviewRows(request),
-    onSettled: () => queryClient.invalidateQueries(),
+    onSettled: refresh,
   });
 }
 

@@ -139,6 +139,21 @@ export class PrismaSnapshotStore implements SnapshotStore {
     return found.map(toVersion);
   }
 
+  /** Two reads whatever the number of projects: the version numbers (small), then the newest snapshot of each. */
+  async newestOfMonth(projectIds: readonly string[], logType: LogType, month: string): Promise<readonly StoredSnapshot[]> {
+    const ids = onlyUuids(projectIds);
+    if (ids.length === 0) return [];
+    const versions = await this.db.monthSnapshot.findMany({
+      where: { projectId: { in: ids }, logType, month },
+      select: { id: true, projectId: true, version: true },
+    });
+    const newest = new Map<string, { readonly id: string; readonly version: number }>();
+    for (const v of versions) if ((newest.get(v.projectId)?.version ?? -1) < v.version) newest.set(v.projectId, v);
+    if (newest.size === 0) return [];
+    const found = await this.db.monthSnapshot.findMany({ where: { id: { in: [...newest.values()].map((v) => v.id) } } });
+    return found.map(toSnapshot);
+  }
+
   async versionsOfMonth(projectIds: readonly string[], month: string): Promise<readonly StoredVersion[]> {
     const ids = onlyUuids(projectIds);
     if (ids.length === 0) return [];

@@ -1,6 +1,6 @@
 'use client';
 
-import { Button, Icon } from '@innovo/ui';
+import { Button, Notice } from '@innovo/ui';
 import type { FixTarget, Refusal } from '../lib/refusal';
 import { refusalMessages as m } from '../refusal-messages';
 
@@ -16,12 +16,8 @@ interface RefusalCardProps {
 export function RefusalCard({ refusal, title = m.title, onAnother, onChange }: RefusalCardProps) {
   const fix = refusal.fix;
   return (
-    <section role="alert" aria-label={title} className="space-y-3 rounded-lg border border-rejected bg-rejected-tint p-4">
-      <h3 className="flex items-center gap-2 text-base font-semibold">
-        <Icon name="alert" size={18} />
-        {title}
-      </h3>
-      <div className="space-y-1 text-sm">
+    <Notice tone="danger" role="alert" title={title}>
+      <div className="mt-2 space-y-1 text-fg">
         <p className="font-semibold">{m.reasonLabel}</p>
         <ul className="list-disc space-y-1 ps-5 [overflow-wrap:anywhere]">
           {refusal.reasons.map((r) => (
@@ -29,11 +25,11 @@ export function RefusalCard({ refusal, title = m.title, onAnother, onChange }: R
           ))}
         </ul>
       </div>
-      <div className="space-y-1 text-sm">
+      <div className="mt-3 space-y-1 text-fg">
         <p className="font-semibold">{m.adviceLabel}</p>
         <p>{refusal.advice}</p>
       </div>
-      <div className="flex flex-wrap gap-2">
+      <div className="mt-3 flex flex-wrap gap-2">
         {fix !== null && onChange && (
           <Button size="sm" onClick={() => onChange(fix)}>
             {m.change}
@@ -43,6 +39,6 @@ export function RefusalCard({ refusal, title = m.title, onAnother, onChange }: R
           {m.another}
         </Button>
       </div>
-    </section>
+    </Notice>
   );
 }

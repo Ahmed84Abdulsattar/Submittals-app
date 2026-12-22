@@ -1,5 +1,5 @@
 import type { Correction, Submittal } from '@innovo/contracts';
-import { Button, ErrorState, Spinner, Tag, formatDateTime } from '@innovo/ui';
+import { Button, ErrorState, Tag, formatDateTime } from '@innovo/ui';
 import { useState } from 'react';
 import type { RegisterAccess } from '../hooks/use-access';
 import { useRowCorrections } from '../hooks/use-corrections';
@@ -7,6 +7,7 @@ import { describeField, displayField } from '../lib/fields';
 import { registerMessages } from '../messages';
 import { WithdrawDialog } from './withdraw-dialog';
 import { busyMessageOf } from '@/shared/api';
+import { PanelSkeleton } from './panel-skeleton';
 
 const text = registerMessages.correctionHistory;
 
@@ -79,7 +80,7 @@ function Entry({ correction: c, logType, canWithdraw, onWithdraw }: EntryProps) 
 export function CorrectionHistory({ submittal, access }: CorrectionHistoryProps) {
   const { data, isPending, isError, error, refetch } = useRowCorrections(submittal.projectId, submittal.id);
   const [withdrawing, setWithdrawing] = useState<Correction | null>(null);
-  if (isPending) return <Spinner label={text.loading} />;
+  if (isPending) return <PanelSkeleton label={text.loading} />;
   if (isError) return <ErrorState title={text.loadFailedTitle} message={busyMessageOf(error)} onRetry={() => void refetch()} />;
   if (data.items.length === 0) return <p className="text-sm text-fg-muted">{text.empty}</p>;
   return (

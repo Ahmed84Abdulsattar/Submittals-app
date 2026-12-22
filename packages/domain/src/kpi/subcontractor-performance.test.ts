@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { row, unifiedSettings } from '../__tests__/builders';
 import type { SubmittalRowData } from '../submittal';
-import type { ProjectRows } from './compute-kpis';
+import type { ProjectRows } from './select';
 import { combineSubcontractorLogs, subcontractorLogPart } from './subcontractor-logs';
 import { MIN_RANKED_SUBMITTALS, computeSubcontractorPerformance } from './subcontractor-performance';
 

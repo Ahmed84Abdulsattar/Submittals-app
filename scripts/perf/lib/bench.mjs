@@ -96,19 +96,10 @@ function dephase(client) {
   }, Math.floor(Math.random() * 1000));
 }
 
-/**
- * Runs one load step. `sessions`: [{ cookie, csrf, ... }]; `planFor(session, index)`: the request list of connection
- * `index`. `overallRate` (req/s over all connections) paces the run; without it every connection sends as fast as it can.
- */
-export async function bench({ baseUrl, stack, title, sessions, planFor, connections, durationS, overallRate, timeoutS = 10 }) {
-  const autocannon = await loadAutocannon();
-  const recorder = new Recorder();
-  const plans = Array.from({ length: connections }, (_, i) => toRequests(planFor(sessions[i % sessions.length], i), sessions[i % sessions.length], recorder));
+/** One autocannon run; each connection gets its own request list (round robin over `plans`). */
+function runAutocannon(autocannon, { baseUrl, connections, durationS, timeoutS, overallRate, plans }) {
   let next = 0;
-  const monitor = await startMonitor(stack);
-  const cpu0 = process.cpuUsage();
-  const started = Date.now();
-  const result = await new Promise((resolvePromise, reject) => {
+  return new Promise((resolvePromise, reject) => {
     autocannon(
       {
         url: baseUrl,
@@ -125,9 +116,11 @@ export async function bench({ baseUrl, stack, title, sessions, planFor, connecti
       (error, value) => (error ? reject(error) : resolvePromise(value)),
     );
   });
-  const elapsedS = (Date.now() - started) / 1000;
-  const resources = await monitor.stop();
-  const cpu = process.cpuUsage(cpu0);
+}
+
+/** The record of one load step, from the autocannon result, our own latency recorder and the resource monitor. */
+function summarise({ title, started, elapsedAt, connections, overallRate, result, recorder, resources, cpu }) {
+  const elapsedS = (elapsedAt - started) / 1000;
   const sent = result.requests.total + result.errors;
   const failed = result.non2xx + result.errors;
   return {
@@ -145,4 +138,23 @@ export async function bench({ baseUrl, stack, title, sessions, planFor, connecti
     routes: recorder.byRoute(),
     resources: { ...resources, loadGeneratorCpuPct: Math.round(((cpu.user + cpu.system) / 1000 / (elapsedS * 1000)) * 100) },
   };
+}
+
+/**
+ * Runs one load step. `sessions`: [{ cookie, csrf, ... }]; `planFor(session, index)`: the request list of connection
+ * `index`. `overallRate` (req/s over all connections) paces the run; without it every connection sends as fast as it can.
+ */
+export async function bench({ baseUrl, stack, title, sessions, planFor, connections, durationS, overallRate, timeoutS = 10 }) {
+  const autocannon = await loadAutocannon();
+  const recorder = new Recorder();
+  const plans = Array.from({ length: connections }, (_, i) => toRequests(planFor(sessions[i % sessions.length], i), sessions[i % sessions.length], recorder));
+  const monitor = await startMonitor(stack);
+  const cpu0 = process.cpuUsage();
+  const started = Date.now();
+  const result = await runAutocannon(autocannon, { baseUrl, connections, durationS, timeoutS, overallRate, plans });
+  // Measured before the monitor stops, as before: the elapsed time is the load run's own.
+  const elapsedAt = Date.now();
+  const resources = await monitor.stop();
+  const cpu = process.cpuUsage(cpu0);
+  return summarise({ title, started, elapsedAt, connections, overallRate, result, recorder, resources, cpu });
 }

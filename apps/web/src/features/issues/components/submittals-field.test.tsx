@@ -4,6 +4,7 @@ import type { IssueListQuery, PortfolioSubmittalQuery, ProjectSummary, Submittal
 import { IssuesPage } from '../issues-page';
 import { concern, fakeClient, page, renderWithApi } from '../test-utils';
 import { chooseOption, optionsOf } from '@/shared/test/choose-option';
+import { registerHref } from '@/shared/navigation';
 
 vi.mock('next/navigation', () => ({ usePathname: () => '/issues', useRouter: () => ({ push: vi.fn() }) }));
 
@@ -47,7 +48,9 @@ describe('the submittals an issue affects', () => {
     fireEvent.change(search, { target: { value: 'sd-010' } });
     fireEvent.click(await dialog.findByRole('button', { name: 'Add SD-010' }));
     expect(listPortfolioSubmittals).toHaveBeenCalledWith({ logType: 'SD', projectIds: ['p1'], q: 'sd-010', pageSize: 8 });
-    expect(dialog.getByRole('link', { name: 'Open SD-010 in the register' }).getAttribute('href')).toBe('/submittals?project=p1&logType=SD&open=f0');
+    expect(dialog.getByRole('link', { name: 'Open SD-010 in the register' }).getAttribute('href')).toBe(
+      registerHref({ projectId: 'p1', logType: 'SD', openId: 'f0' }),
+    );
     expect(within(dialog.getByRole('list', { name: 'Projects: chosen' })).getByText('i128 · Wasl')).toBeTruthy();
     expect(dialog.queryByRole('button', { name: 'Add SD-010' })).toBeNull();
     fireEvent.click(dialog.getByRole('button', { name: 'Save changes' }));

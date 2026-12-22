@@ -66,6 +66,20 @@ describe('Menu', () => {
     expect(screen.queryByRole('menu')).toBeNull();
   });
 
+  it('marks a running entry busy with a spinner and ignores choosing it again', async () => {
+    const user = userEvent.setup();
+    const onEnable = vi.fn();
+    render(<Menu label="More" items={[{ id: 'enable', label: 'Enable', loading: true, onSelect: onEnable }]} />);
+    await user.click(screen.getByRole('button', { name: 'More' }));
+    const entry = screen.getByRole('menuitem', { name: 'Enable' });
+    expect(entry).toHaveAttribute('aria-busy', 'true');
+    expect(entry).toHaveAttribute('aria-disabled', 'true');
+    expect(entry.querySelector('.ui-spinner')).not.toBeNull();
+    await user.click(entry);
+    expect(onEnable).not.toHaveBeenCalled();
+    expect(screen.getByRole('menu')).toBeInTheDocument();
+  });
+
   it('is described by its note, and a click in it does not open the row behind', async () => {
     const onRow = vi.fn();
     const menu = <Menu label="Actions for Ann" trigger={<span aria-hidden="true">...</span>} note="Your own password" items={[{ id: 'edit', label: 'Edit', onSelect: () => undefined }]} />;

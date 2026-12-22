@@ -2,7 +2,6 @@ import { vi } from 'vitest';
 import type {
   FileActionPreview,
   FileDetail,
-  FileSummary,
   ReviewRow,
   ReviewRowPage,
 } from '@innovo/contracts';
@@ -10,6 +9,7 @@ import type { ReactElement } from 'react';
 import type { ApiClient } from '@/shared/api';
 import { projectMethods } from '@/shared/project/test-utils';
 import { meOf, renderWithSession } from '@/shared/session/test-utils';
+import { fileSummary } from '@/shared/test/files';
 
 export const ADMIN = ['users:manage', 'projects:read', 'projects:approve', 'sync:read', 'sync:run', 'sync:manage'] as const;
 
@@ -17,22 +17,7 @@ export const spy = <T,>(value: T) => vi.fn().mockResolvedValue(value);
 
 export const page = <T,>(items: T[]) => ({ items, page: 1, pageSize: 10, total: items.length, totalPages: 1 });
 
-export const fileSummary = (overrides: Partial<FileSummary> = {}): FileSummary => ({
-  id: 'f1',
-  fileName: 'i128 SD Log.xlsx',
-  project: { id: 'p1', code: 'i128', name: 'Project i128' },
-  logType: 'SD',
-  format: 'UNIFIED',
-  origin: 'UPLOAD',
-  uploadedBy: { id: 'u1', name: 'Amira Admin' },
-  uploadedAt: '2026-11-16T09:15:00.000Z',
-  lastModifiedAt: '2026-11-15T08:00:00.000Z',
-  status: 'IN_USE',
-  counts: { added: 3, changed: 2, removed: 1 },
-  rowsToReview: 0,
-  refusedReason: null,
-  ...overrides,
-});
+export { fileSummary };
 
 export const fileDetail = (overrides: Partial<FileDetail> = {}): FileDetail => ({
   ...fileSummary(),

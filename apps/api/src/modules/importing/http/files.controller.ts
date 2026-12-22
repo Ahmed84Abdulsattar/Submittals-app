@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, HttpCode, Inject, Param, Post, Query, UseInterceptors } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Inject, Param, Post, Query } from '@nestjs/common';
 import {
   ReviewDecisionRequestSchema,
   fileQueryFromParams,
@@ -25,14 +25,10 @@ import { PreviewFileAction } from '../application/preview-file-action.use-case';
 import { ReuseFile } from '../application/reuse-file.use-case';
 import { UndoFile } from '../application/undo-file.use-case';
 import { detailOf, missingFilesOf, previewOf, reviewRowOf, summaries, summaryOf, unmatchedFileOf } from './files.presenter';
-import { ImportingErrorInterceptor } from './importing-error.interceptor';
 import { actorOf } from './request-actor';
-
-const DAY_MS = 86_400_000;
 
 /** Import area v2 (D32 to D35): files, their actions, rows held for review, the hub summary. Thin: validate, call, map. */
 @Controller()
-@UseInterceptors(ImportingErrorInterceptor)
 export class FilesController {
   constructor(
     @Inject(ListFiles) private readonly files: ListFiles,
@@ -55,9 +51,8 @@ export class FilesController {
         ...(query.logType === undefined ? {} : { logType: query.logType }),
         ...(query.status === undefined ? {} : { status: query.status }),
         ...(query.uploadedBy === undefined ? {} : { uploadedBy: query.uploadedBy }),
-        ...(query.from === undefined ? {} : { from: new Date(`${query.from}T00:00:00.000Z`) }),
-        // Inclusive UTC day.
-        ...(query.to === undefined ? {} : { to: new Date(Date.parse(`${query.to}T00:00:00.000Z`) + DAY_MS - 1) }),
+        ...(query.from === undefined ? {} : { from: query.from }),
+        ...(query.to === undefined ? {} : { to: query.to }),
       }),
     );
     return slicePage(all, window);

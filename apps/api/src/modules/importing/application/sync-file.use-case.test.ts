@@ -13,7 +13,6 @@ describe('SyncFile: a unified upload', () => {
     expect(w.rows.live(project?.id ?? '', 'UNIFIED')).toBe(51);
     expect(w.projects.patches).toHaveLength(1);
     expect([...w.files.files.values()].map((f) => f.status)).toEqual(['ACTIVE']);
-    expect(w.bus.names()).toEqual(['LogSynced']);
   });
 
   it('applies a second version as changes, supersedes the previous file, and keeps one ACTIVE file per log', async () => {
@@ -46,7 +45,6 @@ describe('SyncFile: a unified upload', () => {
     expect(rejected.run.status).toBe('REJECTED');
     expect(w.rows.live(project.id, 'UNIFIED')).toBe(51);
     expect([...w.runs.runs.values()].map((r) => r.status).sort()).toEqual(['REJECTED', 'SUCCEEDED']);
-    expect(w.bus.names()).toEqual(['LogSynced', 'SyncFailed']);
   });
 
   it('records nothing for a rejected file whose project is unknown', async () => {
@@ -87,7 +85,6 @@ describe('SyncFile: a unified upload', () => {
     expect(w.projects.projects.size).toBe(0);
     expect(w.runs.runs.size).toBe(0);
     expect(w.rows.applyCalls).toBe(0);
-    expect(w.bus.events).toEqual([]);
   });
 
   it('rolls everything back when the apply fails, records a FAILED run and keeps the last good data', async () => {
@@ -101,7 +98,6 @@ describe('SyncFile: a unified upload', () => {
     const statuses = [...w.runs.runs.values()].map((r) => r.status).sort();
     expect(statuses).toEqual(['FAILED', 'SUCCEEDED']);
     expect([...w.files.files.values()].filter((f) => f.status === 'ACTIVE')).toHaveLength(1);
-    expect(w.bus.names()).toEqual(['LogSynced', 'SyncFailed']);
   });
 
   it('stores the file name admin sees and records the creator of the run', async () => {

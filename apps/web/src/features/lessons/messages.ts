@@ -1,7 +1,6 @@
 /** Lessons learned wording (ADR-0004). */
 export const lessonsMessages = {
   title: 'Lessons learned',
-  subtitle: 'What we learned, and what to do next time.',
   newLesson: 'New lesson',
   addTile: 'Add a lesson',
   edit: 'Edit',

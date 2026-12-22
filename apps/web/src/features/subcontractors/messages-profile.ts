@@ -1,10 +1,11 @@
+import { plural } from '@/shared/i18n';
+
 /** Wording of a subcontractor's page (D42, ADR-0004, docs/05 §15). */
 
-const submittals = (count: string, n: number) => `${count} ${n === 1 ? 'submittal' : 'submittals'}`;
-const days = (n: number) => `${n} ${n === 1 ? 'day' : 'days'}`;
+const submittals = (n: number) => plural(n, 'submittal');
+const days = (n: number) => plural(n, 'day');
 
 export const profileMessages = {
-  back: 'Subcontractors',
   overline: 'Subcontractor',
   cells: {
     log: 'Log',
@@ -19,28 +20,27 @@ export const profileMessages = {
     onProject: (name: string) => `On ${name}`,
   },
   logs: {
-    title: 'Their logs',
+    title: 'Logs',
     hint: 'Each log has its own figures, over all projects. Choose one to see it below.',
     approved: 'approved',
     ofLatest: (count: string) => `of ${count} latest`,
-    onProjects: (n: number) => `on ${n} ${n === 1 ? 'project' : 'projects'}`,
+    onProjects: (n: number) => `on ${plural(n, 'project')}`,
     firstTime: (rate: string) => `First time ${rate}`,
     overdue: (rate: string) => `Overdue ${rate}`,
     none: 'No submittals in this log',
     shown: 'Shown below',
   },
   performance: {
-    title: 'How they perform',
+    title: 'Performance',
     description: (scope: string) => `${scope}, compared with every subcontractor in the same log.`,
     wholeLog: (value: string) => `Whole log: ${value}`,
     place: {
       label: 'Place by approval rate',
       value: (rank: number, ranked: number) => `${rank} of ${ranked}`,
-      sample: (count: string, n: number) => `Based on ${submittals(count, n)}`,
+      sample: (n: number) => `Based on ${submittals(n)}`,
       unranked: 'Not ranked',
       wholeLog: (rate: string) => `Approval rate of the whole log: ${rate}`,
-      tooFew: (count: string, n: number, minimum: number) =>
-        `Only ${submittals(count, n)}; a place needs at least ${minimum}`,
+      tooFew: (n: number, minimum: number) => `Only ${submittals(n)}; a place needs at least ${minimum}`,
       help: (minimum: number) =>
         `Subcontractors of this log with at least ${minimum} latest submittals, highest approval rate first. Equal rates share a place.`,
     },
@@ -60,7 +60,7 @@ export const profileMessages = {
     },
     rounds: {
       label: 'Review rounds',
-      base: (count: string, n: number) => `Average over ${submittals(count, n)} sent`,
+      base: (n: number) => `Average over ${submittals(n)} sent`,
       noBase: 'Nothing sent yet',
       help: 'How many times a submittal went to the consultant on average: 1 means the first one was enough so far.',
     },
@@ -74,7 +74,7 @@ export const profileMessages = {
       days: (n: number) => `${days(n)} overdue`,
       empty: 'Nothing is overdue with the consultant.',
       seeAll: 'See all overdue in the register',
-      note: (savedAt: string) => `Overdue days are read from the Excel as it was saved on ${savedAt} (UTC).`,
+      note: (savedAt: string) => `Overdue days are read from the Excel as it was saved on ${savedAt}.`,
     },
     underReview: {
       label: 'Under review',

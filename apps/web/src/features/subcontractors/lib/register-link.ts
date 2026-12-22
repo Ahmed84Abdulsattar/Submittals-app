@@ -1,19 +1,18 @@
 import type { Submittal } from '@innovo/contracts';
-import { PROJECT_PARAM, buildReportParams, type ReportFilters } from '@/shared/filters';
+import { subcontractorKey } from '@innovo/domain';
+import type { ReportFilters } from '@/shared/filters';
 import { figureHref, type TileTarget } from '@/shared/kpi';
+import { subcontractorHref } from '@/shared/navigation';
 
 /** The subcontractor directory never shows this key as a page: it collects the rows with a blank subcontractor. */
-export const NO_SUBCONTRACTOR_KEY = '(none)';
+export const NO_SUBCONTRACTOR_KEY = subcontractorKey(null);
 
 /**
  * A subcontractor's page (D42): the log and the date range travel along, and the chosen project (if any) becomes the
  * project the page opens on. Other filters stay on the list.
  */
 export function profileHref(key: string, filters: ReportFilters, projectId: string | null): string {
-  const start = new URLSearchParams(projectId === null ? {} : { [PROJECT_PARAM]: projectId });
-  const params = buildReportParams(start, { logType: filters.logType, from: filters.from, to: filters.to });
-  const qs = params.toString();
-  return `/subcontractors/${encodeURIComponent(key)}${qs ? `?${qs}` : ''}`;
+  return subcontractorHref(key, filters, projectId);
 }
 
 /** Where a row of the list goes: the subcontractor's page; the rows that name nobody have none, so the register lists them. */

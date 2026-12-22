@@ -86,7 +86,7 @@ export function SelectionBar({ count, actions, onClear, countLabel, clearLabel =
       role="region"
       aria-label="Selection"
       data-leaving={leaving || undefined}
-      className={cx('ui-selection-bar sticky bottom-4 z-20 mx-auto flex w-fit max-w-[calc(100%-2rem)] flex-wrap items-center gap-2 rounded-full glass-overlay py-1.5 ps-4 pe-1.5 shadow-overlay', className)}
+      className={cx('ui-selection-bar sticky bottom-4 z-20 mx-auto flex w-fit max-w-[calc(100%-2rem)] flex-wrap items-center gap-2 rounded-lg glass-overlay py-1.5 ps-4 pe-1.5 shadow-overlay', className)}
     >
       <span aria-live="polite" className="text-sm font-semibold">
         {(countLabel ?? ((n: number) => `${n} selected`))(shown)}
@@ -96,7 +96,7 @@ export function SelectionBar({ count, actions, onClear, countLabel, clearLabel =
       <button
         type="button"
         onClick={onClear}
-        className="ui-focus ui-press inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-full px-3 text-sm font-medium text-fg-muted hover:bg-hover hover:text-fg"
+        className="ui-focus ui-press inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-md px-3 text-sm font-medium text-fg-muted hover:bg-hover hover:text-fg"
       >
         <Icon name="x" size={16} />
         {clearLabel}

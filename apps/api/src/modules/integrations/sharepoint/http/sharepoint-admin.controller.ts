@@ -1,16 +1,14 @@
-import { Controller, Get, HttpCode, Inject, Post, UseInterceptors } from '@nestjs/common';
+import { Controller, Get, HttpCode, Inject, Post } from '@nestjs/common';
 import type { SharePointPollResponse } from '@innovo/contracts';
 import { RequirePermission } from '../../../../common';
 import { CheckSharePointConnection, type SharePointCheckReport } from '../application/check-connection.use-case';
 import { SharePointAdmin } from '../application/sharepoint-admin.use-case';
-import { SharePointErrorInterceptor } from './sharepoint-error.interceptor';
 
 /**
  * Admin-only endpoints of the SharePoint integration (ADR-0008). Not part of the public contract set (the web app has
  * no screen for them yet); permission `users:manage` = the admin role. No endpoint ever returns a token or secret.
  */
 @Controller('integrations/sharepoint')
-@UseInterceptors(SharePointErrorInterceptor)
 export class SharePointAdminController {
   constructor(
     @Inject(SharePointAdmin) private readonly admin: SharePointAdmin,

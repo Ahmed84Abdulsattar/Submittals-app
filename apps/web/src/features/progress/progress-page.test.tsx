@@ -11,12 +11,23 @@ import { chooseOption } from '@/shared/test/choose-option';
 vi.mock('next/navigation', () => navigationMock('/progress'));
 
 beforeEach(() => {
-  resetUrl();
+  // The project is chosen in the scope bar; with All projects the page asks for one.
+  resetUrl('project=p1');
   window.sessionStorage.clear();
 });
 afterEach(cleanup);
 
 describe('Progress: months', () => {
+  it('asks for a project with All projects in the scope bar, never opening a remembered one', async () => {
+    resetUrl();
+    window.sessionStorage.setItem('innovo.project', 'p1');
+    const listMonths = vi.fn(api().listMonths);
+    renderScreen(<ProgressPage />, { ...api(), listMonths });
+    expect(await screen.findByText('Choose a project')).toBeTruthy();
+    expect(screen.getByText('Pick a project in the bar at the top of the page to see its months.')).toBeTruthy();
+    expect(listMonths).not.toHaveBeenCalled();
+  });
+
   it('lists closed months with their version, the ended month as not closed and the current month as live', async () => {
     renderScreen(<ProgressPage />, api());
     const table = await monthsList();
@@ -24,6 +35,8 @@ describe('Progress: months', () => {
     expect(within(table).getByText('Not closed')).toBeTruthy();
     expect(within(table).getByText('Closed v2')).toBeTruthy();
     expect(within(table).getByText('Closed v1')).toBeTruthy();
+    // The scope bar names the project: the header is the title alone.
+    expect(screen.getByRole('heading', { level: 1, name: 'Progress' }).closest('header')?.textContent).toBe('Progress');
   });
 
   it('shows the live month by default with the live notice, the percentage tiles and the progress table', async () => {
@@ -51,7 +64,7 @@ describe('Progress: months', () => {
 
 describe('Progress: a closed month', () => {
   async function openAugust(permissions?: readonly ('kpis:read' | 'snapshot:read')[]) {
-    resetUrl('month=2026-08');
+    resetUrl('project=p1&month=2026-08');
     renderScreen(<ProgressPage />, api(), permissions);
     await screen.findByRole('table', { name: 'Counts of the closed month' });
   }
@@ -74,7 +87,7 @@ describe('Progress: a closed month', () => {
 
   it('marks a month that was reconstructed at go-live', async () => {
     const getSnapshot = async (...args: Parameters<ReturnType<typeof api>['getSnapshot']>) => ({ ...(await api().getSnapshot(...args)), trigger: 'BASELINE' as const });
-    resetUrl('month=2026-08');
+    resetUrl('project=p1&month=2026-08');
     renderScreen(<ProgressPage />, { ...api(), getSnapshot });
     expect(await screen.findByText('Reconstructed at go-live')).toBeTruthy();
     expect(screen.getByText(/from the log as it was that day/)).toBeTruthy();
@@ -90,7 +103,7 @@ describe('Progress: a closed month', () => {
 
   it('opens an earlier version on request', async () => {
     const getSnapshot = vi.fn(api().getSnapshot);
-    resetUrl('month=2026-08');
+    resetUrl('project=p1&month=2026-08');
     renderScreen(<ProgressPage />, { ...api(), getSnapshot });
     fireEvent.click(await screen.findByRole('button', { name: 'v1, view version 1' }));
     expect(await screen.findByText('You are viewing version 1. The latest version is 2.')).toBeTruthy();
@@ -101,7 +114,7 @@ describe('Progress: a closed month', () => {
     const exportSnapshot = vi.fn(() => Promise.resolve(new Blob(['x'])));
     URL.createObjectURL = vi.fn(() => 'blob:x');
     URL.revokeObjectURL = vi.fn();
-    resetUrl('month=2026-08');
+    resetUrl('project=p1&month=2026-08');
     renderScreen(<ProgressPage />, { ...api(), exportSnapshot });
     fireEvent.click(await screen.findByRole('button', { name: 'Export to Excel' }));
     await waitFor(() => expect(exportSnapshot).toHaveBeenCalledWith('p1', '2026-08', 'xlsx', 'SD'));
@@ -113,7 +126,7 @@ describe('Progress: a closed month', () => {
     const exportMonthReport = vi.fn(() => Promise.resolve(new Blob(['x'])));
     URL.createObjectURL = vi.fn(() => 'blob:x');
     URL.revokeObjectURL = vi.fn();
-    resetUrl('month=2026-08');
+    resetUrl('project=p1&month=2026-08');
     renderScreen(<ProgressPage />, { ...api(), exportMonthReport });
     fireEvent.click(await screen.findByRole('button', { name: 'PDF of all logs' }));
     await waitFor(() => expect(exportMonthReport).toHaveBeenCalledWith('p1', '2026-08'));

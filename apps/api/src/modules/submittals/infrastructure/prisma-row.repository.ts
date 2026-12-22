@@ -1,7 +1,7 @@
 import type { FieldValue, LogType } from '@innovo/domain';
 import { Inject, Injectable } from '@nestjs/common';
-import { Prisma, TransactionRunner, isUuid, refreshLogKpis } from '../../../database';
-import type { LoadScope, ReadModelUpdate, RowRepository } from '../application/ports';
+import { Prisma, TransactionRunner, isUuid, refreshLogKpis, setSubmittalRowOverrides } from '../../../database';
+import type { LoadScope, ReadModelUpdate, RowOverrides, RowRepository } from '../application/ports';
 import type { ReadModel, StoredRow } from '../domain/row-model';
 import { ROW_OMIT, WITH_FILE, toStoredRow } from './row-mapper';
 
@@ -96,5 +96,9 @@ export class PrismaRowRepository implements RowRepository {
       where: { id: rowId },
       data: { overrides: { ...overrides } as Prisma.InputJsonObject },
     });
+  }
+
+  async setOverridesMany(rows: readonly RowOverrides[]): Promise<void> {
+    await setSubmittalRowOverrides(this.tx.current(), rows.map((r) => ({ id: r.rowId, overrides: r.overrides })));
   }
 }

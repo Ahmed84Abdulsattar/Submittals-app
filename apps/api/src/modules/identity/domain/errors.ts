@@ -1,6 +1,6 @@
 import { DomainError } from '@innovo/domain';
 
-/** Base of the identity business errors; the HTTP layer maps them by `code` (identity-error.filter). */
+/** Base of the identity business errors; the HTTP layer maps them by `code` (http/identity-problems.ts). */
 export abstract class IdentityError extends DomainError {}
 
 /** Unknown e-mail, wrong password or disabled account: deliberately indistinguishable (no account enumeration). */

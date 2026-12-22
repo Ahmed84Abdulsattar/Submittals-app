@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import type { SubcontractorMerge } from '@innovo/contracts';
-import { Button, Disclosure, Skeleton, formatDate } from '@innovo/ui';
+import { Button, Drawer, Skeleton, formatDate } from '@innovo/ui';
 import { useFirstRows } from '@/shared/lists';
 import { useCan } from '@/shared/session';
 import { useMerges } from '../../hooks/use-merges';
@@ -18,7 +18,7 @@ function MergeRow({ merge, onUndo }: { merge: SubcontractorMerge; onUndo: () => 
         <p className="m-0 text-sm wrap-anywhere">
           <span className="font-medium">{from.name}</span> <span className="text-fg-muted">{text.countsAs}</span> <span className="font-medium">{into.name}</span>
         </p>
-        <p className="m-0 text-caption text-fg-muted wrap-anywhere">
+        <p className="m-0 text-xs text-fg-muted wrap-anywhere">
           {reason} · {text.byline(mergedBy.name, formatDate(mergedAt))}
         </p>
       </div>
@@ -71,7 +71,10 @@ function MergeList({ onUndo }: MergeListProps) {
   return <Merges merges={merges.data.items} onUndo={onUndo} />;
 }
 
-/** Below the list of subcontractors, admins only, closed until it is needed: the merges in force, a new one, undo. */
+/**
+ * A header action of the Subcontractors page, admins only: "Merged names" opens a drawer with the merges in force, a
+ * new one and undo. An admin tool, so it is not on the page itself; nothing is asked until it is opened.
+ */
 export function MergedNames() {
   const canMerge = useCan('subcontractors:merge');
   const [open, setOpen] = useState(false);
@@ -79,21 +82,25 @@ export function MergedNames() {
   if (!canMerge) return null;
   const close = () => setDialog(null);
   return (
-    <Disclosure title={text.title} open={open} onOpenChange={setOpen}>
-      {open && (
-        <div className="flex max-w-3xl flex-col items-start gap-4">
-          <p className="m-0 text-sm text-fg-muted">{text.intro}</p>
-          <Button variant="secondary" onClick={() => setDialog('new')}>
-            {text.open}
-          </Button>
-          <div className="w-full">
-            <MergeList onUndo={setDialog} />
+    <>
+      <Button variant="secondary" aria-haspopup="dialog" onClick={() => setOpen(true)}>
+        {text.title}
+      </Button>
+      <Drawer open={open} onClose={() => setOpen(false)} title={text.title} description={text.intro} size="lg">
+        {open && (
+          <div className="flex flex-col items-start gap-4">
+            <Button variant="secondary" onClick={() => setDialog('new')}>
+              {text.open}
+            </Button>
+            <div className="w-full">
+              <MergeList onUndo={setDialog} />
+            </div>
           </div>
-        </div>
-      )}
+        )}
+      </Drawer>
       {dialog === 'new' && <MergeDialog onClose={close} />}
       {dialog !== null && dialog !== 'new' && <UndoDialog merge={dialog} onClose={close} />}
-    </Disclosure>
+    </>
   );
 }
 

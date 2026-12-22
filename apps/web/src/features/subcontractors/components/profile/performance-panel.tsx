@@ -29,7 +29,7 @@ function placeOf({ ranking, wholeLog }: SubcontractorPerformance): Stat {
     label: t.label,
     help: t.help(minimum),
     value: rank === null ? t.unranked : t.value(rank, ranked),
-    base: rank === null ? t.tooFew(formatCount(sample), sample, minimum) : t.sample(formatCount(sample), sample),
+    base: rank === null ? t.tooFew(sample, minimum) : t.sample(sample),
     wholeLog: t.wholeLog(formatRate(wholeLog.approvalRate)),
   };
 }
@@ -66,7 +66,7 @@ function roundsOf({ reviewRounds: r, wholeLog }: SubcontractorPerformance): Stat
     label: t.label,
     help: t.help,
     value: rounds(r.average),
-    base: r.submitted === 0 ? t.noBase : t.base(formatCount(r.submitted), r.submitted),
+    base: r.submitted === 0 ? t.noBase : t.base(r.submitted),
     wholeLog: text.wholeLog(rounds(wholeLog.averageReviewRounds)),
   };
 }
@@ -74,16 +74,16 @@ function roundsOf({ reviewRounds: r, wholeLog }: SubcontractorPerformance): Stat
 function StatCell({ stat }: { stat: Stat }) {
   return (
     <div data-testid={`performance-${stat.id}`} className="flex min-w-0 flex-col gap-1">
-      <dt className="flex min-h-7 items-center gap-1.5 text-caption font-medium text-fg-muted">
+      <dt className="flex min-h-7 items-center gap-1.5 text-sm font-medium text-fg-muted">
         {stat.label}
         <CountHelp label={stat.label} help={stat.help} />
       </dt>
-      <dd className="m-0 text-2xl font-semibold tracking-[-0.02em]">{stat.value}</dd>
-      <dd className="m-0 flex items-start gap-1.5 text-caption text-fg">
+      <dd className="m-0 text-2xl font-semibold">{stat.value}</dd>
+      <dd className="m-0 flex items-start gap-1.5 text-xs text-fg">
         {stat.icon && <Icon name={stat.icon} size={16} aria-hidden="true" className="mt-0.5 shrink-0" />}
         {stat.base}
       </dd>
-      <dd className="m-0 text-caption text-fg-muted">{stat.wholeLog}</dd>
+      <dd className="m-0 text-xs text-fg-muted">{stat.wholeLog}</dd>
     </div>
   );
 }

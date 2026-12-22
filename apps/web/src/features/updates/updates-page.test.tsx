@@ -91,20 +91,30 @@ describe('Updates of every project', () => {
 });
 
 describe('Updates', () => {
+  it('has no Project or Log control of its own: both are chosen once in the scope bar', async () => {
+    setup();
+    expect(await screen.findByRole('radio', { name: '7 days' })).toBeTruthy();
+    expect(screen.queryByRole('combobox', { name: 'Project' })).toBeNull();
+    expect(screen.queryByRole('radiogroup', { name: 'Log' })).toBeNull();
+  });
+
   it('shows every kind of change with its count and one list at a time, the first one to begin with', async () => {
     setup();
     expect(await screen.findByText(/^Latest file with a change: i128 SD Log.xlsx, read 14 Dec 2026/)).toBeTruthy();
+    // The title is the panel label.
+    // The scope bar names the project: the header is the title alone.
+    expect(screen.getByRole('heading', { level: 1, name: 'Log changes' }).closest('header')?.textContent).toBe('Log changes');
     const approved = screen.getByRole('table', { name: 'Approved by the consultant' });
     // The consultant's answer is shown as the Register's status chips, the old one first.
     expect(within(approved).getAllByRole('img').map((chip) => chip.getAttribute('aria-label'))).toEqual(['C', 'B']);
     expect(within(approved).getByText('changed to')).toBeTruthy();
     const kinds = within(screen.getByRole('list', { name: 'Kind of change' })).getAllByRole('button');
     expect(kinds.map((k) => [k.textContent, k.getAttribute('aria-pressed')])).toEqual([
-      ['Approved by the consultant 1', 'true'],
-      ['Became overdue 1', 'false'],
-      ['Planned date changed 240', 'false'],
+      ['1 Approved by the consultant', 'true'],
+      ['1 Became overdue', 'false'],
+      ['240 Planned date changed', 'false'],
     ]);
-    fireEvent.click(screen.getByRole('button', { name: 'Became overdue 1' }));
+    fireEvent.click(screen.getByRole('button', { name: '1 Became overdue' }));
     expect(within(screen.getByRole('table', { name: 'Became overdue' })).getByText('3 days overdue')).toBeTruthy();
     expect(screen.getAllByRole('table')).toHaveLength(1);
     expect(screen.queryByRole('searchbox')).toBeNull();
@@ -112,7 +122,7 @@ describe('Updates', () => {
 
   it('counts the same on the tab, on the kinds and in the paging, and reaches the last row', async () => {
     const api = setup();
-    fireEvent.click(await screen.findByRole('button', { name: 'Planned date changed 240' }));
+    fireEvent.click(await screen.findByRole('button', { name: '240 Planned date changed' }));
     expect(screen.getByRole('tab', { name: /^What changed/ }).textContent).toBe('What changed242');
     expect(screen.getByText('Showing 1 to 25 of 240')).toBeTruthy();
     expect(screen.getByText('1 Dec 2026 → –')).toBeTruthy();
@@ -124,24 +134,24 @@ describe('Updates', () => {
     expect(screen.getByText('Showing 226 to 240 of 240')).toBeTruthy();
     expect(screen.getByRole('tab', { name: /^What changed/ }).textContent).toBe('What changed242');
     // Another kind starts on its own first page.
-    fireEvent.click(screen.getByRole('button', { name: 'Became overdue 1' }));
+    fireEvent.click(screen.getByRole('button', { name: '1 Became overdue' }));
     expect(screen.getByText('3 days overdue')).toBeTruthy();
   });
 
   it('searches a long list by reference, title or subcontractor and says how many match', async () => {
     const api = setup();
-    fireEvent.click(await screen.findByRole('button', { name: 'Planned date changed 240' }));
+    fireEvent.click(await screen.findByRole('button', { name: '240 Planned date changed' }));
     fireEvent.change(screen.getByRole('searchbox', { name: 'Search this list' }), { target: { value: 'drawing-00024' } });
     expect(await screen.findByText('1 of 240 match')).toBeTruthy();
     expect(api.getUpdates).toHaveBeenLastCalledWith(project.id, { logType: 'SD', period: 'LATEST', group: 'PLAN_MOVED', q: 'drawing-00024', page: 1 });
     fireEvent.change(screen.getByRole('searchbox', { name: 'Search this list' }), { target: { value: 'nothing like it' } });
     expect(await screen.findByText('No row matches the search')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Planned date changed 240' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: '240 Planned date changed' })).toBeTruthy();
   });
 
   it('goes back to the last page when the list got shorter', async () => {
     const api = setup();
-    fireEvent.click(await screen.findByRole('button', { name: 'Planned date changed 240' }));
+    fireEvent.click(await screen.findByRole('button', { name: '240 Planned date changed' }));
     const [approved, overdue] = updates.groups;
     if (!approved || !overdue) throw new Error('no groups');
     // A new file was read: 30 rows are left when the next page is asked for twice.
@@ -161,12 +171,13 @@ describe('Updates', () => {
     await waitFor(() => expect(api.getUpdates).toHaveBeenCalledWith(project.id, { logType: 'SD', period: 'WEEK' }));
     fireEvent.click(await screen.findByText('Title SD-1'));
     await waitFor(() => expect(currentPath()).toBe('/submittals'));
-    expect(Object.fromEntries(currentSearch())).toEqual({ project: project.id, logType: 'SD', open: 'SD-1' });
+    // Shop Drawings is the default log, so the link leaves it out (D40), as every register link does.
+    expect(Object.fromEntries(currentSearch())).toEqual({ project: project.id, open: 'SD-1' });
   });
 
   it('keeps tab, list, search and page in the URL, so Back from a row returns to the same place', async () => {
     const api = setup();
-    fireEvent.click(await screen.findByRole('button', { name: 'Planned date changed 240' }));
+    fireEvent.click(await screen.findByRole('button', { name: '240 Planned date changed' }));
     fireEvent.click(screen.getByRole('button', { name: 'Next' }));
     expect(await screen.findByText(longRef(26))).toBeTruthy();
     expect(Object.fromEntries(currentSearch())).toEqual({ project: project.id, kind: 'PLAN_MOVED', page: '2' });
@@ -212,12 +223,12 @@ describe('Updates', () => {
     const lookAlikes = Array.from({ length: 130 }, (_, i) => ({ name: `Firm ${i + 1} Steell`, rows: 1, like: `Firm ${i + 1} Steel`, likeRows: 2 }));
     const api = setup({ checks: { logType: 'SD', rows: 240, groups: [{ id: 'FUTURE_DATE', count: 240, found: 240, items: wrong }], lookAlikes } });
     await openFix();
-    expect((await screen.findByRole('button', { name: 'Submitted or returned in the future 240' })).getAttribute('aria-pressed')).toBe('true');
+    expect((await screen.findByRole('button', { name: '240 Submitted or returned in the future' })).getAttribute('aria-pressed')).toBe('true');
     expect(screen.getByRole('tab', { name: /^To fix in the Excel/ }).textContent).toBe('To fix in the Excel370');
     fireEvent.click(screen.getByRole('button', { name: 'Next' }));
     expect(await screen.findByText(longRef(26))).toBeTruthy();
     expect(api.getDataChecks).toHaveBeenLastCalledWith(project.id, { logType: 'SD', group: 'FUTURE_DATE', page: 2 });
-    fireEvent.click(screen.getByRole('button', { name: 'Names that may be the same 130' }));
+    fireEvent.click(screen.getByRole('button', { name: '130 Names that may be the same' }));
     for (let page = 2; page <= 6; page++) fireEvent.click(screen.getByRole('button', { name: 'Next' }));
     expect(screen.getByText('Firm 130 Steell')).toBeTruthy();
     expect(screen.getByText('Showing 126 to 130 of 130')).toBeTruthy();
@@ -225,7 +236,7 @@ describe('Updates', () => {
 
   it('a 50-character reference breaks inside its own column, the revision on a line of its own', async () => {
     setup();
-    fireEvent.click(await screen.findByRole('button', { name: 'Planned date changed 240' }));
+    fireEvent.click(await screen.findByRole('button', { name: '240 Planned date changed' }));
     const ref = screen.getByText(longRef(1));
     expect(ref.className).toContain('wrap-anywhere');
     expect(ref.closest('td')?.className).toContain('whitespace-normal');
@@ -235,14 +246,14 @@ describe('Updates', () => {
   it('proposes look-alike names; only an administrator can count them as one', async () => {
     setup();
     await openFix();
-    fireEvent.click(await screen.findByRole('button', { name: 'Names that may be the same 1' }));
+    fireEvent.click(await screen.findByRole('button', { name: '1 Names that may be the same' }));
     expect((await screen.findByRole('list', { name: /^Subcontractor names that may be the same$/ })).textContent).toContain('Al Nsar (1 row) / Al Nasr (12 rows)');
     expect(screen.queryByRole('button', { name: /^Count as one/ })).toBeNull();
     cleanup();
 
     const api = setup({}, ['submittals:read', 'kpis:read', 'subcontractors:merge']);
     await openFix();
-    fireEvent.click(await screen.findByRole('button', { name: 'Names that may be the same 1' }));
+    fireEvent.click(await screen.findByRole('button', { name: '1 Names that may be the same' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Count as one: Al Nsar as Al Nasr' }));
     const dialog = await screen.findByRole('dialog');
     fireEvent.change(within(dialog).getByRole('textbox', { name: /^Reason/ }), { target: { value: ' ' } });

@@ -44,7 +44,7 @@ Option 3.
 ## Consequences
 + Reported months never change silently; every figure can be traced to the rows behind it and exported.
 + Late corrections are handled explicitly (manual close or admin re-close with a reason).
-− Storage grows by one copy of the latest rows per project, log type and month (≈ 1–2k rows each; acceptable).
+− Storage grows by one copy of the latest rows per project, log type and month (≈ 1–2k rows each; acceptable). [**Revisited by A7: up to 5,000 rows per project at 100 projects; stated limit and plan.**]
 − Overdue Days in a snapshot is the Excel value as last saved before closing, not recomputed for the month end (ADR-0007 §4).
 − [**Obsolete with A1: no automatic close, no scheduler.**] Needs a scheduler for the auto-close: pg-boss cron in the backend; in the frontend phase the mock closes a past month the first
   time it is opened after its close time (there is no server clock), and offers a "close now" action for demos.
@@ -132,3 +132,41 @@ time" of the Decision and the first point of A5).
 - Versions stored before this change stay as they are. A re-close makes a new version under this rule.
 - Considered: keeping the figures of the closing day with a label. Rejected: a reader compares months, and late closing is normal.
 - The running month still cannot be closed; an interim report was offered and declined.
+
+**A7 (2026-12-21) — storage growth of the frozen rows: keep the table with a stated limit, plan the move before 100 projects.**
+- **Context.** The Consequences above accepted "≈ 1–2k rows each". ADR-0029 now targets **100 projects × 5,000 rows**
+  (220k–500k live rows). Each close copies every `L` row of the log, with its full register row as JSON, into
+  `month_snapshot_rows`; the table is append-only (no retention, no partitioning), and a re-close or a baseline close
+  adds a full copy of the log again.
+- **Volume (estimate, not measured).**
+
+  | Input | Low | High |
+  |---|---|---|
+  | live rows, 100 projects (ADR-0029) | 220,000 | 500,000 |
+  | of which `L` (about 75 %; older revisions are `S`) | 165,000 | 375,000 |
+  | bytes per frozen row on disk (JSONB `data` 1.2–1.6 KB + columns + two indexes and the key) | 1.5 KB | 2 KB |
+  | **per month** (every log closed once) | **0.25 GB** | **0.75 GB** |
+  | **per year** (+ about 10 % re-closes) | **3.3 GB** | **10 GB** |
+  | once at go-live: baseline close of 12 old months (A5) | 3 GB | 9 GB |
+
+  At today's 40 projects (89k rows, ADR-0020) it is about 1.6 GB a year. The rest of the database is under 5 GB.
+  Measure with `SELECT pg_size_pretty(pg_total_relation_size('month_snapshot_rows'));` after the first month closed on
+  the 100-project data set, and replace the estimate here.
+- **Options.** (a) Keep the table; storage auto-grow, a size alert and a stated limit. (b) Store each snapshot's rows as
+  one compressed, immutable document behind `StoragePort` (JSON compresses about tenfold), keeping only the columns the
+  closed-month detail filters on in SQL. (c) Partition the table by month. (c) keeps every byte in the database and
+  in its backups, so it helps maintenance, not size; it is not pursued.
+- **Decision: (a) now.**
+  - Azure: the server's storage auto-grows (`infra/azure/modules/postgres.bicep`, `autoGrow: 'Enabled'`, 32 GiB to
+    start; it never shrinks) and the `pg-storage` alert fires above `pgStoragePercent` (85 %, `modules/monitoring.bicep`).
+    Single VM / on-prem: IT's disk alert on the PostgreSQL volume, same threshold.
+  - Monthly check (after the month is closed): the size query above, noted with the date.
+  - **Stated limit:** (a) holds while `month_snapshot_rows` is under **10 GB** and the app has at most **60 active
+    projects**. Whichever comes first starts the work on (b).
+- **Plan: (b) before 100 projects.** A snapshot's rows become one gzip JSON document per snapshot version
+  (`snapshots/<projectId>/<logType>/<month>/v<version>.json.gz`), written in the close transaction's after-commit step
+  and referenced from `month_snapshots`; the filter columns (`seq`, `submittal_ref`, `rev`, `status`, `discipline`,
+  `subcontractor`) stay in SQL; old versions are moved by a one-off job, then the `data` column is dropped (contract
+  migration). The append-only and purge rules (A1 of 19 Nov) apply to the document as to the rows. A new ADR records it.
+- **Consequences.** + Nothing changes for users or the code now; the growth is watched and has a trigger. − Storage and
+  backups grow by the full copy every month until (b) ships; a 30-day point-in-time restore window holds every byte.

@@ -1,13 +1,13 @@
 'use client';
 
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import { useMemo, useState } from 'react';
 import type { PackageBreakdown, PackageCounts } from '@innovo/contracts';
-import { DataTable, Figure, type Column, type SortState } from '@innovo/ui';
+import { DataTable, Figure, countColumn as uiCountColumn, type Column, type SortState } from '@innovo/ui';
 import { logTypeLabel } from '@/shared/filters';
 import { NOT_SET_KEY, packageRows, rowHrefOf, rowIdOf, type PackageRow } from '../lib/package-rows';
 import { packagesMessages } from '../messages';
+import { useNavigate } from '@/shared/layout';
 
 const text = packagesMessages.table;
 const c = text.columns;
@@ -15,14 +15,14 @@ const c = text.columns;
 type CountKey = Exclude<keyof PackageCounts, 'approvalRate'>;
 
 /** A count as in Excel (detailed tab rule); the approval rate is the only percentage here. */
-const countColumn = (id: CountKey, width: string): Column<PackageRow> => ({
-  id,
-  header: c[id],
-  sortable: true,
-  align: 'end',
-  width,
-  cell: (r) => <Figure value={r.item[id]} format="count" animate="tween" mutedZero className={r.kind === 'all' ? 'font-semibold' : undefined} />,
-});
+const countColumn = (id: CountKey, width: string): Column<PackageRow> =>
+  uiCountColumn<PackageRow>({
+    id,
+    header: c[id],
+    width,
+    value: (r) => r.item[id],
+    emphasis: (r) => (r.kind === 'all' ? 'font-semibold' : undefined),
+  });
 
 const LINK = 'ui-focus rounded-sm font-semibold underline decoration-line underline-offset-4 hover:decoration-current';
 
@@ -35,7 +35,7 @@ function NameCell({ row, data }: { row: PackageRow; data: PackageBreakdown }) {
   const href = rowHrefOf(row, data);
   const name = nameOf(row);
   return (
-    <Link href={href} title={row.kind === 'all' ? undefined : text.open(name)} className={LINK}>
+    <Link href={href} className={LINK}>
       {name}
     </Link>
   );
@@ -57,7 +57,7 @@ function columnsOf(data: PackageBreakdown): readonly Column<PackageRow>[] {
       sortable: true,
       align: 'end',
       width: '8.75rem',
-      cell: (r) => <Figure value={r.item.approvalRate} format="percent" animate="tween" className={r.kind === 'all' ? 'font-semibold' : undefined} />,
+      cell: (r) => <Figure value={r.item.approvalRate} format="percent" className={r.kind === 'all' ? 'font-semibold' : undefined} />,
     },
   ];
 }
@@ -70,7 +70,7 @@ export function PackagesTable({ data }: { data: PackageBreakdown }) {
   const [sort, setSort] = useState<SortState | null>(null);
   const columns = useMemo(() => columnsOf(data), [data]);
   const rows = useMemo(() => packageRows(data, sort), [data, sort]);
-  const router = useRouter();
+  const navigate = useNavigate();
   return (
     <DataTable
       caption={text.caption(logTypeLabel(data.logType))}
@@ -78,7 +78,7 @@ export function PackagesTable({ data }: { data: PackageBreakdown }) {
       rows={rows}
       getRowId={rowIdOf}
       // A click anywhere on a row opens what its name links to.
-      onRowClick={(row) => router.push(rowHrefOf(row, data))}
+      onRowClick={(row) => void navigate(rowHrefOf(row, data))}
       sort={sort}
       onSortChange={setSort}
       layout="fixed"

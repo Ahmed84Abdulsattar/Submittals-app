@@ -4,6 +4,8 @@ import react from 'eslint-plugin-react';
 import reactHooks from 'eslint-plugin-react-hooks';
 import jsxA11y from 'eslint-plugin-jsx-a11y';
 import globals from 'globals';
+import vitest from '@vitest/eslint-plugin';
+import playwright from 'eslint-plugin-playwright';
 
 /** Features of apps/web (docs/design/screens.md). A feature may not import any other one. */
 export const FEATURES = [
@@ -109,6 +111,52 @@ export const base = tseslint.config(
   {
     files: ['**/*.{cjs,js}'],
     rules: { '@typescript-eslint/no-require-imports': 'off' },
+  },
+  // Unit, integration and contract tests (Vitest): the plugin's recommended rules.
+  {
+    files: ['**/*.{test,spec}.{ts,tsx}', '**/test/**/*.{ts,tsx}', '**/src/shared/api/contract/**/*.ts'],
+    ignores: ['**/e2e/**'],
+    plugins: { vitest },
+    rules: {
+      ...vitest.configs.recommended.rules,
+      // Vitest's expect takes a message as its second argument: expect(value, 'what failed').
+      'vitest/valid-expect': ['error', { maxArgs: 2 }],
+      // A focused test silently skips the rest of the suite; a skipped one is reported (the lint run allows no warning
+      // where it is strict).
+      'vitest/no-focused-tests': 'error',
+      'vitest/no-disabled-tests': 'warn',
+      // Type-level checks (expectTypeOf), Supertest's request(...).expect(...) and shared checks named expect... /
+      // assert... count as assertions.
+      'vitest/expect-expect': [
+        'error',
+        { assertFunctionNames: ['expect', 'expectTypeOf', 'expect*', 'assert*', 'request.**.expect'] },
+      ],
+      // Not turned on: the security and database suites branch on what the server answered (a refused or a stored
+      // upload, the owner's or another role's error code) and check each branch; splitting them would hide that.
+      'vitest/no-conditional-expect': 'off',
+    },
+  },
+  // Browser checks (Playwright): the plugin's recommended rules.
+  {
+    files: ['**/e2e/**/*.ts'],
+    plugins: playwright.configs['flat/recommended'].plugins,
+    rules: {
+      ...playwright.configs['flat/recommended'].rules,
+      // The flows assert inside their step helpers (signIn waits for the app, expectRegisterTotal checks the count).
+      'playwright/expect-expect': [
+        'warn',
+        {
+          assertFunctionNames: [
+            'signIn', 'firstSignIn', 'signOut', 'expectRegisterTotal', 'expectRoleRefused', 'scan', 'tabTo', 'openFirstRow',
+            'uploadLog', 'chooseUpload', 'importOldFormat',
+          ],
+        },
+      ],
+      // Describe names built from a variant ("light-1440") are strings at run time.
+      'playwright/valid-title': ['error', { ignoreTypeOfDescribeName: true }],
+      // A check that only applies to some deployments (https) is skipped by a condition, never unconditionally.
+      'playwright/no-skipped-test': ['warn', { allowConditional: true }],
+    },
   },
 );
 

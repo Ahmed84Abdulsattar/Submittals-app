@@ -138,7 +138,7 @@ describe('Files: undo, use again, delete (D32)', () => {
     expect(w.files.files.has(two.fileId)).toBe(false);
     expect(w.rows.live(p.id, 'UNIFIED')).toBe(40);
     expect(await statusOf(w, one.fileId)).toBe('IN_USE');
-    expect(w.audit.entries.at(-1)).toMatchObject({ action: 'source-file.deleted', detail: { restoredFileId: one.fileId } });
+    expect(w.audit.entries.at(-1)).toMatchObject({ action: 'source-file.deleted', after: { restoredFileId: one.fileId } });
   });
 
   it('deleting the only file empties the log (said in the preview); deleting a replaced file purges its rows', async () => {

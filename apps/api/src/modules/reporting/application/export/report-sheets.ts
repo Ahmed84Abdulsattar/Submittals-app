@@ -54,6 +54,8 @@ export function reportSheets(report: StoredReportVersion): SheetSpec[] {
     },
     {
       name: 'Issues of the month',
+      // Issue titles and texts are typed by any engineer: formula-looking text gets the apostrophe (owner, 21 Dec 2026).
+      quoteFormulaText: true,
       header: ['Issue', 'Type', 'Category', 'Raised', 'Closed', 'How it was solved', 'Actions taken'],
       columns: [long, text, text, day, day, long, long],
       rows: issues.map((i) => [

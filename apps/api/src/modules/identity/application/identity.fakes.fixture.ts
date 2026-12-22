@@ -1,10 +1,9 @@
 import { FixedClock } from '../../../platform/clock';
+import { ImmediateUnitOfWork, RecordingAuditTrail } from '../../../platform/persistence/testing';
 import type { Account, AccountPatch, LockState } from '../domain';
 import { CredentialGuard } from './credential-guard';
 import {
   type AttemptLog,
-  type AuditEntry,
-  type AuditTrail,
   type LoginAttempt,
   type NewAccount,
   type NewSession,
@@ -12,7 +11,6 @@ import {
   type PasswordHasher,
   type SessionRepository,
   type TokenIssuer,
-  type UnitOfWork,
   type UserRepository,
   type UserView,
 } from './ports';
@@ -64,6 +62,7 @@ export class FakeUsers implements UserRepository {
     if (a !== undefined)
       this.accounts.set(id, { ...a, passwordHash, mustChangePassword, lock: { failedCount: 0, lockedUntil: null } });
   };
+  lockForSignIn = async (id: string) => this.accounts.get(id) ?? null;
   saveLock = async (id: string, lock: LockState) => {
     const a = this.accounts.get(id);
     if (a !== undefined) this.accounts.set(id, { ...a, lock });
@@ -100,11 +99,6 @@ export class FakeAttempts implements AttemptLog {
       .sort((x, y) => x.getTime() - y.getTime());
 }
 
-export class FakeAudit implements AuditTrail {
-  readonly entries: AuditEntry[] = [];
-  record = async (e: AuditEntry) => void this.entries.push(e);
-}
-
 export const fakeHasher: PasswordHasher = {
   hash: async (p) => `hash:${p}`,
   verify: async (p, h) => h === `hash:${p}`,
@@ -113,7 +107,6 @@ export const fakeHasher: PasswordHasher = {
 
 export const fakeGenerator: PasswordGenerator = { generate: () => 'Temp-Password-1234567' };
 export const fakeTokens: TokenIssuer = { newToken: () => ({ token: 'tok', tokenHash: 'tok-hash' }) };
-export const inlineUnitOfWork: UnitOfWork = { run: (work) => work() };
 
 export class FakeMemberships extends ProjectMemberships {
   knownProjects = new Set(['p1', 'p2']);
@@ -135,6 +128,6 @@ export function world() {
   const users = new FakeUsers();
   const attempts = new FakeAttempts();
   const clock = new FixedClock(NOW);
-  const credentials = new CredentialGuard(users, attempts, fakeHasher, clock);
-  return { users, attempts, clock, credentials, sessions: new FakeSessions(), audit: new FakeAudit(), memberships: new FakeMemberships() };
+  const credentials = new CredentialGuard(users, attempts, fakeHasher, clock, new ImmediateUnitOfWork());
+  return { users, attempts, clock, credentials, sessions: new FakeSessions(), audit: new RecordingAuditTrail(), memberships: new FakeMemberships() };
 }

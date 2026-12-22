@@ -64,6 +64,11 @@ export class MemoryStore implements SnapshotStore {
     );
   }
 
+  newestOfMonth(projectIds: readonly string[], logType: LogType, month: IsoMonth): Promise<readonly StoredSnapshot[]> {
+    const found = projectIds.map((projectId) => this.pick({ projectId, logType, month })?.snapshot ?? null);
+    return Promise.resolve(found.filter((s): s is StoredSnapshot => s !== null));
+  }
+
   versionsOfMonth(projectIds: readonly string[], month: IsoMonth): Promise<readonly StoredVersion[]> {
     return Promise.resolve(this.all.map((w) => w.snapshot).filter((s) => s.month === month && projectIds.includes(s.projectId)));
   }

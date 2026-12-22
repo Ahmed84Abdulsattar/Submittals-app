@@ -35,8 +35,10 @@ describe('graceful shutdown (D58)', () => {
     const steps: string[] = [];
     const started = await slowServer(300, steps);
     server = started.server;
+    // Shut down only once the server has the request, not after a guessed delay.
+    const received = new Promise((resolve) => started.server.once('request', resolve));
     const open = get(started.port, '/slow');
-    await new Promise((resolve) => setTimeout(resolve, 50));
+    await received;
     const code = await shutdownGracefully({
       markDraining: () => steps.push('draining'),
       drainDelayMs: 0,

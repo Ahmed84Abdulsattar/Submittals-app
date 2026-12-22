@@ -1,5 +1,5 @@
 import { formatDateTime } from '@innovo/ui';
-import type { CountWithRate, KpiSummary, Rate } from '@innovo/contracts';
+import type { CountWithRate, KpiSummary, Rate, StatusGroup } from '@innovo/contracts';
 import { categoryLabel } from '../project';
 import { kpiMessages as text } from './messages';
 import type { TileTarget } from './tile-target';
@@ -18,7 +18,7 @@ export interface LedgerFigure {
   /** Stable hook for e2e tests (`kpi-approved`); the number is `<id>-value`. */
   id: string;
   label: string;
-  /** The letters the figure counts; hovering them lights the status lens. Empty for Overdue and Late vs plan. */
+  /** The status letters the figure counts. Empty for Overdue and Late vs plan. */
   codes: readonly LedgerCode[];
   rate: Rate;
   count: number;
@@ -44,15 +44,24 @@ export interface Ledger {
   trend: readonly (number | null)[];
 }
 
-function codesOf(kpis: KpiSummary, letters: readonly string[]): LedgerCode[] {
-  const described = new Map<string, string>(kpis.statusDistribution.map((s) => [s.status, s.description]));
-  return letters.map((code) => ({ code, description: described.get(code) }));
+/**
+ * The statuses the project counts in a figure, as the API sent them with the distribution (which code is approved is
+ * project data). None for a month frozen before the API sent them: the figure then shows no letters and opens nothing.
+ */
+function codesOf(kpis: KpiSummary, category: StatusGroup | undefined): LedgerCode[] {
+  if (category === undefined) return [];
+  return kpis.statusDistribution.filter((s) => s.category === category).map((s) => ({ code: s.status, description: s.description }));
 }
+
+/** A status figure opens the register on its letters. */
+const statusTarget = (codes: readonly LedgerCode[]): TileTarget | undefined =>
+  codes.length === 0 ? undefined : { status: codes.map((c) => c.code) };
 
 interface Spec {
   id: string;
   label: string;
-  letters: readonly string[];
+  /** The KPI bucket whose statuses the figure counts; none for Overdue and Late vs plan. */
+  category?: StatusGroup;
   figure: (k: KpiSummary) => CountWithRate;
   base: (k: KpiSummary) => number;
   help: string;
@@ -62,26 +71,27 @@ interface Spec {
 }
 
 const SPECS: readonly Spec[] = [
-  { id: 'kpi-approved', label: categoryLabel('APPROVED'), letters: ['A', 'B'], figure: (k) => k.tiles.approved, base: (k) => k.bases.total, help: text.help.approved, open: { status: ['A', 'B'] } },
-  { id: 'kpi-under-review', label: text.underReviewLabel, letters: ['UR'], figure: (k) => k.tiles.underReview, base: (k) => k.bases.total, help: text.help.underReview, open: { status: ['UR'] } },
-  { id: 'kpi-revise-rejected', label: text.reviseOrRejected, letters: ['C', 'D'], figure: (k) => k.tiles.reviseOrRejected, base: (k) => k.bases.total, help: text.help.reviseOrRejected, open: { status: ['C', 'D'] } },
-  { id: 'kpi-overdue', label: text.overdue, letters: [], figure: (k) => k.tiles.overdue, base: (k) => k.bases.withConsultant, help: text.help.overdue, noBase: text.noBase.overdue, open: { overdue: true }, extra: (k) => (k.fileLastSavedAt ? [text.excelSaved(formatDateTime(k.fileLastSavedAt))] : []) },
-  { id: 'kpi-late-vs-plan', label: text.lateVsPlan, letters: [], figure: (k) => k.tiles.lateVsPlan, base: (k) => k.bases.notSubmitted, help: text.help.lateVsPlan, noBase: text.noBase.lateVsPlan, open: { lateVsPlan: true } },
+  { id: 'kpi-approved', label: categoryLabel('APPROVED'), category: 'APPROVED', figure: (k) => k.tiles.approved, base: (k) => k.bases.total, help: text.help.approved },
+  { id: 'kpi-under-review', label: text.underReviewLabel, category: 'UNDER_REVIEW', figure: (k) => k.tiles.underReview, base: (k) => k.bases.total, help: text.help.underReview },
+  { id: 'kpi-revise-rejected', label: text.reviseOrRejected, category: 'REJECTED', figure: (k) => k.tiles.reviseOrRejected, base: (k) => k.bases.total, help: text.help.reviseOrRejected },
+  { id: 'kpi-overdue', label: text.overdue, figure: (k) => k.tiles.overdue, base: (k) => k.bases.withConsultant, help: text.help.overdue, noBase: text.noBase.overdue, open: { overdue: true }, extra: (k) => (k.fileLastSavedAt ? [text.excelSaved(formatDateTime(k.fileLastSavedAt))] : []) },
+  { id: 'kpi-late-vs-plan', label: text.lateVsPlan, figure: (k) => k.tiles.lateVsPlan, base: (k) => k.bases.notSubmitted, help: text.help.lateVsPlan, noBase: text.noBase.lateVsPlan, open: { lateVsPlan: true } },
 ];
 
 function figureOf(spec: Spec, kpis: KpiSummary): LedgerFigure {
   const { count, rate } = spec.figure(kpis);
+  const codes = codesOf(kpis, spec.category);
   return {
     id: spec.id,
     label: spec.label,
-    codes: codesOf(kpis, spec.letters),
+    codes,
     rate,
     count,
     base: spec.base(kpis),
     extra: spec.extra?.(kpis) ?? [],
     help: spec.help,
     noBase: spec.noBase ?? text.noBase.any,
-    open: spec.open,
+    open: spec.open ?? statusTarget(codes),
   };
 }
 
@@ -94,9 +104,4 @@ export function ledgerOf(kpis: KpiSummary): Ledger {
     total: kpis.tiles.total,
     trend: kpis.monthlyProgress.months.map((m) => m.cumulativeApprovalRate),
   };
-}
-
-/** True when the lens (the hovered or pinned letters) touches one of the figure's letters. */
-export function inLens(figure: LedgerFigure, lens: readonly string[] | null): boolean {
-  return lens !== null && figure.codes.some((c) => lens.includes(c.code));
 }

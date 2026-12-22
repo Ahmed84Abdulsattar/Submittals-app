@@ -1,11 +1,9 @@
-import {
-  DEFAULT_PAGE_SIZE,
-  MAX_PAGE_SIZE,
-  type Issue,
-  type IssueCreate,
-  type IssueListQuery,
-  type IssuePage,
-  type IssueUpdate,
+import type {
+  Issue,
+  IssueCreate,
+  IssueListQuery,
+  IssuePage,
+  IssueUpdate,
 } from '@innovo/contracts';
 import {
   IssueStatusTransitionError,
@@ -13,15 +11,13 @@ import {
   issueStatusActionFor,
 } from '@innovo/domain';
 import { Inject, Injectable } from '@nestjs/common';
+import { pageOf, pageWindow } from '../../../platform/paging';
+import { AUDIT_TRAIL, UNIT_OF_WORK, type AuditTrail, type UnitOfWork } from '../../../platform/persistence';
 import { IssueNotFoundError, UnknownIssueProjectsError } from '../domain/errors';
 import {
-  ISSUE_AUDIT_TRAIL,
   ISSUE_REPOSITORY,
-  ISSUE_UNIT_OF_WORK,
-  type IssueAuditTrail,
   type IssueFieldsPatch,
   type IssueRepository,
-  type IssueUnitOfWork,
   type StoredIssue,
 } from './ports';
 import { IssueSubmittals } from './issue-submittals';
@@ -35,11 +31,10 @@ export class ListIssues {
   ) {}
 
   async execute(query: IssueListQuery): Promise<IssuePage> {
-    const page = Math.max(1, query.page ?? 1);
-    const pageSize = Math.min(MAX_PAGE_SIZE, Math.max(1, query.pageSize ?? DEFAULT_PAGE_SIZE));
+    const window = pageWindow(query);
     const ids = query.submittalId === undefined ? undefined : await this.submittals.issuesOf(query.submittalId);
-    const { items, total } = await this.issues.list(query, { skip: (page - 1) * pageSize, take: pageSize }, ids);
-    return { items: await this.submittals.attach(items), page, pageSize, total, totalPages: Math.ceil(total / pageSize) };
+    const { items, total } = await this.issues.list(query, window, ids);
+    return pageOf(await this.submittals.attach(items), total, window);
   }
 }
 
@@ -58,7 +53,7 @@ export class CreateIssue {
   constructor(
     @Inject(ISSUE_REPOSITORY) private readonly issues: IssueRepository,
     @Inject(IssueSubmittals) private readonly submittals: IssueSubmittals,
-    @Inject(ISSUE_UNIT_OF_WORK) private readonly unitOfWork: IssueUnitOfWork,
+    @Inject(UNIT_OF_WORK) private readonly unitOfWork: UnitOfWork,
   ) {}
 
   async execute(input: IssueCreate, userId: string): Promise<Issue> {
@@ -84,7 +79,7 @@ async function attached(submittals: IssueSubmittals, stored: StoredIssue): Promi
 const AUDIT_ACTION = { close: 'issue.closed', reopen: 'issue.reopened' } as const;
 
 /**
- * PATCH /issues/{issueId} (issues:write): only the fields sent change; `type` never does. A status change must be
+ * PATCH /issues/{issueId} (issues:manage, admins only): only the fields sent change; `type` never does. A status change must be
  * allowed (D57: OPEN or REOPENED -> CLOSED, CLOSED -> REOPENED; else 422); the current status again is no change.
  * A real status change is audited (issue.closed / issue.reopened) in the same transaction as the edit.
  */
@@ -92,8 +87,8 @@ const AUDIT_ACTION = { close: 'issue.closed', reopen: 'issue.reopened' } as cons
 export class UpdateIssue {
   constructor(
     @Inject(ISSUE_REPOSITORY) private readonly issues: IssueRepository,
-    @Inject(ISSUE_AUDIT_TRAIL) private readonly audit: IssueAuditTrail,
-    @Inject(ISSUE_UNIT_OF_WORK) private readonly unitOfWork: IssueUnitOfWork,
+    @Inject(AUDIT_TRAIL) private readonly audit: AuditTrail,
+    @Inject(UNIT_OF_WORK) private readonly unitOfWork: UnitOfWork,
     @Inject(IssueSubmittals) private readonly submittals: IssueSubmittals,
   ) {}
 
@@ -118,7 +113,16 @@ export class UpdateIssue {
     const updated = await this.issues.update(issueId, patch, from);
     // Someone changed the status in between: their change stands, this one is refused.
     if (updated === null) throw new IssueStatusTransitionError(await this.issues.statusOf(issueId), to);
-    await this.audit.record({ actorId, action: AUDIT_ACTION[action], issueId, from, to });
+    // Company-wide (D46): no project.
+    await this.audit.record({
+      action: AUDIT_ACTION[action],
+      entityType: 'issue',
+      entityId: issueId,
+      projectId: null,
+      actorId,
+      before: { status: from },
+      after: { status: to },
+    });
     return updated;
   }
 

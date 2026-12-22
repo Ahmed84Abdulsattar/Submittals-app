@@ -20,7 +20,8 @@ describe('session expiry handling', () => {
     await client
       .fetchQuery({ queryKey: queryKeys.me(), queryFn: getMe, retry: false })
       .catch(() => undefined);
-    await new Promise((resolve) => setTimeout(resolve, 50));
+    // Nothing is in flight any more: a refetch started by the 401 would still be fetching here.
+    await vi.waitFor(() => expect(client.isFetching()).toBe(0));
     expect(getMe).toHaveBeenCalledTimes(1);
   });
 

@@ -53,7 +53,7 @@ export function CheckboxGroup(props: CheckboxGroupProps) {
       aria-invalid={error ? true : undefined}
       className={cx('flex min-w-0 flex-col gap-1 border-0 p-0', className)}
     >
-      <legend className="mb-1 p-0 text-caption font-medium leading-5 text-fg">
+      <legend className="mb-1 p-0 text-sm font-medium leading-5 text-fg">
         {legend}
         {required && <span aria-hidden="true"> *</span>}
       </legend>

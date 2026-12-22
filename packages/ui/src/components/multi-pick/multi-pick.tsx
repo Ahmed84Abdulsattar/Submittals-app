@@ -25,6 +25,8 @@ export interface MultiPickProps extends FieldOwnProps {
   /** Said in the list once nothing is left to add. */
   allChosenText?: string;
   disabled?: boolean;
+  /** The options are still being fetched: the field is off with a spinner and the chosen chips cannot be removed. */
+  loading?: boolean;
 }
 
 const fullText = (o: MultiPickOption) => (o.hint ? `${o.hint} · ${o.label}` : o.label);
@@ -41,9 +43,9 @@ function inListOrder(options: readonly MultiPickOption[], ids: readonly string[]
  * chips scroll in about four rows. For a short fixed list, CheckboxGroup shows every choice at once.
  */
 export function MultiPick(props: MultiPickProps) {
-  const { options, value, onChange, placeholder, noneText = 'None chosen', noMatch, allChosenText = 'Everything is chosen', wrapperClassName, ...field } = props;
+  const { options, value, onChange, placeholder, noneText = 'None chosen', noMatch, allChosenText = 'Everything is chosen', wrapperClassName, loading, ...field } = props;
   /** Nothing to choose from: the field is off, as Select is. */
-  const disabled = props.disabled === true || options.length === 0;
+  const disabled = props.disabled === true || options.length === 0 || loading === true;
   const root = useRef<HTMLDivElement>(null);
   const [said, setSaid] = useState('');
   const chosen = options.filter((o) => value.includes(o.value));
@@ -65,6 +67,7 @@ export function MultiPick(props: MultiPickProps) {
         searchHint={chosen.length > 0 ? `${chosen.length} chosen, type to add more` : undefined}
         noMatch={left.length === 0 ? allChosenText : noMatch}
         disabled={disabled}
+        loading={loading}
         keepOpen
       />
       {chosen.length === 0 ? (
@@ -109,14 +112,14 @@ function Chips({ label, chosen, root, onRemove }: ChipsProps) {
 function Chip({ option, onRemove }: { option: MultiPickOption; onRemove: (() => void) | null }) {
   const full = fullText(option);
   return (
-    <li title={full} className={cx('ui-chip-in inline-flex min-h-9 max-w-full items-center gap-1 rounded-full bg-field-edge ps-3 text-sm', onRemove ? 'pe-1' : 'pe-3')}>
+    <li title={full} className={cx('ui-chip-in inline-flex min-h-9 max-w-full items-center gap-1 rounded-sm bg-field-edge ps-3 text-sm', onRemove ? 'pe-1' : 'pe-3')}>
       <span className="truncate font-medium">{option.chip ?? full}</span>
       {onRemove && (
         <button
           type="button"
           onClick={onRemove}
           aria-label={`Remove ${full}`}
-          className="ui-focus ui-press ui-pop inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-full hover:bg-hover active:bg-selected"
+          className="ui-focus ui-press ui-pop inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-sm hover:bg-hover active:bg-selected"
         >
           <Icon name="x" size={16} />
         </button>

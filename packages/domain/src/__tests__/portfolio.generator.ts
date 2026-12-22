@@ -1,7 +1,7 @@
 import type { ConsultantCode, LogType } from '../codes';
 import { addDays } from '../dates';
 import type { KpiFilter } from '../evaluate/types';
-import type { IdentifiedProjectRows } from '../kpi/subcontractors';
+import type { IdentifiedProjectRows } from '../kpi/subcontractor-types';
 import type { ProjectSettings, SubcontractorAlias } from '../project';
 import { planSubcontractorMerge } from '../rules/subcontractor-alias';
 import type { SubmittalRowData } from '../submittal';

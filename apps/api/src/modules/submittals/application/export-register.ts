@@ -1,9 +1,10 @@
-import { submittalExportFileName, type Submittal, type SubmittalExportQuery, type SubmittalFilters } from '@innovo/contracts';
+import { exportPeriodLabel, submittalExportFileName, type Submittal, type SubmittalExportQuery, type SubmittalFilters } from '@innovo/contracts';
 import { writeWorkbook, type MetaLine, type SheetSpec } from '@innovo/importer';
 import { Inject, Injectable } from '@nestjs/common';
 import { CLOCK, type Clock } from '../../../platform/clock';
 import { APP_CONFIG, type AppConfig } from '../../../platform/config';
 import { registerQueryOf } from '../domain/register-query';
+import { ExportAudit } from './export-audit';
 import { criteriaOf, sortOf } from './criteria';
 import { exportMeta, filtersText, periodText, registerTitle } from './export-meta';
 import { periodDays } from './export-period';
@@ -69,7 +70,7 @@ async function exportSheets(
 /**
  * GET /projects/{id}/exports/submittals: one project's register with the same filters and sort as the list, as .xlsx,
  * for the whole project or whole months (ADR-0031: exports are per project; the months become the days of the
- * register's date rule). Named `<code>-<log>-<period>.xlsx`.
+ * register's date rule). Named `<code>-<log>-<period>.xlsx`. Every export is audited.
  */
 @Injectable()
 export class ExportRegister {
@@ -79,6 +80,7 @@ export class ExportRegister {
     @Inject(LOG_FILE_READER) private readonly files: LogFileReader,
     @Inject(CLOCK) private readonly clock: Clock,
     @Inject(APP_CONFIG) private readonly config: Pick<AppConfig, 'businessTimeZone'>,
+    @Inject(ExportAudit) private readonly exports: ExportAudit,
   ) {}
 
   async execute(projectId: string, query: SubmittalExportQuery): Promise<RegisterExport> {
@@ -90,7 +92,9 @@ export class ExportRegister {
     const [lastSavedAt, now] = [await this.files.lastSavedAt(projectId, query.logType), this.clock.now()];
     const heading = { title: registerTitle(project.code, query.logType), meta: registerMeta(project, query, now, lastSavedAt) };
     const fileName = submittalExportFileName(project.code, query.logType, { fromMonth, toMonth });
-    const bytes = await writeWorkbook(sheets.map((sheet) => ({ ...sheet, ...heading })), { createdAt: now, timeZone: this.config.businessTimeZone });
+    const bytes = await writeWorkbook(sheets.map((sheet) => ({ ...sheet, ...heading, quoteFormulaText: true })), { createdAt: now, timeZone: this.config.businessTimeZone });
+    const period = exportPeriodLabel({ fromMonth, toMonth });
+    await this.exports.record({ kind: 'register', format: 'xlsx', projectId, logType: query.logType, period, fileName });
     return { bytes, contentType: XLSX_CONTENT_TYPE, fileName };
   }
 

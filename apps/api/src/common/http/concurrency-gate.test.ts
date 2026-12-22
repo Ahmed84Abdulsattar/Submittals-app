@@ -52,9 +52,10 @@ describe('ConcurrencyGate', () => {
     const g = gate(1, 1, 500);
     const held = await g.acquire();
     const waiting = g.acquire();
-    const outcome = expect(waiting).rejects.toEqual(new GateFullError('WAIT_TIMED_OUT'));
+    // Caught at once, so the refusal that comes while the clock moves is not an unhandled rejection.
+    const outcome = waiting.then(() => 'admitted', (error: unknown) => error);
     await vi.advanceTimersByTimeAsync(501);
-    await outcome;
+    expect(await outcome).toEqual(new GateFullError('WAIT_TIMED_OUT'));
     expect(g.load).toEqual({ running: 1, waiting: 0 });
     held();
     expect(g.load).toEqual({ running: 0, waiting: 0 });

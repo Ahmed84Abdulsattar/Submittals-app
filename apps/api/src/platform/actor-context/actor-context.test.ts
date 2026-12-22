@@ -38,6 +38,31 @@ describe('actorContext (ADR-0019)', () => {
     actorContext.runAsSystem(() => expect(actorContext.current()).toEqual({ kind: 'system', userId: null }));
   });
 
+  it('carries the request id set before it through the request, across awaits and into system work', async () => {
+    expect(actorContext.trace()).toEqual({});
+    await new Promise<void>((done) => {
+      actorContextMiddleware({ id: 'req-12345678' }, {}, () => {
+        void (async () => {
+          await new Promise((resolve) => setTimeout(resolve, 1));
+          expect(actorContext.trace()).toEqual({ requestId: 'req-12345678' });
+          actorContext.runAsSystem(() => expect(actorContext.trace()).toEqual({ requestId: 'req-12345678' }));
+          done();
+        })();
+      });
+    });
+    actorContextMiddleware({}, {}, () => expect(actorContext.trace()).toEqual({}));
+  });
+
+  it('gives work run as another actor the trace it is given, else the caller trace', () => {
+    actorContext.runRequest(() => {
+      actorContext.runAs({ kind: 'system', userId: null }, () => expect(actorContext.trace()).toEqual({ requestId: 'r-1' }));
+      actorContext.runAs({ kind: 'system', userId: null }, () => expect(actorContext.trace()).toEqual({ job: 'a.b', jobId: 'j1' }), {
+        job: 'a.b',
+        jobId: 'j1',
+      });
+    }, 'r-1');
+  });
+
   it('ignores bindUser without a request holder (fails closed) and opens one per middleware call', () => {
     actorContext.bindUser('u1', 'ADMIN');
     expect(actorContext.current()).toEqual({ kind: 'none' });

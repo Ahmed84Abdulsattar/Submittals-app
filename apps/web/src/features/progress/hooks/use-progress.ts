@@ -1,6 +1,6 @@
 'use client';
 
-import { keepPreviousData, useMutation, useQuery, type UseMutationResult } from '@tanstack/react-query';
+import { keepPreviousData, useQuery, type UseMutationResult } from '@tanstack/react-query';
 import {
   LOG_TYPES,
   type KpiSummary,
@@ -10,7 +10,7 @@ import {
   type SnapshotExportFormat,
   type SnapshotVersion,
 } from '@innovo/contracts';
-import { queryKeys, useApiClient, useInvalidateProject } from '@/shared/api';
+import { queryKeys, useApiClient, useInvalidateProject, useSingleMutation } from '@/shared/api';
 import { downloadBlob } from '@/shared/download';
 import { exportFileName } from '../lib/export-file-name';
 
@@ -115,11 +115,11 @@ export interface RecloseInput {
   reason: string;
 }
 
-/** Admin: a new version of a closed month; the reason is part of the version history. */
+/** Admin: a new version of a closed month; the reason is part of the version history. Sent once: a second would be a second version. */
 export function useRecloseMonth(projectId: string): UseMutationResult<unknown, Error, RecloseInput> {
   const client = useApiClient();
   const refresh = useInvalidateProject(projectId);
-  return useMutation({
+  return useSingleMutation({
     mutationFn: ({ month, logType, reason }: RecloseInput) => client.recloseMonth(projectId, month, { logType, reason }),
     onSuccess: refresh,
   });
@@ -132,10 +132,10 @@ export interface ExportInput {
   format: SnapshotExportFormat;
 }
 
-/** Downloads the closed month as an Excel or PDF file in Innovo branding (built by the API). */
+/** Downloads the closed month as an Excel or PDF file in Innovo branding (built by the API); one file per click. */
 export function useExportMonth(projectId: string, projectCode: string): UseMutationResult<string, Error, ExportInput> {
   const client = useApiClient();
-  return useMutation({
+  return useSingleMutation({
     mutationFn: async ({ month, logType, format }: ExportInput) => {
       const all = logType === 'ALL';
       const blob = await (all ? client.exportMonthReport(projectId, month) : client.exportSnapshot(projectId, month, format, logType));

@@ -4,6 +4,9 @@
   "private": true,
   "description": "Zod schemas: the single source of truth for API request/response shapes (CONTRIBUTING.md 4.4).",
   "type": "module",
+  "sideEffects": [
+    "./src/plain-messages.ts"
+  ],
   "exports": {
     ".": "./src/index.ts"
   },

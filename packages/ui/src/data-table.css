@@ -1,20 +1,29 @@
 /*
- * DataTable v4 (section 14.4.6 table rows, 14.4.8 header shadow, 14.3 re-rank and revision ribbon).
+ * DataTable: row heights, row hover, sticky header shadow, inline expansion.
  * The fills reuse the Option A row tokens: --row-hover-fill is the same colour as --row-hover, as a plain colour so it
  * can fade (a gradient cannot).
  */
 :root {
-  --row-hover-fill: #9ef3ee59;
-  --head-shadow: 0 8px 16px -12px #12202352;
+  --row-hover-fill: #1220230a;
+  --head-shadow: 0 6px 12px -10px #1220233d;
   --head-line-scrolled: #12202324;
 }
 [data-theme='dark'] {
-  --row-hover-fill: #9ef3ee14;
+  --row-hover-fill: #ffffff0a;
   --head-shadow: 0 8px 16px -12px #000000b3;
   --head-line-scrolled: #ffffff24;
 }
 
-/* Rows: tint in 100 ms, out 220 ms (no flicker while moving down rows); the teal indicator grows from the centre. */
+/*
+ * Rows: 48 px (40 px compact); a quiet slate tint in 120 ms, out 160 ms (no flicker while moving down rows). A row that
+ * opens something shows a 2 px indicator at the inline start at once (it does not grow).
+ */
+.ui-row > td {
+  block-size: 3rem;
+}
+table.ui-compact .ui-row > td {
+  block-size: 2.5rem;
+}
 .ui-row > td {
   transition: box-shadow var(--dur-hover-out) var(--ease-out-quart);
 }
@@ -32,13 +41,12 @@
   inset-inline-start: -2px;
   inline-size: 2px;
   background-color: var(--row-indicator);
-  scale: 1 0;
-  transition: scale var(--dur-release) var(--ease-out-quart);
+  opacity: 0;
   pointer-events: none;
 }
 /* Only a row that opens something: the others keep the tint alone. */
 .ui-row.cursor-pointer:is(:hover, :focus-visible) > td:first-child::before {
-  scale: 1 1;
+  opacity: 1;
 }
 
 /* Sticky header: shadow and a 14 % hairline only once rows are under it (ScrollRegion / PageScroll set data-scrolled). */
@@ -91,24 +99,6 @@
   }
 }
 
-/* Re-rank: the sorted column's values carry a 6 % tint that fades over 600 ms (a / b restart the animation). */
-.ui-sort-flash-a {
-  animation: ui-sort-flash-a 600ms var(--ease-out-quart);
-}
-.ui-sort-flash-b {
-  animation: ui-sort-flash-b 600ms var(--ease-out-quart);
-}
-@keyframes ui-sort-flash-a {
-  from {
-    background-color: var(--bg-tint);
-  }
-}
-@keyframes ui-sort-flash-b {
-  from {
-    background-color: var(--bg-tint);
-  }
-}
-
 /* Inline expansion (revision ribbon): grid rows 0fr -> 1fr, 320 ms --ease-move; closed is also visibility hidden. */
 .ui-expand {
   display: grid;
@@ -149,13 +139,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .ui-row > td:first-child::before {
-    transition: none;
-  }
-  .ui-sort-flash-a,
-  .ui-sort-flash-b {
-    animation: none;
-  }
   .ui-expand,
   .ui-expand[data-open='true'] {
     transition: none;
@@ -213,6 +196,5 @@
   table.ui-compact > thead > tr > th > button {
     padding-inline: 8px;
     gap: 2px;
-    letter-spacing: 0.02em;
   }
 }

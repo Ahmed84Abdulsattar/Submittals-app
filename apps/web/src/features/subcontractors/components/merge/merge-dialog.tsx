@@ -83,7 +83,7 @@ export function MergeDialog(props: MergeDialogProps) {
     </>
   );
   return (
-    <Modal open onClose={props.onClose} title={text.title} description={text.stays} footer={footer}>
+    <Modal open busy={saving} onClose={props.onClose} title={text.title} description={text.stays} footer={footer}>
       <form id={formId} noValidate onSubmit={form.submit} className="flex flex-col gap-4">
         <NameFields form={form} />
         {form.from !== '' && form.into !== '' && <p className="m-0 text-sm">{text.effect(form.nameOf(form.from), form.nameOf(form.into))}</p>}

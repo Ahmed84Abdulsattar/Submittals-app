@@ -5,7 +5,7 @@ flowchart LR
   PR["projects<br/>header, review days, code lists,<br/>locations, photo"]
   SC["subcontractors<br/>names from the logs"]
   SU["submittals<br/>SD, MS, AB rows, revisions,<br/>corrections, comments"]
-  FI["files<br/>attachments, stored files,<br/>StoragePort"]
+  FI["files<br/>attachments,<br/>StoragePort"]
   IS["issues<br/>concerns, impact log<br/>(company-wide)"]
   LE["lessons<br/>lessons learned<br/>(company-wide)"]
   RE["reporting<br/>KPIs, progress,<br/>month-end snapshots, exports"]
@@ -36,6 +36,4 @@ flowchart LR
   PA --> LE
   PA --> FI
   SPI -. "SourceFileChanged" .-> IM
-  IM -. "LogSynced" .-> RE
-  SU -. "CorrectionApplied" .-> RE
   ID -. "every module may use identity" .- SU

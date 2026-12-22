@@ -14,7 +14,6 @@ import { SelectionBar, selectionColumn, useSelectionKey } from './selection';
 import { StackContext, useStackRole } from './stack';
 import { StackSort } from './stack-sort';
 import type { Column, DataTableProps, RowGroup } from './types';
-import { useSortFlash, type SortFlash } from './use-sort-flash';
 
 const LOADING_ROWS = 8;
 /** Space kept below a fillViewport table: page padding + footer, plus the pagination bar when shown. */
@@ -65,9 +64,8 @@ function TableHead<Row>({ columns, sort, onSort, stickyTop, chevron }: TableHead
 
 /** One page of rows, with group header rows and inline expansions; rows that keep their id FLIP to new places. */
 function TableBody<Row>({ props }: { props: DataTableProps<Row> }) {
-  const { columns, rows, getRowId, selectedRowId, onRowClick, pagination, loading, sort } = props;
+  const { columns, rows, getRowId, selectedRowId, onRowClick, pagination, loading } = props;
   const body = useRef<HTMLTableSectionElement>(null);
-  const flash = useSortFlash(sort, rows);
   const flip = props.flip !== false;
   useFlip(flip ? body : NO_FLIP, props.reRank ? { staggerPerPx: RERANK_MS_PER_PX } : undefined);
   const chevron = Boolean(onRowClick) && props.rowChevron !== false;
@@ -90,7 +88,6 @@ function TableBody<Row>({ props }: { props: DataTableProps<Row> }) {
           previous={index > 0 ? rows[index - 1] : undefined}
           span={span}
           chevron={chevron}
-          flash={flash}
           selected={selectedRowId === getRowId(row)}
           onActivate={onRowClick}
         />
@@ -105,7 +102,6 @@ interface RowBlockProps<Row> {
   previous?: Row;
   span: number;
   chevron: boolean;
-  flash: SortFlash | null;
   selected: boolean;
   onActivate?: (row: Row) => void;
 }
@@ -150,7 +146,7 @@ function GroupRow({ group, colSpan }: { group: RowGroup; colSpan: number }) {
 const BREAKPOINT_ORDER = ['2xl', 'xl', 'lg', 'md'] as const;
 
 /**
- * Empty columns for the hidden ones (audit 2026-11-23): a group header row spans every column, but a `hideBelow` cell
+ * Empty columns for the hidden ones: a group header row spans every column, but a `hideBelow` cell
  * is display:none, so it leaves the table grid and the visible cells pack to the start. The spare grid columns are
  * the LAST ones and, without a width, took an equal share of the free width (Users at 360 showed only the avatar).
  * The last n <col>s are 0 wide below the breakpoint at which n columns are hidden.

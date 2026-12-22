@@ -35,8 +35,11 @@ export const queryKeys = {
 
   /** Prefix of every project list (invalidate this one). */
   projects: () => ['projects'] as const,
-  projectList: (logType: LogType = 'SD') => ['projects', 'list', logType] as const,
+  /** The projects the caller may see (side panel, scope bar, pickers): under the prefix, so it refreshes with it. */
+  visibleProjects: () => ['projects', 'visible'] as const,
   project: (projectId: string) => [projectId, 'project'] as const,
+  /** What deleting the project would remove. */
+  deletePreview: (projectId: string) => [projectId, 'delete-preview'] as const,
   referenceLists: (projectId: string) => [projectId, 'reference-lists'] as const,
   filterOptions: (projectId: string, logType: LogType) =>
     [projectId, 'filter-options', logType] as const,
@@ -76,6 +79,8 @@ export const queryKeys = {
   /** The month reports of every project: an issue can name several projects, and stop naming one. */
   isMonthReport: (key: readonly unknown[]): boolean => key[1] === 'month-report',
 
+  /** The SharePoint connection (admins). */
+  sharepointStatus: () => ['integrations', 'sharepoint'] as const,
   sourceFiles: (projectId: string) => [projectId, 'sync', 'source-files'] as const,
   syncRun: (projectId: string, runId: string) => [projectId, 'sync', 'run', runId] as const,
   syncAll: (projectId: string) => [projectId, 'sync'] as const,

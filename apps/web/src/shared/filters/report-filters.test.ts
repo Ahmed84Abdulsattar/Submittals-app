@@ -14,6 +14,7 @@ describe('report filters in the URL', () => {
   it('reads every filter and ignores parameters it does not own', () => {
     const params = new URLSearchParams('project=p1&logType=MS&discipline=ARC,MEP&from=2026-01-01&to=2026-02-01&page=3');
     expect(parseReportFilters(params)).toEqual({
+      projectIds: ['p1'],
       logType: 'MS',
       discipline: ['ARC', 'MEP'],
       from: '2026-01-01',
@@ -59,6 +60,19 @@ describe('report filters in the URL', () => {
     expect(next.has('logType')).toBe(false);
     expect(next.has('subcontractor')).toBe(false);
     expect(buildReportParams(new URLSearchParams(), { logType: 'AB' }).get('logType')).toBe('AB');
+  });
+
+  it('reads the project of an old link (`projectIds`) and writes it as `project`', () => {
+    expect(parseReportFilters(new URLSearchParams('projectIds=p2')).projectIds).toEqual(['p2']);
+    expect(parseReportFilters(new URLSearchParams('project=p1&projectIds=p2')).projectIds).toEqual(['p1']);
+    const next = buildReportParams(new URLSearchParams('projectIds=p2'), { logType: 'SD', projectIds: ['p2'] });
+    expect(next.toString()).toBe('project=p2');
+  });
+
+  it('leaves the project in the URL when the filters name none (the scope bar chooses it)', () => {
+    const next = buildReportParams(new URLSearchParams('project=p1&discipline=ARC'), { logType: 'MS' });
+    expect(next.get('project')).toBe('p1');
+    expect(next.has('discipline')).toBe(false);
   });
 
   it('counts the filters that narrow the figures, not the chosen project nor the log', () => {

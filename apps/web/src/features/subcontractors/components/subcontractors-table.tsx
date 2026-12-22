@@ -23,9 +23,10 @@ interface SubcontractorsTableProps {
 }
 
 function Empty({ filtered, onClear }: Pick<SubcontractorsTableProps, 'filtered' | 'onClear'>) {
-  if (!filtered) return <EmptyState title={text.emptyTitle} description={text.emptyDescription} />;
+  if (!filtered) return <EmptyState graphic={false} title={text.emptyTitle} description={text.emptyDescription} />;
   return (
     <EmptyState
+      graphic={false}
       title={text.filteredEmptyTitle}
       description={text.filteredEmptyDescription}
       action={

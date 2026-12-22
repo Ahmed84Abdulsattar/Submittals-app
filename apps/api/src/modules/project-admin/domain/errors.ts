@@ -1,6 +1,6 @@
 import { DomainError } from '@innovo/domain';
 
-/** Base of the project-admin business errors; the HTTP layer maps them by `code` (project-admin-error.filter). */
+/** Base of the project-admin business errors; the HTTP layer maps them by `code` (http/project-admin-problems.ts). */
 export abstract class ProjectAdminError extends DomainError {}
 
 export class ProjectToDeleteNotFoundError extends ProjectAdminError {

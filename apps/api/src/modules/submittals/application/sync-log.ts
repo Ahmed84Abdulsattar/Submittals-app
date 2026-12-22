@@ -1,23 +1,20 @@
 import { fieldChangesOf, type LogType, type RowSource, type SubmittalRowData } from '@innovo/domain';
 import { Inject, Injectable } from '@nestjs/common';
 import { CLOCK, type Clock } from '../../../platform/clock';
-import { EVENT_BUS, type EventBus } from '../../../platform/events';
 import type { FileRecord, RowChange } from '../domain/sync-plan';
-import { CorrectionConflictRaised } from './events';
 import { ReadModelRefresher } from './read-model-refresher';
 import { CorrectionReconciler, type RaisedConflict } from './reconcile-corrections';
 import { SUBMITTAL_CHANGE_STORE, type RecordedChange, type SubmittalChangeStore } from './submittal-history';
 import { planSyncChanges } from './sync-changes';
+import { UNIT_OF_WORK, type UnitOfWork } from '../../../platform/persistence';
 import {
   LOG_LOCK,
   LOG_ROW_WRITER,
-  UNIT_OF_WORK,
   type LogLock,
   type LogRowWriter,
   type RetiredSet,
   type RowWrite,
   type SyncScope,
-  type UnitOfWork,
 } from './ports';
 
 /** A stored row as `importing` needs it to plan a sync (the importer's `PreviousRow`). */
@@ -92,25 +89,12 @@ export class ApplySync {
     @Inject(LOG_ROW_WRITER) private readonly writer: LogRowWriter,
     @Inject(CorrectionReconciler) private readonly reconciler: CorrectionReconciler,
     @Inject(ReadModelRefresher) private readonly refresher: ReadModelRefresher,
-    @Inject(EVENT_BUS) private readonly bus: EventBus,
     @Inject(LOG_LOCK) private readonly lock: LogLock,
     @Inject(SUBMITTAL_CHANGE_STORE) private readonly changes: SubmittalChangeStore,
   ) {}
 
   execute(input: ApplySyncInput): Promise<ApplySyncResult> {
     return this.uow.run(() => this.apply(input));
-  }
-
-  /** Publishes the conflicts a sync raised. Call it AFTER the sync's transaction committed. */
-  async announce(input: { projectId: string; syncRunId: string }, result: ApplySyncResult): Promise<void> {
-    for (const c of result.conflicts)
-      await this.bus.publish(CorrectionConflictRaised, {
-        projectId: input.projectId,
-        submittalRowId: c.submittalRowId,
-        correctionId: c.correctionId,
-        field: c.field,
-        syncRunId: input.syncRunId,
-      });
   }
 
   private async apply(input: ApplySyncInput): Promise<ApplySyncResult> {

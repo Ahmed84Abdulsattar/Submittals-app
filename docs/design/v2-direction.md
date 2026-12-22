@@ -1,5 +1,8 @@
 # UX v2: design direction
 
+> **Superseded in part (21 Dec 2026):** the current look is the quiet-gloss direction in `design-system.md`
+> ("Current direction"). Where this file differs on radius, motion, glare, lift, canvas layers or type sizes, that section wins.
+
 Status: **proposal** (16 Nov 2026). Phase 1 output: research and decisions only, no code.
 Owner: design. Source of truth for colours and type stays `docs/branding/brand-notes.md`; this file adds the
 web-specific decisions for v2 and supersedes the matching parts of `docs/design/design-system.md`, `motion.md` and

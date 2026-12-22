@@ -3,6 +3,7 @@
 import { useQuery } from '@tanstack/react-query';
 import type { ProjectSummary } from '@innovo/contracts';
 import { queryKeys, useApiClient } from '../api';
+import { useProjects } from '../project/use-projects';
 import { filterMessages } from './messages';
 import type { ProjectOption } from './project-select';
 
@@ -20,10 +21,13 @@ export interface ProjectOptions {
  */
 export function useProjectOptions(portfolio: boolean): ProjectOptions {
   const client = useApiClient();
-  const query = useQuery({
-    queryKey: portfolio ? queryKeys.portfolioProjects() : queryKeys.projects(),
-    queryFn: () => (portfolio ? client.listPortfolioProjects() : client.listProjects()),
+  const visible = useProjects(!portfolio);
+  const active = useQuery({
+    queryKey: queryKeys.portfolioProjects(),
+    queryFn: () => client.listPortfolioProjects(),
+    enabled: portfolio,
   });
+  const query = portfolio ? active : visible;
   const projects = query.data?.items ?? [];
   return {
     projects,

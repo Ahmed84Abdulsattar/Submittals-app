@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Smoke test of the two release images (ci.yml and release.yml run it before anything is pushed; ADR-0018).
+# Smoke test of the two release images (ADR-0018). ci.yml runs it on images that are never pushed; release.yml runs it on
+# the pushed images before the GitHub release is published (deploy-azure.yml deploys only a tag with a published release).
 #   scripts/ci/smoke-images.sh <api-image> <web-image>
 # Checks what unit tests cannot see: the musl native modules load inside the image, the Prisma CLI and the compiled
 # operations CLIs (db.js, sharepoint-check.js), psql and the role script are present, the API refuses to start without configuration (exit 78, config validated before Nest), the

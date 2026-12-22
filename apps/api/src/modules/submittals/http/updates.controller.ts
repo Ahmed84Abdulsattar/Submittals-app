@@ -6,14 +6,12 @@ import {
   type ProjectUpdates,
   type UpdatesQuery,
 } from '@innovo/contracts';
-import { Controller, Get, Inject, Param, Query, UseInterceptors } from '@nestjs/common';
+import { Controller, Get, Inject, Param, Query } from '@nestjs/common';
 import { RequirePermission, ZodQuery } from '../../../common';
 import { GetDataChecks, GetProjectUpdates } from '../application/project-updates';
-import { SubmittalsErrorInterceptor } from './submittals-error.interceptor';
 
 /** `/api/projects/:projectId/updates | data-checks`: what the Excel files changed, and what is wrong in them. */
 @Controller('projects/:projectId')
-@UseInterceptors(SubmittalsErrorInterceptor)
 export class UpdatesController {
   constructor(
     @Inject(GetProjectUpdates) private readonly updates: GetProjectUpdates,

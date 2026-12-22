@@ -17,9 +17,10 @@ const config: NextConfig = {
   productionBrowserSourceMaps: false,
   // Workspace packages ship as TypeScript source (ADR-0003); Next compiles them.
   transpilePackages: ['@innovo/contracts', '@innovo/domain', '@innovo/importer', '@innovo/ui'],
-  // D52: pages import everything from the '@innovo/ui' barrel; load only the modules a page uses (the charts and
-  // recharts stay off pages without a chart, /login included). packages/ui also declares itself side-effect free.
-  experimental: { optimizePackageImports: ['@innovo/ui'] },
+  // D52: pages import everything from the package barrels; load only the modules a page uses (the charts and
+  // recharts stay off pages without a chart, /login included). ui and domain declare themselves side-effect free.
+  // Not contracts: importing its barrel sets the plain validation messages of every form (a side effect by design).
+  experimental: { optimizePackageImports: ['@innovo/ui', '@innovo/domain'] },
   async headers() {
     // Pages and static assets, not /api (the API sends its own); the CSP (per-request nonce) and HSTS: src/proxy.ts.
     return [{ source: PAGE_HEADERS_SOURCE, headers: [...STATIC_SECURITY_HEADERS] }];

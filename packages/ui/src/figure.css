@@ -55,6 +55,3 @@
     transition: none;
   }
 }
-[data-perf='low'] .ui-fig-strip {
-  transition: none;
-}

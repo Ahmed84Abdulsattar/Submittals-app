@@ -1,11 +1,11 @@
-import { useId, useRef, useState, type ChangeEvent, type ReactNode, type RefObject } from 'react';
+import { useId, useRef, useState, type ChangeEvent, type RefObject } from 'react';
 import { Icon } from '../../icons/icon';
 import { cx } from '../../lib/cx';
 import { Button } from '../button/button';
 import type { FocalPoint } from './focal';
 import { FocalPicker } from './focal-picker';
 import { PhotoDropZone, useFileDrop } from './photo-drop-zone';
-import { BannerPreview, CardPreview } from './photo-previews';
+import { ThumbPreview, type ThumbPlace } from './photo-previews';
 import { PHOTO_TYPES, photoHint, validatePhotoFile, type PhotoRules } from './photo-validate';
 
 export interface PhotoFieldValue {
@@ -24,11 +24,10 @@ export interface PhotoFieldProps extends PhotoRules {
   onFocalChange: (focal: FocalPoint) => void;
   /** The Remove button. Confirm first if the caller wants to (the photo is gone for every user). */
   onRemove: () => void;
-  /** Preview copy, as the dashboard banner will show it. */
+  /** Project Code, on the thumbnail tile while the photo loads. */
   code: string;
-  title: string;
-  monthLabel?: string;
-  subtitle?: string;
+  /** The places named beside the thumbnail previews (default THUMB_PLACES). */
+  thumbPlaces?: readonly ThumbPlace[];
   /** Upload or save refusal from the server (problem+json message). Shown with an icon and announced. */
   error?: string;
   /** Uploading or saving: controls are disabled and the status line says so (no spinner). */
@@ -37,8 +36,6 @@ export interface PhotoFieldProps extends PhotoRules {
   disabled?: boolean;
   /** Replaces the "JPG, PNG or WebP, up to 5 MB" hint. */
   hint?: string;
-  /** An extra action on the dashboard-banner preview's caption row (caption start, action end, one line). */
-  captionAction?: ReactNode;
   className?: string;
 }
 
@@ -49,19 +46,11 @@ interface EditorProps extends PhotoFieldProps {
   locked: boolean;
 }
 
-/** Photo chosen: the dashboard banner (the whole photo), and the focal handle with the card it is for. */
-function PhotoEditor({ value, focal, setFocal, locked, onFocalChange, ...copy }: EditorProps) {
+/** Photo chosen: the whole photo with the focal handle, and the thumbnails as the app shows them, following it live. */
+function PhotoEditor({ value, focal, setFocal, locked, onFocalChange, code, thumbPlaces }: EditorProps) {
   const focalHint = useId();
-  const banner = {
-    url: value.url,
-    code: copy.code,
-    title: copy.title,
-    monthLabel: copy.monthLabel,
-    subtitle: copy.subtitle,
-  };
   return (
     <div className="ui-photo-previews grid gap-4">
-      <BannerPreview {...banner} captionAction={copy.captionAction} />
       <div className="ui-photo-edit-row">
         <div className="min-w-0">
           <FocalPicker
@@ -73,10 +62,10 @@ function PhotoEditor({ value, focal, setFocal, locked, onFocalChange, ...copy }:
             describedBy={focalHint}
           />
           <p id={focalHint} className="m-0 mt-1.5 text-xs text-fg-muted">
-            The banner shows the whole photo. For the small pictures, drag the dot (or use the arrow keys) to choose what stays in view.
+            The thumbnails crop the photo to a square. Drag the dot (or use the arrow keys) to choose what stays in view.
           </p>
         </div>
-        <CardPreview url={value.url} focal={focal} code={copy.code} />
+        <ThumbPreview url={value.url} focal={focal} code={code} places={thumbPlaces} layout="column" />
       </div>
     </div>
   );
@@ -259,7 +248,7 @@ export function PhotoField(props: PhotoFieldProps) {
       className={cx('grid gap-3', className)}
       {...drop.handlers}
     >
-      <p id={ids.label} className="m-0 text-caption font-medium text-fg">
+      <p id={ids.label} className="m-0 text-sm font-medium text-fg">
         {label}
       </p>
       <FileInput

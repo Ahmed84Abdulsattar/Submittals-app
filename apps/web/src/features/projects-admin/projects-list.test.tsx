@@ -23,27 +23,22 @@ const row = (i: number): ProjectAdminRow => ({
 
 describe('Projects page with many projects', () => {
   const many = Array.from({ length: 60 }, (_, i) => row(i));
-  const cards = () => within(screen.getByRole('list', { name: 'All projects' })).getAllByRole('listitem');
+  const names = () => within(screen.getByRole('table', { name: 'All projects' })).getAllByRole('link').map((a) => a.textContent);
   const open = async () => {
     renderWithSession(<ProjectsPage />, {
       ...projectMethods(),
       getMe: () => Promise.resolve(meOf('ADMIN', { permissions: ['projects:read', 'projects:approve'] })),
       listAdminProjects: () => Promise.resolve({ items: many }),
     });
-    await screen.findByRole('list', { name: 'All projects' });
+    await screen.findByRole('link', { name: 'Project 0' });
   };
 
-  it('starts with 24 cards in the order given; Show more adds 24 and moves to the first new card', async () => {
+  it('shows 50 rows a page in the order given, and the rest on the next page', async () => {
     await open();
-    expect(cards()).toHaveLength(24);
-    expect(within(cards()[0] as HTMLElement).getByRole('link').textContent).toBe('Project 0');
-    expect(screen.getByText('Showing 24 of 60 projects')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Show more' }));
-    expect(cards()).toHaveLength(48);
-    expect(document.activeElement).toBe(within(cards()[24] as HTMLElement).getByRole('link'));
-    fireEvent.click(screen.getByRole('button', { name: 'Show more' }));
-    expect(cards()).toHaveLength(60);
-    expect(screen.queryByRole('button', { name: 'Show more' })).toBeNull();
+    expect(names()).toHaveLength(50);
+    expect(names()[0]).toBe('Project 0');
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+    expect(names()).toEqual(many.slice(50).map((p) => p.name));
   });
 
   it('narrows by status, each with its count, and by code or name', async () => {
@@ -52,15 +47,15 @@ describe('Projects page with many projects', () => {
     // No Pending segment (no approval step); a project left pending from before is counted under All.
     expect(within(status).getAllByRole('radio').map((r) => r.textContent)).toEqual(['All 60', 'Active 58', 'Archived 1']);
     fireEvent.click(within(status).getByRole('radio', { name: 'Archived 1' }));
-    expect(cards().map((c) => within(c).getByRole('link').textContent)).toEqual(['Project 41']);
+    expect(names()).toEqual(['Project 41']);
     fireEvent.change(screen.getByRole('searchbox', { name: 'Search' }), { target: { value: 'i107' } });
     expect(await screen.findByText('No project matches')).toBeTruthy();
     fireEvent.click(within(status).getByRole('radio', { name: 'All 60' }));
-    expect(cards().map((c) => within(c).getByRole('link').textContent)).toEqual(['Project 7']);
+    expect(names()).toEqual(['Project 7']);
     expect(screen.getByText('1 project found')).toBeTruthy();
     fireEvent.change(screen.getByRole('searchbox', { name: 'Search' }), { target: { value: 'zzz' } });
     fireEvent.click(await screen.findByRole('button', { name: 'Show all projects' }));
-    expect(cards()).toHaveLength(24);
+    expect(names()).toHaveLength(50);
     expect((screen.getByRole('searchbox', { name: 'Search' }) as HTMLInputElement).value).toBe('');
   });
 });

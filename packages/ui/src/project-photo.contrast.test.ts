@@ -4,11 +4,11 @@ import { describe, expect, it } from 'vitest';
 import { composite, contrastRatio, parseHex } from './lib/contrast';
 
 /*
- * D43: the text sits on the deep-ocean brand surface beside the photo (never over it), so it is checked on both ends of
- * that surface. Only the focal handle lies over a photo: its worst case is a pure white one.
+ * D43: the thumbnail code sits on the deep-ocean tile, checked on both ends of it. Only the focal handle lies over a
+ * photo: its worst case is a pure white one.
  */
 const read = (file: string) => readFileSync(resolve(process.cwd(), 'src', file), 'utf8');
-const css = ['project-photo.css', 'project-mosaic.css']
+const css = ['project-photo.css', 'project-thumb-field.css']
   .map(read)
   .join(' ')
   .replace(/\/\*[\s\S]*?\*\//g, '');
@@ -47,27 +47,7 @@ function stack(base: string, ...over: string[]): string {
 const AA = 4.5;
 const WHITE_PHOTO = '#ffffff';
 
-describe('D43 photo banner text, AA on the brand surface', () => {
-  const surfaces = ['photo-deep', 'photo-deep-end'].map(v);
-
-  it.each([
-    ['title', 'photo-fg'],
-    ['subtitle', 'photo-fg-muted'],
-    ['accent line', 'photo-accent'],
-  ])('%s stays at 4.5:1 or more', (_label, token) => {
-    for (const surface of surfaces) expect(contrastRatio(v(token), surface)).toBeGreaterThanOrEqual(AA);
-  });
-
-  it('keeps the glass code pill and the solid month pill legible', () => {
-    for (const surface of surfaces) expect(contrastRatio(v('photo-fg'), stack(surface, v('photo-pill')))).toBeGreaterThanOrEqual(AA);
-    expect(contrastRatio(v('photo-accent'), v('photo-pill-accent'))).toBeGreaterThanOrEqual(AA);
-  });
-
-  it('lays nothing over the photo: no fade, no dim layer, no crop', () => {
-    expect(css).not.toMatch(/photo-fade|tile-dim|kenburns/);
-    expect(css).toMatch(/\.ui-photo-whole \{[^}]*object-fit: contain/);
-  });
-
+describe('D43 project photo colours, AA', () => {
   it('keeps the focal handle legible', () => {
     expect(
       contrastRatio(v('photo-fg'), stack(WHITE_PHOTO, v('photo-tile-label'))),
@@ -79,8 +59,12 @@ describe('D43 photo banner text, AA on the brand surface', () => {
     expect(contrastRatio(v('photo-fg'), v('photo-deep-end'))).toBeGreaterThanOrEqual(AA);
   });
 
-  it('adds no new colour: every hex is the deep ocean, the dark canvas, ocean, aqua, white or the aqua mix', () => {
-    const allowed = new Set(['0a3440', '061113', '208aae', '9ef3ee', 'ffffff', '25565f']);
+  it('has no banner left and lays no dim layer over a photo', () => {
+    expect(css).not.toMatch(/ui-photo-banner|ui-photo-whole|photo-fade|tile-dim|kenburns/);
+  });
+
+  it('adds no new colour: every hex is slate, the dark rail, aqua or white', () => {
+    const allowed = new Set(['122023', '0e1a1c', '9ef3ee', 'ffffff']);
     const hexes = [...css.matchAll(/#([0-9a-f]{6})(?:[0-9a-f]{2})?\b/gi)].map((m) =>
       (m[1] ?? '').toLowerCase(),
     );

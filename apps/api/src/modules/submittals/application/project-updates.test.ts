@@ -66,7 +66,8 @@ describe('GetPortfolioUpdates', () => {
     const views = (list: StoredRow[]) => viewRows(list, [], testSettings(), clock.today());
     const project = (id: string, code: string) => ({ id, code, name: `Project ${code}`, settings: testSettings() });
     const loader = {
-      forProjects: () => Promise.resolve([{ project: project('p2', 'i130'), views: views([]) }, { project: project('p1', 'i128'), views: views(rows) }]),
+      eachProject: <T>(_ids: unknown, _scope: unknown, visit: (loaded: { project: unknown; views: unknown }) => T) =>
+        Promise.resolve([{ project: project('p2', 'i130'), views: views([]) }, { project: project('p1', 'i128'), views: views(rows) }].map(visit)),
     } as unknown as RowViewLoader;
     const answer = PortfolioUpdatesSchema.parse(await new GetPortfolioUpdates(loader, storeOf([change]), clock).execute(['p1', 'p2'], { logType: 'SD', period: 'WEEK' }));
     expect(answer.projects).toEqual([

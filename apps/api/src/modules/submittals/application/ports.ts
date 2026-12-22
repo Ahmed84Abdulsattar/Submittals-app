@@ -33,12 +33,6 @@ export interface ProjectSettingsReader {
 }
 export const PROJECT_SETTINGS_READER = Symbol('PROJECT_SETTINGS_READER');
 
-/** Runs work in one database transaction (the sync's, or a correction's row + overrides + audit). Joins an outer one. */
-export interface UnitOfWork {
-  run<T>(work: () => Promise<T>): Promise<T>;
-}
-export const UNIT_OF_WORK = Symbol('UNIT_OF_WORK');
-
 /**
  * The per project + log lock of the sync (ADR-0012, risk R-DB1 (database testing C1/C2), the database's `lockLog`, scope `<projectId>:<logType>`), held until the transaction ends. Take it BEFORE
  * reading or writing any row or correction of the log, so the order is always: this lock, then row locks.
@@ -83,6 +77,13 @@ export interface RowRepository {
   refreshLogKpis(projectId: string, logType: LogType): Promise<void>;
   /** Replaces the denormalised copy of the corrections in effect on the row (kept in the same transaction). */
   setOverrides(rowId: string, overrides: Readonly<Record<string, FieldValue>>): Promise<void>;
+  /** The same for many rows in one write (a sync reconciling the corrections of the rows it changed). */
+  setOverridesMany(rows: readonly RowOverrides[]): Promise<void>;
+}
+
+export interface RowOverrides {
+  readonly rowId: string;
+  readonly overrides: Readonly<Record<string, FieldValue>>;
 }
 export const ROW_REPOSITORY = Symbol('ROW_REPOSITORY');
 
@@ -216,12 +217,6 @@ export interface AuditEntry {
   readonly after: JsonObject | null;
   readonly reason: string | null;
 }
-
-/** The append-only audit trail (who, when, old, new, reason). */
-export interface AuditTrail {
-  append(entries: readonly AuditEntry[]): Promise<void>;
-}
-export const AUDIT_TRAIL = Symbol('AUDIT_TRAIL');
 
 export interface CommentRecord {
   readonly id: string;

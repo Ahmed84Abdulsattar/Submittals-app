@@ -2,15 +2,17 @@
 # docker-compose.prod.yml (ADR-0002). Credentials here are for the local dev database and are not secrets.
 services:
   postgres:
-    image: postgres:16-alpine
+    # Pinned by digest, the same image as docker-compose.prod.yml.
+    image: postgres:16-alpine@sha256:f2f98726820d0342055351c6e9d36e705f5bfffb3dd53ff556325114b08afb6d
     container_name: innovo-submittals-postgres
     restart: unless-stopped
     environment:
       POSTGRES_USER: innovo
       POSTGRES_PASSWORD: innovo
       POSTGRES_DB: innovo_submittals
+    # This machine only: the dev credentials below must not be reachable from the network.
     ports:
-      - '${POSTGRES_PORT:-5432}:5432'
+      - '127.0.0.1:${POSTGRES_PORT:-5432}:5432'
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:

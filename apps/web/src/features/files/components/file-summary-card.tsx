@@ -4,9 +4,10 @@ import { detailMessages } from '../messages';
 
 const m = detailMessages.summary;
 
-const overline = 'text-[11px] font-semibold uppercase tracking-[0.06em] text-fg-muted';
+/** Section heading of the file surface: 16 / 600, sentence case. */
+const sectionTitle = 'text-base font-semibold';
 
-/** What the file did, as the upload manifest shows it: the counts lead at 28 / 600 (zeros muted), labels after. */
+/** What the file did, as the upload manifest shows it: the counts lead at 24 / 600 (zeros muted), labels after. */
 export function FileSummarySection({ file }: { file: FileDetail }) {
   const items: [string, number][] = [
     [m.added, file.counts.added],
@@ -16,15 +17,15 @@ export function FileSummarySection({ file }: { file: FileDetail }) {
   ];
   return (
     <section aria-labelledby="file-did" className="space-y-3">
-      <h2 id="file-did" className={overline}>
+      <h2 id="file-did" className={sectionTitle}>
         {detailMessages.summaryTitle}
       </h2>
       <dl className="grid grid-cols-2 gap-4 md:grid-cols-4">
         {items.map(([label, n]) => (
           <div key={label} className="flex min-w-0 flex-col-reverse gap-0.5">
             <dt className="text-xs text-fg-muted">{label}</dt>
-            <dd className="text-[28px] font-semibold leading-none">
-              <Figure value={n} format="count" animate="roll" mutedZero />
+            <dd className="text-2xl font-semibold leading-none">
+              <Figure value={n} format="count" mutedZero />
             </dd>
           </div>
         ))}
@@ -39,7 +40,7 @@ export function FileNotesSection({ file }: { file: FileDetail }) {
   if (notes.length === 0) return null;
   return (
     <section aria-labelledby="file-notes" className="space-y-2">
-      <h2 id="file-notes" className={overline}>
+      <h2 id="file-notes" className={sectionTitle}>
         {detailMessages.warningsTitle}
       </h2>
       <ul className="space-y-1 text-sm">

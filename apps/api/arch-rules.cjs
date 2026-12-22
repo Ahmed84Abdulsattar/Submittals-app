@@ -19,8 +19,8 @@ const ALLOWED = {
   subcontractors: ['projects', 'submittals', 'identity'],
   files: ['identity'],
   submittals: ['projects', 'files', 'identity'],
-  issues: ['projects', 'submittals', 'identity'], // ADR-0017 A2: the submittals an issue affects
-  lessons: ['projects', 'identity'],
+  issues: ['submittals', 'identity'], // ADR-0017 A2: the submittals an issue affects
+  lessons: ['identity'],
   'integrations/sharepoint': ['files', 'identity'],
   importing: ['submittals', 'projects', 'integrations/sharepoint', 'files', 'identity'],
   reporting: ['submittals', 'projects', 'subcontractors', 'importing', 'issues', 'identity'],
@@ -113,14 +113,14 @@ const sharedLayerRules = [
   {
     name: 'api-platform-is-kernel',
     severity: 'error',
-    comment: 'src/platform (config, clock, events, jobs) is the shared kernel: it depends on no app code.',
+    comment: 'src/platform (config, clock, events, jobs, persistence ports, paging, ...) is the shared kernel: it depends on no app code.',
     from: { path: `${API}platform/` },
     to: { path: `${API}(modules|common|database)/` },
   },
   {
     name: 'api-platform-public-api-only',
     severity: 'error',
-    comment: 'Use src/platform/<part>/index.ts (adapters and internals stay private; testing.ts is for tests).',
+    comment: 'Use src/platform/<part>/index.ts (adapters and internals stay private; jobs/testing.ts and persistence/testing.ts are for tests).',
     from: { pathNot: [`${API}platform/`, API_TESTS] },
     to: { path: `${API}platform/`, pathNot: [`${API}platform/[^/]+/index\\.ts$`, `${API}platform/json\\.ts$`] },
   },
@@ -174,7 +174,7 @@ const vendorRules = [
   {
     name: 'api-test-helpers-only-in-tests',
     severity: 'error',
-    comment: 'Test doubles (src/platform/jobs/testing.ts, *.fixture.ts) are imported by tests only.',
+    comment: 'Test doubles (src/platform/jobs/testing.ts, *.fixture.ts) are imported by tests only; persistence/testing.ts is kept out by api-platform-public-api-only.',
     from: { path: '^apps/api/', pathNot: API_TESTS },
     to: { path: [`${API}platform/jobs/testing\\.ts$`, `${API}.+\\.fixture\\.ts$`] },
   },

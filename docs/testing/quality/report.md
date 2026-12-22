@@ -9,6 +9,28 @@ Scope (test plan): API testing, compatibility testing, accessibility testing, pr
 | Accessibility Testing | Yes | Pass. Run 1 found 2 serious axe rules (A11Y-D1, D2) and 1 keyboard finding (A11Y-F1), all fixed by the frontend on 26 Nov; the nightly run on GitHub (fails on any serious or critical violation) is green on 28 and 29 Nov: 0 serious / critical. Keyboard path, focus visible and reduced motion pass; no contrast violations. |
 | Production Readiness | Yes | Pass locally; Azure steps pending. cf81b2d gate green; smoke suite, go-live checklist and runbook (rollback, restore, clean start) exist. Azure-only checks are go-live steps 6-18. |
 
+## 0. The suites as they are on 21 Dec 2026
+The demo mode and its mock API were removed (ADR-0028, commit 65fc3e8), and with them 48 e2e files, the compatibility
+suite (`playwright.compat.config.ts`, `e2e/compat/`) and the accessibility specs of `e2e/a11y/`. Sections 1 to 3 below
+keep the November runs as history; the figures in them (162 mock contract cases, 164 / 185 e2e tests, 139 nightly tests,
+the CI job `Build + e2e`) describe suites that no longer exist. What runs today:
+
+| Suite | Where | Runs in |
+|---|---|---|
+| Unit (domain, importer, contracts, API, web, ui) | `**/*.test.ts(x)`; the role x permission table is written out in `packages/contracts/src/role-permissions.test.ts`; the legacy importer is checked in CI on an anonymised extract per registered profile (`packages/importer/src/acceptance/legacy-extract.test.ts`, `docs/data/fixtures/legacy-extract-expected.json`) and a 1,632-row unified log (`volume.test.ts`) | CI `Lint, typecheck, unit, architecture` |
+| API integration | `apps/api/test/**/*.int.test.ts`, PostgreSQL 16 in a container (never the embedded fallback in CI), including the real job queue (`test/db/pg-boss-queue.int.test.ts`) and the ALLOW_LOG_EDITS kill switch set in the environment (`test/submittals/log-edits-off.int.test.ts`) | CI `API integration (PostgreSQL via Testcontainers)` |
+| API contract | `apps/web/src/shared/api/contract/*-tests.ts` against the real API (Material and Shop Drawing fixtures), ordered, stops at the first failure | CI `Real app in the browser (contract + e2e)`; nightly |
+| Browser flows | `e2e/app.spec.ts` (the main path) and `e2e/flows.spec.ts` (revisions, correction conflict, old-format switch, re-close, refused file, issue link, role limits, keyboard-only) on the real app (ADR-0028) | CI, same job |
+| Every page + axe | `e2e/pages.spec.ts`: every page opens with its own title and a heading, no error screen, no API 5xx, no script or console error, no sideways scroll, no serious / critical axe finding, light 1440 and dark 360 | CI (Chromium); nightly also Firefox and WebKit |
+| Response-time budgets | `apps/api/test/perf/{kpi-digest,register}.budget.int.test.ts` (ADR-0029 / ADR-0030) at 20 projects | nightly `Response-time budgets and API contract` |
+| Production smoke | `e2e/smoke/` after a deploy; fails when only some of its settings are given | `deploy-azure.yml` |
+| Unit coverage | `pnpm test:coverage`: packages/domain (floors: statements 98, branches 91, functions 98, lines 98 %) and packages/importer (96 / 87 / 98 / 97 %), set just under the 21 Dec measurement | nightly `Unit test coverage (domain rules and importer)` |
+| Test lint | `@vitest/eslint-plugin` recommended rules on every test (expect with a message allowed; branching checks allowed) and `eslint-plugin-playwright` recommended rules on `e2e/` (packages/config/eslint) | CI `pnpm lint` |
+
+Not covered any more (risks reopened in `docs/testing/design/risk-register.md`): touch devices (iPhone / iPad) and
+WebKit flows (R-QA4), dialogs under axe and the keyboard-only path beyond the flow written back (R-QA3), and the
+removed flows until their replacements in `e2e/flows.spec.ts` are green (R-QA6).
+
 ## 1. API testing
 ### 1.1 Suites
 | Layer | Suite | Size | Command |
@@ -53,6 +75,8 @@ OpenAPI 3.1.0 is generated from the Zod contracts (packages/contracts/src/openap
 | A5 | No schema-based fuzzing from openapi.json | Low | Optional, against UAT |
 
 ## 2. Compatibility testing
+History (26-30 Nov). This suite was removed on 17 Dec 2026 with the demo mode (ADR-0028); see section 0.
+
 ### 2.1 Set-up
 `playwright.compat.config.ts` plus `e2e/compat/` (compat-helpers.ts, core.spec.ts), on the demo build (in-browser mock API, clock pinned), served by next start on port 3330 (COMPAT_PORT), 1 worker on this laptop (COMPAT_WORKERS).
 
@@ -112,6 +136,8 @@ It is filtered like COMPAT-N1, for same-origin `/api/` requests only (`e2e/compa
 Not covered: real Safari on macOS/iOS and real Android devices. WebKit and Chromium engine emulation in Playwright is the industry proxy, so a short manual pass on a real iPhone and iPad during UAT is recommended (uat-checklist).
 
 ## 3. Accessibility testing
+History (26-29 Nov). `e2e/a11y/` was removed on 17 Dec 2026; the page scan lives on in `e2e/pages.spec.ts` (see section 0).
+
 ### 3.1 Set-up
 `e2e/a11y/` runs on Chromium (project a11y) with axe-core 4.x via @axe-core/playwright, tags wcag2a wcag2aa wcag21a wcag21aa. Every scan is saved to test-results/a11y/<variant>/<name>.json (all violations, any impact). A test fails only on serious or critical (target 0). Motion is reduced during scans.
 
@@ -173,16 +199,14 @@ Local vs Azure: everything except the "Yes" rows was run locally (Windows laptop
 |---|---|---|
 | R-QA1 | CI never ran on GitHub (recorded) | Closed 27 Nov: every job green on GitHub on each push; branch protection when the repository moves to the company organisation |
 | R-QA2 | Rollback and the clean-start storage purge not exercised (recorded) | One rehearsal on Azure: deploy v1.0.0, then v1.0.1, then back |
-| R-QA3 | The compat and a11y suites (playwright.compat.config.ts) are not in CI, the root tsconfig include or the root lint script | Done 27 Nov: nightly job (a11y + Chromium + Firefox), config in tsconfig and lint; WebKit after R-QA4 |
-| R-QA4 | The regular e2e runs on Chromium only, so WebKit-only defects (COMPAT-F1) go unseen | Done 30 Nov: WebKit desktop, iPhone and iPad in the nightly run |
-| R-QA5 | No automated a11y gate | Done: the nightly run fails on serious / critical (green since 28 Nov) |
-| R-QA6 | Since 26 Nov, e2e locators follow the new accessible names | Closed: the full e2e (185) is green on GitHub on every push since 27 Nov |
+| R-QA3 | Dialogs under axe and the keyboard-only path | Reopened 21 Dec: the suites were removed (ADR-0028); one keyboard flow is back in `e2e/flows.spec.ts` |
+| R-QA4 | WebKit-only defects (COMPAT-F1) | Reopened 21 Dec: nightly opens every page in WebKit desktop; no touch devices and no WebKit flows any more |
+| R-QA5 | No automated a11y gate | Every page under axe on every push and nightly (`e2e/pages.spec.ts`); dialogs not scanned (R-QA3) |
+| R-QA6 | e2e coverage of the user flows | Reopened 21 Dec: 48 e2e files removed on 17 Dec; eight replacements written in `e2e/flows.spec.ts`, open until they pass in CI |
 | R-QA7 | No staging: UAT runs on production, then clean start (accepted D58) | Keep the clean-start trace with the go-live records |
 | R-QA8 | Real devices not covered (engine emulation only) | Short manual pass on a real iPhone, iPad and Android phone, and a screen-reader + 200 % zoom pass, during UAT |
 
-## 6. Files
-- Config: playwright.compat.config.ts
-- Compatibility: e2e/compat/compat-helpers.ts, e2e/compat/core.spec.ts
-- Accessibility: e2e/a11y/axe.ts, focus.ts, pages.spec.ts, dialogs.spec.ts, keyboard.spec.ts, css-text.spec.ts
-- e2e updated for the new accessible names: e2e/helpers.ts (ACCOUNT_MENU, lessonToggle, lessonTitleOf, escapeRegExp, openMonths), month-close, lessons, v4-craft, v4-round2, stakeholder-walkthrough, project-photo, kpis, legacy-combined, ux-v2, smoke/production-smoke
-- Raw results (local, not committed): test-results/compat-results.json, test-results/a11y/<variant>/*.json
+## 6. Files (21 Dec 2026)
+- Config: playwright.config.ts (projects `flow` and `pages-*`), e2e/smoke/playwright.smoke.config.ts
+- Browser checks: e2e/app.spec.ts, e2e/flows.spec.ts, e2e/pages.spec.ts, e2e/axe.ts, e2e/helpers.ts, e2e/flow-steps.ts, e2e/workbooks.ts
+- Raw axe results: test-results/a11y/<variant>/*.json, kept by CI as the artifact `a11y-results` (14 days) on every run

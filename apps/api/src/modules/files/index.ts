@@ -5,3 +5,5 @@
  */
 export { FilesModule } from './files.module';
 export { STORAGE_PORT, type StoragePort } from './application/storage-port';
+/** How this module's domain errors are answered over HTTP (registered with the problem filter by the composition root). */
+export { FILES_PROBLEMS } from './http/files-problems';

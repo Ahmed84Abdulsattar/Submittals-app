@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { Card, DataTable, EmptyState, formatCount, formatDate, formatDateTime, formatPercentTrim, formatRate, type Column, type PaginationState, type SortState } from '@innovo/ui';
 import type { MonthEndSnapshot, SubcontractorKpis } from '@innovo/contracts';
+import { LIST_PAGE_SIZE } from '@/shared/lists';
 import { sortSubcontractors } from '../lib/subcontractor-rows';
 import { progressMessages } from '../messages';
 
@@ -57,23 +58,21 @@ const subColumns: readonly Column<SubcontractorKpis>[] = [
   { id: 'approvalRate', header: sub.approvalRate, align: 'end', sortable: true, cell: (s) => formatRate(s.approvalRate) },
 ];
 
-const SUBCONTRACTORS_PER_PAGE = 25;
-
 /** Sort and page of the frozen rows; a list that fits on one page has no paging bar. */
 function useSubcontractorRows(rows: readonly SubcontractorKpis[]) {
   const [sort, setSort] = useState<SortState | null>(null);
   const [wanted, setPage] = useState(1);
-  const page = Math.min(wanted, Math.max(1, Math.ceil(rows.length / SUBCONTRACTORS_PER_PAGE)));
-  const start = (page - 1) * SUBCONTRACTORS_PER_PAGE;
+  const page = Math.min(wanted, Math.max(1, Math.ceil(rows.length / LIST_PAGE_SIZE)));
+  const start = (page - 1) * LIST_PAGE_SIZE;
   const pagination: PaginationState | undefined =
-    rows.length > SUBCONTRACTORS_PER_PAGE
-      ? { page, pageSize: SUBCONTRACTORS_PER_PAGE, total: rows.length, onPageChange: setPage }
+    rows.length > LIST_PAGE_SIZE
+      ? { page, pageSize: LIST_PAGE_SIZE, total: rows.length, onPageChange: setPage }
       : undefined;
   const onSortChange = (next: SortState | null) => {
     setSort(next);
     setPage(1);
   };
-  return { rows: sortSubcontractors(rows, sort).slice(start, start + SUBCONTRACTORS_PER_PAGE), sort, onSortChange, pagination };
+  return { rows: sortSubcontractors(rows, sort).slice(start, start + LIST_PAGE_SIZE), sort, onSortChange, pagination };
 }
 
 export function ClosedSubcontractors({ rows }: { rows: readonly SubcontractorKpis[] }) {

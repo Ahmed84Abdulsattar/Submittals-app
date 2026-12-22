@@ -8,6 +8,7 @@ import type { KpiDigests } from './kpi-digests';
 import { LogCache } from './log-cache';
 import type { CorrectionRepository, LogVersionReader, ProjectContext, ProjectSettingsReader, RowRepository } from './ports';
 import { SubmittalReportsService } from './portfolio-queries';
+import { loadAll } from './load-all.fixture';
 import { RowViewLoader } from './row-view-loader';
 
 /** D52: the reads a register answer needs start together; what did not change since the last answer is not read again. */
@@ -46,7 +47,7 @@ function gatedPorts(known: readonly string[]) {
   const cache = new LogCache();
   const logs = new EvaluatedLogs(rows, corrections, reader, cache, ticking);
   const bump = (id: string, version: string) => versions.set(`${id}:SD`, version);
-  return { started, open: () => release(), bump, clock, cache, loader: new RowViewLoader(rows, corrections, settings, logs, ticking) };
+  return { started, open: () => release(), bump, clock, cache, logs, settings, loader: new RowViewLoader(rows, corrections, settings, logs, ticking) };
 }
 
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
@@ -106,15 +107,15 @@ describe('RowViewLoader.forProject', () => {
   });
 });
 
-describe('EvaluatedLogs: the rows of one request against the cache size (M1)', () => {
+describe('EvaluatedLogs: the rows of one request against the cache size', () => {
   it('tells the cache every log a request needed, cached or evaluated; a fresh read is not counted', async () => {
-    const { open, bump, loader, cache } = gatedPorts(['p1', 'p2']);
+    const { open, bump, loader, cache, logs, settings } = gatedPorts(['p1', 'p2']);
     const noted = vi.spyOn(cache, 'noteRequest');
     open();
     bump('p1', '1');
     await loader.forProject('p1', SCOPE);
-    await loader.forProjects(['p1', 'p2'], SCOPE);
-    expect(noted.mock.calls.map(([logs]) => logs.length)).toEqual([1, 2]);
+    await loadAll({ logs, projects: settings }, ['p1', 'p2'], SCOPE);
+    expect(noted.mock.calls.map(([evaluated]) => evaluated.length)).toEqual([1, 2]);
     await loader.fresh('p1', 'SD');
     expect(noted).toHaveBeenCalledTimes(2);
   });

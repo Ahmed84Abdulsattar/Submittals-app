@@ -1,4 +1,5 @@
-import type { LogType } from '@innovo/contracts';
+import { LOG_TYPE_NAMES, type LogType } from '@innovo/contracts';
+import { plural } from '../i18n';
 
 /** Wording of the report filter bar (ADR-0004). */
 export const filterMessages = {
@@ -9,11 +10,11 @@ export const filterMessages = {
   projectLoading: 'Loading projects',
   projectPlaceholder: 'Type a project code or name',
   projectNoMatch: 'No project matches',
-  projectCount: (n: number) => `${n} ${n === 1 ? 'project matches' : 'projects match'}`,
+  projectCount: (n: number) => plural(n, 'project matches', 'projects match'),
   pendingSuffix: '(pending)',
   logType: 'Log',
   /** The three logs, always viewed one at a time (D40, D41). */
-  logTypes: { SD: 'Shop Drawings', MS: 'Materials', AB: 'As Built' },
+  logTypes: LOG_TYPE_NAMES,
   /** In a filter that is off. */
   noValues: 'None in this log',
   loadingValues: 'Loading…',
@@ -48,7 +49,7 @@ export const filterMessages = {
   searchShortcut: 'Press / to search',
   clear: 'Clear filters',
   filtersLabel: 'Filters',
-  active: (count: number) => `${count} ${count === 1 ? 'filter' : 'filters'} active`,
+  active: (count: number) => `${plural(count, 'filter')} active`,
 } as const;
 
 /** "Shop Drawings", "Materials", "As Built": the name of a log wherever a screen shows it. */

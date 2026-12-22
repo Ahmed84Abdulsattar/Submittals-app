@@ -1,9 +1,7 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
 import type { ReactNode } from 'react';
 import type { BreakdownBar, KpiSummary, PortfolioSubmittalQuery, SubcontractorProfile } from '@innovo/contracts';
-import { Reveal } from '@innovo/ui';
 import type { ReportFilters } from '@/shared/filters';
 import { BreakdownChart, KpiLedger, LedgerSkeleton, MonthlyProgressChart, figureHref, ledgerOf, type TileTarget } from '@/shared/kpi';
 import { Refreshing } from '@/shared/navigation';
@@ -12,6 +10,7 @@ import { profileMessages as text } from '../../messages-profile';
 import { AttentionLists } from './attention-lists';
 import { PerformancePanel } from './performance-panel';
 import { ProjectTable } from './project-table';
+import { useNavigate } from '@/shared/layout';
 
 /** Their records on the page's scope: the route fills it with the register's cross-project table (no feature import). */
 export type RecordsSlot = (query: PortfolioSubmittalQuery, caption: string) => ReactNode;
@@ -64,7 +63,7 @@ function Breakdowns({ kpis, onOpen }: { kpis: KpiSummary; onOpen: (target: TileT
  * figures open the register on what they count.
  */
 function ScopeFigures({ profile, filters, focus }: Pick<ProfileBodyProps, 'profile' | 'filters' | 'focus'>) {
-  const router = useRouter();
+  const navigate = useNavigate();
   const kpis = useScopeKpis(profile.key, filters, focus);
   const scoped = useSubcontractorProfile(profile.key, filters, focus);
   const named = { ...profileQuery(filters), subcontractor: [profile.name] };
@@ -74,7 +73,7 @@ function ScopeFigures({ profile, filters, focus }: Pick<ProfileBodyProps, 'profi
   return (
     <Refreshing busy={busy} className="space-y-6">
       {kpis.data ? (
-        <KpiLedger ledger={ledgerOf(kpis.data)} onOpen={busy ? undefined : (target) => router.push(figureHref(focus, named, target))} />
+        <KpiLedger ledger={ledgerOf(kpis.data)} onOpen={busy ? undefined : (target) => void navigate(figureHref(focus, named, target))} />
       ) : (
         <LedgerSkeleton />
       )}
@@ -95,13 +94,13 @@ function ScopeFigures({ profile, filters, focus }: Pick<ProfileBodyProps, 'profi
 
 /** Where their submittals are: the bars of the same scope, from the KPI answer the key figures already loaded. */
 function ScopeBreakdowns({ profile, filters, focus }: Pick<ProfileBodyProps, 'profile' | 'filters' | 'focus'>) {
-  const router = useRouter();
+  const navigate = useNavigate();
   const kpis = useScopeKpis(profile.key, filters, focus);
   if (!kpis.data) return null;
   const named = { ...profileQuery(filters), subcontractor: [profile.name] };
   return (
     <Refreshing busy={kpis.isPlaceholderData}>
-      <Breakdowns kpis={kpis.data} onOpen={(target) => router.push(figureHref(focus, named, target))} />
+      <Breakdowns kpis={kpis.data} onOpen={(target) => void navigate(figureHref(focus, named, target))} />
     </Refreshing>
   );
 }
@@ -122,18 +121,14 @@ export function ProfileBody({ profile, filters, focus, setFocus, renderRecords }
   return (
     <>
       <ScopeFigures profile={profile} filters={filters} focus={focus} />
-      <Reveal index={1}>
-        <section aria-label={text.projects.title} className="flex flex-col gap-2">
-          <h2 className="text-base font-semibold text-fg">{text.projects.title}</h2>
-          <p className="text-caption text-fg-muted">{text.projects.selectHint}</p>
-          <ProjectTable projects={profile.projects} focus={focus} onFocus={setFocus} />
-        </section>
-      </Reveal>
+      <section aria-label={text.projects.title} className="flex flex-col gap-2">
+        <h2 className="text-base font-semibold text-fg">{text.projects.title}</h2>
+        <p className="text-xs text-fg-muted">{text.projects.selectHint}</p>
+        <ProjectTable projects={profile.projects} focus={focus} onFocus={setFocus} />
+      </section>
       <ScopeBreakdowns profile={profile} filters={filters} focus={focus} />
-      <Reveal index={2}>
-        <MonthlyProgressChart progress={progress} title={text.progress.title(scope)} description={text.progress.description} />
-      </Reveal>
-      {renderRecords && <Reveal index={3}>{renderRecords(records, text.records.caption(scope))}</Reveal>}
+      <MonthlyProgressChart progress={progress} title={text.progress.title(scope)} description={text.progress.description} />
+      {renderRecords?.(records, text.records.caption(scope))}
     </>
   );
 }

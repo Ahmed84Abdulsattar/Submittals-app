@@ -11,10 +11,10 @@ const busy = () =>
 
 /** The lists of one project (or of all, several given) and the notice, as the filter bar shows them. */
 function Probe({ ids, logType = 'SD' }: { ids: readonly string[]; logType?: LogType }) {
-  const options = useFilterOptions(ids, logType);
+  const { data } = useFilterOptions(ids, logType);
   return (
     <>
-      <p>{options ? `Categories: ${options.categories.join(', ')}` : 'No lists'}</p>
+      <p>{data ? `Categories: ${data.categories.join(', ')}` : 'No lists'}</p>
       <FilterOptionsNotice />
     </>
   );

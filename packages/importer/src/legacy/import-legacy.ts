@@ -9,6 +9,7 @@ import type { LegacyLogType as LogType } from '../unified/profile';
 import type { ImportedRecord } from '../unified/read-log';
 import type { ReviewRow } from '../unified/review';
 import type { FileRejection, FileWarning, SkippedRow } from '../unified/types';
+import { countByCode } from '../warning-counts';
 import { REQUIRED_LEGACY_FIELDS, type LegacyField, type LegacyProfile } from './legacy-types';
 import { LEGACY_PROFILES } from './profiles';
 import { readLegacyRow, type LegacyEnv } from './read-legacy-row';
@@ -117,12 +118,6 @@ function collect(grid: Grid, env: LegacyEnv): Collected {
     else if (result.kind === 'skipped') collected.skipped.push(result.skip);
   }
   return collected;
-}
-
-function countByCode(warnings: readonly RowWarning[]): Record<string, number> {
-  const counts: Record<string, number> = {};
-  for (const w of warnings) counts[w.code] = (counts[w.code] ?? 0) + 1;
-  return counts;
 }
 
 /**

@@ -11,8 +11,10 @@ import { ToastProvider } from '@innovo/ui';
 import { render } from '@testing-library/react';
 import { ApiProvider, type ApiClient } from '@/shared/api';
 import { project, mockClient, projectMethods } from '@/shared/project/test-utils';
+import { meWith as sharedMeWith } from '@/shared/test/me';
 import { ConflictsPage } from '../components/conflicts-page';
 import { RegisterPage } from '../components/register-page';
+import { withScopeBar } from '@/shared/layout/test-scope';
 import { resetUrl } from './navigation-mock';
 
 export { project };
@@ -138,7 +140,7 @@ export const VIEWER: Permission[] = ['submittals:read', 'comments:read', 'attach
 export const TECHNICAL_MANAGER: Permission[] = [...VIEWER, 'submittal:correct', 'comments:write'];
 
 export function meWith(permissions: Permission[]): Me {
-  return { id: 'u1', name: 'Test User', email: 'test@innovogroup.com', role: 'VIEWER', permissions, projectIds: ['p1'], mustChangePassword: false };
+  return sharedMeWith(permissions, { name: 'Test User', email: 'test@innovogroup.com', role: 'VIEWER' });
 }
 
 export function configWith(allowLogEdits: boolean): AppConfig {
@@ -147,6 +149,8 @@ export function configWith(allowLogEdits: boolean): AppConfig {
     sharepointConfigured: false,
     allowedEmailDomain: 'innovogroup.com',
     correctableFields: { SD: ['title', 'dateReturned', 'consultantCode', 'sheetCount', 'overdueDays'], MS: ['manufacturer'], AB: [] },
+    today: '2026-12-21',
+    businessTimeZone: 'Asia/Dubai',
   };
 }
 
@@ -194,7 +198,8 @@ function mountRegister(overrides: Partial<ApiClient>, initialSearch: string): Ap
   render(
     <ApiProvider client={client}>
       <ToastProvider>
-        <RegisterPage />
+        {/* Project and log are chosen in the shell's scope bar (ADR-0026), as a user does. */}
+        {withScopeBar(<RegisterPage />)}
       </ToastProvider>
     </ApiProvider>,
   );

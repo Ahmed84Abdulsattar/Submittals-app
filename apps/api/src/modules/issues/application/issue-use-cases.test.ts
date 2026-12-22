@@ -2,21 +2,25 @@ import type { IssueStatus } from '@innovo/domain';
 import { describe, expect, it } from 'vitest';
 import { CreateIssue, ListIssues, UpdateIssue } from './issue-use-cases';
 import { IssueSubmittals } from './issue-submittals';
-import { MemoryIssueAudit, MemoryIssueLinks, MemoryIssues, MemorySubmittals, directUnitOfWork } from './issues.fakes.fixture';
+import { MemoryIssueLinks, MemoryIssues, MemorySubmittals } from './issues.fakes.fixture';
+import { ImmediateUnitOfWork, RecordingAuditTrail } from '../../../platform/persistence/testing';
 
 const TRANSITION_REFUSED = {
   code: 'ISSUE_STATUS_TRANSITION_NOT_ALLOWED',
   message: 'An issue can only be closed when open or reopened, and reopened when closed.',
 };
 
+/** Issues are company-wide (D46): their audit entries name no project. */
+const entry = (id: string) => ({ entityType: 'issue', entityId: id, projectId: null });
+
 function setup() {
   const repo = new MemoryIssues();
-  const audit = new MemoryIssueAudit();
+  const audit = new RecordingAuditTrail();
   const submittals = new MemorySubmittals();
   const links = new IssueSubmittals(new MemoryIssueLinks(), submittals);
   const list = new ListIssues(repo, links);
-  const create = new CreateIssue(repo, links, directUnitOfWork);
-  const update = new UpdateIssue(repo, audit, directUnitOfWork, links);
+  const create = new CreateIssue(repo, links, new ImmediateUnitOfWork());
+  const update = new UpdateIssue(repo, audit, new ImmediateUnitOfWork(), links);
   const newIssue = async (): Promise<string> => (await create.execute({ type: 'CONCERN', title: 'Crane clash' }, 'u1')).id;
   return { repo, audit, submittals, list, create, update, newIssue };
 }
@@ -105,9 +109,9 @@ describe('issue status changes (D57)', () => {
     expect((await update.execute(id, { status: 'REOPENED' }, 'u3')).status).toBe('REOPENED');
     expect((await update.execute(id, { status: 'CLOSED' }, 'u2')).status).toBe('CLOSED');
     expect(audit.entries).toEqual([
-      { actorId: 'u2', action: 'issue.closed', issueId: id, from: 'OPEN', to: 'CLOSED' },
-      { actorId: 'u3', action: 'issue.reopened', issueId: id, from: 'CLOSED', to: 'REOPENED' },
-      { actorId: 'u2', action: 'issue.closed', issueId: id, from: 'REOPENED', to: 'CLOSED' },
+      { actorId: 'u2', action: 'issue.closed', ...entry(id), before: { status: 'OPEN' }, after: { status: 'CLOSED' } },
+      { actorId: 'u3', action: 'issue.reopened', ...entry(id), before: { status: 'CLOSED' }, after: { status: 'REOPENED' } },
+      { actorId: 'u2', action: 'issue.closed', ...entry(id), before: { status: 'REOPENED' }, after: { status: 'CLOSED' } },
     ]);
   });
 

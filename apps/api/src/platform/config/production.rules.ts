@@ -84,6 +84,9 @@ function storageIssues(env: Env): ConfigIssue[] {
 function sharepointIssues(env: Env): ConfigIssue[] {
   if (!env.SHAREPOINT_ENABLED) return [];
   const issues: ConfigIssue[] = [];
+  // The device-code sign-in lives in the memory of one API process (ADR-0008 A5): fine on a developer's machine only.
+  if (env.SHAREPOINT_AUTH === 'delegated')
+    issues.push(issue('SHAREPOINT_AUTH', 'must be app in production: the delegated device-code sign-in is for development only'));
   if (env.SHAREPOINT_AUTH === 'app' && env.SHAREPOINT_AB_FOLDER === undefined)
     issues.push(issue('SHAREPOINT_AB_FOLDER', 'is required in production with SHAREPOINT_AUTH=app (the As Built folder)'));
   if (env.SHAREPOINT_SITE_URL !== undefined && !env.SHAREPOINT_SITE_URL.startsWith('https://'))
@@ -99,6 +102,10 @@ function switchIssues(env: Env): ConfigIssue[] {
     issues.push(issue('SESSION_ABSOLUTE_HOURS', 'must be at most 24 in production'));
   if (env.FIXED_TODAY !== undefined)
     issues.push(issue('FIXED_TODAY', 'is for tests only and must not be set in production'));
+  // Production always runs behind a reverse proxy (Caddy, Azure ingress): without it every client has the proxy's address,
+  // so the per-address sign-in limit blocks everyone at once and the addresses in the audit are useless.
+  if (env.TRUST_PROXY === false)
+    issues.push(issue('TRUST_PROXY', 'is required in production: the reverse proxy in front of the API (compose: 1; Azure: the apps subnet and loopback)'));
   return issues;
 }
 

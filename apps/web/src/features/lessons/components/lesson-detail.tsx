@@ -15,13 +15,13 @@ interface LessonDetailProps {
   controls: LessonControls;
 }
 
-function Section({ title, children }: { title: string; children: ReactNode }) {
+function LessonSection({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="space-y-1">
-      <h4 className="text-[0.6875rem] font-semibold uppercase tracking-[0.08em] text-fg-muted">
+      <h4 className="text-xs font-medium text-fg-muted">
         {title}
       </h4>
-      <p className="whitespace-pre-wrap text-[0.9375rem] leading-6">{children}</p>
+      <p className="whitespace-pre-wrap text-sm">{children}</p>
     </section>
   );
 }
@@ -48,10 +48,10 @@ export function LessonDetail({ lesson, query, controls }: LessonDetailProps) {
   return (
     <div className="space-y-4 pt-3">
       {lesson.reviewNote !== null && <ReviewNote note={lesson.reviewNote} by={returnedBy(lesson)} />}
-      <Section title={m.detail.description}>{highlight(lesson.description, query)}</Section>
-      <Section title={m.detail.recommendation}>{highlight(lesson.recommendation, query)}</Section>
+      <LessonSection title={m.detail.description}>{highlight(lesson.description, query)}</LessonSection>
+      <LessonSection title={m.detail.recommendation}>{highlight(lesson.recommendation, query)}</LessonSection>
       {lesson.pendingChange !== null && <ProposedChange lesson={lesson} change={lesson.pendingChange} />}
-      <p className="text-caption text-fg-muted">{lastStep(lesson)}</p>
+      <p className="text-xs text-fg-muted">{lastStep(lesson)}</p>
       <LessonActions lesson={lesson} controls={controls} />
     </div>
   );

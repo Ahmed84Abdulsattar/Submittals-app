@@ -10,7 +10,7 @@ import { NavFooter, NavSections } from './nav-content';
 import { BrandLogo } from './side-panel';
 import { UserMenu } from './user-menu';
 
-const ICON_BUTTON = 'ui-focus grid size-11 place-items-center rounded-lg hover:bg-white/6';
+const ICON_BUTTON = 'ui-focus grid size-11 place-items-center rounded-md hover:bg-white/6';
 
 /** Opens the command palette (touch has no Ctrl/⌘ K). */
 function SearchButton() {

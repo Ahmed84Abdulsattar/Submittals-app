@@ -38,11 +38,11 @@ describe('register index equivalence (ADR-0029, PostgreSQL)', () => {
     AB: await check.options(reader, 'AB'),
   });
   /** `count` random queries the contract accepts (a refused one is drawn again). */
-  const randomRound = async (seed: number, count: number, reader = admin): Promise<void> => {
+  const expectRandomRound = async (seed: number, count: number, reader = admin): Promise<void> => {
     const rand = seeded(seed);
     for (let done = 0; done < count; ) if (await check.page(reader, randomQuery(rand, opts, reader.visible))) done += 1;
   };
-  const accepted = async (reader: Reader, raw: RawQuery): Promise<void> => {
+  const expectAccepted = async (reader: Reader, raw: RawQuery): Promise<void> => {
     expect(await check.page(reader, raw), `refused: ${JSON.stringify(raw)}`).toBe(true);
   };
 
@@ -60,7 +60,7 @@ describe('register index equivalence (ADR-0029, PostgreSQL)', () => {
 
   it('answers every filter alone, on every log type', async () => {
     for (const logType of LOG_TYPES)
-      for (const filter of [...SINGLE, ...(logType === 'MS' ? [] : LOCATIONS)]) await accepted(admin, { logType, ...filter, pageSize: '200' });
+      for (const filter of [...SINGLE, ...(logType === 'MS' ? [] : LOCATIONS)]) await expectAccepted(admin, { logType, ...filter, pageSize: '200' });
   });
 
   it('answers every pair of filters (pairs the contract refuses, e.g. `from` after `to`, are skipped)', async () => {
@@ -74,13 +74,13 @@ describe('register index equivalence (ADR-0029, PostgreSQL)', () => {
     for (const field of SORTS)
       for (const sort of [field, `-${field}`])
         for (const [pageSize, page] of [['1', '1'], ['7', '2'], ['50', '1'], ['200', '1'], ['50', '99']] as const)
-          await accepted(admin, { logType: pick3(field), sort, pageSize, page, includeRetired: 'true', includeRemoved: 'true', revisionState: ['L', 'S', 'X'] });
+          await expectAccepted(admin, { logType: pick3(field), sort, pageSize, page, includeRetired: 'true', includeRemoved: 'true', revisionState: ['L', 'S', 'X'] });
   });
 
   it('answers the four retired / removed combinations and narrowed projects', async () => {
     for (const includeRetired of ['true', 'false'])
-      for (const includeRemoved of ['true', 'false']) await accepted(admin, { logType: 'SD', includeRetired, includeRemoved, pageSize: '200' });
-    await accepted(admin, { logType: 'SD', projectIds: [world.projectIds[2] ?? ''], pageSize: '200' });
+      for (const includeRemoved of ['true', 'false']) await expectAccepted(admin, { logType: 'SD', includeRetired, includeRemoved, pageSize: '200' });
+    await expectAccepted(admin, { logType: 'SD', projectIds: [world.projectIds[2] ?? ''], pageSize: '200' });
   });
 
   it('exports the same sheet rows, one project at a time (ADR-0031: no portfolio export)', async () => {
@@ -90,26 +90,26 @@ describe('register index equivalence (ADR-0029, PostgreSQL)', () => {
   });
 
   it('answers 300 random queries', async () => {
-    await randomRound(20261218, 300);
+    await expectRandomRound(20261218, 300);
   });
 
   it('answers the same after the business day moves on', async () => {
     world.setDay(addDays(START_DAY, 1));
     opts = await allOptions(admin);
-    await randomRound(1, 60);
+    await expectRandomRound(1, 60);
   });
 
   it('answers the same after review days, a subcontractor merge and a Lists change', async () => {
     const [first = '', second = ''] = world.projectIds;
     world.settings.set(first, baseSettings(21, 10));
-    await randomRound(2, 40);
+    await expectRandomRound(2, 40);
     world.settings.set(second, { ...baseSettings(), subcontractorAliases: [{ fromKey: 'gulfstl', toKey: 'gulfsteel', toName: 'Gulf Steel LLC' }] });
     opts = await allOptions(admin);
-    await randomRound(3, 40);
+    await expectRandomRound(3, 40);
     const lists = baseSettings();
     world.settings.set(first, { ...lists, categories: [...lists.categories, { name: 'Unknown Cat', group: '9. Other', groupCode: 'O', defaultDiscipline: 'ARC' }] });
     opts = await allOptions(admin);
-    await randomRound(4, 40);
+    await expectRandomRound(4, 40);
   });
 
   it('answers the same after a correction and after another sync', async () => {
@@ -121,10 +121,10 @@ describe('register index equivalence (ADR-0029, PostgreSQL)', () => {
     const body = { field: 'subcontractor', value: 'Corrected Sub LLC', reason: 'Subcontractor typed in the wrong column.' };
     expect((await tm.client.post(`/projects/${world.h.projectId}/submittals/${row.id}/corrections`, body)).status).toBe(201);
     opts = await allOptions(admin);
-    await randomRound(5, 40);
+    await expectRandomRound(5, 40);
     await world.sync(world.projectIds[1] ?? '', 'MS', unifiedRecords(77, 'MS', 20));
     opts = await allOptions(admin);
-    await randomRound(6, 40);
+    await expectRandomRound(6, 40);
   });
 
   it('answers the register, options and export of one project through the same path (ADR-0029 B6)', async () => {
@@ -141,7 +141,7 @@ describe('register index equivalence (ADR-0029, PostgreSQL)', () => {
     const viewer = await world.h.user('VIEWER');
     const member: Reader = { userId: viewer.id, role: 'VIEWER', visible: [world.h.projectId] };
     for (const logType of LOG_TYPES) await check.options(member, logType);
-    await randomRound(7, 40, member);
+    await expectRandomRound(7, 40, member);
     for (const logType of LOG_TYPES) expect(await check.project(member, world.h.projectId, { logType, sort: '-status' })).toBe(true);
   });
 });

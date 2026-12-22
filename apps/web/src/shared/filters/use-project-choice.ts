@@ -36,7 +36,7 @@ function useProjectInUrl(): { search: string; select: (projectId: string) => voi
 }
 
 /**
- * Project picker state for the tabs that show one project at a time (Progress, Packages). `prefer` names the projects the
+ * Project picker state for a page outside the scope bar that always works on one project (Import). `prefer` names the projects the
  * tab has something to show for: without a choice of the user, the first of those opens.
  */
 export function useProjectChoice(prefer: (project: ProjectSummary) => boolean = () => true): ProjectChoice {
@@ -49,7 +49,10 @@ export function useProjectChoice(prefer: (project: ProjectSummary) => boolean = 
   return { ...list, projectId, select };
 }
 
-/** Project picker state for the pages that show every project until one is chosen (Updates): null and `''` mean all. */
+/**
+ * The project of a page in the scope bar's scope: `?project=` only, never a remembered one. Null and `''` mean All
+ * projects: Log changes then shows every project, Progress and Packages ask for one (ADR-0026).
+ */
 export function useProjectOrAll(): ProjectChoice {
   const { search, select } = useProjectInUrl();
   const list = useProjectOptions(false);

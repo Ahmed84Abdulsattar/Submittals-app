@@ -37,10 +37,10 @@ export interface SegmentedControlProps {
 }
 
 /**
- * Segment heights. D51: the md TRACK is 44 px like Select / Input / SearchField (34 px segment + 2 x 4 px padding +
- * 2 x 1 px edge), so its label line and bottom line up with them in a filter row.
+ * Segment heights. The md TRACK is 44 px like Select / Input / SearchField (36 px segment + 2 x 4 px padding, no
+ * edge), so its label line and bottom line up with them in a filter row.
  */
-const sizes = { sm: 'min-h-9', md: 'min-h-[2.125rem]' } as const;
+const sizes = { sm: 'min-h-9', md: 'min-h-9' } as const;
 
 /** Index of the option a navigation key moves to (skipping disabled ones), or -1 for other keys. */
 export function nextIndex(options: readonly SegmentedOption[], from: number, key: string): number {
@@ -113,7 +113,7 @@ function Segment({ option, on, size, content, fill, compact, register, onChoose,
       onClick={onChoose}
       onKeyDown={onKeyDown}
       className={cx(
-        'ui-focus ui-press relative z-10 cursor-pointer whitespace-nowrap rounded-full font-medium disabled:cursor-not-allowed disabled:text-fg-disabled',
+        'ui-focus ui-press relative z-10 cursor-pointer whitespace-nowrap rounded-sm font-medium disabled:cursor-not-allowed disabled:text-fg-disabled',
         sizes[size],
         segmentBox(content, fill, compact),
         on ? 'text-fg' : 'text-fg-muted hover:bg-hover hover:text-fg active:bg-selected',
@@ -130,7 +130,7 @@ function trackLayout(content: boolean, fullWidth?: boolean): string {
 }
 
 const trackClass = (content: boolean, fullWidth?: boolean, className?: string) =>
-  cx('relative rounded-full border border-field-edge bg-field p-1', trackLayout(content, fullWidth), className);
+  cx('relative rounded-md bg-tint p-1', trackLayout(content, fullWidth), className);
 
 /** Equal fit: the thumb is one n-th of the track, moved by whole segments. */
 const equalThumb = (at: number, count: number) => ({
@@ -150,8 +150,8 @@ function useTrackFit(track: RefObject<HTMLDivElement | null>, refs: RefObject<(H
 }
 
 /**
- * Pill segmented control for a single choice among a few options (Log: SD / MS / Both). A white thumb slides
- * to the selected segment (260 ms spring, transform only). Radio-group semantics: arrows, Home and End move and
+ * Segmented control for a single choice among a few filter values (Log: SD / MS / Both): a tinted 8 px track and a
+ * white 4 px thumb that slides to the selected segment (160 ms, transform only). Views switch with Tabs instead. Radio-group semantics: arrows, Home and End move and
  * select, Tab enters and leaves the group. 44 px tall by default.
  */
 function SegmentedTrack(props: SegmentedControlProps) {
@@ -172,7 +172,7 @@ function SegmentedTrack(props: SegmentedControlProps) {
       <span
         aria-hidden="true"
         style={thumb}
-        className="ui-motion absolute inset-y-1 start-1 rounded-full ui-segment-thumb transition-transform duration-(--motion-thumb) ease-spring"
+        className="ui-motion absolute inset-y-1 start-1 rounded-sm ui-segment-thumb transition-transform duration-(--motion-thumb) ease-spring"
       />
       {options.map((o, i) => (
         <Segment
@@ -206,7 +206,7 @@ export function SegmentedControl(props: SegmentedControlProps) {
   return (
     <div className="flex min-w-0 flex-col gap-1.5">
       <div className="flex h-5 items-center gap-1.5">
-        <span className="text-caption font-medium leading-5 text-fg">{props.label}</span>
+        <span className="text-sm font-medium leading-5 text-fg">{props.label}</span>
         {props.info && <InfoButton text={props.info} id={id} />}
       </div>
       <SegmentedTrack key={options} {...props} />

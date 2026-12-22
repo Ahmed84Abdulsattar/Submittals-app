@@ -1,11 +1,8 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { TransactionRunner, replacedFilesBefore, tryLockLog, type Prisma } from '../../../database';
+import { TransactionRunner, isForeignKeyViolation, replacedFilesBefore, tryLockLog, type Prisma } from '../../../database';
 import type { FileHistory, OldFile } from '../application/prune-file-history.use-case';
 import { PRUNABLE_FILE_STATUSES } from '../domain/file-retention';
 import { handCopyToSweep } from './sweep-note';
-
-const isForeignKeyViolation = (error: unknown): boolean =>
-  typeof error === 'object' && error !== null && 'code' in error && (error as { code: unknown }).code === 'P2003';
 
 /** Thrown inside the transaction to roll it back when the file is no longer the one that was read. */
 class FileChangedSince extends Error {}

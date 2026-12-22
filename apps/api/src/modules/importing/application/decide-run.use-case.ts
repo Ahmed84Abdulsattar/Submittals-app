@@ -1,6 +1,8 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { SyncRun } from '@innovo/contracts';
 import { CLOCK, type Clock } from '../../../platform/clock';
+import { AUDIT_TRAIL, UNIT_OF_WORK, type AuditTrail, type UnitOfWork } from '../../../platform/persistence';
+import { importAuditRecord } from './import-audit';
 import { SOURCE_FILES, type SourceFilesPort } from '../../integrations/sharepoint';
 import {
   NotPermittedError,
@@ -13,24 +15,19 @@ import { isApplied } from '../domain/run-status';
 import { parseStoredFile } from './parse-stored';
 import {
   FILE_REPOSITORY,
-  IMPORT_AUDIT,
-  IMPORT_UNIT_OF_WORK,
   LEGACY_MAPPINGS,
   PROJECTS_DIRECTORY,
   RUN_REPOSITORY,
   type Actor,
   type FileRepository,
-  type ImportAudit,
   type LegacyMappings,
   type ProjectRef,
   type ProjectsDirectory,
   type RunRepository,
   type StoredFile,
-  type UnitOfWork,
 } from './ports';
 import { runView, type RunContext } from './run-context';
 import { RunApplier } from './run-applier';
-import { RunEvents } from './run-events';
 import { WORKBOOK_READER, type WorkbookReader } from './workbook-jobs';
 
 /**
@@ -44,11 +41,10 @@ export class DecideRun {
     @Inject(PROJECTS_DIRECTORY) private readonly projects: ProjectsDirectory,
     @Inject(FILE_REPOSITORY) private readonly files: FileRepository,
     @Inject(RUN_REPOSITORY) private readonly runs: RunRepository,
-    @Inject(IMPORT_UNIT_OF_WORK) private readonly uow: UnitOfWork,
+    @Inject(UNIT_OF_WORK) private readonly uow: UnitOfWork,
     @Inject(SOURCE_FILES) private readonly sources: SourceFilesPort,
     @Inject(RunApplier) private readonly applier: RunApplier,
-    @Inject(RunEvents) private readonly events: RunEvents,
-    @Inject(IMPORT_AUDIT) private readonly audit: ImportAudit,
+    @Inject(AUDIT_TRAIL) private readonly audit: AuditTrail,
     @Inject(LEGACY_MAPPINGS) private readonly mappings: LegacyMappings,
     @Inject(WORKBOOK_READER) private readonly reader: WorkbookReader,
   ) {}
@@ -66,8 +62,6 @@ export class DecideRun {
       await this.auditConfirmation(actor, run, applied.write.counts.removed);
       return applied;
     });
-    await result.afterCommit();
-    await this.events.announce(result.write);
     return runView(result.write);
   }
 
@@ -79,7 +73,7 @@ export class DecideRun {
     const at = this.clock.now();
     await this.uow.run(async () => {
       await this.runs.discard(run.id, at);
-      await this.audit.record({ projectId, actorId: actor.userId, action: 'sync.hold.rejected', runId: run.id, detail: { holds: run.holds.map((h) => h.code).join(',') } });
+      await this.audit.record(importAuditRecord({ projectId, actorId: actor.userId, action: 'sync.hold.rejected', runId: run.id, detail: { holds: run.holds.map((h) => h.code).join(',') } }));
     });
     return { ...run, status: 'DISCARDED', finishedAt: at.toISOString() };
   }
@@ -88,10 +82,10 @@ export class DecideRun {
     const projectId = run.projectId;
     if (projectId === null) return;
     const holds = run.holds.map((h) => h.code).join(',');
-    await this.audit.record({ projectId, actorId: actor.userId, action: 'sync.hold.confirmed', runId: run.id, detail: { holds, removed } });
+    await this.audit.record(importAuditRecord({ projectId, actorId: actor.userId, action: 'sync.hold.confirmed', runId: run.id, detail: { holds, removed } }));
     const retired = run.holds.find((h) => h.code === 'LEGACY_SWITCH')?.legacyRowsToRetire;
     if (retired !== undefined) {
-      await this.audit.record({ projectId, actorId: actor.userId, action: 'legacy.switched', runId: run.id, detail: { logType: run.logType, legacyRowsRetired: retired } });
+      await this.audit.record(importAuditRecord({ projectId, actorId: actor.userId, action: 'legacy.switched', runId: run.id, detail: { logType: run.logType, legacyRowsRetired: retired } }));
     }
   }
 
@@ -137,6 +131,7 @@ export class DecideRun {
       project,
       replacesFileId: file.replacesFileId,
       now,
+      today: this.clock.today(),
       confirmed: true,
       retireLegacy: run.holds.some((h) => h.code === 'LEGACY_SWITCH'),
       startedAt: new Date(run.startedAt),

@@ -1,9 +1,10 @@
-import { Button, ErrorState, Spinner, Textarea, formatDateTime } from '@innovo/ui';
+import { Button, ErrorState, Textarea, formatDateTime } from '@innovo/ui';
 import { useState } from 'react';
 import type { RegisterAccess } from '../hooks/use-access';
 import { useAddComment, useComments } from '../hooks/use-collaboration';
 import { registerMessages } from '../messages';
 import { busyMessageOf } from '@/shared/api';
+import { PanelSkeleton } from './panel-skeleton';
 
 const text = registerMessages.comments;
 
@@ -32,7 +33,7 @@ function NewComment({ projectId, submittalId }: Omit<CommentsPanelProps, 'access
         submit();
       }}
     >
-      <Textarea label={text.label} hint={text.hint} placeholder={text.placeholder} maxLength={4000} value={body} onChange={(e) => setBody(e.target.value)} />
+      <Textarea label={text.label} hint={text.hint} placeholder={text.placeholder} maxLength={4000} disabled={add.isPending} value={body} onChange={(e) => setBody(e.target.value)} />
       {failed && <p role="alert" className="text-sm font-medium">{text.failed}</p>}
       <div>
         <Button type="submit" loading={add.isPending} disabled={body.trim() === ''}>
@@ -46,7 +47,7 @@ function NewComment({ projectId, submittalId }: Omit<CommentsPanelProps, 'access
 /** App-only comments on the row (never written to Excel). Reading needs `comments:read`, posting `comments:write`. */
 export function CommentsPanel({ projectId, submittalId, access }: CommentsPanelProps) {
   const { data, isPending, isError, error, refetch } = useComments(projectId, submittalId);
-  if (isPending) return <Spinner label={text.loading} />;
+  if (isPending) return <PanelSkeleton label={text.loading} />;
   if (isError) return <ErrorState title={text.loadFailedTitle} message={busyMessageOf(error)} onRetry={() => void refetch()} />;
   return (
     <div className="flex flex-col gap-4">

@@ -1,10 +1,10 @@
 'use client';
 
 import type { LogType } from '@innovo/contracts';
-import { Tabs } from '@innovo/ui';
-import { useProjectLogTypes, useProjectOrAll } from '@/shared/filters';
+import { PageHeader, Tabs } from '@innovo/ui';
+import { useProjectOrAll } from '@/shared/filters';
 import { Refreshing } from '@/shared/navigation';
-import { NoProjectState, ReportBoundary, ScreenHeader } from '@/shared/project';
+import { NoProjectState, ReportBoundary } from '@/shared/project';
 import { ProjectsOverview } from './components/projects-overview';
 import { ToFix } from './components/to-fix';
 import { UpdatesControls } from './components/updates-controls';
@@ -85,13 +85,11 @@ export function UpdatesPage() {
   const { projectId } = choice;
   const view = useUpdatesView(projectId);
   const { logType, period, periods, days } = view;
-  const logTypes = useProjectLogTypes(projectId, logType, view.setLogType);
-  const project = choice.projects.find((p) => p.id === projectId);
   const none = choice.projects.length === 0;
   return (
-    <div className="space-y-6">
-      <ScreenHeader title={text.title} projectName={project?.name ?? text.allProjects} />
-      <UpdatesControls {...{ choice, logType, logTypes, period, periods }} onProject={view.selectProject} onLogType={view.setLogType} onPeriod={view.setPeriod} />
+    <div className="flex flex-col gap-4">
+      <PageHeader title={text.title} />
+      <UpdatesControls {...{ period, periods }} onPeriod={view.setPeriod} />
       <ReportBoundary isLoading={choice.isLoading} error={choice.error} onRetry={choice.retry}>
         {none && <NoProjectState title={text.noProjectTitle} description={text.noProjectDescription} graphic={false} />}
         {!none && (projectId === null ? <AllProjects {...{ logType }} period={days} /> : <OneProject {...{ projectId, view }} />)}

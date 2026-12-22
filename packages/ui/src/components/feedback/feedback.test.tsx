@@ -15,6 +15,13 @@ describe('Spinner and Skeleton', () => {
     expect(screen.queryByRole('status')).toBeNull();
   });
 
+  it('keeps turning under reduced motion (not opted into the reduced-motion stop rule)', () => {
+    const { container } = render(<Spinner />);
+    const ring = container.firstElementChild as HTMLElement;
+    expect(ring).not.toHaveClass('ui-motion');
+    expect(ring.style.animation).toContain('ui-spin');
+  });
+
   it('hides skeleton blocks from assistive tech', () => {
     const { container } = render(<Skeleton className="h-4 w-8" />);
     expect(container.firstElementChild).toHaveAttribute('aria-hidden', 'true');

@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
+import { ImmediateUnitOfWork } from '../../../platform/persistence/testing';
 import type { Clock } from '../../../platform/clock';
 import { AccountLockedError, InvalidCredentialsError } from '../domain';
 import { CredentialGuard } from './credential-guard';
 import { FakeAttempts, FakeUsers, fakeHasher } from './identity.fakes.fixture';
+import type { UnitOfWork } from '../../../platform/persistence';
 
 /** A clock the test moves by hand. */
 class StepClock implements Clock {
@@ -26,13 +28,13 @@ async function outcome(guard: CredentialGuard, users: FakeUsers, email: string):
   throw new Error('a wrong password was accepted');
 }
 
-describe('CredentialGuard lockout without enumeration (security review L1)', () => {
+describe('CredentialGuard lockout without enumeration', () => {
   it('answers a real account and an unknown address the same at every step, whatever the pace', async () => {
     for (const gapMinutes of [0, 4, 14, 16]) {
       const users = new FakeUsers();
       users.add({ email: 'real@innovogroup.com' });
       const clock = new StepClock(new Date('2026-11-17T10:00:00Z'));
-      const guard = new CredentialGuard(users, new FakeAttempts(), fakeHasher, clock);
+      const guard = new CredentialGuard(users, new FakeAttempts(), fakeHasher, clock, new ImmediateUnitOfWork());
       const real: string[] = [];
       const ghost: string[] = [];
       for (let i = 0; i < 9; i += 1) {
@@ -48,11 +50,49 @@ describe('CredentialGuard lockout without enumeration (security review L1)', () 
     const users = new FakeUsers();
     users.add({ email: 'real@innovogroup.com' });
     const clock = new StepClock(new Date('2026-11-17T10:00:00Z'));
-    const guard = new CredentialGuard(users, new FakeAttempts(), fakeHasher, clock);
+    const guard = new CredentialGuard(users, new FakeAttempts(), fakeHasher, clock, new ImmediateUnitOfWork());
     const answers: string[] = [];
     for (let i = 0; i < 6; i += 1) answers.push(await outcome(guard, users, 'real@innovogroup.com'));
     expect(answers).toEqual(['401', '401', '401', '401', '401', '423']);
     clock.advance(16);
     expect(await outcome(guard, users, 'real@innovogroup.com')).toBe('401');
+  });
+});
+
+/** Runs one unit of work at a time, as transactions waiting for the same locked account row do. */
+class SerialUnitOfWork implements UnitOfWork {
+  private tail: Promise<unknown> = Promise.resolve();
+  run<T>(work: () => Promise<T>): Promise<T> {
+    const result = this.tail.then(work);
+    this.tail = result.catch(() => undefined);
+    return result;
+  }
+}
+
+describe('CredentialGuard under parallel attempts on one account', () => {
+  it('counts every attempt: of 20 parallel wrong passwords at most 5 answer 401, the rest 423', async () => {
+    const users = new FakeUsers();
+    const account = users.add({ email: 'real@innovogroup.com' });
+    const clock = new StepClock(new Date('2026-11-17T10:00:00Z'));
+    const guard = new CredentialGuard(users, new FakeAttempts(), fakeHasher, clock, new SerialUnitOfWork());
+    // Each attempt reads the account first, then waits for the hash: all of them read a count of 0.
+    const answers = await Promise.all(Array.from({ length: 20 }, () => outcome(guard, users, 'real@innovogroup.com')));
+    expect(answers.filter((a) => a === '401')).toHaveLength(5);
+    expect(answers.filter((a) => a === '423')).toHaveLength(15);
+    expect((await users.findById(account.id))?.lock.failedCount).toBe(5);
+  });
+
+  it('a password changed while the hash ran is no match', async () => {
+    const users = new FakeUsers();
+    const account = users.add({ email: 'real@innovogroup.com', passwordHash: 'hash:old-password' });
+    const clock = new StepClock(new Date('2026-11-17T10:00:00Z'));
+    const changedMeanwhile: UnitOfWork = {
+      run: async (work) => {
+        await users.setPassword(account.id, 'hash:new-password', false);
+        return work();
+      },
+    };
+    const guard = new CredentialGuard(users, new FakeAttempts(), fakeHasher, clock, changedMeanwhile);
+    await expect(guard.verify(account.email, account, 'old-password', null)).rejects.toBeInstanceOf(InvalidCredentialsError);
   });
 });

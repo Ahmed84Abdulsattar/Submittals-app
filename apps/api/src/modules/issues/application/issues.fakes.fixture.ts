@@ -2,12 +2,9 @@ import type { IssueListQuery, IssueType } from '@innovo/contracts';
 import { submittalKeyOf, type IssueStatus, type SubmittalRefOf } from '@innovo/domain';
 import { SubmittalLookup, type FoundSubmittal } from '../../submittals';
 import type {
-  IssueAuditEntry,
-  IssueAuditTrail,
   IssueFieldsPatch,
   IssueLinkStore,
   IssueRepository,
-  IssueUnitOfWork,
   NewIssueFields,
   StoredIssue,
 } from './ports';
@@ -77,17 +74,7 @@ export class MemoryIssues implements IssueRepository {
   }
 }
 
-export class MemoryIssueAudit implements IssueAuditTrail {
-  readonly entries: IssueAuditEntry[] = [];
-
-  record(entry: IssueAuditEntry): Promise<void> {
-    this.entries.push(entry);
-    return Promise.resolve();
-  }
-}
-
-/** No transaction in memory: the work simply runs. */
-export const directUnitOfWork: IssueUnitOfWork = { run: (work) => work() };
+/** The audit trail and unit of work in memory (no transaction: the work simply runs). */
 
 /** Links kept in memory, all visible. */
 export class MemoryIssueLinks implements IssueLinkStore {

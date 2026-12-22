@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { Icon, type IconName } from '../../icons/icon';
 import { cx } from '../../lib/cx';
 import type { LayerPlace } from '../../lib/use-anchored-layer';
+import { Spinner } from '../feedback/spinner';
 import { Field, controlClass, splitFieldProps, type FieldControlProps, type FieldOwnProps } from '../field/field';
 import type { ComboboxOption } from './rank-options';
 import { listStyle, useCombobox } from './use-combobox';
@@ -21,6 +22,10 @@ export interface ComboboxProps extends FieldOwnProps {
   /** Decorative content inside the start of the input (e.g. the chosen project's photo); the input gets the padding. */
   leading?: ReactNode;
   disabled?: boolean;
+  /** The options are still being fetched: the field is off, says `loadingText` and shows a spinner at its end. */
+  loading?: boolean;
+  /** Said in the empty field while loading. Default "Loading". */
+  loadingText?: string;
   /** Typing filters the list (default). False for short lists: the field only opens it. */
   searchable?: boolean;
   /** Shown in the open field of a searchable list until something is typed. */
@@ -63,8 +68,21 @@ const typedText = (searchable: boolean, open: boolean, searchHint: string, place
   placeholder: open && searchable ? searchHint : placeholder,
 });
 
+/** While the options load the field is off and says so. */
+function stateOf(p: Pick<ComboboxProps, 'loading' | 'loadingText' | 'disabled' | 'placeholder'>) {
+  const loading = p.loading === true;
+  return { loading, disabled: p.disabled === true || loading, placeholder: loading ? (p.loadingText ?? 'Loading') : p.placeholder };
+}
+
+/** The marker at the end of the field; a spinner while the options load. */
+function EndMarker({ icon, loading }: { icon: IconName; loading: boolean }) {
+  const place = 'pointer-events-none absolute inset-e-3 inset-y-0 my-auto text-fg-muted';
+  return loading ? <Spinner size={16} label="" className={place} /> : <Icon name={icon} size={18} className={place} />;
+}
+
 function ComboControl(props: ControlProps) {
-  const { options, value, onChange, placeholder, noMatch = 'No match', countLabel = defaultCount, leading, disabled, searchable = true, searchHint = 'Type to search', icon = 'search', keepOpen, inputClassName, title, label, control } = props;
+  const { options, value, onChange, noMatch = 'No match', countLabel = defaultCount, leading, searchable = true, searchHint = 'Type to search', icon = 'search', keepOpen, inputClassName, title, label, control } = props;
+  const { loading, disabled, placeholder } = stateOf(props);
   const input = useRef<HTMLInputElement>(null);
   const listId = useId();
   const box = useCombobox({ options, value, onChange, input, searchable, keepOpen });
@@ -83,7 +101,7 @@ function ComboControl(props: ControlProps) {
         data-value={value}
         autoComplete="off"
         spellCheck={false}
-        {...{ disabled, title }}
+        {...{ disabled, title, 'aria-busy': loading || undefined }}
         {...typedText(searchable, box.open, searchHint, placeholder)}
         value={box.query ?? (chosen && !(box.open && searchable) ? withHint(chosen) : '')}
         onChange={(e) => box.type(e.target.value)}
@@ -94,7 +112,7 @@ function ComboControl(props: ControlProps) {
         className={cx(controlClass, 'truncate pe-10', !searchable && !disabled && 'cursor-pointer', leading !== undefined && 'ps-11', inputClassName)}
       />
       {leading}
-      <Icon name={icon} size={18} className="pointer-events-none absolute inset-e-3 inset-y-0 my-auto text-fg-muted" />
+      <EndMarker icon={icon} loading={loading} />
       {box.open && box.place && (
         <OptionList id={listId} {...{ label, value, noMatch }} place={box.place} options={box.shown} positions={box.positions} found={box.found} active={box.active} onHover={box.setActive} onChoose={box.choose} />
       )}
@@ -167,7 +185,7 @@ function OptionRow({ id, index, option: o, place, active, chosen, onHover, onCho
       // A press must not blur (and close) the combobox before the click chooses.
       onMouseDown={(e) => e.preventDefault()}
       onClick={() => onChoose(o)}
-      className={cx('flex min-h-11 cursor-pointer items-center gap-2 rounded-lg px-3 text-sm', active && 'bg-selected', o.disabled && 'cursor-not-allowed text-fg-disabled')}
+      className={cx('flex min-h-11 cursor-pointer items-center gap-2 rounded-md px-3 text-sm', active && 'bg-selected', o.disabled && 'cursor-not-allowed text-fg-disabled')}
     >
       {o.hint && <span className="shrink-0 font-semibold tabular-nums">{o.hint}</span>}
       {o.hint && ' '}

@@ -2,7 +2,7 @@
 
 import type { FormEvent } from 'react';
 import type { CreatedUser, ProjectSummary, Role, User } from '@innovo/contracts';
-import { Button, Icon, Input, Modal, MultiPick, Select } from '@innovo/ui';
+import { Button, Input, Modal, MultiPick, Notice, Select } from '@innovo/ui';
 import { RoleGuide } from './role-guide';
 import { useUserForm } from '../hooks/use-user-form';
 import { ROLE_OPTIONS } from '../lib/user-form';
@@ -100,6 +100,7 @@ export function UserFormDialog(props: UserFormDialogProps) {
   return (
     <Modal
       open
+      busy={form.saving}
       onClose={onClose}
       title={user ? m.edit.title(user.name) : m.create.title}
       description={user ? undefined : m.create.description}
@@ -107,10 +108,9 @@ export function UserFormDialog(props: UserFormDialogProps) {
     >
       <form id={FORM_ID} onSubmit={onSubmit} noValidate className="flex flex-col gap-4">
         {form.errors.form && (
-          <p role="alert" className="flex items-start gap-2 rounded-md border border-rejected bg-rejected-tint p-3 text-sm">
-            <Icon name="alert" size={18} className="mt-0.5 shrink-0" />
-            <span>{form.errors.form}</span>
-          </p>
+          <Notice tone="danger" role="alert">
+            {form.errors.form}
+          </Notice>
         )}
         <UserFields user={user} own={own} domain={domain} projects={projects} form={form} />
       </form>

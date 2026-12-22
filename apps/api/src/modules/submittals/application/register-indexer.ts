@@ -3,7 +3,8 @@ import { KPI_DIGEST_REVISION, digestOfEvaluated, type KpiDigest, type LogType } 
 import { Inject, Injectable } from '@nestjs/common';
 import { optionValuesOf } from '../domain/filter-options';
 import { REGISTER_INDEX_REVISION, registerIndexOf } from '../domain/register-index';
-import { LOG_LOCK, UNIT_OF_WORK, type LogLock, type UnitOfWork } from './ports';
+import { UNIT_OF_WORK, type UnitOfWork } from '../../../platform/persistence';
+import { LOG_LOCK, type LogLock } from './ports';
 import { REGISTER_INDEX_STORE, type HashedIndexRow, type RegisterIndexStore } from './register-index.port';
 import { RowViewLoader, type FreshLog } from './row-view-loader';
 import { settingsHashOf } from './settings-hash';

@@ -50,7 +50,7 @@ function dataRows(sheet: Worksheet, spec: SheetSpec, first: number, columns: rea
     columns.forEach((own, i) => {
       const cell = sheet.getCell(first + r, i + 1);
       const { value, column } = resolveCell(values[i] ?? null, own);
-      const written = writtenCellOf(value, column, timeZone);
+      const written = writtenCellOf(value, column, timeZone, spec.quoteFormulaText === true);
       cell.value = written.value;
       if (written.numFmt !== undefined) cell.numFmt = written.numFmt;
       cell.font = font(summary && i === 0 ? { bold: true } : {});

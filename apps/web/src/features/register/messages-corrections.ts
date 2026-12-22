@@ -66,7 +66,6 @@ export const correctionMessages = {
   /** The Corrections page: its three lists and what they share. */
   corrections: {
     title: 'Corrections',
-    back: 'Back to the register',
     tabsLabel: 'Corrections',
     tabs: { conflicts: 'Conflicts', inForce: 'In force', history: 'History' },
     export: 'Export to Excel',

@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { envSchema } from './env.schema';
@@ -23,11 +23,9 @@ const parse = (text: string) => {
   return { values, documented };
 };
 
-// Skipped only while the file is absent (it is added by hand). Once present it is enforced.
-describe.skipIf(!existsSync(EXAMPLE))('.env.example', () => {
-  const { values, documented } = existsSync(EXAMPLE)
-    ? parse(readFileSync(EXAMPLE, 'utf8'))
-    : { values: {}, documented: new Set<string>() };
+// The file is tracked: a missing or moved file fails here instead of turning the check off.
+describe('.env.example', () => {
+  const { values, documented } = parse(readFileSync(EXAMPLE, 'utf8'));
 
   it('documents every variable of the API config schema', () => {
     const missing = Object.keys(envSchema.shape).filter((name) => !documented.has(name));

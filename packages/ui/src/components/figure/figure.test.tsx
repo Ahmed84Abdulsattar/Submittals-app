@@ -15,7 +15,6 @@ function stubMotion(reduce: boolean) {
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.useRealTimers();
-  delete document.documentElement.dataset.perf;
 });
 
 const glyphText = (el: Element) => el.querySelector('.ui-figure-glyphs')?.textContent;
@@ -68,16 +67,19 @@ describe('Figure (section 14.4.4)', () => {
     expect(glyphText(container)).toBe('95.2%');
   });
 
-  it('does not animate with reduced motion or data-perf=low', () => {
+  it('does not animate with reduced motion', () => {
     stubMotion(true);
-    const a = render(<Figure value={42} animate="roll" />);
-    expect(a.container.querySelector('.ui-fig-strip')).toBeNull();
-    a.unmount();
+    const { container } = render(<Figure value={42} animate="roll" />);
+    expect(container.querySelector('.ui-fig-strip')).toBeNull();
+    expect(glyphText(container)).toBe('42');
+  });
+
+  it('ignores the retired data-perf flag: only reduced motion turns the roll off', () => {
     stubMotion(false);
     document.documentElement.dataset.perf = 'low';
-    const b = render(<Figure value={42} animate="roll" />);
-    expect(b.container.querySelector('.ui-fig-strip')).toBeNull();
-    expect(glyphText(b.container)).toBe('42');
+    const { container } = render(<Figure value={42} animate="roll" />);
+    delete document.documentElement.dataset.perf;
+    expect(container.querySelector('.ui-fig-strip')).not.toBeNull();
   });
 
   it('mutes zero and styles the unit', () => {

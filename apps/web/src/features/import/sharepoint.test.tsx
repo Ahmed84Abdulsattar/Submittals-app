@@ -98,15 +98,17 @@ describe('SharePoint connection panel', () => {
   it('is for administrators only', async () => {
     const getSharePointStatus = vi.fn(() => Promise.resolve(signedIn));
     renderImport(ENGINEER, { getSharePointStatus });
-    await screen.findByRole('heading', { name: 'Import' });
+    await screen.findByRole('heading', { name: 'Import and sync' });
     expect(screen.queryByText('SharePoint connection')).toBeNull();
     expect(getSharePointStatus).not.toHaveBeenCalled();
   });
 
-  it('says calmly that sync is off, in one line under the title instead of a card (D54)', async () => {
+  it('says calmly that sync is off, as one status row of its own section (D54)', async () => {
     renderImport(ADMIN, { getSharePointStatus: () => Promise.resolve(sharePointOff) });
-    expect(await screen.findByText('SharePoint sync is off. Manual upload is the fallback.')).toBeTruthy();
-    expect(screen.queryByText('SharePoint connection')).toBeNull();
+    const line = await screen.findByText('SharePoint sync is off. Manual upload is the fallback.');
+    const section = screen.getByRole('heading', { level: 2, name: 'SharePoint connection' }).closest('section') ?? document.body;
+    expect(section.contains(line)).toBe(true);
+    expect(line.getAttribute('role')).toBe('status');
     expect(screen.queryByRole('button', { name: 'Check now' })).toBeNull();
   });
 
@@ -151,6 +153,22 @@ describe('SharePoint connection panel', () => {
     expect(await screen.findByText('Checking SharePoint…')).toBeTruthy();
     await waitFor(() => expect(pollSharePoint).toHaveBeenCalledTimes(1));
     await waitFor(() => expect(getSharePointStatus.mock.calls.length).toBeGreaterThan(1));
+  });
+
+  it('keeps its card with a loading block while the connection is read', async () => {
+    renderImport(ADMIN, { getSharePointStatus: () => new Promise<never>(() => undefined) });
+    expect(await screen.findByRole('status', { name: 'Loading the SharePoint connection' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'SharePoint connection' })).toBeTruthy();
+  });
+
+  it('does not start a sign-in while a check runs, nor a check while a sign-in starts', async () => {
+    renderImport(ADMIN, { getSharePointStatus: () => Promise.resolve(signedIn), pollSharePoint: () => new Promise<never>(() => undefined) });
+    fireEvent.click(await screen.findByRole('button', { name: 'Check now' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Sign in again' })).toHaveProperty('disabled', true));
+    cleanup();
+    renderImport(ADMIN, { getSharePointStatus: () => Promise.resolve(signedIn), startSharePointSignIn: () => new Promise<never>(() => undefined) });
+    fireEvent.click(await screen.findByRole('button', { name: 'Sign in again' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Check now' })).toHaveProperty('disabled', true));
   });
 
   it('says so when the check fails', async () => {

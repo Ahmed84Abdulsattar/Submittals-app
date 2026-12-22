@@ -3,8 +3,9 @@
 import { useState } from 'react';
 import { ISSUE_SORT_FIELDS, IssueStatusSchema, type IssueListQuery, type IssueStatus, type IssueType } from '@innovo/contracts';
 import type { SortState } from '@innovo/ui';
+import { LIST_PAGE_SIZE } from '@/shared/lists';
 
-export const PAGE_SIZE = 25;
+export const PAGE_SIZE = LIST_PAGE_SIZE;
 
 type SortField = (typeof ISSUE_SORT_FIELDS)[number];
 

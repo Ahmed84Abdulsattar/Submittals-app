@@ -1,0 +1,44 @@
+import { render, screen } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
+import { Notice } from './notice';
+
+describe('Notice', () => {
+  it('is a note with an icon, its text and an optional title and action', () => {
+    render(
+      <Notice tone="warning" title="No location" action={<button type="button">Fix</button>}>
+        Every row has no location.
+      </Notice>,
+    );
+    const note = screen.getByRole('note');
+    expect(note).toHaveTextContent('No location');
+    expect(note).toHaveTextContent('Every row has no location.');
+    expect(note.querySelector('svg')).not.toBeNull();
+    expect(screen.getByRole('button', { name: 'Fix' })).toBeInTheDocument();
+  });
+
+  it('draws the tone as a bar at the inline start, never as the text colour', () => {
+    render(<Notice tone="danger">The last sync failed.</Notice>);
+    const note = screen.getByRole('note');
+    expect(note).toHaveClass('border-s-[3px]', 'border-s-rejected', 'text-fg');
+    expect(note.className).not.toMatch(/text-rejected/);
+  });
+
+  it('is named by its title, so an alert is announced and found by it', () => {
+    render(
+      <Notice tone="danger" role="alert" title="This file cannot be imported">
+        The project code is the template placeholder.
+      </Notice>,
+    );
+    expect(screen.getByRole('alert', { name: 'This file cannot be imported' })).toHaveTextContent('placeholder');
+  });
+
+  it('has no name without a title', () => {
+    render(<Notice role="status">Saved.</Notice>);
+    expect(screen.getByRole('status')).not.toHaveAttribute('aria-label');
+  });
+
+  it('can be a status when it follows an action', () => {
+    render(<Notice role="status">Saved.</Notice>);
+    expect(screen.getByRole('status')).toHaveTextContent('Saved.');
+  });
+});

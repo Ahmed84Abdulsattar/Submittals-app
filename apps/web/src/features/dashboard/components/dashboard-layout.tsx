@@ -1,23 +1,18 @@
 'use client';
 
 import type { ReactNode } from 'react';
-import { EmptyState, StatusKey, StatusLensProvider, cx, type FilterChip } from '@innovo/ui';
+import { EmptyState, StatusKey, cx } from '@innovo/ui';
 import type { KpiSummary } from '@innovo/contracts';
 import { KpiLedger, LedgerSkeleton, ledgerOf, type TileTarget } from '@/shared/kpi';
 import { NoProjectState, ReportBoundary } from '@/shared/project';
-import { LENS_CHIP_ID, useLens } from '../hooks/use-lens';
 import { OpenRowsContext } from '../hooks/use-open-rows';
 import { dashboardMessages as text } from '../messages';
 import { DashboardCharts } from './dashboard-charts';
 import { DashboardSkeleton } from './dashboard-skeleton';
 
-/** What the page's filter bar gets from the layout: the Key pill and the pinned status lens as a chip. */
+/** What the page's filter bar gets from the layout: the Key of the status letters. */
 export interface ToolbarExtras {
   statusKey: ReactNode;
-  extraChips: readonly FilterChip[];
-  onRemoveExtra: (id: string) => void;
-  /** Clears the filters and releases the lens (the bar's "Clear all"). */
-  onClear: () => void;
 }
 
 interface DashboardLayoutProps {
@@ -25,8 +20,6 @@ interface DashboardLayoutProps {
   header: ReactNode;
   /** The filter bar, one row between the header and the ledger. */
   filterBar: (extras: ToolbarExtras) => ReactNode;
-  /** Clears the page's filters (the lens is released by the layout). */
-  onClearFilters: () => void;
   kpis: KpiSummary | undefined;
   isLoading: boolean;
   /** New figures for a filter change are on their way: the current ones stay at 60 % (14.4.5), no skeleton. */
@@ -49,51 +42,38 @@ function keyItems(kpis: KpiSummary | undefined) {
 }
 
 /**
- * The v4 dashboard (docs/design/v2-direction.md 14.3): header, the one-row toolbar with the Key, the asymmetric KPI
- * ledger, then the chart grid R1-R4, with the loading, error and empty states in one place. Hovering a figure's letters
- * lights the status lens; a click pins it as a chip in the toolbar (Esc or its x releases it).
+ * The dashboard (docs/design/v2-direction.md 14.3): the title block, the one-row toolbar with the Key, the KPI strip,
+ * then the chart grid, with the loading, error and empty states in one place. A click on a figure or a bar opens its
+ * rows in the register; nothing lights up on hover.
  */
 export function DashboardLayout(props: DashboardLayoutProps) {
   return (
-    <StatusLensProvider>
-      <OpenRowsContext value={props.onOpenTile}>
-        <LayoutBody {...props} />
-      </OpenRowsContext>
-    </StatusLensProvider>
+    <OpenRowsContext value={props.onOpenTile}>
+      <LayoutBody {...props} />
+    </OpenRowsContext>
   );
 }
 
 function LayoutBody(props: DashboardLayoutProps) {
   const { header, filterBar, kpis, isLoading, error, onRetry, filtered, projectsPanel, onOpenTile } = props;
-  const lens = useLens();
   const hasData = kpis !== undefined && kpis.tiles.total > 0;
   const extras: ToolbarExtras = {
-    statusKey: hasData ? <StatusKey className="rounded-full bg-hover sm:ms-auto" label={text.keyLabel} items={keyItems(kpis)} /> : null,
-    extraChips: lens.chips,
-    onRemoveExtra: (id) => id === LENS_CHIP_ID && lens.unpin(),
-    onClear: () => {
-      lens.unpin();
-      props.onClearFilters();
-    },
+    statusKey: hasData ? <StatusKey className="sm:ms-auto" label={text.keyLabel} items={keyItems(kpis)} /> : null,
   };
   const dim = cx('transition-opacity duration-(--motion-base)', props.refreshing && 'opacity-60');
   return (
-    <div data-lens={lens.lens?.join(' ')} aria-busy={props.refreshing || undefined}>
+    <div className="flex flex-col gap-4" aria-busy={props.refreshing || undefined}>
       {header}
-      {/* The controls come before the figures they change (project, log and dates were under the tiles). */}
+      {/* The page's own filters come before the figures they change; project and log are in the scope bar. */}
       {filterBar(extras)}
-      {kpis === undefined && isLoading && (
-        <div className="mt-4">
-          <LedgerSkeleton />
-        </div>
-      )}
+      {kpis === undefined && isLoading && <LedgerSkeleton />}
       {kpis !== undefined && hasData && (
-        <div className={cx('mt-4', dim)}>
-          <KpiLedger ledger={ledgerOf(kpis)} lens={lens.lens} onLens={lens.hover} onPin={lens.pin} onOpen={onOpenTile} />
+        <div className={dim}>
+          <KpiLedger ledger={ledgerOf(kpis)} onOpen={onOpenTile} />
         </div>
       )}
       {hasData && props.note}
-      <div className={cx('mt-5', dim)}>
+      <div className={dim}>
         <ReportBoundary isLoading={isLoading} error={error} onRetry={onRetry} skeleton={<DashboardSkeleton />}>
           {hasData ? <DashboardCharts kpis={kpis} projectsPanel={projectsPanel} /> : <NoData filtered={filtered} />}
         </ReportBoundary>

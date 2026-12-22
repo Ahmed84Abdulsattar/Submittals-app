@@ -40,7 +40,7 @@ flowchart TB
   subgraph RUN["Runtime (Azure Container Apps, or one VM with Docker Compose + Caddy)"]
     WEB["web — apps/web<br/>Next.js standalone server<br/>/api/* route handler forwards to the api"]
     API["api — apps/api (dist/main.js)<br/>NestJS modular monolith<br/>REST + OpenAPI, internal ingress only"]
-    WRK["worker — same image (dist/worker.js)<br/>pg-boss handlers: SharePoint poll, log sync<br/>exactly one replica"]
+    WRK["worker — same image (dist/worker.js)<br/>pg-boss handlers: SharePoint poll, log sync,<br/>register index, month-end, nightly prunes<br/>1 replica, safe with more (ADR-0014 A4)"]
     MIG["migrate job — same image<br/>prisma migrate deploy, pg-boss migrate"]
   end
   PG[("PostgreSQL 16<br/>data + pg-boss queue (schema pgboss)<br/>RLS on every table")]
@@ -94,7 +94,7 @@ flowchart LR
   PR["projects<br/>header, review days, code lists,<br/>locations, photo"]
   SC["subcontractors<br/>names from the logs"]
   SU["submittals<br/>SD, MS, AB rows, revisions,<br/>corrections, comments"]
-  FI["files<br/>attachments, stored files,<br/>StoragePort"]
+  FI["files<br/>attachments,<br/>StoragePort"]
   IS["issues<br/>concerns, impact log<br/>(company-wide)"]
   LE["lessons<br/>lessons learned<br/>(company-wide)"]
   RE["reporting<br/>KPIs, progress,<br/>month-end snapshots, exports"]
@@ -110,6 +110,8 @@ flowchart LR
   RE --> PR
   RE --> SC
   RE --> IM
+  RE --> IS
+  IS --> SU
   IM --> SU
   IM --> PR
   IM --> SPI
@@ -123,33 +125,34 @@ flowchart LR
   PA --> LE
   PA --> FI
   SPI -. "SourceFileChanged" .-> IM
-  IM -. "LogSynced" .-> RE
-  SU -. "CorrectionApplied" .-> RE
 ```
 | Module | May import (`index.ts` only) | Owns |
 |---|---|---|
 | identity | — | admin-managed local users, roles and permissions, sessions, login attempts, project membership |
 | projects | files, identity | project header (code from cell C4), review days, per-project code lists and locations, project photo |
 | subcontractors | projects, submittals, identity | subcontractor names as they appear in the logs; one subcontractor across projects by normalised name |
-| files | identity | attachments, stored log files, `StoragePort` (local disk or Azure Blob) |
+| files | identity | attachments (app-only files on a submittal) and `StoragePort` (local disk or Azure Blob), through which every module stores bytes; the Excel log files are source files, owned by importing |
 | submittals | projects, files, identity | log rows of every log type and source, Technical Manager corrections and conflict review, comments |
-| issues, lessons | identity (company-wide, ADR-0017) | Area of Concern / Impact Log issues; lessons learned |
+| issues | submittals, identity (company-wide, ADR-0017; A2: the submittals an issue affects) | Area of Concern / Impact Log issues |
+| lessons | identity (company-wide, ADR-0017) | lessons learned |
 | integrations/sharepoint | files, identity | `SourceFilesPort`, Graph and manual-upload adapters, watched folders, delta tokens, poll job |
 | importing | submittals, projects, integrations/sharepoint, files, identity | source files, sync runs, holds, row warnings, skipped and review rows, mapping profiles, legacy path |
-| reporting | submittals, projects, subcontractors, importing, identity | KPI and progress read models, month-end snapshots, exports (Excel, PDF) |
+| reporting | submittals, projects, subcontractors, importing, issues, identity | KPI and progress read models, month-end snapshots and reports, exports (Excel, PDF) |
 | project-admin | projects, importing, submittals, reporting, issues, lessons, files, identity | admin project delete: preview counts, then one purge transaction; owns no tables |
 
 The graph is data in `apps/api/arch-rules.cjs` (`ALLOWED`), and a module folder without an entry fails the check.
-Cross-module events run in process after the commit, with failures isolated (ADR-0014):
+The owner module of every table is data too (`apps/api/test/architecture/table-ownership.ts`, ADR-0032); a unit test
+fails on an unlisted read or write of another module's table.
+Cross-module events run in process after the commit (ADR-0014 §3, A5). Two exist; they keep the SharePoint integration
+from importing `importing`:
 
 | Event | Publisher | Subscriber |
 |---|---|---|
 | `SourceFileChanged` | integrations/sharepoint | importing (queues an `importing.sync-file` job) |
-| `LogSynced` | importing | reporting (refreshes its read models) |
-| `SyncFailed`, `SyncHeld` | importing | none: failed and held runs are read from the sync runs (`GET /imports/attention`) |
-| `CorrectionApplied` | submittals | reporting |
-| `CorrectionConflictRaised` | submittals | none: the conflict review list shows them |
-| `MonthClosed` | reporting | none yet |
+| `SourceFilesGone` | integrations/sharepoint | importing (queues `importing.mark-gone-files`) |
+
+Everything else between modules is a call through `index.ts` or a job; KPI counts are written in the transaction that
+changes the rows (ADR-0020, ADR-0030), so no event is needed to refresh them.
 
 ## 5. Layers inside every module
 ```mermaid

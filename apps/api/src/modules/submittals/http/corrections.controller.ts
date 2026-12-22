@@ -17,7 +17,6 @@ import {
   Param,
   Post,
   Query,
-  UseInterceptors,
 } from '@nestjs/common';
 import {
   Auth,
@@ -29,11 +28,9 @@ import {
 import { CorrectionDecisions } from '../application/decide-correction';
 import { ListCorrections } from '../application/list-corrections';
 import { assertMayReview } from './may-review-conflicts';
-import { SubmittalsErrorInterceptor } from './submittals-error.interceptor';
 
 /** `/api/projects/:projectId/corrections`: the audit trail, the conflict review list and the Technical Manager's decisions. */
 @Controller('projects/:projectId/corrections')
-@UseInterceptors(SubmittalsErrorInterceptor)
 export class CorrectionsController {
   constructor(
     @Inject(ListCorrections) private readonly list: ListCorrections,

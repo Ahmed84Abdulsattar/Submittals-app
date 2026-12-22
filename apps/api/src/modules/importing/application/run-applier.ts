@@ -35,10 +35,9 @@ interface DecidedContext extends RunContext {
   readonly decisions: ReadonlyMap<string, StoredDecision>;
 }
 
-/** What a run leaves: the record, and the announcements to make once the transaction committed. */
+/** What a run leaves: its record. */
 export interface RunResult {
   readonly write: RunWrite;
-  readonly afterCommit: () => Promise<void>;
 }
 
 /** Holds that stop the run: all of them, except that an uploader's own Import accepts all but the switch to the unified file. */
@@ -47,7 +46,6 @@ function blockingHolds(ctx: RunContext, plan: Plan): number {
   return plan.holds.filter((h) => !ctx.ownUpload || h.code === 'LEGACY_SWITCH').length;
 }
 
-const nothing = (): Promise<void> => Promise.resolve();
 
 /**
  * The transactional core of a run (docs/02 section 6, ADR-0007 section 7, ADR-0008): it must be called inside one unit of
@@ -72,9 +70,9 @@ export class RunApplier {
     const ctx = await this.decided(input);
     const project = await this.ensureProject(ctx);
     const plan = await this.plan(ctx, project);
-    if (ctx.dryRun) return { write: await this.report(ctx, project, plan, 'DRY_RUN'), afterCommit: nothing };
+    if (ctx.dryRun) return { write: await this.report(ctx, project, plan, 'DRY_RUN') };
     if (blockingHolds(ctx, plan) > 0) {
-      return { write: await this.report(ctx, project, plan, 'NEEDS_CONFIRMATION'), afterCommit: nothing };
+      return { write: await this.report(ctx, project, plan, 'NEEDS_CONFIRMATION') };
     }
     return this.commit(ctx, requireProject(project), plan);
   }
@@ -156,7 +154,7 @@ export class RunApplier {
     const counts = countsOf(parsed, plan, result.conflicts.length, plan.oldFormat, correctionsOf(result));
     const write = this.runWrite(ctx, project, appliedStatus(counts), counts, [], result);
     await this.runs.save(write);
-    return { write, afterCommit: result.afterCommit };
+    return { write };
   }
 
   /** The file this one replaces stops being current: the previous unified file, a replaced legacy file, retired legacy files. */

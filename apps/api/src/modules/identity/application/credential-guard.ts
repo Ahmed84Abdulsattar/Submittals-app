@@ -1,6 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { LOCKOUT_MINUTES, MAX_FAILED_LOGINS } from '@innovo/contracts';
 import { CLOCK, type Clock } from '../../../platform/clock';
+import { UNIT_OF_WORK, type UnitOfWork } from '../../../platform/persistence';
 import {
   AccountLockedError,
   InvalidCredentialsError,
@@ -24,6 +25,15 @@ import {
 /** How far back an address without an account is replayed: a chain of failures each < lockMinutes apart. */
 const REPLAY_HORIZON_MS = 24 * 60 * 60_000;
 
+/** An id no account has: an address without an account makes the same row-lock read as one with an account. */
+const NO_ACCOUNT_ID = '00000000-0000-0000-0000-000000000000';
+
+/** The outcome decided inside the transaction; the error is thrown after the commit, so the failure stays recorded. */
+type Decision =
+  | { readonly kind: 'SIGNED_IN'; readonly account: Account }
+  | { readonly kind: 'LOCKED' }
+  | { readonly kind: 'INVALID' };
+
 export const LOCKOUT_POLICY: LockoutPolicy = {
   maxFailures: MAX_FAILED_LOGINS,
   lockMinutes: LOCKOUT_MINUTES,
@@ -41,34 +51,55 @@ export class CredentialGuard {
     @Inject(ATTEMPT_LOG) private readonly attempts: AttemptLog,
     @Inject(PASSWORD_HASHER) private readonly hasher: PasswordHasher,
     @Inject(CLOCK) private readonly clock: Clock,
+    @Inject(UNIT_OF_WORK) private readonly unitOfWork: UnitOfWork,
   ) {}
 
-  /** Returns the account when the password is right and the account may sign in; throws otherwise. */
+  /**
+   * Returns the account when the password is right and the account may sign in; throws otherwise. The slow hash runs
+   * first, outside any transaction; then the lock decision runs in one transaction on the account row re-read and locked
+   * (`FOR UPDATE`), so parallel attempts on one account take turns and each counts on top of the one before.
+   */
   async verify(
     email: string,
-    account: Account | null,
+    found: Account | null,
     password: string,
     ip: string | null,
   ): Promise<Account> {
+    const hash = found?.passwordHash ?? (await this.hasher.dummyHash());
+    const matchedHash = (await this.hasher.verify(password, hash)) ? hash : null;
     const now = this.clock.now();
-    const hash = account?.passwordHash ?? (await this.hasher.dummyHash());
-    const matches = await this.hasher.verify(password, hash);
+    const decision = await this.unitOfWork.run(() => this.decide(email, found?.id ?? NO_ACCOUNT_ID, matchedHash, ip, now));
+    if (decision.kind === 'LOCKED') throw new AccountLockedError(LOCKOUT_POLICY.lockMinutes);
+    if (decision.kind === 'INVALID') throw new InvalidCredentialsError();
+    return decision.account;
+  }
+
+  private async decide(
+    email: string,
+    accountId: string,
+    matchedHash: string | null,
+    ip: string | null,
+    now: Date,
+  ): Promise<Decision> {
+    const account = await this.users.lockForSignIn(accountId);
     if (await this.locked(email, account, now)) {
       await this.record(email, account, false, 'LOCKED', ip, now);
-      throw new AccountLockedError(LOCKOUT_POLICY.lockMinutes);
+      return { kind: 'LOCKED' };
     }
+    // Checked against the hash read before the lock: a password changed in the meantime is no match.
+    const matches = account !== null && matchedHash !== null && account.passwordHash === matchedHash;
     if (account === null || !isActive(account) || !matches) {
       await this.fail(email, account, ip, now);
-      throw new InvalidCredentialsError();
+      return { kind: 'INVALID' };
     }
     if (account.lock.failedCount > 0 || account.lock.lockedUntil !== null)
       await this.users.saveLock(account.id, NOT_LOCKED);
     await this.record(email, account, true, null, ip, now);
-    return account;
+    return { kind: 'SIGNED_IN', account };
   }
 
   /**
-   * Known and unknown addresses follow the same rule with one attempt-log read each (security review L1): an account keeps its
+   * Known and unknown addresses follow the same rule with one attempt-log read each: an account keeps its
    * state on the user row; an address without one is replayed from its recent failures.
    */
   private async locked(email: string, account: Account | null, now: Date): Promise<boolean> {

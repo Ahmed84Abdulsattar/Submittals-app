@@ -1,48 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { Prisma, TransactionRunner, isUuid } from '../../../database';
-import type {
-  AuditEntry,
-  AuditTrail,
-  CommentRecord,
-  CommentRepository,
-  UnitOfWork,
-} from '../application/ports';
+import { TransactionRunner, isUuid } from '../../../database';
+import type { CommentRecord, CommentRepository } from '../application/ports';
 import { userNames } from './user-names';
-
-/** Runs a use case in one transaction on the shared `TransactionRunner` (joins the sync's when there is one). */
-@Injectable()
-export class PrismaUnitOfWork implements UnitOfWork {
-  constructor(@Inject(TransactionRunner) private readonly tx: TransactionRunner) {}
-
-  run<T>(work: () => Promise<T>): Promise<T> {
-    return this.tx.run(() => work());
-  }
-}
-
-const json = (value: AuditEntry['before']): Prisma.InputJsonValue | typeof Prisma.DbNull =>
-  value === null ? Prisma.DbNull : (value as Prisma.InputJsonObject);
-
-/** The append-only `audit_log` (a database trigger refuses updates and deletes). */
-@Injectable()
-export class PrismaAuditTrail implements AuditTrail {
-  constructor(@Inject(TransactionRunner) private readonly tx: TransactionRunner) {}
-
-  async append(entries: readonly AuditEntry[]): Promise<void> {
-    if (entries.length === 0) return;
-    await this.tx.current().auditLog.createMany({
-      data: entries.map((e) => ({
-        projectId: e.projectId,
-        actorId: e.actorId,
-        action: e.action,
-        entityType: e.entityType,
-        entityId: e.entityId,
-        before: json(e.before),
-        after: json(e.after),
-        reason: e.reason,
-      })),
-    });
-  }
-}
 
 /** App-only comments on a row; they hang off the stable row, so a re-sync never touches them. */
 @Injectable()

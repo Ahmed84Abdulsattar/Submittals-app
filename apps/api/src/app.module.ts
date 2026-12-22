@@ -1,6 +1,7 @@
 import { type DynamicModule, Module } from '@nestjs/common';
 import { CommonModule, type CommonOptions } from './common';
 import { PrismaModule } from './database';
+import { DOMAIN_PROBLEM_TABLES } from './domain-problems';
 import { EDGE_PORT_MODULES, FEATURE_MODULES } from './feature-modules';
 import { HealthProbesModule } from './health-probes.module';
 import { ClockModule, PinnedDayClock, SystemClock, type Clock } from './platform/clock';
@@ -55,7 +56,7 @@ export class AppModule {
         EventsModule,
         PrismaModule,
         JobsModule.forRoot({ role, driver: overrides.jobsDriver ?? 'pg-boss' }),
-        CommonModule.forRoot(toCommonOptions(config), [...EDGE_PORT_MODULES, HealthProbesModule]),
+        CommonModule.forRoot(toCommonOptions(config), [...EDGE_PORT_MODULES, HealthProbesModule], DOMAIN_PROBLEM_TABLES),
         ...FEATURE_MODULES,
       ],
     };

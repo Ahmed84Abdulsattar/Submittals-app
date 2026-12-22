@@ -1,4 +1,5 @@
 import type { Server } from 'node:http';
+import { setTimeout as sleep } from 'node:timers/promises';
 
 /** What the graceful shutdown needs to know about the process (D58: Container Apps sends SIGTERM, then SIGKILL at 30 s). */
 export interface ShutdownPlan {
@@ -14,8 +15,6 @@ export interface ShutdownPlan {
   readonly graceMs: number;
   readonly log: (message: string, fields?: Record<string, unknown>) => void;
 }
-
-const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** Stops accepting connections, lets open requests finish, then resolves (or when `deadline` is reached). */
 async function drainServer(server: Server, deadline: number): Promise<void> {

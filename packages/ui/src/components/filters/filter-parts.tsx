@@ -1,7 +1,8 @@
 import { Button } from '../button/button';
-import type { CSSProperties } from 'react';
+import { useRef, type CSSProperties } from 'react';
 import { Icon } from '../../icons/icon';
 import { cx } from '../../lib/cx';
+import { useFlip } from '../../lib/use-flip';
 import type { FilterChip } from './filter-chip';
 import { useChipMotion } from './use-chip-motion';
 
@@ -18,18 +19,20 @@ interface ChipItemProps {
   chip: FilterChip;
   leaving: boolean;
   index: number;
-  register: (node: HTMLElement | null) => void;
   onRemove: (id: string) => void;
 }
 
+/** Chips that stay slide to their new place when one is removed (shared FLIP, 220 ms). */
+const CHIP_FLIP = { duration: 220 } as const;
+
 /** One removable chip: solid fill, scales in (staggered 30 ms), scales out on removal. */
-function ChipItem({ chip, leaving, index, register, onRemove }: ChipItemProps) {
+function ChipItem({ chip, leaving, index, onRemove }: ChipItemProps) {
   return (
     <li
-      ref={register}
+      data-flip-key={chip.id}
       style={{ '--ui-delay': `${Math.min(index, 8) * 30}ms` } as CSSProperties}
       className={cx(
-        'inline-flex h-8 max-w-full items-center gap-1 rounded-full bg-field-edge ps-3 pe-1 text-sm',
+        'inline-flex h-8 max-w-full items-center gap-1 rounded-sm bg-field-edge ps-3 pe-1 text-sm',
         leaving ? 'ui-chip-out' : 'ui-chip-in',
       )}
     >
@@ -42,7 +45,7 @@ function ChipItem({ chip, leaving, index, register, onRemove }: ChipItemProps) {
         disabled={leaving}
         onClick={() => onRemove(chip.id)}
         aria-label={`Remove filter ${chip.label}: ${chip.value}`}
-        className="ui-focus ui-press ui-pop inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-full hover:bg-hover active:bg-selected"
+        className="ui-focus ui-press ui-pop inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-sm hover:bg-hover active:bg-selected"
       >
         <Icon name="x" size={16} />
       </button>
@@ -57,20 +60,18 @@ export function FilterChips({
   onClearAll,
   clearAllLabel = 'Clear all',
 }: FilterChipsProps) {
-  const { shown, register } = useChipMotion(chips);
+  const shown = useChipMotion(chips);
+  const list = useRef<HTMLUListElement>(null);
+  useFlip(list, CHIP_FLIP);
   if (shown.length === 0) return null;
   return (
     <ul
+      ref={list}
       aria-label="Active filters"
       className="m-0 mt-3 flex list-none flex-wrap items-center gap-2 p-0"
     >
       {shown.map(({ chip, leaving }, index) => (
-        <ChipItem
-          key={chip.id}
-          {...{ chip, leaving, index }}
-          register={register(chip.id)}
-          onRemove={onRemove}
-        />
+        <ChipItem key={chip.id} {...{ chip, leaving, index }} onRemove={onRemove} />
       ))}
       <li>
         <Button variant="ghost" size="sm" onClick={onClearAll}>

@@ -1,8 +1,8 @@
 'use client';
 
-import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import type { CreateSubcontractorMerge, DataChecksQuery, PortfolioUpdatesQuery, UpdatesQuery } from '@innovo/contracts';
-import { queryKeys, useApiClient, useSingleMutation } from '@/shared/api';
+import { queryKeys, useApiClient, useInvalidateAllData, useSingleMutation } from '@/shared/api';
 
 /** What the files changed; on a switch the previous answer stays (`isPlaceholderData`: dim it, D55). */
 export function useUpdates(projectId: string | null, query: UpdatesQuery) {
@@ -36,12 +36,12 @@ export function useDataChecks(projectId: string | null, query: DataChecksQuery) 
   });
 }
 
-/** A merged name changes figures and lists everywhere: everything on screen is asked again. */
+/** A merged name changes figures and lists everywhere: every data query is asked again, in the background. */
 export function useCountAsOne() {
   const client = useApiClient();
-  const queryClient = useQueryClient();
+  const refresh = useInvalidateAllData();
   return useSingleMutation({
     mutationFn: (input: CreateSubcontractorMerge) => client.mergeSubcontractors(input),
-    onSuccess: () => queryClient.invalidateQueries(),
+    onSuccess: refresh,
   });
 }

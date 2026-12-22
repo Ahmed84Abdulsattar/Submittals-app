@@ -32,7 +32,7 @@ flowchart TB
     RUN["sync run + warnings + skipped rows;<br/>file ACTIVE, previous one SUPERSEDED"]
     LOCK --> UPS --> REC --> RM --> RUN
   end
-  KPI["4. After commit: LogSynced<br/>(KPI counts and log version were written with the rows)"]
+  KPI["4. Committed: the KPI counts, the register index<br/>and the log version were written with the rows"]
   REJ["file rejected<br/>(missing required column or Project Code)<br/>last good data stays live"]
   WAIT["run NEEDS_CONFIRMATION<br/>nothing applied, last good data stays live<br/>Import page: Needs your attention"]
   PREVIEW --> RULES
@@ -40,7 +40,7 @@ flowchart TB
   RULES --> DIFF --> HOLD
   HOLD -->|no| LOCK
   HOLD -->|yes| WAIT
-  WAIT -->|"confirmed (sync:manage; LEGACY_SWITCH: legacy:switch)"| LOCK
+  WAIT -->|"confirmed (sync:run, ADR-0008; a held legacy run: legacy:import; LEGACY_SWITCH: legacy:switch)"| LOCK
   RUN --> KPI
 ```
 Holds (ADR-0008 A1 / A3), thresholds configurable by environment variable:
@@ -107,14 +107,12 @@ sequenceDiagram
   actor TM as Technical Manager
   participant API as api (submittals)
   participant DB as PostgreSQL
-  participant RE as reporting
   TM->>API: POST /projects/{p}/submittals/{id}/corrections {field, value, reason}
   API->>API: submittal:correct? ALLOW_LOG_EDITS? input column? reason given?
   API->>DB: BEGIN, then advisory lock sync:p:logType (wait ≤ 10 s, else 409 SYNC_IN_PROGRESS)
   API->>DB: insert correction (ACTIVE), update overrides, rebuild read model, audit entry
+  Note over API,DB: the log's KPI counts, register index and version are written in the same transaction
   API->>DB: COMMIT
-  API-)RE: CorrectionApplied
-  RE->>DB: refresh read models
   Note over API,DB: the next sync reconciles it: RESOLVED, still ACTIVE, or CONFLICT for the TM to decide
 ```
 
@@ -134,10 +132,10 @@ sequenceDiagram
   API->>D: buildMonthEndSnapshot(rows, settings, month)
   D-->>API: KPIs, breakdowns, 12-month progress, frozen L rows
   API->>DB: insert month_snapshots (version n) + month_snapshot_rows (append-only)
-  API-)API: MonthClosed
   Note over A,API: re-close: snapshot:reclose with a required reason inserts version n + 1
 ```
-- Closing is always manual, by an admin; there is no scheduler and no update or delete path (ADR-0010).
+- The job `reporting.month-end` drafts the month that ended (1st to 5th) and freezes a draft nobody confirmed after five
+  days; an admin confirms a draft with one click (ADR-0010 A4). There is no update or delete path.
 - Values are the **effective** ones (corrections applied; each corrected field also keeps its Excel value); legacy rows of
   projects not yet switched are included, retired rows are not; held runs are excluded.
 - Progress and month-to-month comparisons read the newest version of each closed month; the current month is "live"

@@ -56,8 +56,8 @@ function Ended({ correction: c }: { correction: Correction }) {
   return (
     <span className="block min-w-0">
       <span className="block font-medium">{how}</span>
-      {who !== '' && <span className="block text-caption text-fg-muted">{who}</span>}
-      {c.resolutionReason && <span className="block text-caption wrap-anywhere">{c.resolutionReason}</span>}
+      {who !== '' && <span className="block text-xs text-fg-muted">{who}</span>}
+      {c.resolutionReason && <span className="block text-xs wrap-anywhere">{c.resolutionReason}</span>}
     </span>
   );
 }

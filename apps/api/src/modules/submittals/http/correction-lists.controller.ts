@@ -5,14 +5,13 @@ import {
   type CorrectionPage,
   type PortfolioCorrectionQuery,
 } from '@innovo/contracts';
-import { Controller, Get, Inject, Param, Query, Res, StreamableFile, UseInterceptors } from '@nestjs/common';
+import { Controller, Get, Inject, Param, Query, Res, StreamableFile } from '@nestjs/common';
 import type { Response } from 'express';
 import { Auth, ExcelExportRoute, RequirePermission, ZodQuery, type RequestAuth } from '../../../common';
 import { contentDisposition } from '../../../platform/file-name';
 import type { RegisterExport } from '../application/export-register';
 import { ExportCorrections, ListCorrections } from '../application/list-corrections';
 import { assertMayReview } from './may-review-conflicts';
-import { SubmittalsErrorInterceptor } from './submittals-error.interceptor';
 
 function download(file: RegisterExport, response: Response): StreamableFile {
   response.set({
@@ -26,7 +25,6 @@ function download(file: RegisterExport, response: Response): StreamableFile {
 
 /** The Corrections page: the list across projects, and the .xlsx of one project (ADR-0031: exports are per project). */
 @Controller()
-@UseInterceptors(SubmittalsErrorInterceptor)
 export class CorrectionListsController {
   constructor(
     @Inject(ListCorrections) private readonly list: ListCorrections,

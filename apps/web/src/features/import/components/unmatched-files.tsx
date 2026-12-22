@@ -30,7 +30,7 @@ function DeleteDialog({ file, onClose }: { file: UnmatchedFile; onClose: () => v
     </>
   );
   return (
-    <Modal open onClose={onClose} title={m.dialogTitle} footer={footer} size="sm">
+    <Modal open busy={remove.isPending} onClose={onClose} title={m.dialogTitle} footer={footer} size="sm">
       <div className="space-y-3 text-sm">
         <p className="font-medium [overflow-wrap:anywhere]">{file.fileName}</p>
         <p>{m.consequence}</p>
@@ -45,7 +45,7 @@ function DeleteDialog({ file, onClose }: { file: UnmatchedFile; onClose: () => v
   );
 }
 
-function Item({ file, onDelete }: { file: UnmatchedFile; onDelete: () => void }) {
+function UnmatchedFileItem({ file, onDelete }: { file: UnmatchedFile; onDelete: () => void }) {
   return (
     <li className="space-y-1 rounded-md border border-rejected bg-rejected-tint p-3 [overflow-wrap:anywhere]">
       <p className="text-sm font-medium">
@@ -72,7 +72,7 @@ export function UnmatchedFiles({ count = 0, files = [] }: { count?: number; file
       <p className="text-sm text-fg-muted">{m.hint}</p>
       <ul className="space-y-2">
         {files.map((f) => (
-          <Item key={f.id} file={f} onDelete={() => setDeleting(f)} />
+          <UnmatchedFileItem key={f.id} file={f} onDelete={() => setDeleting(f)} />
         ))}
       </ul>
       {count > files.length && <p className="text-sm text-fg-muted">{m.more(count - files.length)}</p>}

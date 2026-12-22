@@ -175,7 +175,7 @@ function ViewButton({ label, icon, on, onClick }: ViewButtonProps) {
       aria-pressed={on}
       onClick={on ? undefined : onClick}
       className={cx(
-        'ui-focus ui-press relative inline-flex size-8 cursor-pointer items-center justify-center rounded-full before:absolute before:-inset-1 before:content-[""]',
+        'ui-focus ui-press relative inline-flex size-8 cursor-pointer items-center justify-center rounded-sm before:absolute before:-inset-1 before:content-[""]',
         on
           ? 'bg-card text-fg shadow-(--glass-shadow)'
           : 'ui-pop text-fg-muted hover:bg-tint-hover hover:text-fg active:bg-tint-press',
@@ -186,7 +186,7 @@ function ViewButton({ label, icon, on, onClick }: ViewButtonProps) {
   );
 }
 
-/** Chart | Table: a two-segment icon toggle, both states always visible. */
+/** Chart | Table: a two-segment icon toggle, both states always visible; the same track and segments as SegmentedControl. */
 function Toolbar({ show, asTable, onToggle, actions }: ToolbarProps) {
   return (
     <div className="ms-auto flex min-w-0 max-w-full items-center justify-end gap-2">
@@ -195,7 +195,7 @@ function Toolbar({ show, asTable, onToggle, actions }: ToolbarProps) {
         <div
           role="group"
           aria-label="View"
-          className="inline-flex shrink-0 gap-0.5 rounded-full bg-tint p-0.5"
+          className="inline-flex shrink-0 gap-0.5 rounded-md bg-tint p-0.5"
         >
           <ViewButton label="Show as chart" icon="chart" on={!asTable} onClick={onToggle} />
           <ViewButton label="Show as table" icon="table" on={asTable} onClick={onToggle} />
@@ -241,7 +241,7 @@ export function ChartContainer(props: ChartContainerProps) {
       )}
     >
       <figcaption
-        // Audit 2026-11-23 (P1): the header wraps instead of squeezing. The heading keeps at least 12rem; when the legend
+        // The header wraps instead of squeezing. The heading keeps at least 12rem; when the legend
         // and the Chart | Table switch do not fit beside it they move to a second line at the end (the legend was cut,
         // "Cumulative approv", and the description broke "counts / it.").
         className={cx('flex flex-wrap items-start justify-between gap-x-3 gap-y-2', props.compact ? 'mb-2' : 'mb-3')}

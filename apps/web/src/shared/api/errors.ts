@@ -77,3 +77,16 @@ export function isServiceBusy(error: unknown): boolean {
 export function busyMessageOf(error: unknown): string | undefined {
   return isServiceBusy(error) ? SERVICE_BUSY_MESSAGE : undefined;
 }
+
+interface SentenceOptions<F> {
+  /** The statuses whose sentence is shown (e.g. 409 for "somebody else changed it"); any API refusal when left out. */
+  statuses?: readonly number[];
+  /** What the screen says otherwise (a network failure, a server fault, another status). */
+  fallback: F;
+}
+
+/** The server's own sentence for a refused request (`reason.message`), else the screen's fallback. */
+export function serverSentenceOf<F extends string | undefined>(error: unknown, { statuses, fallback }: SentenceOptions<F>): string | F {
+  if (!(error instanceof ApiError)) return fallback;
+  return statuses === undefined || statuses.includes(error.status) ? error.reason.message : fallback;
+}

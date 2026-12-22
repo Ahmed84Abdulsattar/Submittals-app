@@ -1,5 +1,5 @@
 import type { OlderThanInUse } from '@innovo/contracts';
-import { Icon, formatDate, formatDateTime } from '@innovo/ui';
+import { Notice, formatDate, formatDateTime } from '@innovo/ui';
 import { flowMessages } from '../flow-messages';
 
 const m = flowMessages.older;
@@ -8,15 +8,11 @@ const m = flowMessages.older;
 export function OlderFileNotice({ older }: { older: OlderThanInUse }) {
   // Two saves on one day differ only by their time.
   const sameDay = formatDate(older.fileSavedAt) === formatDate(older.inUseSavedAt);
-  const when = (iso: string) => (sameDay ? `${formatDateTime(iso)} UTC` : formatDate(iso));
+  const when = (iso: string) => (sameDay ? formatDateTime(iso) : formatDate(iso));
   return (
-    <section role="alert" aria-label={m.title} className="space-y-1 rounded-lg border border-review bg-review-tint p-3 text-sm">
-      <p className="flex items-center gap-2 font-semibold">
-        <Icon name="alert" size={16} />
-        {m.title}
-      </p>
-      <p>{m.dates(when(older.fileSavedAt), when(older.inUseSavedAt))}</p>
-      <p className="[overflow-wrap:anywhere]">{m.advice(older.inUseFileName)}</p>
-    </section>
+    <Notice tone="warning" role="alert" title={m.title}>
+      <p className="m-0">{m.dates(when(older.fileSavedAt), when(older.inUseSavedAt))}</p>
+      <p className="m-0 [overflow-wrap:anywhere]">{m.advice(older.inUseFileName)}</p>
+    </Notice>
   );
 }

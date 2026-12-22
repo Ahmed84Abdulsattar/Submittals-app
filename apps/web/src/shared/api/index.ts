@@ -10,10 +10,12 @@ export {
   isApiUnreachable,
   isServiceBusy,
   SERVICE_BUSY_MESSAGE,
+  serverSentenceOf,
 } from './errors';
 export { queryKeys } from './query-keys';
-export { ApiProvider, useApiClient } from './api-provider';
+export { ApiProvider, useApiClient, usePrefetchSession } from './api-provider';
+export { appConfigQuery } from './app-config-query';
 export { SessionEndedToast } from './session-ended-toast';
 export { useHealth } from './use-health';
 export { useSingleMutation } from './use-single-mutation';
-export { useInvalidateProject } from './use-invalidate-project';
+export { useInvalidateAllData, useInvalidateProject } from './use-invalidate-project';

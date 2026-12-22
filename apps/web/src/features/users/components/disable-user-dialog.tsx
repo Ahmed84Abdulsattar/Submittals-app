@@ -1,7 +1,7 @@
 'use client';
 
 import type { User } from '@innovo/contracts';
-import { Button, Modal } from '@innovo/ui';
+import { Button, Modal, Notice } from '@innovo/ui';
 import { useUpdateUser } from '../hooks/use-users';
 import { refusalOf } from '../lib/user-form';
 import { usersMessages as m } from '../messages';
@@ -21,6 +21,7 @@ export function DisableUserDialog({ user, onClose, onDisabled }: DisableUserDial
     <Modal
       open
       size="sm"
+      busy={update.isPending}
       onClose={onClose}
       title={m.disable.title(user.name)}
       description={m.disable.message(user.name)}
@@ -36,9 +37,9 @@ export function DisableUserDialog({ user, onClose, onDisabled }: DisableUserDial
       }
     >
       {update.isError && (
-        <p role="alert" className="text-sm font-medium">
+        <Notice tone="danger" role="alert">
           {refusalOf(update.error) ?? m.disable.failed}
-        </p>
+        </Notice>
       )}
     </Modal>
   );

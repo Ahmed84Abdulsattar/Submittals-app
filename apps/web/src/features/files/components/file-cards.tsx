@@ -9,7 +9,7 @@ import { FileStatusChip } from './file-status-chip';
 
 const LOADING_CARDS = 4;
 
-function Fact({ label, children }: { label: string; children: ReactNode }) {
+function FileFact({ label, children }: { label: string; children: ReactNode }) {
   return (
     <>
       <dt className="text-fg-muted">{label}</dt>
@@ -39,19 +39,19 @@ function FileCard({ file, fixedProject }: { file: FileSummary; fixedProject: boo
         </div>
       </div>
       <dl className="mt-3 grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-2 text-sm">
-        {!fixedProject && <Fact label={m.columns.project}>{`${file.project.name} (${file.project.code})`}</Fact>}
-        {file.status === 'REFUSED' && file.refusedReason && <Fact label={m.refusedReason}>{file.refusedReason}</Fact>}
-        <Fact label={m.columns.log}>{m.logs[file.logType]}</Fact>
-        <Fact label={m.columns.uploaded}>
+        {!fixedProject && <FileFact label={m.columns.project}>{`${file.project.name} (${file.project.code})`}</FileFact>}
+        {file.status === 'REFUSED' && file.refusedReason && <FileFact label={m.refusedReason}>{file.refusedReason}</FileFact>}
+        <FileFact label={m.columns.log}>{m.logs[file.logType]}</FileFact>
+        <FileFact label={m.columns.uploaded}>
           <UploadedCell file={file} />
-        </Fact>
-        <Fact label={m.columns.submittals}>
+        </FileFact>
+        <FileFact label={m.columns.submittals}>
           <SubmittalsCell file={file} />
-        </Fact>
+        </FileFact>
         {file.rowsToReview > 0 && (
-          <Fact label={m.columns.review}>
+          <FileFact label={m.columns.review}>
             <ReviewCell file={file} />
-          </Fact>
+          </FileFact>
         )}
       </dl>
     </li>

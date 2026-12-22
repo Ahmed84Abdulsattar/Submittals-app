@@ -1,6 +1,8 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { AUDIT_TRAIL, type AuditTrail } from '../../../platform/persistence';
+import { importAuditRecord } from './import-audit';
 import type { LogType } from '@innovo/domain';
-import { FILE_REPOSITORY, IMPORT_AUDIT, SYNC_ROWS, type FileRepository, type ImportAudit, type OldFormatCounts, type RetiredLegacy, type StoredFile, type SyncRows } from './ports';
+import { FILE_REPOSITORY, SYNC_ROWS, type FileRepository, type OldFormatCounts, type RetiredLegacy, type StoredFile, type SyncRows } from './ports';
 
 interface NamedFile {
   readonly id: string;
@@ -29,7 +31,7 @@ export class OldFormatLog {
   constructor(
     @Inject(FILE_REPOSITORY) private readonly files: FileRepository,
     @Inject(SYNC_ROWS) private readonly rows: SyncRows,
-    @Inject(IMPORT_AUDIT) private readonly audit: ImportAudit,
+    @Inject(AUDIT_TRAIL) private readonly audit: AuditTrail,
   ) {}
 
   /** What comes back when `file` leaves with no earlier file to go back to; null when there is no old-format log aside. */
@@ -53,7 +55,7 @@ export class OldFormatLog {
     const { projectId, logType, set } = log;
     const restored = await this.rows.restoreLegacy(projectId, logType, set.syncRunId);
     await this.files.setStatus(log.files.map((f) => f.id), 'ACTIVE');
-    await this.audit.record({ projectId, actorId, action: 'legacy.restored', runId: set.syncRunId, detail: { logType, legacyRowsRestored: restored, files: log.files.map((f) => f.fileName).join(', ') } });
+    await this.audit.record(importAuditRecord({ projectId, actorId, action: 'legacy.restored', runId: set.syncRunId, detail: { logType, legacyRowsRestored: restored, files: log.files.map((f) => f.fileName).join(', ') } }));
   }
 
   private async named(projectId: string, logType: LogType, wanted: (file: StoredFile) => boolean): Promise<NamedFile[]> {

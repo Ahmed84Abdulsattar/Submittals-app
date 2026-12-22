@@ -72,8 +72,17 @@ describe('Merged subcontractor names (ADR-0015 A2)', () => {
     expect(within(list).getAllByRole('listitem')).toHaveLength(11);
   });
 
-  it('merges two names of any log after saying what will change', async () => {
-    const { mergeSubcontractors, listSubcontractors } = setup();
+  it('merges two names of any log after saying what will change; the drawer stays open with the new pair listed', async () => {
+    const betaMerge: SubcontractorMerge = { ...merge, id: 'm2', from: { key: 'betacon', name: 'Beta Con' }, into: { key: 'beta', name: 'Beta' }, reason: 'Same firm' };
+    let merged = false;
+    const mergeSubcontractors = vi.fn<ApiClient['mergeSubcontractors']>(() => {
+      merged = true;
+      return Promise.resolve(betaMerge);
+    });
+    const { listSubcontractors } = setup({
+      mergeSubcontractors,
+      listSubcontractorMerges: () => Promise.resolve({ items: merged ? [betaMerge, merge] : [merge] }),
+    });
     await openList();
     fireEvent.click(screen.getByRole('button', { name: 'Merge two names' }));
     const submit = await screen.findByRole('button', { name: 'Merge names' });
@@ -87,7 +96,11 @@ describe('Merged subcontractor names (ADR-0015 A2)', () => {
     writeReason(' Same firm ');
     clickTwice(submit);
     await waitFor(() => expect(mergeSubcontractors).toHaveBeenCalledWith({ from: 'Beta Con', into: 'Beta', reason: 'Same firm' }));
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    // The merge form closes; the Merged names drawer it was opened from stays, with the list.
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Merge two names of one subcontractor' })).toBeNull());
+    const drawer = screen.getByRole('dialog', { name: 'Merged names' });
+    const list = within(drawer).getByRole('list', { name: 'Merged names' });
+    await waitFor(() => expect(within(list).getAllByRole('listitem')[0]?.textContent).toContain('Beta Con counts as Beta'));
     expect(mergeSubcontractors).toHaveBeenCalledTimes(1);
   });
 

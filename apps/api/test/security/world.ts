@@ -7,7 +7,8 @@ import { buildUnifiedWorkbook, msSampleRows } from '@innovo/importer/fixtures';
 import type { INestApplication } from '@nestjs/common';
 import { createProject } from '../db/factories';
 import { startTestDatabase, type TestDatabase } from '../db/test-database';
-import { NEW_PASSWORD, seedAdmin } from '../http/test-app';
+import { seedTemplate } from '../support/seed-template';
+import { signInFirstAdmin, signInFirstTime } from '../support/sign-in';
 import { startImportingApp } from '../importing/app';
 import { AttackClient } from './attack-client';
 
@@ -58,7 +59,6 @@ export interface World {
   close(): Promise<void>;
 }
 
-const STATUS_CODES = [['A', 'APPROVED'], ['B', 'APPROVED'], ['C', 'REJECTED'], ['D', 'REJECTED'], ['E', 'OTHER'], ['TR', 'OTHER'], ['UR', 'UNDER_REVIEW'], ['NS', 'NOT_SUBMITTED']] as const;
 export const PDF_BYTES = Buffer.from('%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n');
 
 export function workbookFor(code: string, name: string, rows: number, marker = ''): Uint8Array {
@@ -70,12 +70,6 @@ export function workbookFor(code: string, name: string, rows: number, marker = '
   });
 }
 
-async function seedTemplate(db: TestDatabase): Promise<void> {
-  const template = await db.prisma.templateVersion.create({ data: { code: 'unified-v1', name: 'T' } });
-  const set = await db.prisma.referenceSet.create({ data: { templateVersionId: template.id, scopeKey: 'TEMPLATE' } });
-  await db.prisma.statusCode.createMany({ data: STATUS_CODES.map(([code, category], seq) => ({ referenceSetId: set.id, code, description: code, category, seq })) });
-}
-
 const idOf = (value: unknown): string => {
   const id = (value as { id?: unknown } | null)?.id;
   if (typeof id !== 'string') throw new TypeError(`no id in ${JSON.stringify(value)}`);
@@ -83,14 +77,8 @@ const idOf = (value: unknown): string => {
 };
 const firstItemId = (value: unknown): string => idOf((value as { items: unknown[] }).items[0]);
 
-async function signInAdmin(server: Server, db: TestDatabase): Promise<AttackClient> {
-  const temporary = await seedAdmin(db.prisma);
-  const admin = new AttackClient(server, 'admin');
-  await admin.login('admin@innovogroup.com', temporary);
-  const changed = await admin.post('/auth/change-password', { currentPassword: temporary, newPassword: NEW_PASSWORD });
-  if (changed.status >= 300) throw new TypeError(`admin setup failed: ${changed.status} ${changed.text}`);
-  return admin;
-}
+const signInAdmin = (server: Server, db: TestDatabase): Promise<AttackClient> =>
+  signInFirstAdmin(db.prisma, new AttackClient(server, 'admin'));
 
 async function makeUser(server: Server, admin: AttackClient, role: string, projectIds: string[]) {
   const email = `${role.toLowerCase().replace('_', '')}${Math.random().toString(36).slice(2, 8)}@innovogroup.com`;
@@ -98,8 +86,7 @@ async function makeUser(server: Server, admin: AttackClient, role: string, proje
   if (reply.status !== 201) throw new TypeError(`create user failed: ${reply.status} ${reply.text}`);
   const created = CreatedUserSchema.parse(reply.json);
   const client = new AttackClient(server, role);
-  await client.login(email, created.temporaryPassword);
-  await client.post('/auth/change-password', { currentPassword: created.temporaryPassword, newPassword: NEW_PASSWORD });
+  await signInFirstTime(client, email, created.temporaryPassword);
   return { client, email, id: created.user.id };
 }
 
@@ -161,7 +148,7 @@ async function seedProjects(db: TestDatabase, admin: AttackClient) {
 }
 
 async function seed(server: Server, db: TestDatabase, admin: AttackClient): Promise<Seeded> {
-  await seedTemplate(db);
+  await seedTemplate(db.prisma);
   const { p1, p2, pending, o1, o2 } = await seedProjects(db, admin);
   const tm = await makeUser(server, admin, 'TECHNICAL_MANAGER', [p1.id]);
   const engineer = await makeUser(server, admin, 'ENGINEER', [p1.id]);

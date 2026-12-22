@@ -1,17 +1,11 @@
 import { UNIFIED_MS_V1 } from '@innovo/importer';
 import { buildUnifiedWorkbook, msSampleRows, type FixtureRow } from '@innovo/importer/fixtures';
-import type { PrismaClient } from '../../src/database';
 import type { UploadClient } from '../importing/uploads';
 
 /** Helpers shared by the D63 database tests that go through the real import path (HTTP upload -> commit). */
 
 /** The seeded template version (status codes) every admin-created project is attached to. */
-export async function seedTemplate(prisma: PrismaClient): Promise<void> {
-  const template = await prisma.templateVersion.create({ data: { code: 'unified-v1', name: 'T' } });
-  const set = await prisma.referenceSet.create({ data: { templateVersionId: template.id, scopeKey: 'TEMPLATE' } });
-  const codes = [['A', 'APPROVED'], ['B', 'APPROVED'], ['C', 'REJECTED'], ['D', 'REJECTED'], ['E', 'OTHER'], ['TR', 'OTHER'], ['UR', 'UNDER_REVIEW'], ['NS', 'NOT_SUBMITTED']] as const;
-  await prisma.statusCode.createMany({ data: codes.map(([code, category], seq) => ({ referenceSetId: set.id, code, description: code, category, seq })) });
-}
+export { seedTemplate } from '../support/seed-template';
 
 export const msWorkbook = (code: string, rows: readonly FixtureRow[]): Uint8Array =>
   buildUnifiedWorkbook({

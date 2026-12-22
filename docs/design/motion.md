@@ -1,5 +1,8 @@
 # Motion and visual polish (v2)
 
+> **Superseded in part (21 Dec 2026):** the current look is the quiet-gloss direction in `design-system.md`
+> ("Current direction"). Where this file differs on radius, motion, glare, lift, canvas layers or type sizes, that section wins.
+
 Motion conveys state. The only "delight" moments are the first-paint hero tiles and one light sweep. Everything is CSS (transitions, keyframes, clip-path) except the KPI count-up and the recharts entrance. No motion library. Source: `docs/design/v2-direction.md` section 6.
 
 ## Tokens (`packages/ui/src/tokens-motion.css`, mirrored in `tokens.ts` as `motion`)
@@ -46,7 +49,7 @@ No bounce, no elastic, no `ease` / `linear` for UI (only the loading shimmer is 
 - Tests that read exact text should run with reduced motion (or without `matchMedia`), or wait 700 ms for the count-up.
 
 ## v4 (20 Nov 2026, `v2-direction.md` section 14.4; where it differs from the sections above, v4 wins)
-Tokens in `packages/ui/src/tokens-motion-v4.css`, mirrored in `tokens.ts` as `motionV4`. The v2 names stay as aliases.
+Tokens in `packages/ui/src/tokens-motion-curves.css`, mirrored in `tokens.ts` as `motionTimings`. The v2 names stay as aliases.
 
 | Token | Value | Use |
 |---|---|---|
@@ -72,7 +75,7 @@ Exits are 60-75 % of entrances; nothing UI-facing is longer than 900 ms (excepti
 | Page entrance | `PageEntrance routeKey mode?` (shell, once) + `entranceStep('title' \| 'toolbar' \| 'primary' \| 'surface' \| 'table-row', { index, row, col })` on blocks | title 0 ms (6 px, 280 ms quart, cells 30 ms apart) · toolbar 60 ms (opacity only) · primary 100 ms (10 px, 420 ms expo; its `Figure` rolls from 160 ms) · surfaces 160 + 40 ms x grid row (max 4 rows, end-side card +30 ms) · table rows 100 + 16 ms each (rows 9+ with the 8th). Back / forward or a return within 30 s: one 160 ms fade. Settles after 1 s: later content (data, filters, refetch) mounts without an entrance. CSS: `entrance.css` |
 | Numbers | `Figure value format precision animate="roll \| tween \| none" unitClassName mutedZero`, `CountOf value base` | fixed `0.62em` digit slots. roll: 0-9 strips, 800 ms expo, 30 ms apart from the most significant digit, unchanged digits still, a new leading slot fades in 160 ms, first paint from 0. tween: rAF 500 ms expo in the same slots. Last frame is exactly the formatted value; the DOM text is always one copy of the final value (roll glyphs are CSS-generated; sr-only final while moving). Reduced motion or `data-perf=low`: none. Formats: `lib/format.ts` |
 | Continuity | `useViewTransition()` / `runViewTransition(update, { from, to })` | `document.startViewTransition` when the API exists, no reduced motion and `data-perf` not low; else `update()` directly. Names (`ref`, `status`, `kpi-value`, `kpi-chip`, `file-name`, `file-status`, `project-code`, `project-name`, `review-count`, `file-card`) set on the source before, on the target after the update, removed at the end; max 4. CSS (`view-transitions.css`): root not captured (side panel and canvas stay live), `main.ui-vt-page` is `page`; old page fades 120 ms, new page has no VT animation (the entrance runs); shared groups 320 ms `--ease-move` |
-| Rich-motion guard | `canAnimateRich()`, `isLowPerf()`, `hasFinePointer()` | magnet, VT shared elements, digit animation, chart stagger, scan line and toast stack scaling need `canAnimateRich()`; magnet, glare and lift also need a fine pointer |
+| Rich-motion guard | `canAnimateRich()` | VT shared elements, digit animation, chart stagger and toast stack scaling need it; off with reduced motion only (no `data-perf` flag any more) |
 
 ### Reduced motion (amends the section above)
 Nothing changes position or size. What remains: opacity cross-fades of at most 150 ms for appearing overlays, toasts and
@@ -95,6 +98,6 @@ canvas `#061113`, ocean, aqua, white; `project-photo.contrast.test.ts` fails on 
 
 | Element | Motion | Reduced motion |
 |---|---|---|
-| Photo (`ProjectHero`, tiles, `ProjectThumb`) | brand surface first; the photo fades in on load, `--dur-photo-in` 420 ms quart; no spinner | 150 ms fade |
-| `ProjectCarousel` | one project at a time, the next after 6 s (`SLIDE_DWELL_MS`), 600 ms fade; hover or focus holds it, choosing a project by hand stops it for the visit (WCAG 2.2.2); no play / pause button | stands still; arrows and dots work |
-The banner shows the photo whole and in its own colours (never cropped, zoomed or darkened); the text sits beside it on the brand surface.
+| Photo (`ProjectThumb`, `ThumbPreview`) | brand surface first; the photo fades in on load, `--dur-photo-in` 420 ms quart; no spinner | 150 ms fade |
+
+Thumbnails crop the photo at its focal point (chosen in Project settings); there is no photo banner.

@@ -1,6 +1,13 @@
 import type { LogType } from '@innovo/domain';
 import { Inject, Injectable } from '@nestjs/common';
-import { TransactionRunner, purgeFileCorrections, touchSubmittalRows, type TouchedRow } from '../../../database';
+import {
+  TransactionRunner,
+  purgeFileCorrections,
+  touchSubmittalRows,
+  updateSubmittalRows,
+  type ChangedRow,
+  type TouchedRow,
+} from '../../../database';
 import type { LogRowWriter, RetiredSet, RowWrite, SyncScope } from '../application/ports';
 import type { StoredRow } from '../domain/row-model';
 import { ROW_OMIT, WITH_FILE, toColumns, toStoredRow } from './row-mapper';
@@ -48,22 +55,12 @@ export class PrismaLogRowWriter implements LogRowWriter {
     }
   }
 
+  /** Rows whose values changed: one set-based UPDATE per chunk, not one statement per row inside the log's lock. */
   async update(writes: readonly RowUpdate[]): Promise<void> {
-    for (const w of writes) {
-      await this.tx.current().submittalRow.update({
-        where: { id: w.rowId },
-        data: {
-          sourceFileId: w.sourceFileId,
-          lastSyncRunId: w.syncRunId,
-          removedAt: null,
-          removedBySyncRunId: null,
-          ...toColumns(w.record),
-        },
-      });
-    }
+    await updateSubmittalRows(this.tx.current(), writes.map(changedRowOf));
   }
 
-  /** Unchanged rows seen again: one set-based UPDATE per chunk (risk R-PERF5), not one statement per row. */
+  /** Unchanged rows seen again: one set-based UPDATE per chunk, not one statement per row. */
   async touch(writes: readonly RowUpdate[]): Promise<void> {
     await touchSubmittalRows(this.tx.current(), writes.map(touchedRowOf));
   }
@@ -151,3 +148,16 @@ export const touchedRowOf = (w: RowUpdate): TouchedRow => ({
   rowNumber: Math.max(1, w.record.data.sourceRow ?? 1),
   warnings: [...w.record.warnings],
 });
+
+/** `rowNumber` -> `row_number`, `location1` -> `location_1`: the SQL name of a column of toColumns. */
+export const columnNameOf = (field: string): string => field.replace(/([A-Z]|\d+)/g, '_$1').toLowerCase();
+
+/** A date column as the day it holds (dateColumnOf stores UTC midnight), the rest as they are. */
+const jsonValueOf = (value: unknown): unknown => (value instanceof Date ? value.toISOString().slice(0, 10) : value);
+
+/** What an update writes for a changed row: the same columns as an insert (toColumns), the file and the run. */
+export function changedRowOf(w: RowUpdate): ChangedRow {
+  const columns = Object.entries(toColumns(w.record)).map(([field, value]) => [columnNameOf(field), jsonValueOf(value)]);
+  const row = { ...Object.fromEntries(columns), id: w.rowId, source_file_id: w.sourceFileId, last_sync_run_id: w.syncRunId };
+  return row as ChangedRow;
+}

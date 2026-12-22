@@ -1,7 +1,7 @@
 'use client';
 
 import type { User } from '@innovo/contracts';
-import { Button, Icon, Modal } from '@innovo/ui';
+import { Button, Modal, Notice } from '@innovo/ui';
 import { useResetUserPassword } from '../hooks/use-users';
 import { usersMessages as m } from '../messages';
 
@@ -19,6 +19,7 @@ export function ResetPasswordDialog({ user, onClose, onReset }: ResetPasswordDia
     <Modal
       open
       size="sm"
+      busy={reset.isPending}
       onClose={onClose}
       title={m.reset.title(user.name)}
       footer={
@@ -39,10 +40,9 @@ export function ResetPasswordDialog({ user, onClose, onReset }: ResetPasswordDia
     >
       <p className="text-sm">{m.reset.message}</p>
       {reset.isError && (
-        <p role="alert" className="mt-3 flex items-start gap-2 rounded-md border border-rejected bg-rejected-tint p-3 text-sm">
-          <Icon name="alert" size={18} className="mt-0.5 shrink-0" />
-          <span>{m.reset.failed}</span>
-        </p>
+        <Notice tone="danger" role="alert" className="mt-3">
+          {m.reset.failed}
+        </Notice>
       )}
     </Modal>
   );

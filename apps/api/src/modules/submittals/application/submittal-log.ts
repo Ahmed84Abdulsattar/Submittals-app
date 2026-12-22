@@ -36,11 +36,6 @@ export abstract class SubmittalLog {
   abstract countFileRows(fileId: string): Promise<{ readonly submittals: number; readonly corrections: number; readonly comments: number; readonly attachments: number }>;
   /** D32: removes every row of a file for good (with its corrections, comments, attachment records); returns how many rows. */
   abstract purgeFileRows(fileId: string): Promise<number>;
-  /** Publishes the correction conflicts a sync raised. Call it after the sync's transaction committed. */
-  abstract announce(
-    input: { readonly projectId: string; readonly syncRunId: string },
-    result: ApplySyncResult,
-  ): Promise<void>;
 }
 
 @Injectable()
@@ -83,12 +78,5 @@ export class SubmittalLogService extends SubmittalLog {
 
   purgeFileRows(fileId: string): Promise<number> {
     return this.purge.execute(fileId);
-  }
-
-  announce(
-    input: { readonly projectId: string; readonly syncRunId: string },
-    result: ApplySyncResult,
-  ): Promise<void> {
-    return this.apply.announce(input, result);
   }
 }

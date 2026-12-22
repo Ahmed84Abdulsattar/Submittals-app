@@ -4,7 +4,7 @@ import { canAnimateRich } from './motion';
 /**
  * View Transitions with a fallback (section 14.4.3). Shared elements: a name is set on the source just before the
  * transition, on the target just after the update, and removed from both at the end; one name per element, at most 4
- * per transition. No API, reduced motion or data-perf=low: `update()` runs directly (the drawer still slides, the
+ * per transition. No API or reduced motion: `update()` runs directly (the drawer still slides, the
  * selected row keeps its tint).
  */
 

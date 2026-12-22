@@ -74,6 +74,15 @@ describe('Subcontractor page (D42)', () => {
     expect(screen.queryByRole('radio', { name: 'Both logs' })).toBeNull();
   });
 
+  it('shows the trail Subcontractors > name, the list step keeping the log', async () => {
+    resetUrl('logType=AB');
+    renderProfile();
+    await screen.findByRole('heading', { level: 1, name: 'Al Futtaim' });
+    const trail = screen.getByRole('navigation', { name: 'Breadcrumb' });
+    expect(within(trail).getByRole('link', { name: 'Subcontractors' }).getAttribute('href')).toBe('/subcontractors?logType=AB');
+    expect(within(trail).getByText('Al Futtaim').getAttribute('aria-current')).toBe('page');
+  });
+
   it('says when the subcontractor is in no log', async () => {
     const missing = () => Promise.reject(new ApiError(404, '/portfolio/subcontractors/alfuttaim'));
     renderProfile({ getSubcontractor: missing, getSubcontractorLogs: missing });
@@ -85,7 +94,7 @@ describe('Subcontractor page (D42)', () => {
 describe('their three logs on one page (D40: never added together)', () => {
   it('shows each log with its own figures; an empty log says so and is not a button', async () => {
     const { getSubcontractorLogs } = renderProfile();
-    const section = await screen.findByRole('region', { name: 'Their logs' });
+    const section = await screen.findByRole('region', { name: 'Logs' });
     expect(getSubcontractorLogs).toHaveBeenCalledWith('alfuttaim', {});
     const shop = within(section).getByRole('button', { name: /^Shop Drawings/ });
     expect(shop.getAttribute('aria-pressed')).toBe('true');
@@ -120,6 +129,8 @@ describe('how they perform', () => {
   it('shows their place with its sample, first-time approval, the target and the rounds, next to the whole log', async () => {
     renderProfile();
     expect(await stat('place')).toContain('3 of 12Based on 30 submittalsApproval rate of the whole log: 55.0%');
+    // Section titles are nouns.
+    expect(screen.getByRole('heading', { name: 'Performance' })).toBeTruthy();
     expect(await stat('first-time')).toContain('60.0%12 of 20 answered at Rev 0Whole log: 48.0%');
     expect(await stat('rejection')).toContain('1.8%Below the 10% targetWhole log: 12.0%');
     expect(await stat('rounds')).toContain('1.4Average over 28 submittals sentWhole log: 1.6');

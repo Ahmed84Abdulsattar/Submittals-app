@@ -1,25 +1,19 @@
 import { MonthEndSnapshotSchema, MonthReportSchema } from '@innovo/contracts';
 import { Module, type INestApplication } from '@nestjs/common';
-import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import {
-  CommonModule,
-  PROJECT_ACCESS,
-  SESSION_STORE,
-  configureApp,
-  createLogger,
-  type ProjectAccess,
-} from '../../src/common';
-import { PrismaService, TransactionRunner } from '../../src/database';
+import { CommonModule, PROJECT_ACCESS, SESSION_STORE, type ProjectAccess } from '../../src/common';
+import { PrismaAuditTrail, PrismaService, PrismaUnitOfWork, TransactionRunner } from '../../src/database';
 import { CLOCK } from '../../src/platform/clock';
 import { APP_CONFIG } from '../../src/platform/config';
-import { EVENT_BUS } from '../../src/platform/events';
 import { JOB_QUEUE, JOB_REGISTRY } from '../../src/platform/jobs';
+import { AUDIT_TRAIL, UNIT_OF_WORK } from '../../src/platform/persistence';
+import { ExportAudit } from '../../src/modules/submittals';
 import { InMemoryJobQueue, JobCatalog } from '../../src/platform/jobs/testing';
 import { CloseBaseline } from '../../src/modules/reporting/application/close-baseline';
 import { CloseMonth, ClosePortfolioMonth, RecloseMonth } from '../../src/modules/reporting/application/close-month';
-import { CloseMonthJobRegistration } from '../../src/modules/reporting/application/close-month-job';
+import { CloseMonthJob } from '../../src/modules/reporting/application/jobs';
+import { closeMonthHandler } from '../../src/modules/reporting/application/jobs.registration';
 import { ExportSnapshot } from '../../src/modules/reporting/application/export-snapshot';
 import { ExportMonthReport } from '../../src/modules/reporting/application/export-month-report';
 import { MonthDocuments } from '../../src/modules/reporting/application/month-documents';
@@ -30,14 +24,7 @@ import { ListMonths } from '../../src/modules/reporting/application/list-months'
 import { MonthCloser } from '../../src/modules/reporting/application/month-closer';
 import { GetMonthReport, SaveMonthReport } from '../../src/modules/reporting/application/month-report';
 import { MonthReportFreezer } from '../../src/modules/reporting/application/month-report-freezer';
-import {
-  BUSINESS_DAY,
-  IMPORT_STATE,
-  MONTH_REPORT_STORE,
-  REPORTING_UNIT_OF_WORK,
-  REPORT_ISSUES,
-  type MonthReportStore,
-} from '../../src/modules/reporting/application/month-report.ports';
+import { BUSINESS_DAY, IMPORT_STATE, MONTH_REPORT_STORE, REPORT_ISSUES, type MonthReportStore } from '../../src/modules/reporting/application/month-report.ports';
 import {
   PROJECT_DIRECTORY,
   SNAPSHOT_STORE,
@@ -51,15 +38,14 @@ import { ExportsController } from '../../src/modules/reporting/http/exports.cont
 import { MonthReportsController } from '../../src/modules/reporting/http/month-reports.controller';
 import { PortfolioSnapshotsController } from '../../src/modules/reporting/http/portfolio-snapshots.controller';
 import { SnapshotsController } from '../../src/modules/reporting/http/snapshots.controller';
-import {
-  PrismaMonthReportStore,
-  PrismaReportingUnitOfWork,
-} from '../../src/modules/reporting/infrastructure/prisma-month-report.store';
+import { PrismaMonthReportStore } from '../../src/modules/reporting/infrastructure/prisma-month-report.store';
 import { PrismaSnapshotStore } from '../../src/modules/reporting/infrastructure/prisma-snapshot.store';
 import { createProject } from '../db/factories';
 import { startTestDatabase, type TestDatabase } from '../db/test-database';
+import { bootModule } from '../support/boot-app';
 import { oldCodeSnapshot } from './old-code-snapshot';
 import { USERS, as, options, sessions } from './reporting-harness';
+import { DOMAIN_PROBLEM_TABLES } from '../../src/domain-problems';
 
 describe('reporting against real PostgreSQL', () => {
   let db: TestDatabase;
@@ -88,7 +74,7 @@ describe('reporting against real PostgreSQL', () => {
     class PortsModule {}
 
     @Module({
-      imports: [CommonModule.forRoot(options, [PortsModule])],
+      imports: [CommonModule.forRoot(options, [PortsModule], DOMAIN_PROBLEM_TABLES)],
       controllers: [SnapshotsController, MonthReportsController, PortfolioSnapshotsController, ExportsController],
       providers: [
         { provide: PrismaService, useValue: { base: db.prisma, client: db.prisma } },
@@ -101,12 +87,21 @@ describe('reporting against real PostgreSQL', () => {
         { provide: CLOCK, useValue: world.clock },
         // The real app loads the config globally; the exports need only the business time zone.
         { provide: APP_CONFIG, useValue: { businessTimeZone: 'UTC' } },
-        { provide: EVENT_BUS, useValue: world.events },
         { provide: JOB_QUEUE, useValue: jobs },
         { provide: JOB_REGISTRY, useValue: jobs },
-        CloseMonthJobRegistration,
+        // The close-month handler, as ReportingJobsRegistration registers it in the app.
+        {
+          provide: CloseMonthJob.name,
+          inject: [MonthCloser],
+          useFactory: (closer: MonthCloser) => {
+            jobs.handle(CloseMonthJob, closeMonthHandler(closer));
+            return CloseMonthJob;
+          },
+        },
         { provide: MONTH_REPORT_STORE, useClass: PrismaMonthReportStore },
-        { provide: REPORTING_UNIT_OF_WORK, useClass: PrismaReportingUnitOfWork },
+        { provide: UNIT_OF_WORK, useClass: PrismaUnitOfWork },
+        { provide: AUDIT_TRAIL, useClass: PrismaAuditTrail },
+        ExportAudit,
         { provide: BUSINESS_DAY, useValue: { of: (instant: string) => instant.slice(0, 10) } },
         { provide: REPORT_ISSUES, useValue: { ofProject: () => Promise.resolve([]) } },
         { provide: IMPORT_STATE, useValue: { rowsToReview: () => Promise.resolve(0) } },
@@ -131,9 +126,7 @@ describe('reporting against real PostgreSQL', () => {
     })
     class TestAppModule {}
 
-    app = (await Test.createTestingModule({ imports: [TestAppModule] }).compile()).createNestApplication();
-    configureApp(app, options, createLogger(options), '0.0.0-test');
-    await app.init();
+    app = await bootModule(TestAppModule, options);
   }, 180_000);
   afterAll(async () => {
     await app.close();

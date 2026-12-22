@@ -5,7 +5,8 @@ import type { KpiSummary } from '@innovo/contracts';
 import { renderScreen } from '@/shared/filters/test-utils';
 import { followHistory } from '@/shared/navigation/follow-history';
 import { kpis, project, projectMethods } from '@/shared/project/test-utils';
-import { projectCodeOf } from './lib/project-link';
+import { ScopeBar } from '@/shared/layout/scope-bar';
+import { projectCodeOf } from '@/shared/navigation';
 import { ProjectDashboardPage } from './project-dashboard-page';
 import { pickProject, chosenProject } from '@/shared/filters/test-pick-project';
 
@@ -40,7 +41,14 @@ afterEach(() => {
   nav.push.mockReset();
 });
 
-describe('Project dashboard project switch (D55)', () => {
+const page = () => (
+  <>
+    <ScopeBar />
+    <ProjectDashboardPage projectCode="i128" />
+  </>
+);
+
+describe('Project dashboard project switch in the scope bar (D55, ADR-0026)', () => {
   it('reads the project code from a dashboard path only', () => {
     expect(projectCodeOf('/projects/i125')).toBe('i125');
     expect(projectCodeOf('/projects/i%20125/')).toBe('i 125');
@@ -54,7 +62,7 @@ describe('Project dashboard project switch (D55)', () => {
       id === 'p1' ? Promise.resolve(kpis) : new Promise<KpiSummary>((resolve) => (answer = resolve)),
     );
     const push = vi.spyOn(window.history, 'pushState');
-    renderScreen(<ProjectDashboardPage projectCode="i128" />, { ...projectMethods([project, second]), getKpis });
+    renderScreen(page(), { ...projectMethods([project, second]), getKpis });
     await screen.findByTestId('kpi-approved-count');
 
     await pickProject('p2');
@@ -70,5 +78,13 @@ describe('Project dashboard project switch (D55)', () => {
     answer({ ...kpis });
     await waitFor(() => expect(screen.getByTestId('kpi-approved-count').closest('[aria-busy="true"]')).toBeNull());
     expect(chosenProject()).toBe('p2');
+  });
+
+  it('goes to the All projects dashboard `/` when All projects is picked, through the router (another route)', async () => {
+    renderScreen(page(), { ...projectMethods([project, second]), getKpis: () => Promise.resolve(kpis) });
+    await screen.findByTestId('kpi-approved-count');
+    expect(chosenProject()).toBe('p1');
+    await pickProject('');
+    expect(nav.push).toHaveBeenCalledWith('/');
   });
 });

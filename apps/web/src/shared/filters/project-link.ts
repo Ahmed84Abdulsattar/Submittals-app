@@ -1,32 +1,27 @@
 import type { ProjectSummary } from '@innovo/contracts';
 import { sameProjectCode } from '@innovo/domain';
 import { PROJECT_PARAM } from './project-choice-store';
-
-/** The query parameter of the pages that can narrow to projects but show all of them without one. */
-export const PROJECTS_PARAM = 'projectIds';
+import { LEGACY_PROJECTS_PARAM } from './report-filters';
 
 export interface LinkedPage {
-  /** The query parameter the page reads its project from. */
-  param: typeof PROJECT_PARAM | typeof PROJECTS_PARAM;
-  /** What the page shows without the parameter: every project, one project, or the months that wait to be closed. */
+  /** What the page shows without a project: every project, the "Choose a project" state, or the months to close. */
   without: 'all' | 'one' | 'months';
 }
 
-const ONE: LinkedPage = { param: PROJECT_PARAM, without: 'one' };
-const ALL: LinkedPage = { param: PROJECT_PARAM, without: 'all' };
-const PORTFOLIO: LinkedPage = { param: PROJECTS_PARAM, without: 'all' };
+const ONE: LinkedPage = { without: 'one' };
+const ALL: LinkedPage = { without: 'all' };
 
-/** The pages a link can open on a project. */
+/** The pages a link can open on a project; each reads it from `project` (an old link's `projectIds` still counts). */
 const LINKED_PAGES: Readonly<Record<string, LinkedPage>> = {
-  '/': PORTFOLIO,
-  '/subcontractors': PORTFOLIO,
-  '/look-ahead': PORTFOLIO,
+  '/': ALL,
+  '/subcontractors': ALL,
+  '/look-ahead': ALL,
   '/submittals': ALL,
   '/submittals/corrections': ALL,
   '/progress': ONE,
   '/packages': ONE,
   '/updates': ALL,
-  '/month-end': { param: PROJECT_PARAM, without: 'months' },
+  '/month-end': { without: 'months' },
 };
 
 /** The page at this path, or null when its URL names no project. A subcontractor's page focuses on one project. */
@@ -39,9 +34,9 @@ export function projectNamed<T extends Pick<ProjectSummary, 'id' | 'code'>>(proj
   return projects.find((p) => p.id === value) ?? projects.find((p) => sameProjectCode(p.code, value));
 }
 
-/** The project values of a query string (`projectIds` may be repeated or comma separated). */
-export function namedProjects(page: LinkedPage, params: URLSearchParams): string[] {
-  const values = page.param === PROJECTS_PARAM ? params.getAll(PROJECTS_PARAM) : [params.get(PROJECT_PARAM) ?? ''];
+/** The project values of a query string: `project`, else an old link's `projectIds` (repeated or comma separated). */
+export function namedProjects(params: URLSearchParams): string[] {
+  const values = params.has(PROJECT_PARAM) ? [params.get(PROJECT_PARAM) ?? ''] : params.getAll(LEGACY_PROJECTS_PARAM);
   return values.flatMap((value) => value.split(',')).map((value) => value.trim()).filter((value) => value !== '');
 }
 
@@ -55,25 +50,22 @@ export interface ResolvedLink {
 }
 
 /**
- * What a link becomes: project codes turn into ids, and projects the caller cannot see leave the URL. A page that shows
- * one project then opens on `fallback` (without the month of the link, which belongs to the project it named). Null when
- * the URL can stay as it is, which is every choice made in the app.
+ * What a link becomes: project codes turn into ids, an old link's `projectIds` becomes `project`, and projects the
+ * caller cannot see leave the URL (with the month of the link, which belongs to the project it named). No other
+ * project is opened instead: a page of one project then asks for one (ADR-0026). Null when the URL can stay as it is,
+ * which is every choice made in the app.
  */
-export function resolveLink(
-  page: LinkedPage,
-  params: URLSearchParams,
-  projects: readonly ProjectSummary[],
-  fallback: ProjectSummary | undefined,
-): ResolvedLink | null {
-  const named = namedProjects(page, params);
+export function resolveLink(params: URLSearchParams, projects: readonly ProjectSummary[]): ResolvedLink | null {
+  const named = namedProjects(params);
   const found = named.map((value) => projectNamed(projects, value));
-  if (found.every((project, i) => project?.id === named[i])) return null;
-  const known = [...new Set(found.filter((project) => project !== undefined))];
-  const missing = known.length === 0 || found.includes(undefined);
-  const shown = known.length > 0 || page.without !== 'one' || fallback === undefined ? known : [fallback];
+  const legacy = params.has(LEGACY_PROJECTS_PARAM);
+  if (!legacy && found.every((project, i) => project?.id === named[i])) return null;
+  const shown = [...new Set(found.filter((project) => project !== undefined))];
+  const missing = found.includes(undefined);
   const next = new URLSearchParams(params);
   if (missing) next.delete('month');
-  next.delete(page.param);
-  for (const project of shown) next.append(page.param, project.id);
+  next.delete(LEGACY_PROJECTS_PARAM);
+  next.delete(PROJECT_PARAM);
+  if (shown.length > 0) next.set(PROJECT_PARAM, shown.map((project) => project.id).join(','));
   return { params: next, missing, shown };
 }

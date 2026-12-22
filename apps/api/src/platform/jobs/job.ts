@@ -3,6 +3,9 @@ import type { JsonObject } from '../json';
 /**
  * How many jobs of one queue may run at once (ADR-0014). With a `key` on send, the limit applies per key,
  * e.g. one sync at a time per source file: `send(SyncFile, data, { key: sourceFileId })`.
+ * The limit is across workers. Inside one worker process each queue runs its jobs one at a time, whatever the policy:
+ * `parallel` lets several workers take jobs of the queue at once, it does not run them side by side in one worker
+ * (e.g. 300 register-index jobs on one worker run one after the other).
  * - `parallel`: no limit.
  * - `one-active`: one running at a time, any number waiting.
  * - `one-waiting-one-active`: like `one-active`, and a second send while one is waiting is dropped (pollers).
@@ -71,7 +74,8 @@ export interface JobQueue {
 
 /**
  * Port used by module wiring (`onModuleInit`) to declare handlers and recurring schedules. Both processes collect
- * them; only the worker process (worker.ts) consumes jobs and applies schedules.
+ * them; only the worker process (worker.ts) consumes jobs and applies schedules. At start the worker also removes stored
+ * schedules nobody declares any more and brings stored queue options in line with the definitions.
  */
 export interface JobRegistry {
   handle<TData extends JsonObject>(job: JobDefinition<TData>, handler: JobHandler<TData>): void;

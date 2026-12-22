@@ -1,12 +1,13 @@
 'use client';
 
 import type { Correction } from '@innovo/contracts';
-import { Card, EmptyState, ErrorState, Skeleton, Tabs, formatTimeZone, linkClass } from '@innovo/ui';
-import Link from 'next/link';
+import { Card, EmptyState, ErrorState, PageHeader, Skeleton, Tabs, formatTimeZone } from '@innovo/ui';
 import { useEffect, useState } from 'react';
 import { ProjectSelect, filterMessages, useProjectOptions } from '@/shared/filters';
-import { NoProjectState, ReportBoundary, ScreenHeader } from '@/shared/project';
+import { NoProjectState, ReportBoundary } from '@/shared/project';
 import { busyMessageOf } from '@/shared/api';
+import { TrailLink, hereCrumb, navCrumb } from '@/shared/layout';
+import { registerHref } from '@/shared/navigation';
 import { useRegisterAccess } from '../hooks/use-access';
 import { useCorrectionList } from '../hooks/use-corrections';
 import { CORRECTION_TABS, TAB_STATUS, useCorrectionsView, type CorrectionTab } from '../hooks/use-corrections-view';
@@ -16,10 +17,10 @@ import { ConflictsTable } from './conflicts-table';
 import { CorrectionsExport } from './export/corrections-export';
 import { HistoryTable, InForceTable } from './corrections-tables';
 import { WithdrawDialog } from './withdraw-dialog';
+import { LIST_PAGE_SIZE } from '@/shared/lists';
 
 const text = registerMessages.corrections;
 const conflictText = registerMessages.conflicts;
-const PAGE_SIZE = 25;
 
 interface ListProps {
   tab: CorrectionTab;
@@ -36,7 +37,7 @@ const emptyOf = (tab: CorrectionTab) =>
 /** One page of one list, with what its reader may do: decide a conflict, or withdraw a correction in force. */
 function CorrectionList({ tab, projectId, page, onPage, codeOf }: ListProps) {
   const access = useRegisterAccess();
-  const list = useCorrectionList(projectId, { status: TAB_STATUS[tab], page, pageSize: PAGE_SIZE });
+  const list = useCorrectionList(projectId, { status: TAB_STATUS[tab], page, pageSize: LIST_PAGE_SIZE });
   const [deciding, setDeciding] = useState<Decision | null>(null);
   const [withdrawing, setWithdrawing] = useState<Correction | null>(null);
   // The last row of the last page was decided: the page before it is the last one now.
@@ -50,10 +51,10 @@ function CorrectionList({ tab, projectId, page, onPage, codeOf }: ListProps) {
   }
   if (list.isPending) return <Skeleton className="h-48 w-full" />;
   const { items, total } = list.data;
-  if (total === 0) return <EmptyState {...emptyOf(tab)} />;
+  if (total === 0) return <EmptyState graphic={false} {...emptyOf(tab)} />;
   const shared = {
     codeOf: projectId === null ? codeOf : null,
-    pagination: total > PAGE_SIZE ? { page, pageSize: PAGE_SIZE, total, onPageChange: onPage } : undefined,
+    pagination: total > LIST_PAGE_SIZE ? { page, pageSize: LIST_PAGE_SIZE, total, onPageChange: onPage } : undefined,
   };
   return (
     <>
@@ -72,10 +73,10 @@ function CorrectionList({ tab, projectId, page, onPage, codeOf }: ListProps) {
 const introOf = (tab: CorrectionTab): string => (tab === 'conflicts' ? conflictText.intro(formatTimeZone()) : text.intro[tab](formatTimeZone()));
 
 /** What the list holds, then the list; the conflicts are the Technical Manager's to see and decide. */
-function Panel(props: ListProps) {
+function CorrectionsPanel(props: ListProps) {
   const access = useRegisterAccess();
   if (props.tab === 'conflicts' && !access.has('submittal:correct'))
-    return <EmptyState title={conflictText.forbiddenTitle} description={conflictText.forbiddenDescription} />;
+    return <EmptyState graphic={false} title={conflictText.forbiddenTitle} description={conflictText.forbiddenDescription} />;
   return (
     <>
       <p className="mb-4 max-w-prose text-sm text-fg-muted">{introOf(props.tab)}</p>
@@ -104,7 +105,7 @@ function CorrectionsContent({ projects }: { projects: ReturnType<typeof useProje
         label={text.tabsLabel}
         value={tab}
         onValueChange={view.selectTab}
-        items={tabs.map((id) => ({ id, label: text.tabs[id], panel: <Panel {...list} tab={id} /> }))}
+        items={tabs.map((id) => ({ id, label: text.tabs[id], panel: <CorrectionsPanel {...list} tab={id} /> }))}
       />
     </div>
   );
@@ -117,19 +118,15 @@ function CorrectionsContent({ projects }: { projects: ReturnType<typeof useProje
 export function ConflictsPage() {
   const projects = useProjectOptions(false);
   const none = !projects.isLoading && projects.error === null && projects.projects.length === 0;
+  const { projectId } = useCorrectionsView();
+  // "Register > Corrections": the register step opens it on the project in view here.
+  const register = navCrumb('/submittals', registerHref({ projectId }));
   return (
-    <>
-      <ScreenHeader
-        title={text.title}
-        aside={
-          <Link href="/submittals" className={linkClass}>
-            {text.back}
-          </Link>
-        }
-      />
+    <div className="flex flex-col gap-4">
+      <PageHeader title={text.title} breadcrumbs={[register, hereCrumb(text.title)]} linkComponent={TrailLink} />
       <ReportBoundary isLoading={projects.isLoading} error={projects.error} onRetry={projects.retry}>
         {none ? <NoProjectState title={registerMessages.noProjectTitle} description={registerMessages.noProjectDescription} /> : <CorrectionsContent projects={projects} />}
       </ReportBoundary>
-    </>
+    </div>
   );
 }

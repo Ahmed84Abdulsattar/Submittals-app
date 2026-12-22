@@ -1,17 +1,13 @@
 import type { Submittal } from '@innovo/contracts';
-import { StatusChip } from '@innovo/ui';
+import { Icon, StatusChip } from '@innovo/ui';
 import { registerMessages } from '../messages';
-import { RowMarkers } from './row-markers';
+import { MarkerIcons } from './marker-icons';
 
 const text = registerMessages.columns;
 
-/** The attached revision tag "R0" (11 / 600, 4 px radius). */
+/** The revision as plain muted text, "Rev 0" (12 / 500): a tag is kept for states, not for numbers. */
 export function RevTag({ rev }: { rev: number }) {
-  return (
-    <span className="inline-flex h-5 items-center rounded-[4px] bg-tint px-1.5 text-[11px] font-semibold leading-none text-fg-muted">
-      {text.revTag(rev)}
-    </span>
-  );
+  return <span className="whitespace-nowrap text-xs font-medium text-fg-muted">{text.revTag(rev)}</span>;
 }
 
 interface StackTagProps {
@@ -29,8 +25,9 @@ function hasStack(s: Submittal): boolean {
 }
 
 /**
- * A Ref with more than one revision shows a two-layer "stack" tag "R1 · 2" (Rev, then how many revisions); pressing
- * it (or `→` on the row) opens the revision ribbon under the row. A button, so a click on it never opens the drawer.
+ * A Ref with more than one revision shows "Rev 1 · 2" (Rev, then how many revisions) as a text button with a chevron;
+ * pressing it (or `→` on the row) opens the revision ribbon under the row. A button, so a click on it never opens the
+ * drawer. Its accessible name says what it does, so it needs no hover-only tooltip.
  */
 function StackTag({ submittal: s, expanded, onToggle }: StackTagProps) {
   const count = s.revisionCount;
@@ -39,16 +36,16 @@ function StackTag({ submittal: s, expanded, onToggle }: StackTagProps) {
       type="button"
       aria-expanded={expanded}
       aria-label={text.revisionsToggle(s.rev, count, s.submittalRef)}
-      title={count === undefined ? undefined : text.revisionCount(count)}
       onClick={() => onToggle(s.id)}
-      className="ui-focus ui-press relative inline-flex h-5 cursor-pointer items-center rounded-[4px] bg-tint px-1.5 text-[11px] font-semibold leading-none text-fg-muted shadow-[2px_-2px_0_0_var(--color-hair)] hover:bg-tint-hover hover:text-fg aria-expanded:text-fg"
+      className="ui-focus inline-flex min-h-6 cursor-pointer items-center gap-0.5 whitespace-nowrap rounded-sm px-1 text-xs font-medium text-fg-muted transition-colors duration-(--motion-hover) hover:bg-hover hover:text-fg aria-expanded:text-fg"
     >
       {text.revTag(s.rev)}
       {count !== undefined && (
-        <span data-testid="revision-count" className="ms-1 font-medium">
+        <span data-testid="revision-count" className="ms-1">
           · {count}
         </span>
       )}
+      <Icon name={expanded ? 'chevron-up' : 'chevron-down'} size={16} />
     </button>
   );
 }
@@ -73,20 +70,11 @@ export function RefCell({ submittal: s, expanded, onToggleRevisions }: RefCellPr
           <RevTag rev={s.rev} />
         )}
       </span>
-      <MarkerLine submittal={s} />
+      <MarkerIcons submittal={s} />
     </span>
   );
 }
 
-function MarkerLine({ submittal: s }: { submittal: Submittal }) {
-  const any = s.revisionState !== 'L' || s.source === 'LEGACY' || s.retired || s.removedFromSource || s.correctedInApp;
-  if (!any) return null;
-  return (
-    <span className="flex flex-wrap items-center gap-1">
-      <RowMarkers submittal={s} />
-    </span>
-  );
-}
 
 /**
  * Status chip (28 px) and how long the row has been in it ("12 d", from the API's days under review), muted. The name of
@@ -100,8 +88,9 @@ export function StatusCell({ submittal: s }: { submittal: Submittal }) {
         <StatusChip code={s.status} description={s.statusDescription ?? s.status} size="md" />
       </span>
       {s.daysUnderReview !== null && (
-        <span className="whitespace-nowrap text-xs text-fg-muted" title={text.daysInReview(s.daysUnderReview)}>
-          {text.days(s.daysUnderReview)}
+        <span className="whitespace-nowrap text-xs text-fg-muted">
+          <span aria-hidden="true">{text.days(s.daysUnderReview)}</span>
+          <span className="sr-only">{text.daysInReview(s.daysUnderReview)}</span>
         </span>
       )}
     </span>

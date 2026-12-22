@@ -27,7 +27,8 @@ reported that navigation "does not feel comfortable". A review with fresh pictur
    A `NavItem` with a `parent` is such a page. Admins have 14 panel entries, everyone else 11; no URL changed.
 3. **One entry is always highlighted.** The Dashboard entry is active on `/` and on a project's dashboard; Projects is
    active on the project list and on a project's settings.
-4. **The panel's links keep the project and the log in view** (`nav-scope.ts`). The scope is read from the URL of the page
+4. [**Superseded by the amendment of 21 Dec 2026: one `project` parameter, the scope bar.**]
+   **The panel's links keep the project and the log in view** (`nav-scope.ts`). The scope is read from the URL of the page
    in view (`project`, `projectIds` or the dashboard's code; `logType`), remembered for the browser tab (`innovo.scope` in
    session storage, cleared on sign-out) so it survives pages without a scope (Issues, Import), and written into the link
    of every page that shows one project and one log, with the parameter that page already reads. "All projects" on a page
@@ -35,7 +36,8 @@ reported that navigation "does not feel comfortable". A review with fresh pictur
    new tab or shared carries the scope in its URL as before.
 5. **Nothing hides below the fold unnoticed** (`packages/ui` Sidebar): while entries are below the visible part of the
    list, the list fades out at its lower edge and a small "More pages below" button scrolls on. Still no scrollbar (D56).
-6. **The Log switch stays in the filter row on phones** (`ReportFilterBar`), full width with compact labels; only the two
+6. [**Superseded by the amendment of 21 Dec 2026: the Log switch is in the scope bar.**]
+   **The Log switch stays in the filter row on phones** (`ReportFilterBar`), full width with compact labels; only the two
    date inputs move behind "Filters".
 
 ## Options considered
@@ -58,8 +60,8 @@ reported that navigation "does not feel comfortable". A review with fresh pictur
   D55 and `e2e/project-switch.spec.ts` expect none). A panel link prefetches its address when the pointer comes over
   it, on keyboard focus and on touch start, once per address.
 - **One control row on every page** (`shared/filters`): `ControlRow` (Progress, Packages, Updates) and
-  `ReportFilterBar` (the filtered reports) are the same row: Project, Log (`LogSwitch`, sized to its labels), date or
-  period, search, "Filters", then the page's actions. Files and Issues use the same row geometry and order
+  `ReportFilterBar` (the filtered reports) are the same row: Project, Log (`LogSwitch`, sized to its labels) [**since
+  21 Dec 2026 in the scope bar, not in the row**], date or period, search, "Filters", then the page's actions. Files and Issues use the same row geometry and order
   (`FilterBar` with `actions`, `FilterRow`). Below 1536 px a row that holds the search keeps its dates behind "Filters".
 - **Tables on phones**: `DataTable stacked` (Register, Look-ahead, Packages, Issues, Progress) shows each row as a block,
   the title column first and the other columns as "label, value" lines; sorting is one line above the rows (a "Sort by"
@@ -77,3 +79,35 @@ reported that navigation "does not feel comfortable". A review with fresh pictur
   cases apart and does not name the project. It is decided from the project list that is already loaded, so a choice
   made in the app costs no request (D55).
 - The tab remembers the project of a link only once it is known to be one the user can see.
+
+## Amendment (21 Dec 2026): the scope bar chooses the project and the log
+Supersedes decisions 4 and 6; the rest stands.
+- **One scope bar** (`shared/layout/scope-bar.tsx`) at the top of the content column of the dashboards and the report
+  pages is the one place the project and the log are chosen: a project select (with "All projects") and the Log switch.
+  Pages no longer render their own Project or Log control, except the subcontractor profile (`/subcontractors/<key>`),
+  which is not a scoped page and keeps its own Project and Log controls. It is sticky from 1024 px; on phones it is the row under the
+  top bar and scrolls away with the page. The command palette's search button sits at its end.
+- **One URL parameter for the project: `project`** (`PROJECT_PARAM`, an id; a project code is replaced by the id, as in
+  the amendment "links to a project"). The old `projectIds` is still **read** (its first value, so old links and
+  bookmarks open) but never written: a choice in the scope bar removes it. A project dashboard names its project by its
+  path `/projects/<code>`; `/` is All projects. The log stays `logType`, left out for Shop Drawings (D40).
+- **Which pages have a scope, and what a choice drops** (`SCOPED_PAGES` in `shared/layout/nav-scope.ts`): `/`, the
+  project dashboards, `/submittals`, `/look-ahead`, `/packages`, `/subcontractors`, `/progress`, `/updates`. Each lists the
+  parameters that belong to the project and log in view and go when the person changes either: the Register's `page`
+  and `open` (the drawer's row), Progress's `month`, `compare` and `version`, Log changes' `kind`, `q` and `page`.
+  Switching to the Material log also drops the location filters (the MS template has none). The page's other filters
+  stay. On a dashboard a project choice opens that project's dashboard (or `/` for All projects). A new scoped page is
+  added to `SCOPED_PAGES` with the parameters it drops; every other page shows no scope bar and keeps the remembered
+  scope (`innovo.scope` in session storage, as before) for the panel's links.
+- **`keepPageState` is for the app's own correction only.** When the project in view has no log of the type in view, the
+  app moves to one of the project's own logs (D45, `useProjectLogTypes`); that change is the app's, not the person's, so
+  `scopeChangeHref(..., { keepPageState: true })` keeps the open row, the page number and the month a link asked for,
+  and replaces the address in place. A choice by the person never passes it.
+- **One link builder** (`shared/navigation/routes.ts`): every internal link with parameters (register, files, corrections,
+  log changes, progress, month-end, subcontractors, a project's dashboard and settings) is written there, so a renamed
+  parameter or route changes in one file. `nav-scope.ts` builds the panel's scoped links and the scope bar's changes on
+  top of it.
+- Why: until now the project and the log were chosen in each page's filter row while the panel carried a scope of its
+  own, written into each link with the parameter that page happened to read. One control, one parameter and one link
+  builder make the URL the single source of truth of what a page shows, which decision 4 already wanted.
+

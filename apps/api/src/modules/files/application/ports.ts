@@ -1,3 +1,5 @@
+import type { ScanStatus } from '../domain/malware';
+
 export interface UserRef {
   readonly id: string;
   readonly name: string;
@@ -11,6 +13,8 @@ export interface AttachmentRecord {
   readonly contentType: string;
   readonly sizeBytes: number;
   readonly storageKey: string;
+  /** What the optional malware scan said (NOT_SCANNED without a scanner). */
+  readonly scanStatus: ScanStatus;
   readonly uploadedBy: UserRef;
   readonly createdAt: Date;
 }
@@ -32,6 +36,8 @@ export interface AttachmentRepository {
   ): Promise<AttachmentRecord | null>;
   insert(attachment: NewAttachment): Promise<AttachmentRecord>;
   remove(attachmentId: string): Promise<void>;
+  /** Records the verdict of a scan made after the upload (a file stored before the scanner was switched on). */
+  setScanStatus(attachmentId: string, status: ScanStatus): Promise<void>;
 }
 
 export const ATTACHMENT_REPOSITORY = Symbol('ATTACHMENT_REPOSITORY');
@@ -52,22 +58,3 @@ export interface AttachmentAuditDetail {
   readonly sizeBytes: number;
 }
 
-/** One `audit_log` entry of an attachment (security review L5): `after` of an upload, `before` of a delete. */
-export interface AttachmentAuditEntry {
-  readonly projectId: string;
-  readonly actorId: string;
-  readonly action: 'attachment.uploaded' | 'attachment.deleted';
-  readonly attachmentId: string;
-  readonly detail: AttachmentAuditDetail;
-}
-
-export interface AttachmentAuditTrail {
-  record(entry: AttachmentAuditEntry): Promise<void>;
-}
-export const ATTACHMENT_AUDIT = Symbol('ATTACHMENT_AUDIT');
-
-/** Runs the record change and its audit entry in one transaction. */
-export interface AttachmentUnitOfWork {
-  run<T>(work: () => Promise<T>): Promise<T>;
-}
-export const ATTACHMENT_UNIT_OF_WORK = Symbol('ATTACHMENT_UNIT_OF_WORK');

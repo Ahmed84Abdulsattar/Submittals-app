@@ -1,11 +1,11 @@
-import { useRouter } from 'next/navigation';
 import type { LogType } from '@innovo/contracts';
 import { UPDATE_PAGE_SIZE } from '@innovo/domain';
 import { DataTable, EmptyState, type Column } from '@innovo/ui';
 import { SearchField } from '@/shared/filters';
-import { Refreshing } from '@/shared/navigation';
+import { Refreshing, registerHref } from '@/shared/navigation';
 import { SubmittalRef } from '@/shared/project';
 import { updatesMessages as text } from '../messages';
+import { useNavigate } from '@/shared/layout';
 
 interface GroupRow {
   readonly id: string;
@@ -18,8 +18,8 @@ interface GroupRow {
 /** The three columns every list of this page has. */
 export const rowColumns = <Row extends GroupRow>(): Column<Row>[] => [
   { id: 'submittalRef', header: text.columns.reference, width: '16rem', wrap: true, stack: 'title', cell: (r) => <SubmittalRef submittalRef={r.submittalRef} rev={r.rev} /> },
-  { id: 'title', header: text.columns.title, wrap: true, clamp: 2, cellTitle: (r) => r.title ?? undefined, cell: (r) => r.title ?? '–' },
-  { id: 'subcontractor', header: text.columns.subcontractor, width: '12rem', truncate: true, cellTitle: (r) => r.subcontractor ?? undefined, cell: (r) => r.subcontractor ?? '–' },
+  { id: 'title', header: text.columns.title, wrap: true, clamp: 2, cell: (r) => r.title ?? '–' },
+  { id: 'subcontractor', header: text.columns.subcontractor, width: '12rem', wrap: true, clamp: 2, cell: (r) => r.subcontractor ?? '–' },
 ];
 
 /** Where one list stands: the rows of the page shown, and what is searched for. */
@@ -48,7 +48,7 @@ function ListHead({ title, hint, group, q, onSearch }: HeadProps) {
   return (
     <div className="flex flex-wrap items-end justify-between gap-3">
       <div className="min-w-0 space-y-1">
-        <h2 className="m-0 text-title font-semibold">{title}</h2>
+        <h2 className="m-0 text-base font-semibold">{title}</h2>
         {hint !== undefined && <p className="m-0 max-w-prose text-pretty text-sm text-fg-muted">{hint}</p>}
         <p role="status" className="m-0 text-sm text-fg-muted empty:hidden">
           {q !== '' && text.search.found(group.found, group.count)}
@@ -65,9 +65,9 @@ function ListHead({ title, hint, group, q, onSearch }: HeadProps) {
 
 /** The chosen list, one page at a time; a row opens the submittal in the register. */
 export function GroupList<Row extends GroupRow>({ title, hint, columns, busy, projectId, logType, ...place }: GroupListProps<Row>) {
-  const router = useRouter();
+  const navigate = useNavigate();
   const { group, page, onPage } = place;
-  const open = (id: string) => router.push(`/submittals?${new URLSearchParams({ project: projectId, logType, open: id }).toString()}`);
+  const open = (id: string) => void navigate(registerHref({ projectId, logType, openId: id }));
   return (
     <section aria-label={title} className="space-y-3">
       <ListHead {...{ title, hint, group }} q={place.q} onSearch={place.onSearch} />

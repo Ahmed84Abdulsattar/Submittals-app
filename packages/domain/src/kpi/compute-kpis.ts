@@ -1,121 +1,24 @@
-import { REVISION_STATES, STATUSES, type RevisionState, type Status } from '../codes';
 import type { IsoDate } from '../dates';
-import { evaluateRows } from '../evaluate/evaluate-rows';
-import { matchesFilter } from '../evaluate/filter';
-import type { EvaluatedRow, KpiFilter } from '../evaluate/types';
+import type { EvaluatedRow } from '../evaluate/types';
 import type { ProjectSettings } from '../project';
 import type { SubmittalRowData } from '../submittal';
-import { byCategory, byDiscipline, byGroup, byLocation2, bySubcontractor } from './breakdowns';
-import { sharesOf, statusByCategory, statusByGroup } from './status-tables';
+import { summaryDigestOf } from './digest-build';
+import { kpiSummaryOf } from './digest-summary';
 import { mergeDisplaySettings } from './display-settings';
-import { isCounted, overdueAgesOf, rejectionOf, tallyOf, tilesOf } from './tally';
+import { selectRows, type KpiOptions, type ProjectRows } from './select';
 import type { KpiSummary } from './types';
 
-/** The rows of one project (effective values: corrections applied) with that project's settings. */
-export interface ProjectRows {
-  readonly rows: readonly SubmittalRowData[];
-  readonly settings: ProjectSettings;
-}
-
-export interface KpiOptions {
-  /** Report date. */
-  readonly today: IsoDate;
-  readonly filter?: KpiFilter;
-}
-
 /**
- * D52: one KPI answer runs several rules over the same rows (summary, subcontractors, progress, per project). The
- * evaluation is remembered per rows array, settings object and report date, and forgotten with the rows (WeakMap): the
- * rows are immutable inputs and nobody mutates the evaluated rows (callers only filter, map and copy them).
+ * KPI summary of an evaluated, filtered population (latest rows are picked here). Counted as a digest is, then read as
+ * digests are read (ADR-0030): one rule for both paths.
  */
-const evaluated = new WeakMap<
-  readonly SubmittalRowData[],
-  WeakMap<ProjectSettings, Map<IsoDate, readonly EvaluatedRow[]>>
->();
-
-function evaluatedRowsOf(project: ProjectRows, today: IsoDate): readonly EvaluatedRow[] {
-  let bySettings = evaluated.get(project.rows);
-  if (bySettings === undefined) {
-    bySettings = new WeakMap();
-    evaluated.set(project.rows, bySettings);
-  }
-  let byDate = bySettings.get(project.settings);
-  if (byDate === undefined) {
-    byDate = new Map();
-    bySettings.set(project.settings, byDate);
-  }
-  let rows = byDate.get(today);
-  if (rows === undefined) {
-    rows = evaluateRows(project.rows, project.settings, today);
-    byDate.set(today, rows);
-  }
-  return rows;
-}
-
-/**
- * Evaluates each project with its own settings (review days, Lists), then applies the filter. Retired legacy rows are
- * left out. `withDates: false` ignores the date range (monthly progress has its own 12-month window).
- */
-export function selectRows(
-  projects: readonly ProjectRows[],
-  options: KpiOptions,
-  withDates = true,
-): EvaluatedRow[] {
-  const filter = options.filter ?? {};
-  return projects.flatMap((p) =>
-    evaluatedRowsOf(p, options.today).filter((e) => !e.row.retired && matchesFilter(e, filter, withDates)),
-  );
-}
-
-function countStates(rows: readonly EvaluatedRow[]): Record<RevisionState, number> {
-  const states = Object.fromEntries(REVISION_STATES.map((s) => [s, 0])) as Record<
-    RevisionState,
-    number
-  >;
-  for (const e of rows) states[e.revisionState] += 1;
-  return states;
-}
-
-/** KPI summary of an evaluated, filtered population (latest rows are picked here). */
 export function summariseKpis(
   population: readonly EvaluatedRow[],
   settings: ProjectSettings,
   targets: readonly number[],
   today: IsoDate,
 ): KpiSummary {
-  const counted = population.filter(isCounted);
-  const t = tallyOf(counted);
-  const tiles = tilesOf(t);
-  return {
-    reportDate: today,
-    tiles,
-    overdueAges: overdueAgesOf(t),
-    bases: {
-      total: t.total,
-      withConsultant: t.withConsultant,
-      notSubmitted: t.categories.NOT_SUBMITTED,
-    },
-    approvalRate: tiles.approved.rate,
-    rejection: rejectionOf(t, targets),
-    statusDistribution: sharesOf(
-      t,
-      settings,
-      settings.statusCodes.filter((s) => s.inDistribution).map((s) => s.code),
-    ),
-    statusCounts: Object.fromEntries(STATUSES.map((s) => [s, t.statuses[s] ?? 0])) as Record<
-      Status,
-      number
-    >,
-    revisionStates: countStates(population),
-    byDiscipline: byDiscipline(counted, settings),
-    byGroup: byGroup(counted, settings),
-    byCategory: byCategory(counted, settings),
-    bySubcontractor: bySubcontractor(counted),
-    byLocation2: byLocation2(counted, settings),
-    statusByGroup: statusByGroup(counted, settings),
-    statusByCategory: statusByCategory(counted, settings),
-    clearCopyReminders: t.clearCopyReminders,
-  };
+  return kpiSummaryOf([summaryDigestOf(population)], settings, targets, today);
 }
 
 /**
@@ -123,10 +26,7 @@ export function summariseKpis(
  * settings; counts are summed and rates recomputed from the sums (never an average of project rates).
  * Callers pass ACTIVE projects only (pending projects stay out of the portfolio, D7).
  */
-export function computePortfolioKpis(
-  projects: readonly ProjectRows[],
-  options: KpiOptions,
-): KpiSummary {
+export function computePortfolioKpis(projects: readonly ProjectRows[], options: KpiOptions): KpiSummary {
   const settings = mergeDisplaySettings(projects.map((p) => p.settings));
   const targets = projects.map((p) => p.settings.rejectionTarget);
   return summariseKpis(selectRows(projects, options), settings, targets, options.today);

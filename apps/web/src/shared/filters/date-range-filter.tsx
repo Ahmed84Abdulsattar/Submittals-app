@@ -30,7 +30,7 @@ export function rangeSummary({ from, to }: DateRangeProps['filters']): string {
 }
 
 /** D53: the same 20 px label line as Field / SegmentedControl (13 px / 500, 16 px info icon), so labels share a baseline. */
-const LABEL_LINE = 'flex h-5 items-center gap-1.5 text-caption font-medium leading-5 text-fg';
+const LABEL_LINE = 'flex h-5 items-center gap-1.5 text-sm font-medium leading-5 text-fg';
 
 function DateLegendInfo() {
   return (

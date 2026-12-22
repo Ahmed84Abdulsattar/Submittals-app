@@ -1,13 +1,10 @@
 import 'reflect-metadata';
 import type { INestApplication } from '@nestjs/common';
-import { Test } from '@nestjs/testing';
-import type { Logger } from 'pino';
 import request from 'supertest';
-import { AppModule, toCommonOptions } from '../../src/app.module';
-import { LOGGER, configureApp } from '../../src/common';
-import { createFirstAdmin } from '../../src/database/seed/admin-create';
 import type { PrismaClient } from '../../src/database';
 import { loadConfig } from '../../src/platform/config';
+import { bootAppModule } from '../support/boot-app';
+import { signInFirstAdmin } from '../support/sign-in';
 
 export interface TestApp {
   readonly app: INestApplication;
@@ -80,30 +77,14 @@ export async function startTestApp(databaseUrl: string): Promise<TestApp> {
     // per 15 min) would answer 429 mid-file. The limiter has its own test (hardening.http.test.ts); production keeps 100.
     LOGIN_RATE_LIMIT_PER_IP: '10000',
   });
-  const moduleRef = await Test.createTestingModule({
-    imports: [AppModule.forRoot(config, 'api', { jobsDriver: 'in-memory' })],
-  }).compile();
-  const app = moduleRef.createNestApplication({ bodyParser: false });
-  configureApp(app, toCommonOptions(config), app.get<Logger>(LOGGER), '0.0.0-test');
-  await app.init();
+  const app = await bootAppModule(config);
   const server = app.getHttpServer() as ReturnType<INestApplication['getHttpServer']>;
   return { app, client: () => new TestClient(server), close: () => app.close() };
 }
 
-/** Creates the first admin (as the database CLI does) and returns the generated temporary password. */
-export async function seedAdmin(prisma: PrismaClient, email = 'admin@innovogroup.com'): Promise<string> {
-  const result = await createFirstAdmin(prisma, { email, name: 'Test Admin', allowedDomain: 'innovogroup.com' });
-  if (!result.created) throw new Error(`no first admin: ${result.reason}`);
-  return result.password;
-}
-
-export const NEW_PASSWORD = 'A-new-password-for-tests-1';
+export { NEW_PASSWORD, seedAdmin } from '../support/sign-in';
 
 /** Signs the admin in and replaces the temporary password so the session may use every route. */
 export async function adminClient(testApp: TestApp, prisma: PrismaClient): Promise<TestClient> {
-  const temporary = await seedAdmin(prisma);
-  const client = testApp.client();
-  await client.login('admin@innovogroup.com', temporary);
-  await client.post('/auth/change-password', { currentPassword: temporary, newPassword: NEW_PASSWORD });
-  return client;
+  return signInFirstAdmin(prisma, testApp.client());
 }

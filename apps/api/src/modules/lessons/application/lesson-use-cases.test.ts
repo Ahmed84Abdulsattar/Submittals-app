@@ -34,10 +34,10 @@ describe('lesson use cases (company-wide D46, management review ADR-0022)', () =
     await app.remove.execute(id, admin);
     const last = { ...text, title: 'New', date: '2026-10-02', status: 'IN_REVIEW' };
     expect(app.audit.entries).toEqual([
-      { actorId: 'author', action: 'lesson.created', lessonId: id, before: null, after: text },
-      { actorId: 'author', action: 'lesson.updated', lessonId: id, before: { title: 'Crane', date: '2026-10-01' }, after: { title: 'New', date: '2026-10-02' } },
-      { actorId: 'author', action: 'lesson.submitted', lessonId: id, before: { status: 'DRAFT' }, after: { status: 'IN_REVIEW' } },
-      { actorId: 'admin', action: 'lesson.deleted', lessonId: id, before: last, after: null },
+      { actorId: 'author', action: 'lesson.created', entityType: 'lesson', entityId: id, projectId: null, before: null, after: text },
+      { actorId: 'author', action: 'lesson.updated', entityType: 'lesson', entityId: id, projectId: null, before: { title: 'Crane', date: '2026-10-01' }, after: { title: 'New', date: '2026-10-02' } },
+      { actorId: 'author', action: 'lesson.submitted', entityType: 'lesson', entityId: id, projectId: null, before: { status: 'DRAFT' }, after: { status: 'IN_REVIEW' } },
+      { actorId: 'admin', action: 'lesson.deleted', entityType: 'lesson', entityId: id, projectId: null, before: last, after: null },
     ]);
   });
 

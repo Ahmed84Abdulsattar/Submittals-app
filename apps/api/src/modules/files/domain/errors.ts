@@ -52,7 +52,7 @@ export class AttachmentTooLargeError extends DomainError {
   }
 }
 
-/** Only the uploader, a Technical Manager or an admin may delete an attachment (security review L3). HTTP 403. */
+/** Only the uploader, a Technical Manager or an admin may delete an attachment (no one removes another's evidence). HTTP 403. */
 export class AttachmentDeleteNotAllowedError extends DomainError {
   readonly code = 'ATTACHMENT_DELETE_NOT_ALLOWED';
 
@@ -68,7 +68,7 @@ const REFUSAL_MESSAGES: Readonly<Record<ContentRefusal, string>> = {
   TEXT_NOT_PLAIN: 'it is not plain UTF-8 text',
 };
 
-/** The bytes are not what the extension promises, carry macros, or are not plain text (security review M3). HTTP 415. */
+/** The bytes are not what the extension promises, carry macros, or are not plain text. HTTP 415. */
 export class AttachmentContentRefusedError extends DomainError {
   readonly code = 'ATTACHMENT_CONTENT_REFUSED';
 
@@ -78,5 +78,35 @@ export class AttachmentContentRefusedError extends DomainError {
   ) {
     super(`"${fileName}" is not accepted: ${REFUSAL_MESSAGES[reason]}.`);
     this.name = 'AttachmentContentRefusedError';
+  }
+}
+
+/** The malware scanner found something in the upload; it is not stored. HTTP 415, rule MALWARE_FOUND. */
+export class AttachmentInfectedError extends DomainError {
+  readonly code = 'ATTACHMENT_INFECTED';
+
+  constructor(readonly fileName: string) {
+    super(`"${fileName}" is not accepted: the malware scan found a threat in it.`);
+    this.name = 'AttachmentInfectedError';
+  }
+}
+
+/** With a scanner configured, the attachment was not found clean (infected, or the scan failed). HTTP 403. */
+export class AttachmentNotCleanError extends DomainError {
+  readonly code = 'ATTACHMENT_NOT_CLEAN';
+
+  constructor(readonly attachmentId: string) {
+    super('This file cannot be downloaded: the malware scan did not find it clean.');
+    this.name = 'AttachmentNotCleanError';
+  }
+}
+
+/** The malware scanner gave no verdict (down, too slow, refused the stream). Nothing is stored or handed out. HTTP 503. */
+export class MalwareScanUnavailableError extends DomainError {
+  readonly code = 'MALWARE_SCAN_UNAVAILABLE';
+
+  constructor(readonly reason: string) {
+    super('The malware scanner is not available. Try again in a few minutes.');
+    this.name = 'MalwareScanUnavailableError';
   }
 }

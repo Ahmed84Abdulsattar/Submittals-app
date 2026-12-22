@@ -84,7 +84,6 @@ export class SubmittalRowsAdapter implements SyncRows {
         excelNew: c.excelNew,
         correctionValue: c.correctionValue,
       })),
-      afterCommit: () => this.log.announce({ projectId, syncRunId }, result),
     };
   }
 }

@@ -8,7 +8,8 @@ import { TAB_STATUS, type CorrectionTab } from '../../hooks/use-corrections-view
 import type { PeriodChoice } from '../../lib/export-period';
 import { exportMessages as m } from '../../messages-export';
 import { registerMessages } from '../../messages';
-import { ExportDialog, type ExportProject } from './export-dialog';
+import type { ExportProject } from './export-dialog';
+import { ExportDialog, preloadExportDialog } from './lazy-export-dialog';
 
 const text = registerMessages.corrections;
 
@@ -40,7 +41,11 @@ export function CorrectionsExport({ projectId, tab, projects }: CorrectionsExpor
   };
   return (
     <>
-      <Button variant="secondary" icon="download" onClick={() => setOpen(true)}>
+      <Button
+        variant="secondary"
+        icon="download"
+        onPointerEnter={() => void preloadExportDialog()}
+        onFocus={() => void preloadExportDialog()} onClick={() => setOpen(true)}>
         {text.export}
       </Button>
       {open && (

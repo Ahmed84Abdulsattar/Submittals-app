@@ -1,4 +1,5 @@
 import { Readable } from 'node:stream';
+import { MAX_IMPORT_BYTES } from '@innovo/importer';
 import type { CallHandler, ExecutionContext } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { lastValueFrom, of } from 'rxjs';
@@ -37,7 +38,11 @@ describe('logUploadOptions', () => {
     expect(await uploadedName('plain_i901.xlsx')).toBe('plain_i901.xlsx');
   });
 
-  it('keeps the multipart limits of the log uploads (security review L6)', () => {
+  it('keeps the multipart limits of the log uploads', () => {
     expect(logUploadOptions(5).limits).toEqual({ fileSize: 5, files: 1, fields: 3, fieldSize: 200, fieldNameSize: 50, parts: 4 });
+  });
+
+  it('never buffers more of a log than the importer accepts, whatever the general upload limit', () => {
+    expect(logUploadOptions(50 * 1024 * 1024).limits.fileSize).toBe(MAX_IMPORT_BYTES + 1);
   });
 });

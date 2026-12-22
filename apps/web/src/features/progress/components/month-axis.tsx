@@ -41,17 +41,17 @@ function Mark({ status, stamp }: { status: MonthStatus | undefined; stamp: boole
 function Caption({ status }: { status: MonthStatus | undefined }) {
   if (status?.state === 'LIVE')
     return (
-      <span className="text-[0.6875rem] font-semibold uppercase tracking-[0.06em] max-sm:sr-only">
+      <span className="text-xs font-semibold max-sm:sr-only">
         {text.live}
       </span>
     );
   if (status?.state === 'CLOSED')
     return (
-      <span className="text-[0.6875rem] font-medium text-fg-muted">
+      <span className="text-xs font-medium text-fg-muted">
         v{status.latestVersion ?? 1}
       </span>
     );
-  return <span className="text-[0.6875rem]">&nbsp;</span>;
+  return <span className="text-xs">&nbsp;</span>;
 }
 
 /** Arrow keys, Home and End move between the selectable months (radio group: moving selects). */
@@ -93,7 +93,7 @@ function AxisMonth({ month, status, checked, focusable, stamp, onSelect, onKey }
       onClick={() => onSelect(month)}
       onKeyDown={onKey}
       className={cx(
-        'ui-focus flex min-h-11 min-w-0 flex-col items-center justify-end gap-0.5 rounded-lg px-0.5 py-1 text-caption transition-colors duration-(--motion-hover)',
+        'ui-focus flex min-h-11 min-w-0 flex-col items-center justify-end gap-0.5 rounded-md px-0.5 py-1 text-xs transition-colors duration-(--motion-hover)',
         tone(status, checked),
       )}
     >

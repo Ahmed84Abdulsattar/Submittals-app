@@ -5,12 +5,14 @@ import { currentPath, currentSearch, navigationMock, resetUrl } from '@/shared/f
 import { pickProject } from '@/shared/filters/test-pick-project';
 import { renderScreen } from '@/shared/filters/test-utils';
 import { project, projectMethods } from '@/shared/project/test-utils';
+import { withScopeBar } from '@/shared/layout/test-scope';
 import { PackagesPage } from './packages-page';
 
 vi.mock('next/navigation', () => navigationMock('/packages'));
 
 beforeEach(() => {
-  resetUrl();
+  // The project is chosen in the scope bar; with All projects the page asks for one.
+  resetUrl('project=p1');
   window.sessionStorage.clear();
 });
 afterEach(cleanup);
@@ -57,8 +59,11 @@ describe('Packages', () => {
     expect(names(el)).toEqual(['P02', 'P01 & Podium', 'Zone A, B', 'No Location 1 in the log', 'All packages']);
     const podium = within(el).getAllByRole('row')[2] as HTMLElement;
     expect(within(podium).getAllByRole('cell').slice(1).map((c) => c.textContent)).toEqual(['10', '5', '2', '1', '1', '1', '50.0%']);
-    expect(screen.getByText('Project i128 · 18 latest submittals')).toBeTruthy();
-    expect(screen.getByText(/as written in the Excel, saved 18 Oct 2026 · 09:00/)).toBeTruthy();
+    // The count only: the scope bar names the project.
+    const header = screen.getByRole('heading', { level: 1, name: 'Packages' }).closest('header');
+    expect(within(header as HTMLElement).getByText('18 latest submittals')).toBeTruthy();
+    expect(header?.textContent).not.toContain('Project i128');
+    expect(screen.getByText(/as written in the Excel, saved 18 Oct 2026 · 13:00/)).toBeTruthy();
   });
 
   it('shows counts; the approval rate is the only percentage of a row', async () => {
@@ -92,9 +97,9 @@ describe('Packages', () => {
     await waitFor(() => expect(names(el)).toEqual(['Zone A, B', 'No Location 1 in the log', 'P02', 'P01 & Podium', 'All packages']));
   });
 
-  it('asks for one log at a time and keeps it in the URL', async () => {
+  it('asks for one log at a time, chosen in the scope bar, and keeps it in the URL', async () => {
     const api = methods();
-    renderScreen(<PackagesPage />, api);
+    renderScreen(withScopeBar(<PackagesPage />), api);
     await table();
     expect(api.getPackages).toHaveBeenCalledWith('p1', 'SD');
     fireEvent.click(screen.getByRole('radio', { name: 'As Built' }));
@@ -104,7 +109,7 @@ describe('Packages', () => {
   });
 
   it('says plainly that Materials have no packages, with the way to the register', async () => {
-    resetUrl('logType=MS');
+    resetUrl('project=p1&logType=MS');
     renderScreen(<PackagesPage />, methods());
     expect(await screen.findByText('The Materials log has no packages')).toBeTruthy();
     expect(screen.getByText(/no Location 1 column/)).toBeTruthy();
@@ -117,7 +122,9 @@ describe('Packages', () => {
   it('explains a log where no row has a Location 1, and an empty log', async () => {
     const blank = breakdown('p1', 'SD', { packages: [{ key: '(not set)', name: '(not set)', ...counts(18) }] });
     renderScreen(<PackagesPage />, { getPackages: () => Promise.resolve(blank) });
-    expect(await screen.findByText('No submittal of this log has a Location 1')).toBeTruthy();
+    const title = await screen.findByText('No submittal of this log has a Location 1');
+    // The shared inline note: role note, warning tone.
+    expect(title.closest('[role="note"]')?.getAttribute('data-tone')).toBe('warning');
     expect(names(await table())).toEqual(['No Location 1 in the log', 'All packages']);
     cleanup();
     const empty = breakdown('p1', 'SD', { packages: [], totals: counts(0, { approvalRate: null }) });
@@ -125,27 +132,31 @@ describe('Packages', () => {
     expect(await screen.findByText('No submittals in this log')).toBeTruthy();
   });
 
-  it('opens on the first project that has packages, unless the user chose another', async () => {
+  it('asks for a project with All projects, never opening a remembered or a first one; a chosen one opens', async () => {
     const list = (await projectMethods([{ ...project, id: 'p0', code: 'i121' }, project]).listProjects?.())?.items ?? [];
     const items = list.map((p) => ({ ...p, logTypes: p.id === 'p0' ? ['MS' as const] : ['SD' as const, 'MS' as const] }));
     const projects = { ...projectMethods(), listProjects: () => Promise.resolve({ items }) };
     const api = methods();
+    resetUrl();
+    window.sessionStorage.setItem('innovo.project', 'p1');
     renderScreen(<PackagesPage />, { ...api, ...projects });
-    await table();
-    expect(api.getPackages).not.toHaveBeenCalledWith('p0', expect.anything());
+    expect(await screen.findByText('Choose a project')).toBeTruthy();
+    expect(screen.getByText('Pick a project in the bar at the top of the page to see its packages.')).toBeTruthy();
+    expect(api.getPackages).not.toHaveBeenCalled();
     cleanup();
+    // A Materials-only project: the scope bar moves to its one log.
     resetUrl('project=p0');
-    renderScreen(<PackagesPage />, { ...methods(), ...projects });
+    renderScreen(withScopeBar(<PackagesPage />), { ...methods(), ...projects });
     expect(await screen.findByText('The Materials log has no packages')).toBeTruthy();
   });
 
-  it('switches the project', async () => {
+  it('switches the project in the scope bar', async () => {
     const api = methods();
-    renderScreen(<PackagesPage />, { ...api, ...projectMethods([project, { ...project, id: 'p2', code: 'i125', name: 'Marina Heights' }]) });
+    renderScreen(withScopeBar(<PackagesPage />), { ...api, ...projectMethods([project, { ...project, id: 'p2', code: 'i125', name: 'Marina Heights' }]) });
     await table();
     await pickProject('p2');
     await waitFor(() => expect(api.getPackages).toHaveBeenLastCalledWith('p2', 'SD'));
-    expect(await screen.findByText('Marina Heights · 18 latest submittals')).toBeTruthy();
+    await waitFor(() => expect(screen.getByRole('heading', { level: 1, name: 'Packages' }).closest('header')?.textContent).toContain('18 latest submittals'));
   });
 
   it('shows an error with a retry', async () => {

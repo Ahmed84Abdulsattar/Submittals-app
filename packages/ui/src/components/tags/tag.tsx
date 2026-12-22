@@ -18,7 +18,8 @@ export interface TagProps {
 }
 
 /**
- * Small marker pill: icon + text on a tinted surface (colour is never the only signal).
+ * Small state marker (4 px radius): icon + text on a tinted surface (colour is never the only signal). For state only
+ * (status, "corrected in app", role); counts are plain text.
  * The base of the revision, source, corrected, month-state and calculated markers.
  */
 export function Tag({ tone, icon, children, description, className }: TagProps) {
@@ -27,7 +28,7 @@ export function Tag({ tone, icon, children, description, className }: TagProps) 
       title={description}
       aria-label={description ? `${children}: ${description}` : undefined}
       className={cx(
-        'inline-flex max-w-full items-center gap-1 whitespace-nowrap rounded-full border py-0.5 text-xs font-medium',
+        'inline-flex max-w-full items-center gap-1 whitespace-nowrap rounded-sm border py-0.5 text-xs font-medium',
         icon ? 'px-2' : 'px-2.5',
         toneStyles[tone].surface,
         className,

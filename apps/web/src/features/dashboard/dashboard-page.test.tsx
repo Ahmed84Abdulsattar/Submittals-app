@@ -1,8 +1,10 @@
-import { cleanup, fireEvent, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { KpiSummary, ProjectList } from '@innovo/contracts';
 import { currentPath, currentSearch, navigationMock, resetUrl } from '@/shared/filters/test-navigation';
 import { renderScreen } from '@/shared/filters/test-utils';
+import { RouteTransitionProvider } from '@/shared/layout/route-transition';
+import { replaceUrl } from '@/shared/navigation';
 import { emptyKpis, kpis, project, summaryOf } from '@/shared/project/test-utils';
 import { DashboardPage } from './dashboard-page';
 
@@ -54,7 +56,7 @@ describe('Portfolio dashboard', () => {
     expect(spoken('kpi-overdue-value')).toBe('24.0%');
     expect(spoken('kpi-late-vs-plan-value')).toBe('–');
     expect(screen.getByTestId('kpi-total-value').textContent).toBe('1,695');
-    expect(screen.getByTestId('kpi-total').textContent).toBe('Shop Drawings · 1,695 latest submittals · Times in UTC');
+    expect(screen.getByTestId('kpi-total').textContent).toBe('1,695 · Shop Drawings');
   });
 
   it('leads with Approved without any combined log split (D40), and shows the Excel saved time inside Overdue', async () => {
@@ -63,8 +65,20 @@ describe('Portfolio dashboard', () => {
     const hero = screen.getByTestId('kpi-hero');
     expect(hero.firstElementChild?.getAttribute('data-testid')).toBe('kpi-approved');
     expect(screen.getByTestId('kpi-approved-count').textContent).toBe('1,614 of 1,695');
-    expect(screen.getByTestId('kpi-overdue-count').textContent).toBe('12 of 50 (Excel 19 Oct 2026 · 09:30)');
+    expect(screen.getByTestId('kpi-overdue-count').textContent).toBe('12 of 50 (Excel 19 Oct 2026 · 13:30)');
     expect(hero.textContent?.match(/Excel 19 Oct/g)).toHaveLength(1);
+  });
+
+  it('sizes the figures on the type scale, the lead 40 px and the rest 32 px, on a solid band, without rolling digits', async () => {
+    renderPortfolio();
+    await loaded();
+    const hero = screen.getByTestId('kpi-hero');
+    expect(hero.className.split(' ')).toEqual(expect.arrayContaining(['glass-kpi', 'rounded-card']));
+    const size = (id: string) => screen.getByTestId(id).className.split(' ');
+    expect(size('kpi-approved-value')).toContain('text-4xl');
+    for (const id of ['kpi-overdue-value', 'kpi-late-vs-plan-value']) expect(size(id)).toContain('text-3xl');
+    expect(hero.innerHTML).not.toMatch(/text-\[/);
+    expect(hero.querySelector('.ui-fig-gen')).toBeNull();
   });
 
   it('explains how each figure is counted in a popover', async () => {
@@ -88,21 +102,26 @@ describe('Portfolio dashboard', () => {
     expect(currentSearch().get('overdue')).toBe('true');
   });
 
-  it('lights the status lens on hover and pins it as a toolbar chip on click; Esc releases it', async () => {
+  it('shows the status letters as plain text: nothing dims on hover, a figure still opens its rows', async () => {
     renderPortfolio();
     await loaded();
-    const lens = screen.getByRole('button', { name: 'C D, highlight on this page' });
-    fireEvent.pointerEnter(lens);
-    expect(screen.getByTestId('kpi-revise-rejected').dataset.lens).toBe('in');
-    expect(screen.getByTestId('kpi-approved').dataset.lens).toBe('out');
-    fireEvent.pointerLeave(lens);
-    expect(screen.getByTestId('kpi-approved').dataset.lens).toBeUndefined();
-    fireEvent.click(lens);
-    expect(lens.getAttribute('aria-pressed')).toBe('true');
-    expect(await screen.findByRole('button', { name: 'Remove filter Status: C · D' })).toBeTruthy();
-    expect(screen.getByTestId('kpi-approved').dataset.lens).toBe('out');
-    fireEvent.keyDown(document, { key: 'Escape' });
-    await vi.waitFor(() => expect(screen.getByTestId('kpi-approved').dataset.lens).toBeUndefined());
+    expect(screen.queryByRole('button', { name: /highlight on this page/ })).toBeNull();
+    const rejected = screen.getByTestId('kpi-revise-rejected');
+    expect(rejected.dataset.lens).toBeUndefined();
+    expect(within(rejected).getAllByRole('button').map((b) => b.getAttribute('aria-label') ?? b.textContent)).not.toContain(
+      'C D, highlight on this page',
+    );
+  });
+
+  it('heads the page with an All projects title block, no photo banner', async () => {
+    renderPortfolio();
+    await loaded();
+    const heading = screen.getByRole('heading', { level: 1, name: 'All projects' });
+    const block = heading.closest('header') as HTMLElement;
+    expect(block.querySelector('img')).toBeNull();
+    expect(within(block).getByText('Active projects').nextElementSibling?.textContent).toBe('1');
+    expect(within(block).getByText('Report month')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Next project' })).toBeNull();
   });
 
   it('draws the charts on the v4 grid with the target named on its line, not in a legend', async () => {
@@ -117,21 +136,19 @@ describe('Portfolio dashboard', () => {
     renderPortfolio();
     await screen.findByRole('heading', { name: 'Rejection vs target' });
     const parts = within(screen.getByTestId('dashboard-charts')).getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
-    expect(parts).toEqual(['Where we stand', 'By discipline and category', 'Over time']);
-    const stand = screen.getByRole('region', { name: 'Where we stand' });
+    expect(parts).toEqual(['Status', 'By discipline and category', 'Trend']);
+    const stand = screen.getByRole('region', { name: 'Status' });
     expect(within(stand).getByRole('table', { name: 'Projects' })).toBeTruthy();
     expect(within(stand).getByRole('heading', { name: 'Status split' })).toBeTruthy();
-    expect(within(screen.getByRole('region', { name: 'Over time' })).getByRole('heading', { name: 'Monthly progress' })).toBeTruthy();
+    expect(within(screen.getByRole('region', { name: 'Trend' })).getByRole('heading', { name: 'Monthly progress' })).toBeTruthy();
   });
 
   it('gives the Projects table the whole width, so its last figures are not cut off beside the donut', async () => {
     renderPortfolio();
     await screen.findByRole('heading', { name: 'Rejection vs target' });
-    const stand = screen.getByRole('region', { name: 'Where we stand' });
+    const stand = screen.getByRole('region', { name: 'Status' });
     const cell = within(stand).getByRole('table', { name: 'Projects' }).closest('[class*="col-span"]');
     expect(cell?.className).toContain('xl:col-span-12');
-    const review = screen.queryByRole('heading', { name: 'Consultant review time' })?.closest('[class*="col-span"]');
-    if (review) expect(review.className).toContain('xl:col-span-6');
   });
 
   it('draws the portfolio status split with letters, not project colours', async () => {
@@ -148,7 +165,7 @@ describe('Portfolio dashboard', () => {
     const table = await screen.findByRole('table', { name: 'Projects' });
     const link = within(table).getByRole('link', { name: 'Project i128' });
     expect(link.getAttribute('href')).toBe('/projects/i128');
-    expect(within(table).getByText(/19 Oct 2026 · 12:15/)).toBeTruthy();
+    expect(within(table).getByText(/19 Oct 2026 · 16:15/)).toBeTruthy();
   });
 
   it('opens a project on the log in view', async () => {
@@ -159,18 +176,30 @@ describe('Portfolio dashboard', () => {
     expect(screen.getByTestId('dashboard-log').textContent).toBe('As Built');
   });
 
-  it('always asks the API for one log, Shop Drawings by default, and keeps the switch in the URL (D40)', async () => {
+  it('always asks the API for the one log in the URL, Shop Drawings by default (D40)', async () => {
     const getPortfolioKpis = vi.fn(() => Promise.resolve(portfolioKpis));
     renderPortfolio({ getPortfolioKpis });
     await loaded();
     expect(getPortfolioKpis).toHaveBeenCalledWith({ logType: 'SD' });
-    expect(screen.queryByRole('radio', { name: 'Both logs' })).toBeNull();
-    fireEvent.click(screen.getByRole('radio', { name: 'Materials' }));
+    act(() => replaceUrl('/?logType=MS'));
     await vi.waitFor(() => expect(getPortfolioKpis).toHaveBeenLastCalledWith({ logType: 'MS' }));
-    expect(currentSearch().get('logType')).toBe('MS');
-    fireEvent.click(screen.getByRole('radio', { name: 'As Built' }));
-    await vi.waitFor(() => expect(getPortfolioKpis).toHaveBeenLastCalledWith({ logType: 'AB' }));
     expect(screen.queryByRole('button', { name: /^Remove filter Log/ })).toBeNull();
+  });
+
+  it('has no Project picker nor Log switch of its own: the scope bar holds them (ADR-0026)', async () => {
+    renderPortfolio();
+    await loaded();
+    expect(screen.queryByRole('combobox', { name: 'Project' })).toBeNull();
+    expect(screen.queryByRole('radiogroup', { name: 'Log' })).toBeNull();
+  });
+
+  it('is All projects only: a project named in the URL does not narrow its figures', async () => {
+    resetUrl('project=p1&logType=MS');
+    const getPortfolioKpis = vi.fn(() => Promise.resolve(portfolioKpis));
+    renderPortfolio({ getPortfolioKpis });
+    await loaded();
+    expect(getPortfolioKpis).toHaveBeenCalledWith({ logType: 'MS' });
+    expect(getPortfolioKpis).not.toHaveBeenCalledWith(expect.objectContaining({ projectIds: expect.anything() }));
   });
 
   it('hides the Location 2 filter for the Material log, which has no locations', async () => {
@@ -196,5 +225,17 @@ describe('Portfolio dashboard', () => {
     resetUrl('discipline=ARC');
     renderPortfolio({ getPortfolioKpis: () => Promise.resolve(emptyKpis) });
     expect(await screen.findByText('No submittals match these filters')).toBeTruthy();
+  });
+
+  it('shows the page progress bar at once when a figure opens the register', async () => {
+    renderScreen(<RouteTransitionProvider><DashboardPage /></RouteTransitionProvider>, {
+      listPortfolioProjects: () => Promise.resolve(portfolioProjects),
+      getPortfolioKpis: () => Promise.resolve(portfolioKpis),
+    });
+    await loaded();
+    expect(screen.queryByRole('progressbar', { name: 'Loading the page' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /^Approved / }));
+    expect(screen.getByRole('progressbar', { name: 'Loading the page' })).toBeTruthy();
+    expect(currentPath()).toBe('/submittals');
   });
 });

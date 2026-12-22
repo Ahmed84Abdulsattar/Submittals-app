@@ -8,7 +8,7 @@ import { meOf } from '@/shared/session/test-utils';
 /** A client with only the methods a test needs (no projects unless the test names some); calling any other method is a test bug and throws. */
 export function fakeClient(methods: Partial<ApiClient>): ApiClient {
   const base: Partial<ApiClient> = {
-    getMe: () => Promise.resolve(meOf('ENGINEER', { permissions: ['issues:read', 'issues:write'] })),
+    getMe: () => Promise.resolve(meOf('ADMIN', { permissions: ['issues:read', 'issues:write', 'issues:manage'] })),
     listProjects: () => Promise.resolve({ items: [] }),
     listIssueCategories: (type) => Promise.resolve({ type, items: [] }),
     ...methods,

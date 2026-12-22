@@ -14,14 +14,14 @@ import {
 } from '@innovo/contracts';
 import type { LessonActor } from '@innovo/domain';
 import { Body, Controller, Delete, Get, HttpCode, Inject, Param, Patch, Post, Put, Query } from '@nestjs/common';
-import { Auth, RequirePermission, ZodBody, ZodQuery, type RequestAuth } from '../../../common';
+import { Auth, RequirePermission, ZodBody, ZodQuery, callerOf, type RequestAuth } from '../../../common';
 import { DecideLesson, ProposeChange, SubmitLesson, WithdrawChange } from '../application/lesson-review-use-cases';
 import { AddLesson, ChangeLesson, DeleteLesson, GetLesson, ListLessons } from '../application/lesson-use-cases';
 
-const actorOf = (auth: RequestAuth): LessonActor => ({
-  id: auth.user.id,
-  canApprove: auth.permissions.includes('lessons:approve'),
-});
+const actorOf = (auth: RequestAuth): LessonActor => {
+  const { userId, permissions } = callerOf(auth);
+  return { id: userId, canApprove: permissions.has('lessons:approve') };
+};
 
 /**
  * Lessons learned, company-wide (D46): no `:projectId`, so the guard applies no project scope. With management review

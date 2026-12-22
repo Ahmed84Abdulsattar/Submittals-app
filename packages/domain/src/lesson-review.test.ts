@@ -85,11 +85,18 @@ describe('lesson review: actions', () => {
     expect(() => assertLessonAction('withdrawChange', lesson('APPROVED'), admin)).toThrow(LessonReviewError);
   });
 
-  it('lets reviewers delete any lesson and authors their own until it is approved', () => {
+  it('lets admins delete any lesson and authors their own only while it is a draft or returned', () => {
     expect(lessonActions(lesson('APPROVED'), admin).delete).toBe(true);
-    expect(lessonActions(lesson('IN_REVIEW'), author).delete).toBe(true);
+    expect(lessonActions(lesson('IN_REVIEW'), admin).delete).toBe(true);
+    expect(lessonActions(lesson('DRAFT'), author).delete).toBe(true);
+    expect(lessonActions(lesson('CHANGES_REQUESTED'), author).delete).toBe(true);
+    expect(lessonActions(lesson('IN_REVIEW'), author).delete).toBe(false);
     expect(lessonActions(lesson('APPROVED'), author).delete).toBe(false);
     expect(lessonActions(lesson('DRAFT'), other).delete).toBe(false);
+  });
+
+  it('refuses an author deleting a lesson that is in review', () => {
+    expect(() => assertLessonAction('delete', lesson('IN_REVIEW'), author)).toThrow(LessonReviewError);
   });
 });
 

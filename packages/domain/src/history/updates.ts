@@ -1,6 +1,6 @@
 import type { ConsultantCode } from '../codes';
 import type { FieldValue } from '../corrections/types';
-import { daysBetween, type IsoDate } from '../dates';
+import { MS_PER_DAY, daysBetween, type IsoDate } from '../dates';
 import type { EvaluatedRow } from '../evaluate/types';
 import { categoryOf, type ProjectSettings } from '../project';
 import { titleOfRow } from '../submittal';
@@ -59,12 +59,11 @@ export interface UpdateGroup {
 
 /** One file writes its rows and changes within a moment: everything this close to the newest record is the latest file. */
 const ONE_FILE_MS = 5 * 60_000;
-const DAY_MS = 86_400_000;
 const PERIOD_DAYS: Readonly<Record<Exclude<UpdatePeriod, 'LATEST'>, number>> = { WEEK: 7, MONTH: 30 };
 
 /** The moment a period starts. LATEST: the newest file that changed the log; null when no file ever did. */
 export function periodStart(period: UpdatePeriod, last: LatestFile | null, now: string): string | null {
-  if (period !== 'LATEST') return new Date(Date.parse(now) - PERIOD_DAYS[period] * DAY_MS).toISOString();
+  if (period !== 'LATEST') return new Date(Date.parse(now) - PERIOD_DAYS[period] * MS_PER_DAY).toISOString();
   return last === null ? null : new Date(Date.parse(last.readAt) - ONE_FILE_MS).toISOString();
 }
 

@@ -2,8 +2,8 @@ import { Prisma } from '../generated/client';
 import type { DbClient } from '../transaction-runner';
 
 /**
- * Set-based writes of a sync on `submittal_rows` (risk R-PERF5): one statement per chunk instead of one per row. A
- * re-import of an 867-row log sent 867 single-row UPDATEs for its unchanged rows (1.3–3.0 s on the laptop).
+ * Set-based writes of a sync on `submittal_rows`: one statement per chunk instead of one per row. A re-import of an
+ * 867-row log sent 867 single-row UPDATEs for its unchanged rows (1.3–3.0 s on the laptop), all inside the log's lock.
  */
 
 /** An unchanged row seen again in the file: it now belongs to this file and run, at this sheet / row, with these warnings. */
@@ -41,6 +41,69 @@ export async function touchSubmittalRows(db: DbClient, rows: readonly TouchedRow
           row_number = u.row_number, warnings = u.warnings, updated_at = now()
       FROM jsonb_to_recordset(${JSON.stringify(chunk)}::jsonb)
         AS u(id uuid, source_file_id uuid, last_sync_run_id uuid, sheet text, row_number int, warnings text[])
+      WHERE r.id = u.id`);
+  }
+}
+
+/**
+ * The columns a changed row gets from the file, with their SQL types (the input columns of toColumns plus the file and
+ * the run). Constant identifiers only: the values travel as one jsonb parameter.
+ */
+export const CHANGED_ROW_COLUMNS = {
+  source_file_id: 'uuid', last_sync_run_id: 'uuid', source: '"RowSource"', sheet: 'text', row_number: 'int',
+  submittal_ref: 'text', rev: 'int', dup_seq: 'int', folder_link: 'text', subcontractor: 'text',
+  subcon_transmittal_no: 'text', workflow_ref: 'text', planned_submission_date: 'date', date_submitted: 'date',
+  date_returned: 'date', consultant_code: 'text', remarks: 'text', overdue_days: 'int', overdue_source: '"OverdueSource"',
+  category: 'text', source_discipline: 'text', custom_fields: 'jsonb', drawings: 'jsonb', warnings: 'text[]',
+  accepted_with_missing_data: 'boolean', missing_fields: 'text[]', location_1: 'text', location_2: 'text',
+  location_3: 'text', title: 'text', drawing_no: 'text', drawing_title: 'text', sheet_count: 'int', clear_copy: 'text',
+  bbs: 'text', material_item: 'text', material_description: 'text', manufacturer: 'text',
+  date_received_from_subcon: 'date', consultant_response_ref: 'text', sample_required: 'text', sample_ref: 'text',
+  sustainability_review: 'text', transmittal_to_subcon: 'text', date_sent_to_subcon: 'date',
+} as const;
+
+export type ChangedRowColumn = keyof typeof CHANGED_ROW_COLUMNS;
+
+/** A changed row: its id and every column of CHANGED_ROW_COLUMNS as JSON (days as YYYY-MM-DD, null when empty). */
+export type ChangedRow = { readonly id: string } & { readonly [C in ChangedRowColumn]: unknown };
+
+/** Rows per statement, as the insert: a changed row carries every column, so its JSON is larger than a touch. */
+const UPDATE_CHUNK = 500;
+
+const COLUMN_NAMES = Object.keys(CHANGED_ROW_COLUMNS) as ChangedRowColumn[];
+const SET_LIST = Prisma.raw(COLUMN_NAMES.map((name) => `${name} = u.${name}`).join(', '));
+const RECORD_TYPE = Prisma.raw(['id uuid', ...COLUMN_NAMES.map((name) => `${name} ${CHANGED_ROW_COLUMNS[name]}`)].join(', '));
+
+/**
+ * Rows whose values changed in the file: every input column rewritten, the row present again (removed_at cleared)
+ * and updated_at = the transaction's now(), as the per-row Prisma update did. One statement per chunk; row-level
+ * security and the row triggers apply as for any update. [] sends no statement.
+ */
+export async function updateSubmittalRows(db: DbClient, rows: readonly ChangedRow[]): Promise<void> {
+  for (let at = 0; at < rows.length; at += UPDATE_CHUNK) {
+    const chunk = rows.slice(at, at + UPDATE_CHUNK);
+    await db.$executeRaw(Prisma.sql`
+      UPDATE submittal_rows AS r
+      SET ${SET_LIST}, removed_at = NULL, removed_by_sync_run_id = NULL, updated_at = now()
+      FROM jsonb_to_recordset(${JSON.stringify(chunk)}::jsonb) AS u(${RECORD_TYPE})
+      WHERE r.id = u.id`);
+  }
+}
+
+/** The corrections in effect on a row as its denormalised `overrides` ({ field: value }, ADR-0012). */
+export interface RowOverridesWrite {
+  readonly id: string;
+  readonly overrides: Readonly<Record<string, unknown>>;
+}
+
+/** Many rows' `overrides` (and updated_at) in one statement per chunk, as one update per row wrote them. [] sends none. */
+export async function setSubmittalRowOverrides(db: DbClient, rows: readonly RowOverridesWrite[]): Promise<void> {
+  for (let at = 0; at < rows.length; at += UPDATE_CHUNK) {
+    const chunk = rows.slice(at, at + UPDATE_CHUNK);
+    await db.$executeRaw(Prisma.sql`
+      UPDATE submittal_rows AS r
+      SET overrides = u.overrides, updated_at = now()
+      FROM jsonb_to_recordset(${JSON.stringify(chunk)}::jsonb) AS u(id uuid, overrides jsonb)
       WHERE r.id = u.id`);
   }
 }

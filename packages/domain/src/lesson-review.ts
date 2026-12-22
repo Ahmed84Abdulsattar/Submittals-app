@@ -16,6 +16,10 @@ export type LessonChangeStatus = (typeof LESSON_CHANGE_STATUSES)[number];
 
 export const INITIAL_LESSON_STATUS: LessonStatus = 'DRAFT';
 
+/** The written fields of a lesson: what its author edits and what a proposed change to an approved lesson replaces. */
+export const LESSON_TEXT_FIELDS = ['title', 'date', 'description', 'recommendation'] as const;
+export type LessonTextField = (typeof LESSON_TEXT_FIELDS)[number];
+
 /** What the review rules need to know about a lesson. */
 export interface LessonReviewState {
   readonly status: LessonStatus;
@@ -116,11 +120,16 @@ function withdrawRefusal(s: LessonReviewState, actor: LessonActor): Refusal {
     : notYours('Only the person who proposed the change can withdraw it.');
 }
 
-/** Reviewers delete any lesson; an author deletes their own lesson until it is approved. */
+/**
+ * Admins delete any lesson; an author deletes their own lesson only while it is a draft or returned to them (owner rule
+ * 21 Dec 2026): once in review or approved, only an admin may.
+ */
 function deleteRefusal(s: LessonReviewState, actor: LessonActor): Refusal {
   if (actor.canApprove) return null;
-  if (!isAuthor(s, actor)) return notYours('Only the author or a reviewer can delete this lesson.');
-  return s.status === 'APPROVED' ? state('An approved lesson can only be deleted by a reviewer.') : null;
+  if (!isAuthor(s, actor)) return notYours('Only the author or an admin can delete this lesson.');
+  return s.status === 'DRAFT' || s.status === 'CHANGES_REQUESTED'
+    ? null
+    : state('Only an admin can delete a lesson that is in review or approved.');
 }
 
 const RULES = {

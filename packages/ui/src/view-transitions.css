@@ -1,7 +1,7 @@
 /*
  * View Transitions (section 14.4.3). The root is not captured, so the side panel and the canvas stay live; `main`
  * carries `ui-vt-page` (the root named "page"). Route default: the old page fades out in 120 ms, the new page has no
- * VT animation (the PageEntrance choreography runs instead). Never cross-fade two glass pages (double blur).
+ * VT animation (nothing moves when a page loads). Never cross-fade two glass pages (double blur).
  * Shared elements (ref, status, file-name ...) move as groups in 320 ms --ease-move. Text inside a group is a raster
  * snapshot while it moves: keep groups small (text, chips), never a blurred surface.
  */

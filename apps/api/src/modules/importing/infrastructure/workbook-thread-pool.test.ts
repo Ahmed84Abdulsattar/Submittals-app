@@ -2,7 +2,7 @@ import { ImportLimitError } from '@innovo/importer';
 import { afterEach, describe, expect, it } from 'vitest';
 import { InProcessWorkbookReader } from '../application/workbook-jobs';
 import { legacyMsWorkbook, msWorkbook, NOT_A_WORKBOOK } from '../application/workbooks.fixture';
-import { WorkbookReaderBusyError } from '../domain/errors';
+import { WorkbookReaderBusyError, WorkbookReaderStoppedError } from '../domain/errors';
 import { defaultPoolOptions, WorkbookThreadPool, workbookWorkerScript, type WorkbookPoolOptions } from './workbook-thread-pool';
 
 const pools: WorkbookThreadPool[] = [];
@@ -81,9 +81,9 @@ describe('WorkbookThreadPool', () => {
     expect(workbookWorkerScript('file:///app/dist/main.js')).toEqual({ script: new URL('file:///app/dist/workbook-worker.js'), execArgv: [] });
   });
 
-  it('refuses new jobs once shut down', async () => {
+  it('refuses new jobs once shut down with a typed error (answered 503 + Retry-After, not a server fault)', async () => {
     const reader = pool();
     await reader.onModuleDestroy();
-    await expect(reader.read('unified', unifiedInput)).rejects.toThrow('shut down');
+    await expect(reader.read('unified', unifiedInput)).rejects.toBeInstanceOf(WorkbookReaderStoppedError);
   });
 });

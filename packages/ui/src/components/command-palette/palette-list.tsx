@@ -79,7 +79,7 @@ export function PaletteList({ base, sections, activeId, onActivate, onChoose, bu
           <div
             id={`${base}-grp-${s.id}`}
             role="presentation"
-            className="px-3 pb-1 pt-3 text-overline font-semibold uppercase tracking-wide text-fg-muted"
+            className="px-3 pb-1 pt-3 text-xs font-medium text-fg-muted"
           >
             {s.label}
           </div>

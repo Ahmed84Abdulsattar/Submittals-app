@@ -62,7 +62,7 @@ function ComparePill({ options, compare, onCompare }: Pick<ComparisonProps, 'com
         {compare ? text.pillWith(formatMonth(compare)) : text.pill}
       </Button>
       {open && (
-        <div className="absolute start-0 top-full z-20 mt-2 w-72 max-w-[calc(100vw-2rem)] rounded-2xl border border-hair bg-surface p-4 shadow-lg">
+        <div className="absolute start-0 top-full z-20 mt-2 w-72 max-w-[calc(100vw-2rem)] rounded-xl border border-hair bg-surface p-4 shadow-lg">
           <Select
             label={text.with}
             placeholder={text.none}

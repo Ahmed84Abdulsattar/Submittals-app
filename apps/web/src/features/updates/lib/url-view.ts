@@ -1,12 +1,13 @@
 import { DataCheckIdSchema, UpdateGroupIdSchema, type UpdateGroupId, type UpdatePeriod } from '@innovo/contracts';
 import { LOOK_ALIKE, type FixKind } from './counts';
+import { UPDATES_PERIOD_PARAM } from '@/shared/navigation';
 import { FIRST_VIEW, type GroupView } from './group-view';
 
 /**
  * The place on the page, in the URL: Back from a row returns to the same tab, list, search and page. The kind, search
  * and page are those of the open tab; what stands at its start is left out.
  */
-export const PERIOD_PARAM = 'period';
+export const PERIOD_PARAM = UPDATES_PERIOD_PARAM;
 const TAB_PARAM = 'tab';
 
 export type UpdatesTab = 'changed' | 'fix';

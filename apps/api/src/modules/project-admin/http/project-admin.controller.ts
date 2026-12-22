@@ -1,12 +1,10 @@
-import { Controller, Delete, Get, HttpCode, Inject, Param, UseFilters } from '@nestjs/common';
+import { Controller, Delete, Get, HttpCode, Inject, Param } from '@nestjs/common';
 import type { ProjectDeletePreview } from '@innovo/contracts';
 import { Auth, RequirePermission, type RequestAuth } from '../../../common';
 import { DeleteProject, PreviewProjectDeletion } from '../application/delete-project';
-import { ProjectAdminErrorFilter } from './project-admin-error.filter';
 
 /** Admin project delete: preview the counts, then delete. Thin: call, map. */
 @Controller()
-@UseFilters(ProjectAdminErrorFilter)
 export class ProjectAdminController {
   constructor(
     @Inject(PreviewProjectDeletion) private readonly preview: PreviewProjectDeletion,

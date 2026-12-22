@@ -1,8 +1,9 @@
 import 'reflect-metadata';
 import { describe, expect, it } from 'vitest';
+import { ImmediateUnitOfWork, RecordingAuditTrail } from '../../../platform/persistence/testing';
 import { FixedClock } from '../../../platform/clock';
 import { InvalidProjectCodeError, ProjectCodeTakenError } from '../domain';
-import type { AuditEntry, NewProject, ProjectHeader, ProjectRepository } from './ports';
+import type { NewProject, ProjectHeader, ProjectRepository } from './ports';
 import type { ProjectAssembler } from './project-assembler';
 import { CreateProject } from './project-use-cases';
 
@@ -23,13 +24,14 @@ class FakeProjects implements Partial<ProjectRepository> {
 
 function build() {
   const projects = new FakeProjects();
-  const audit: AuditEntry[] = [];
+  const trail = new RecordingAuditTrail();
+  const audit = trail.entries;
   const assembler = { build: async (h: ProjectHeader) => h } as unknown as ProjectAssembler;
   const useCase = new CreateProject(
     projects as unknown as ProjectRepository,
     assembler,
-    { record: async (e) => void audit.push(e) },
-    { run: (work) => work() },
+    trail,
+    new ImmediateUnitOfWork(),
     new FixedClock(new Date('2026-11-18T08:00:00Z')),
   );
   return { projects, audit, useCase };

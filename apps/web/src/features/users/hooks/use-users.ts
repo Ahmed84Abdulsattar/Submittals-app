@@ -1,14 +1,8 @@
 'use client';
 
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import type { CreateUser, UpdateUser } from '@innovo/contracts';
 import { queryKeys, useApiClient, useSingleMutation } from '@/shared/api';
-
-/** The e-mail domain new accounts must use (ALLOWED_EMAIL_DOMAIN). */
-export function useAppConfig() {
-  const client = useApiClient();
-  return useQuery({ queryKey: queryKeys.appConfig(), queryFn: () => client.getAppConfig() });
-}
 
 /** Account changes also change what `me` and the project lists show for that user, so only the user list is refreshed here. */
 function useRefreshUsers() {
@@ -31,10 +25,11 @@ interface UpdateVariables {
   input: UpdateUser;
 }
 
+/** One change at a time: a double click disables or enables once (the row menus wait while one runs). */
 export function useUpdateUser() {
   const client = useApiClient();
   const refresh = useRefreshUsers();
-  return useMutation({
+  return useSingleMutation({
     mutationFn: ({ userId, input }: UpdateVariables) => client.updateUser(userId, input),
     onSuccess: refresh,
   });

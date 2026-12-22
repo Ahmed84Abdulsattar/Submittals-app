@@ -30,12 +30,10 @@ export interface Column<Row> {
    * what is left (the flex column, e.g. Title), so the last column is never cut off.
    */
   width?: string;
-  /** One line with an ellipsis; `cellTitle` gives the full text as a tooltip. */
+  /** Long text wraps to two lines, then is cut (the same as `clamp: 2`). */
   truncate?: boolean;
   /** Clamp wrapped text to this many lines (Register Title: 2). */
   clamp?: number;
-  /** Full text for a truncated or clamped cell (native tooltip). */
-  cellTitle?: (row: Row) => string | undefined;
   /** Hide the column below a breakpoint (e.g. 'xl' = below 1280 px; show its value in another cell's second line). */
   hideBelow?: 'md' | 'lg' | 'xl' | '2xl';
   /** A cell whose value is 0 (or the formatted "0") renders in fg-zero (66 % ink, AA), so the eye lands on the non-zero cells. */

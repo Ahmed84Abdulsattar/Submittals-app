@@ -1,5 +1,8 @@
 # Tokens: how to use them
 
+> **Superseded in part (21 Dec 2026):** the current look is the quiet-gloss direction in `design-system.md`
+> ("Current direction"). Where this file differs on radius, motion, glare, lift, canvas layers or type sizes, that section wins.
+
 Source of the decisions: `docs/design/v2-direction.md` (UX v2 "Lightbox"). Brand rules: `docs/branding/brand-notes.md`.
 
 ## Files (`packages/ui/src`)

@@ -55,7 +55,7 @@ function skipKey(reason: string, fields: readonly string[]): string {
 
 describe.skipIf(!Object.keys(LEGACY_FILES).some(legacyFileExists))('legacy logs (local files) reproduce legacy-expected.json', () => {
   for (const file of Object.values(expected.perFile)) {
-    describe.skipIf(!legacyFileExists(file.profile))(file.profile, () => {
+    describe.skipIf(!legacyFileExists(file.profile))(`profile ${file.profile}`, () => {
       it('file totals: records, drawing rows, skipped, review, MEP, warnings', () => {
         const result = run(file.profile);
         expect(result.rejection).toBeNull();
@@ -67,7 +67,9 @@ describe.skipIf(!Object.keys(LEGACY_FILES).some(legacyFileExists))('legacy logs 
         expect(result.summary.reviewSourceRows).toBe(file.reviewSourceRows);
         expect(result.review.every((r) => r.ref !== '' && r.missing.includes('Date Submitted'))).toBe(true);
         const recordKeys = new Set(result.records.map((r) => `${r.data.submittalRef.toLowerCase()}|${r.data.rev}`));
-        if (result.profile?.logType === 'SD') expect(result.review.filter((r) => recordKeys.has(`${r.ref.toLowerCase()}|${r.rev}`))).toEqual([]);
+        // A Shop Drawing row held for review is never also imported (an MS log may hold both).
+        const reviewedAndImported = result.profile?.logType === 'SD' ? result.review.filter((r) => recordKeys.has(`${r.ref.toLowerCase()}|${r.rev}`)) : [];
+        expect(reviewedAndImported).toEqual([]);
         expect(countBy(result.skipped.map((s) => ({ code: skipKey(s.reason, s.fields) })))).toEqual(file.skipped);
         expect(result.summary.warningsByCode).toEqual(file.warnings);
       }, 120_000);

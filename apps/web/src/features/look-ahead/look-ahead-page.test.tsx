@@ -50,6 +50,9 @@ describe('Look-ahead', () => {
     expect(screen.getByRole('tab', { name: /^To submit/ }).textContent).toContain('3');
     expect(screen.getByRole('tab', { name: /^Due back/ }).textContent).toContain('1');
     expect(api.listPortfolioSubmittals).toHaveBeenCalledWith({ logType: 'SD', lookAhead: 'SUBMIT_14', sort: { field: 'plannedSubmissionDate', direction: 'asc' }, page: 1, pageSize: 25 });
+    // The scope bar names the scope: the header is the title alone, no tagline and no project name.
+    expect(screen.getByRole('heading', { level: 1, name: 'Look-ahead' }).closest('header')?.textContent).toBe('Look-ahead');
+    expect(screen.queryByText(/What is planned for submission/)).toBeNull();
   });
 
   it('switches to four weeks and stays on the open list', async () => {
@@ -60,6 +63,16 @@ describe('Look-ahead', () => {
     fireEvent.click(screen.getByRole('radio', { name: '4 weeks' }));
     await waitFor(() => expect(api.listPortfolioSubmittals).toHaveBeenCalledWith(expect.objectContaining({ lookAhead: 'RETURN_28' })));
     expect(screen.getByRole('tab', { name: /^Due back/ }).getAttribute('aria-selected')).toBe('true');
+  });
+
+  it('narrows to the project in the URL (chosen in the scope bar) and has no Project or Log control of its own', async () => {
+    resetUrl(`project=${project.id}`);
+    const getKpis = vi.fn(() => Promise.resolve(kpis));
+    renderScreen(<LookAheadPage />, { ...methods(), getKpis });
+    await screen.findByText('Title SD-1');
+    expect(screen.queryByRole('combobox', { name: 'Project' })).toBeNull();
+    expect(screen.queryByRole('radiogroup', { name: 'Log' })).toBeNull();
+    expect(screen.getByRole('heading', { level: 1 }).closest('header')?.textContent).not.toContain(project.name);
   });
 
   it('opens a submittal in the register', async () => {

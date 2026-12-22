@@ -1,14 +1,18 @@
+import { plural } from '@/shared/i18n';
+
 /** Wording of the Packages screen (ADR-0004). */
 export const packagesMessages = {
   title: 'Packages',
   controls: 'Packages controls',
   logType: 'Log',
   noProjectTitle: 'No data yet',
+  /** "Pick a project … to see its packages" (All projects in the scope bar). */
+  chooseWhat: 'packages',
   noProjectDescription: 'Upload a log on the Import page to see its packages.',
-  latestCount: (count: string, n: number) => `${count} latest ${n === 1 ? 'submittal' : 'submittals'}`,
+  latestCount: (n: number) => plural(n, 'latest submittal'),
   intro:
     'A package is the value of Location 1 (Phase / Package / Cluster) in the project’s log. Only the latest revision of each submittal is counted.',
-  overdueSaved: (savedAt: string) => `Overdue is as written in the Excel, saved ${savedAt} (UTC).`,
+  overdueSaved: (savedAt: string) => `Overdue is as written in the Excel, saved ${savedAt}.`,
   /** The group of the rows whose Location 1 is blank. */
   notSet: 'No Location 1 in the log',
   allBlankTitle: 'No submittal of this log has a Location 1',
@@ -23,8 +27,6 @@ export const packagesMessages = {
   table: {
     caption: (log: string) => `Packages, ${log}`,
     allPackages: 'All packages',
-    /** Full text of a package link: what opens, and where. */
-    open: (name: string) => `${name}: open in the register`,
     columns: {
       name: 'Package',
       total: 'Total',

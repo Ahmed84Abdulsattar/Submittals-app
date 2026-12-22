@@ -1,8 +1,10 @@
 name: Release
 
 # A tag v* (e.g. v1.2.1) on a commit of main: run the full CI, build the two images (the worker and the migrate job use
-# the api image), smoke-test them, push to GitHub Container Registry with the tag and the commit sha, attach SBOM and
-# provenance, then publish a GitHub release with the deployment files and an offline image bundle (ADR-0018).
+# the api image), push them to GitHub Container Registry with the tag and the commit sha (SBOM and provenance attached),
+# pull them back, smoke-test and scan them, then publish a GitHub release with the deployment files and an offline image
+# bundle (ADR-0018). The GitHub release exists only when the smoke test and the scan passed: deploy-azure.yml refuses a
+# tag without one.
 #   ghcr.io/<owner>/innovo-submittals-api:<tag> | :sha-<short>
 #   ghcr.io/<owner>/innovo-submittals-web:<tag> | :sha-<short>
 on:
@@ -25,6 +27,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0
+          persist-credentials: false
       - name: Check the tagged commit is part of main
         run: git merge-base --is-ancestor "$GITHUB_SHA" origin/main || { echo "Release tags must point to a commit on main"; exit 1; }
 
@@ -46,6 +49,8 @@ jobs:
         image: [api, web]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
       - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
       - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
         with:
@@ -91,6 +96,8 @@ jobs:
       packages: read
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
       - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
         with:
           registry: ghcr.io
@@ -105,6 +112,23 @@ jobs:
           docker pull "$prefix-api:$TAG"
           docker pull "$prefix-web:$TAG"
           bash scripts/ci/smoke-images.sh "$prefix-api:$TAG" "$prefix-web:$TAG"
+          echo "API_IMAGE=$prefix-api:$TAG" >> "$GITHUB_ENV"
+          echo "WEB_IMAGE=$prefix-web:$TAG" >> "$GITHUB_ENV"
+      # The pushed images are built with other build args than the ones ci.yml scanned: scan what is published.
+      - name: Vulnerability scan (api)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: ${{ env.API_IMAGE }}
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: '1'
+      - name: Vulnerability scan (web)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: ${{ env.WEB_IMAGE }}
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: '1'
 
   github-release:
     name: GitHub release with deployment files
@@ -116,6 +140,8 @@ jobs:
       packages: read
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
       - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
         with:
           registry: ghcr.io

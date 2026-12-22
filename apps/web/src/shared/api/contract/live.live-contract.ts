@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { describeApiContract } from './suite';
 import { HttpApiClient } from '../http-api-client';
 import { cookieJarFetch, createAccount, loginAs } from './live-login';
-import type { MsSampleExpected } from './target';
+import type { MsSampleExpected, SdSyntheticExpected } from './target';
 
 /**
  * Runs the API contract suite against the real API. Started by scripts/dev/contract-live.mjs, which provides:
@@ -26,6 +26,10 @@ const EXPECTED = fileURLToPath(
   new URL('../../../../../../docs/data/fixtures/ms-sample-expected.json', import.meta.url),
 );
 const expected = JSON.parse(await readFile(EXPECTED, 'utf8')) as MsSampleExpected;
+const EXPECTED_SD = fileURLToPath(
+  new URL('../../../../../../docs/data/fixtures/sd-synthetic-expected.json', import.meta.url),
+);
+const expectedShopDrawings = JSON.parse(await readFile(EXPECTED_SD, 'utf8')) as SdSyntheticExpected;
 
 const admin = await loginAs(
   baseUrl,
@@ -45,6 +49,7 @@ describeApiContract('live API', {
   baseUrl,
   reportDate: required('CONTRACT_REPORT_DATE'),
   expected,
+  expectedShopDrawings,
   anonymous: () => new HttpApiClient(baseUrl, {}, cookieJarFetch()),
   roles: {
     admin: admin.headers,

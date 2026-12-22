@@ -18,7 +18,7 @@ function Pill({ look, children }: { look: Look; children: string }) {
   return (
     <span
       className={cx(
-        'inline-flex max-w-full items-center gap-1 whitespace-nowrap rounded-full border px-2 py-0.5 text-xs font-medium',
+        'inline-flex max-w-full items-center gap-1 whitespace-nowrap rounded-sm border px-2 py-0.5 text-xs font-medium',
         look.surface,
       )}
     >

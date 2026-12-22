@@ -7,7 +7,6 @@ import {
   Param,
   Patch,
   Post,
-  UseFilters,
 } from '@nestjs/common';
 import {
   CreateUserSchema,
@@ -25,13 +24,11 @@ import {
   ResetUserPassword,
   UpdateUserUseCase,
 } from '../application';
-import { IdentityErrorFilter } from './identity-error.filter';
 
 type CreateUserInput = Parameters<CreateUserUseCase['execute']>[0];
 
 /** Admin user management (permission `users:manage`). */
 @Controller('users')
-@UseFilters(IdentityErrorFilter)
 export class UsersController {
   constructor(
     @Inject(ListUsers) private readonly listUsers: ListUsers,

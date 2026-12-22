@@ -10,6 +10,7 @@ import {
 } from '@innovo/domain';
 import { Inject, Injectable } from '@nestjs/common';
 import { CLOCK, type Clock } from '../../../platform/clock';
+import { UNIT_OF_WORK, type UnitOfWork } from '../../../platform/persistence';
 import { MonthReportNotFrozenError } from '../domain/errors';
 import { changeSincePreviousMonth } from './month-change';
 import type { ProjectInput } from './kpi-summary';
@@ -17,10 +18,8 @@ import { loadProjectInput, requireProject } from './load-project';
 import { MonthReportFreezer } from './month-report-freezer';
 import {
   MONTH_REPORT_STORE,
-  REPORTING_UNIT_OF_WORK,
   type MonthReportStore,
   type ReportLog,
-  type ReportingUnitOfWork,
   type StoredReportVersion,
 } from './month-report.ports';
 import { reportLogsOf } from './months';
@@ -147,7 +146,7 @@ export class SaveMonthReport {
     @Inject(MONTH_REPORT_STORE) private readonly reports: MonthReportStore,
     @Inject(GetMonthReport) private readonly report: GetMonthReport,
     @Inject(MonthReportFreezer) private readonly freezer: MonthReportFreezer,
-    @Inject(REPORTING_UNIT_OF_WORK) private readonly unitOfWork: ReportingUnitOfWork,
+    @Inject(UNIT_OF_WORK) private readonly unitOfWork: UnitOfWork,
     @Inject(CLOCK) private readonly clock: Clock,
   ) {}
 

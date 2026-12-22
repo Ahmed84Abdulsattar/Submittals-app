@@ -2,7 +2,6 @@
 
 import type { Attachment, AttachmentList, SubmittalComment, SubmittalCommentPage } from '@innovo/contracts';
 import {
-  useMutation,
   useQuery,
   useQueryClient,
   type UseMutationResult,
@@ -57,19 +56,20 @@ export function useDeleteAttachment(
 ): UseMutationResult<void, Error, string> {
   const api = useApiClient();
   const queryClient = useQueryClient();
-  return useMutation({
+  // Once per click: the second delete of the same file answers 404, a failure shown after the success.
+  return useSingleMutation({
     mutationFn: (attachmentId) => api.deleteAttachment(projectId, submittalId, attachmentId),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.attachments(projectId, submittalId) }),
   });
 }
 
-/** Fetches the file through the API client (never a raw link) and hands the blob to the caller to save. */
+/** Fetches the file through the API client (never a raw link) and hands the blob to the caller to save; once per click. */
 export function useDownloadAttachment(
   projectId: string,
   submittalId: string,
 ): UseMutationResult<Blob, Error, string> {
   const api = useApiClient();
-  return useMutation({
+  return useSingleMutation({
     mutationFn: (attachmentId) => api.downloadAttachment(projectId, submittalId, attachmentId),
   });
 }

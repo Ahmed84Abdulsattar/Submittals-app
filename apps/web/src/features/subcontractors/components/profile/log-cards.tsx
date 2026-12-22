@@ -13,14 +13,14 @@ function LogFigures({ log }: { log: SubcontractorLog }) {
   return (
     <>
       <span className="flex flex-wrap items-baseline gap-x-2">
-        <span data-testid={`log-${log.logType}-approval`} className="text-2xl font-semibold tracking-[-0.02em]">
+        <span data-testid={`log-${log.logType}-approval`} className="text-2xl font-semibold">
           {formatRate(approved.rate)}
         </span>
-        <span className="text-caption text-fg-muted">
+        <span className="text-xs text-fg-muted">
           {text.approved} {text.ofLatest(formatCount(total))} {text.onProjects(log.projectCount)}
         </span>
       </span>
-      <span className="text-caption text-fg-muted">
+      <span className="text-xs text-fg-muted">
         {text.firstTime(formatRate(log.performance?.firstTimeApproval.rate ?? null))} · {text.overdue(formatRate(overdue.rate))}
       </span>
     </>
@@ -39,7 +39,7 @@ function LogCard({ log, shown, onChoose }: LogCardProps) {
     return (
       <div className={FRAME}>
         {name}
-        <span className="text-caption text-fg-muted">{text.none}</span>
+        <span className="text-xs text-fg-muted">{text.none}</span>
       </div>
     );
   }
@@ -53,7 +53,7 @@ function LogCard({ log, shown, onChoose }: LogCardProps) {
       <span className="flex w-full items-center justify-between gap-2">
         {name}
         {shown && (
-          <span className="inline-flex items-center gap-1 text-caption font-medium">
+          <span className="inline-flex items-center gap-1 text-xs font-medium">
             <Icon name="check" size={14} aria-hidden="true" />
             {text.shown}
           </span>
@@ -78,7 +78,7 @@ export function LogCards({ logs, current, onChoose }: LogCardsProps) {
   return (
     <section aria-label={text.title} className="flex flex-col gap-2">
       <h2 className="text-base font-semibold text-fg">{text.title}</h2>
-      <p className="text-caption text-fg-muted">{text.hint}</p>
+      <p className="text-xs text-fg-muted">{text.hint}</p>
       <ul className="m-0 grid list-none grid-cols-1 gap-3 p-0 md:grid-cols-3">
         {logs.map((log) => (
           <li key={log.logType} className="grid min-w-0">

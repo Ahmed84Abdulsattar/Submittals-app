@@ -9,14 +9,14 @@ import { Inject, Injectable } from '@nestjs/common';
 import { overridesOf } from '../domain/correction-plan';
 import type { RowChange } from '../domain/sync-plan';
 import { auditOf } from './correction-audit';
+import { AUDIT_TRAIL, type AuditTrail } from '../../../platform/persistence';
 import {
-  AUDIT_TRAIL,
   CORRECTION_REPOSITORY,
   ROW_REPOSITORY,
   type AuditEntry,
-  type AuditTrail,
   type CorrectionRecord,
   type CorrectionRepository,
+  type RowOverrides,
   type RowRepository,
 } from './ports';
 
@@ -102,7 +102,7 @@ export class CorrectionReconciler {
     );
     const byKey = groupByRowKey(records);
     const entries: AuditEntry[] = [];
-    const touchedRows = new Set<string>();
+    const overrides: RowOverrides[] = [];
     const raised: RaisedConflict[] = [];
     let resolved = 0;
     for (const { row, record } of changed) {
@@ -116,13 +116,14 @@ export class CorrectionReconciler {
         const before = own.find((r) => r.correction.id === t.correctionId)?.correction;
         if (after === undefined || before === undefined) continue;
         await this.persist(after, t, now);
-        touchedRows.add(row.id);
         if (t.to === 'RESOLVED') resolved += 1;
         if (t.to === 'CONFLICT') raised.push(raisedConflict(row, record.data.sourceRow, before, after));
         entries.push(auditOf(ACTION[t.to] ?? 'correction.reconciled', projectId, null, { before, after, reason: null }));
       }
+      // The row's corrections in effect after the sync are known here: every one it had, with its new status.
+      if (outcome.transitions.length > 0) overrides.push({ rowId: row.id, overrides: overridesOf(outcome.corrections) });
     }
-    await this.refreshOverrides(touchedRows);
+    await this.rows.setOverridesMany(overrides);
     await this.audit.append(entries);
     const { total } = await this.corrections.list([projectId], { status: ['CONFLICT'], logType }, { skip: 0, take: 1 });
     return { resolved, raised, inConflict: total };
@@ -135,10 +136,5 @@ export class CorrectionReconciler {
       resolvedById: null,
       resolvedAt: transition.to === 'RESOLVED' ? now.toISOString() : null,
     });
-  }
-
-  private async refreshOverrides(rowIds: ReadonlySet<string>): Promise<void> {
-    for (const rowId of rowIds)
-      await this.rows.setOverrides(rowId, overridesOf(await this.corrections.inEffectForRow(rowId)));
   }
 }

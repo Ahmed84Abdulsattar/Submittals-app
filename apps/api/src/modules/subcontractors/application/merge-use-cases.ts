@@ -6,21 +6,18 @@ import type {
 } from '@innovo/contracts';
 import { planSubcontractorMerge, type SubcontractorAlias } from '@innovo/domain';
 import { Inject, Injectable } from '@nestjs/common';
+import { AUDIT_TRAIL, UNIT_OF_WORK, type AuditTrail, type UnitOfWork } from '../../../platform/persistence';
 import { SubcontractorMergeNotFoundError } from '../domain/errors';
-import {
-  SUBCONTRACTOR_MERGES,
-  SUBCONTRACTOR_MERGE_AUDIT,
-  SUBCONTRACTOR_UNIT_OF_WORK,
-  type SubcontractorMergeAudit,
-  type SubcontractorMergeRepository,
-  type SubcontractorUnitOfWork,
-} from './ports';
+import { SUBCONTRACTOR_MERGES, type SubcontractorMergeRepository } from './ports';
 
 export const aliasOf = (merge: SubcontractorMerge): SubcontractorAlias => ({
   fromKey: merge.from.key,
   toKey: merge.into.key,
   toName: merge.into.name,
 });
+
+/** A merge is company-wide: its audit entries name no project. */
+const MERGE_ENTRY = { entityType: 'subcontractor_alias', projectId: null } as const;
 
 const auditFields = (merge: SubcontractorMerge) => ({
   fromKey: merge.from.key,
@@ -44,8 +41,8 @@ export class ListSubcontractorMerges {
 export class MergeSubcontractors {
   constructor(
     @Inject(SUBCONTRACTOR_MERGES) private readonly merges: SubcontractorMergeRepository,
-    @Inject(SUBCONTRACTOR_MERGE_AUDIT) private readonly audit: SubcontractorMergeAudit,
-    @Inject(SUBCONTRACTOR_UNIT_OF_WORK) private readonly unitOfWork: SubcontractorUnitOfWork,
+    @Inject(AUDIT_TRAIL) private readonly audit: AuditTrail,
+    @Inject(UNIT_OF_WORK) private readonly unitOfWork: UnitOfWork,
   ) {}
 
   execute(input: CreateSubcontractorMerge, actorId: string): Promise<SubcontractorMerge> {
@@ -55,9 +52,10 @@ export class MergeSubcontractors {
       const { reason } = input;
       const merge = await this.merges.create({ ...alias, fromName: input.from, reason, mergedById: actorId });
       await this.audit.record({
+        ...MERGE_ENTRY,
         actorId,
         action: 'subcontractor.merged',
-        mergeId: merge.id,
+        entityId: merge.id,
         reason,
         before: null,
         after: auditFields(merge),
@@ -72,8 +70,8 @@ export class MergeSubcontractors {
 export class UndoMerge {
   constructor(
     @Inject(SUBCONTRACTOR_MERGES) private readonly merges: SubcontractorMergeRepository,
-    @Inject(SUBCONTRACTOR_MERGE_AUDIT) private readonly audit: SubcontractorMergeAudit,
-    @Inject(SUBCONTRACTOR_UNIT_OF_WORK) private readonly unitOfWork: SubcontractorUnitOfWork,
+    @Inject(AUDIT_TRAIL) private readonly audit: AuditTrail,
+    @Inject(UNIT_OF_WORK) private readonly unitOfWork: UnitOfWork,
   ) {}
 
   execute(mergeId: string, input: UndoSubcontractorMerge, actorId: string): Promise<void> {
@@ -82,9 +80,10 @@ export class UndoMerge {
       if (merge === undefined) throw new SubcontractorMergeNotFoundError(mergeId);
       await this.merges.remove(mergeId);
       await this.audit.record({
+        ...MERGE_ENTRY,
         actorId,
         action: 'subcontractor.merge_undone',
-        mergeId,
+        entityId: mergeId,
         reason: input.reason,
         before: { ...auditFields(merge), reason: merge.reason, mergedById: merge.mergedBy.id },
         after: null,

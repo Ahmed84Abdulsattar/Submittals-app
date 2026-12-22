@@ -1,10 +1,12 @@
 import type { LogType, MonthFigure } from '@innovo/contracts';
+import { LOG_TYPE_NAMES, isRateFigure, monthFigureChangeOf } from '@innovo/domain';
+import { monthNameOf } from '../../../../platform/month-text';
 
-const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'] as const;
 const numbersOf = (iso: string): number[] => iso.slice(0, 10).split('-').map(Number);
-const nameOf = (month: number): string => MONTHS[month - 1] ?? '';
+const nameOf = monthNameOf;
 
-export const LOG_NAMES: Readonly<Record<LogType, string>> = { SD: 'Shop Drawings', MS: 'Materials', AB: 'As Built' };
+/** The domain's name of a log, the same on every screen and export. */
+export const LOG_NAMES: Readonly<Record<LogType, string>> = LOG_TYPE_NAMES;
 
 /** "31 Oct 2026" */
 export function dateText(iso: string): string {
@@ -28,19 +30,17 @@ export const countText = (count: number): string => count.toLocaleString('en-GB'
 /** "93.5%", or a dash when there is nothing to rate. */
 export const percentText = (rate: number | null): string => (rate === null ? '–' : `${(rate * 100).toFixed(1)}%`);
 
-const isRate = (figure: MonthFigure) => figure.id === 'APPROVAL_RATE';
-
 export function figureText(figure: MonthFigure, side: 'before' | 'now'): string {
   const value = figure[side];
-  if (isRate(figure)) return percentText(value);
+  if (isRateFigure(figure)) return percentText(value);
   return value === null ? '–' : countText(value);
 }
 
-/** "+12", "–3", "No change"; the approval rate in percentage points. */
+/** "+12", "–3", "No change"; the approval rate in percentage points (the rule: `monthFigureChangeOf`). */
 export function changeText(figure: MonthFigure): string {
-  if (figure.change === null) return '–';
-  const value = isRate(figure) ? Math.round(figure.change * 1000) / 10 : figure.change;
-  if (value === 0) return 'No change';
-  const size = isRate(figure) ? `${Math.abs(value).toFixed(1)} pts` : countText(Math.abs(value));
-  return `${value > 0 ? '+' : '–'}${size}`;
+  const change = monthFigureChangeOf(figure);
+  if (change === null) return '–';
+  if (change.value === 0) return 'No change';
+  const size = change.unit === 'pts' ? `${Math.abs(change.value).toFixed(1)} pts` : countText(Math.abs(change.value));
+  return `${change.value > 0 ? '+' : '–'}${size}`;
 }

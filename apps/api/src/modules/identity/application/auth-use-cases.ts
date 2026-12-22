@@ -9,23 +9,20 @@ import {
 } from '@innovo/contracts';
 import { actorContext } from '../../../platform/actor-context';
 import { CLOCK, type Clock } from '../../../platform/clock';
+import { AUDIT_TRAIL, UNIT_OF_WORK, type AuditTrail, type UnitOfWork } from '../../../platform/persistence';
 import { PasswordTooWeakError, UserNotFoundError, normaliseEmail, type UserRole } from '../domain';
 import { CredentialGuard } from './credential-guard';
 import { ProjectMemberships } from './project-memberships';
 import {
-  AUDIT_TRAIL,
   IDENTITY_SETTINGS,
   PASSWORD_HASHER,
   SESSION_REPOSITORY,
   TOKEN_ISSUER,
-  UNIT_OF_WORK,
   USER_REPOSITORY,
-  type AuditTrail,
   type IdentitySettings,
   type PasswordHasher,
   type SessionRepository,
   type TokenIssuer,
-  type UnitOfWork,
   type UserRepository,
 } from './ports';
 
@@ -110,7 +107,14 @@ export class LogoutUser {
   execute(sessionId: string, userId: string, meta: RequestMeta): Promise<void> {
     return this.unitOfWork.run(async () => {
       await this.sessions.revoke(sessionId, this.clock.now());
-      await this.audit.record({ actorId: userId, action: 'user.logout', entityType: 'user', entityId: userId, ip: meta.ip });
+      await this.audit.record({
+        actorId: userId,
+        action: 'user.logout',
+        entityType: 'user',
+        entityId: userId,
+        projectId: null,
+        ip: meta.ip,
+      });
     });
   }
 }
@@ -132,8 +136,9 @@ export class GetMe {
 
 /**
  * POST /auth/change-password: the current password and a new one that meets the password rule (D61, else 422
- * PASSWORD_TOO_WEAK). Other sessions of the user end (the current one stays, so the user keeps working); a wrong
- * current password counts as a failed login (ADR-0013) and is checked first, so the rule reveals nothing to a stranger.
+ * PASSWORD_TOO_WEAK). Every session of the user ends, the current one included, and a new session is opened for the
+ * caller (the controller sets its cookies): a session token taken before the change stops working. A wrong current
+ * password counts as a failed login (ADR-0013) and is checked first, so the rule reveals nothing to a stranger.
  */
 @Injectable()
 export class ChangePasswordUseCase {
@@ -145,39 +150,39 @@ export class ChangePasswordUseCase {
     @Inject(UNIT_OF_WORK) private readonly unitOfWork: UnitOfWork,
     @Inject(CLOCK) private readonly clock: Clock,
     @Inject(CredentialGuard) private readonly credentials: CredentialGuard,
+    @Inject(TOKEN_ISSUER) private readonly tokens: TokenIssuer,
+    @Inject(IDENTITY_SETTINGS) private readonly settings: IdentitySettings,
   ) {}
 
-  async execute(
-    userId: string,
-    sessionId: string,
-    input: ChangePassword,
-    meta: RequestMeta,
-  ): Promise<void> {
+  /** Returns the token of the caller's new session. */
+  async execute(userId: string, input: ChangePassword, meta: RequestMeta): Promise<{ token: string }> {
     const found = await this.users.findById(userId);
     if (found === null) throw new UserNotFoundError(userId);
-    const account = await this.credentials.verify(
-      found.email,
-      found,
-      input.currentPassword,
-      meta.ip,
-    );
-    const failed = checkPassword(input.newPassword, {
-      email: account.email,
-      currentPassword: input.currentPassword,
-    });
+    const account = await this.credentials.verify(found.email, found, input.currentPassword, meta.ip);
+    const failed = checkPassword(input.newPassword, { email: account.email, currentPassword: input.currentPassword });
     if (failed.length > 0) throw new PasswordTooWeakError(failed, passwordNeedsMessage(failed));
     const passwordHash = await this.hasher.hash(input.newPassword);
     const now = this.clock.now();
+    const { token, tokenHash } = this.tokens.newToken();
     await this.unitOfWork.run(async () => {
       await this.users.setPassword(account.id, passwordHash, false, now);
-      await this.sessions.revokeAllOfUser(account.id, now, sessionId);
+      await this.sessions.revokeAllOfUser(account.id, now);
+      await this.sessions.create({
+        userId: account.id,
+        tokenHash,
+        expiresAt: new Date(now.getTime() + this.settings.sessionIdleMinutes * 60_000),
+        ip: meta.ip,
+        userAgent: meta.userAgent,
+      });
       await this.audit.record({
         actorId: account.id,
         action: 'user.password_changed',
         entityType: 'user',
         entityId: account.id,
+        projectId: null,
         ip: meta.ip,
       });
     });
+    return { token };
   }
 }

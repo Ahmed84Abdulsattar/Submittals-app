@@ -20,26 +20,6 @@ export async function loadProjectInput(
   return { project, data, files: stamps };
 }
 
-/**
- * `loadProjectInput` of many projects (P1, the portfolio): rows, corrections and active files of ALL of them in a
- * fixed number of batched reads, not three per project. In the order of `projects`.
- */
-export async function loadProjectInputs(
-  submittals: SubmittalReader,
-  files: SourceFileDirectory,
-  projects: readonly ReportProject[],
-  logType?: LogType,
-): Promise<ProjectInput[]> {
-  if (projects.length === 0) return [];
-  const ids = projects.map((p) => p.id);
-  const [data, stamps] = await Promise.all([submittals.loadProjectsRows(ids, logType), files.activeFilesOf(ids)]);
-  return projects.map((project) => ({
-    project,
-    data: data.get(project.id) ?? { rows: [], corrections: [] },
-    files: stamps.get(project.id) ?? [],
-  }));
-}
-
 export async function requireProject(projects: ProjectDirectory, projectId: string): Promise<ReportProject> {
   const found = await projects.find(projectId);
   if (found === null) throw new ReportProjectNotFoundError(projectId);

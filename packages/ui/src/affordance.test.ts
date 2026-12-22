@@ -13,20 +13,20 @@ const motionCss = source('tokens-motion.css');
 
 /** D36: each interactive component and the shared class it must use. */
 const USERS: Record<string, string> = {
-  'components/button/button.tsx': 'ui-press ui-raise',
+  'components/button/button.tsx': 'ui-press',
   'components/button/icon-button.tsx': 'ui-press ui-pop',
-  'components/button/text-link.tsx': 'ui-press ui-raise ui-action',
+  'components/button/text-link.tsx': 'ui-press ui-action',
   'components/sidebar/sidebar-item.tsx': 'ui-tint',
-  'components/tabs/tabs.tsx': 'ui-press',
+  'components/tabs/tabs.tsx': 'ui-tint',
   'components/segmented-control/segmented-control.tsx': 'ui-press',
   'components/combobox/combobox.tsx': 'ui-nudge-host',
   'components/multi-pick/multi-pick.tsx': 'ui-press ui-pop',
   'components/field/field.tsx': 'ui-tint',
   'components/checkbox-group/checkbox-group.tsx': 'ui-tint',
   'components/filters/filter-parts.tsx': 'ui-press ui-pop',
-  'components/status-key/status-key.tsx': 'ui-press ui-raise',
+  'components/status-key/status-key.tsx': 'ui-press',
   'components/status-chip/status-chip.tsx': 'ui-press ui-pop',
-  'components/disclosure/disclosure.tsx': 'ui-press ui-raise',
+  'components/disclosure/disclosure.tsx': 'ui-press',
   'components/data-table/header-cell.tsx': 'ui-press',
   'components/data-table/body-row.tsx': 'ui-tint',
   'components/overlay/dialog-surface.tsx': 'ui-press ui-pop',
@@ -53,10 +53,11 @@ describe('page title', () => {
 });
 
 describe('D36 action links look like buttons', () => {
-  it('makes linkClass a tertiary pill with the chevron class', () => {
+  it('makes linkClass a tertiary button (8 px radius) with the chevron class', () => {
     render(createElement('a', { href: '/files', className: linkClass }, 'All files'));
     const link = screen.getByRole('link', { name: 'All files' });
-    expect(link).toHaveClass('ui-action', 'ui-press', 'ui-raise', 'rounded-full', 'bg-tint', 'border-edge-tint');
+    expect(link).toHaveClass('ui-action', 'ui-press', 'rounded-md', 'bg-tint', 'border-edge-tint');
+    expect(link).not.toHaveClass('rounded-full', 'ui-raise');
     expect(link).toHaveClass('min-h-9', 'text-sm', 'font-semibold', 'no-underline');
     expect(link).not.toHaveClass('underline');
   });
@@ -73,14 +74,14 @@ describe('D36 action links look like buttons', () => {
   });
   it('gives the tertiary Button the same edge and weight as the action link', () => {
     render(createElement(Button, { variant: 'tertiary' }, 'Open register'));
-    expect(screen.getByRole('button', { name: 'Open register' })).toHaveClass('border-edge-tint', 'font-semibold', 'ui-press', 'ui-raise');
+    expect(screen.getByRole('button', { name: 'Open register' })).toHaveClass('border-edge-tint', 'font-semibold', 'ui-press', 'rounded-md');
   });
 });
 
 describe('D36 hover and press motion', () => {
   it('is one shared layer imported by the tokens', () => {
     expect(css).toContain("@import './interaction.css';");
-    expect(motionCss).toMatch(/--motion-hover:\s*180ms/);
+    expect(motionCss).toMatch(/--motion-hover:\s*120ms/);
     expect(interaction).toMatch(/\.ui-press,\s*\.ui-tint\s*\{[^}]*transition-duration:\s*var\(--dur-hover-out\)[^}]*var\(--ease-out-quart\)/s);
     expect(interaction).toMatch(/:is\(\.ui-press, \.ui-tint\):hover\s*\{\s*transition-duration:\s*var\(--dur-hover-in\)/);
   });
@@ -89,19 +90,19 @@ describe('D36 hover and press motion', () => {
     const allowed = ['color', 'background-color', 'border-color', 'text-decoration-color', 'box-shadow', 'opacity', 'translate', 'scale', 'outline-color', 'outline-offset'];
     expect(props.split(',').map((p) => p.trim())).toEqual(allowed);
   });
-  it('presses to 0.97 and never moves at rest', () => {
-    expect(interaction).toMatch(/--press-scale:\s*0\.97/);
+  it('presses to 0.98 and never moves at rest', () => {
+    expect(interaction).toMatch(/--press-scale:\s*0\.98/);
     expect(interaction).toMatch(/\.ui-press:not\(:disabled, \[aria-disabled='true'\]\):active\s*\{[^}]*scale:\s*var\(--press-scale\)/s);
     expect(interaction).not.toMatch(/\.ui-(press|raise|pop|tint)\s*\{[^}]*[;{]\s*(translate|scale|transform):/s);
   });
-  it('lifts, pops and nudges only on fine pointers and never when disabled', () => {
+  it('never lifts, glows or nudges on hover: the icon-button tint fades in on fine pointers only', () => {
     const fine = interaction.slice(interaction.indexOf('@media (hover: hover) and (pointer: fine)'));
-    expect(fine).toMatch(/\.ui-raise:not\(:disabled, \[aria-disabled='true'\]\):hover\s*\{\s*translate:\s*0 var\(--raise\)/);
-    // v4 icon buttons: the tint circle grows 0.9 -> 1 behind a still icon; press 0.94.
+    expect(interaction).not.toMatch(/\.ui-raise/);
+    expect(interaction).not.toMatch(/--hover-glow/);
+    expect(interaction).not.toMatch(/--raise/);
+    expect(interaction).toMatch(/--nudge:\s*0px/);
     expect(fine).toMatch(/\.ui-pop:not\(:disabled, \[aria-disabled='true'\]\):hover::after\s*\{\s*opacity: 1;\s*scale: 1;/);
-    expect(interaction).toMatch(/\.ui-pop::after\s*\{[^}]*scale: 0\.9;/s);
-    expect(interaction).toMatch(/\.ui-pop\s*\{\s*--press-scale: 0\.94;/);
-    expect(fine).toContain('.ui-nudge-end');
+    expect(interaction).toMatch(/\.ui-pop\s*\{\s*--press-scale: 0\.98;/);
   });
   it('keeps the colour change and drops every movement with reduced motion', () => {
     const reduced = interaction.slice(interaction.indexOf('@media (prefers-reduced-motion: reduce)'));
@@ -118,15 +119,17 @@ describe('D36 hover and press motion', () => {
     const reduced = interaction.slice(interaction.indexOf('@media (prefers-reduced-motion: reduce)'));
     expect(reduced).toMatch(/:where\(\.ui-press, \.ui-tint\)\s*\{\s*outline-offset: 2px;/);
   });
-  it('makes only the magnetic primary follow the pointer, snapping back with the damped spring', () => {
-    expect(interaction).toMatch(/\.ui-magnet\s*\{[^}]*var\(--dur-settle\);[^}]*var\(--spring-settle\)/s);
-    expect(interaction).toMatch(/\.ui-magnet\[data-sheen='start'\]::before\s*\{\s*animation: ui-sheen-from-start 500ms/);
-    render(createElement(Button, { magnetic: true }, 'Upload Excel'));
-    expect(screen.getByRole('button', { name: 'Upload Excel' })).toHaveClass('ui-magnet');
-    render(createElement(Button, { magnetic: true, variant: 'secondary' }, 'Cancel'));
-    expect(screen.getByRole('button', { name: 'Cancel' })).not.toHaveClass('ui-magnet');
+  it('has nothing that follows the pointer', () => {
+    expect(interaction).not.toMatch(/ui-magnet/);
+    render(createElement(Button, null, 'Upload Excel'));
+    expect(screen.getByRole('button', { name: 'Upload Excel' }).className).not.toMatch(/magnet|raise/);
   });
   it('shows the pointer on a label that wraps a checkbox', () => {
     expect(css).toContain('label:has(> input:not(:disabled))');
+  });
+  it('draws the Chart | Table toggle with the segmented control’s square track and segments, never a pill', () => {
+    const toggle = source('charts/chart-container.tsx');
+    expect(toggle).not.toContain('rounded-full');
+    expect(toggle).toContain('rounded-md bg-tint p-0.5');
   });
 });

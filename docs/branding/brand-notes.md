@@ -55,9 +55,35 @@ Rule from the guide: every screen must use slate, aqua and white as the main col
 ## Tone of voice (PDF "2_Tone of voice" section)
 UK English spelling (Oxford dictionary), minimal punctuation, no Oxford comma. Plain, confident labels: "Approved", "Under review", "Revise and resubmit".
 
-## Amendment (18 Nov 2026, product owner, D26)
+## Amendment (18 Nov 2026, product owner, D26) [superseded by the amendment of 21 Dec 2026 below]
 The plain white content area / flat `#F4F6F6` page is replaced by the **v3 canvas** (docs/design/v2-direction.md §12): one
 fixed background layer built **only from brand colours** (slate, aqua, sky, ocean, periwinkle; teal in dark), a soft top
 light, a fine grain tile and the concentric-circle motif as a faint watermark. Content surfaces stay light (light theme) or
 dark slate (dark theme) glass with AA contrast for all text; logo rules, colours and Poppins are unchanged. Reason: the
 product owner asked for a glossy, non-plain background ("the background is so white plain, not glossy").
+
+## Amendment (21 Dec 2026, product owner): "quiet gloss" replaces the v3 canvas
+The owner kept a glossy, modern feel with less gloss. This replaces the **v3 canvas of 18 Nov** (the ocean / periwinkle /
+teal mesh, top light, grain tile and circle watermark behind the content). Values are in `packages/ui/src/tokens.css`,
+`glass.css` and `canvas.css`; the contrast tests (`tokens.contrast.test.ts`, `canvas.contrast.test.ts`) check them.
+- **Page:** near-white `#F4F6F6` (`--bg-page`; dark `#061113`) with **one faint aqua light** at the top end of the canvas
+  (`--aura-aqua`: aqua at 20 %, 8 % in dark). No other colour in the background; nothing in it moves.
+- **Colours:** **slate is the primary** (`--primary` `#122023`, white text; hover: aqua text). In dark the primary is aqua
+  with slate text. Slate and aqua are the only colours outside charts and status marks; the support colours stay chart
+  only, as above.
+- **Cards and the KPI strip are solid, never blurred:** white with a 1 % top-to-bottom sheen, a 1 px slate hairline and
+  a soft two-layer neutral shadow (`--glass-card-*`, `--glass-filter-card: none`).
+- **Glass (translucent fill + blur) only where content passes underneath:** overlays (menus, popovers, dialogs, drawers:
+  `--glass-overlay`, 16 px blur) and the bars that stay while the page scrolls: the scope bar and a stuck filter bar
+  (12 px), the sticky table header (8 px) and the phone top bar (16 px). Tooltips are solid. The side panel is solid
+  slate with an aqua bar on the active entry.
+- **Radius:** 4 / 8 / 12 / 16 px: `--radius-sm` 4 (tags), `--radius-md` / `--radius-control` / `--radius-tile` 8
+  (buttons, fields, segmented controls, menu items, tiles), `--radius-lg` / `--radius-card` 12 (cards, tables, KPI
+  strip), `--radius-xl` 16 (dialogs, drawers, popovers); `--radius-full` only for status letter chips, avatars and the
+  count dot.
+- **Type scale 12–40 px** (Poppins 300–600, as above): 12 (captions, chips, overlines), 14 (body in tables and forms),
+  16 (body, titles, lead), 20, 24 (page titles), 32 (small KPI figures), 40 (KPI figures and the ledger).
+- **Motion: nothing moves on page load**, with one exception the owner chose to keep (21 Dec 2026): the dashboard
+  charts draw in (lines 900 ms, each marker when the line reaches it). The page entrance no longer animates. Changes
+  after load (a filter, a hover, an update) still morph or dim briefly. With `prefers-reduced-motion` every animation
+  shows its final state at once, the draw-in included.

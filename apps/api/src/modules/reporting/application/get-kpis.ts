@@ -12,6 +12,7 @@ import {
   type SourceFileDirectory,
   type SubmittalReader,
 } from './ports';
+import { inProjectScope } from './project-scope';
 
 /** GET /projects/{id}/kpis: the KPI summary of one project for today (the server clock). */
 @Injectable()
@@ -51,11 +52,7 @@ export class GetPortfolioKpis {
 
   async execute(input: PortfolioKpiInput): Promise<KpiSummary> {
     const { projectIds, ...filters } = input.filters;
-    const wanted = (await this.projects.listActive()).filter(
-      (p) =>
-        input.visibleProjectIds.includes(p.id) &&
-        (projectIds === undefined || projectIds.length === 0 || projectIds.includes(p.id)),
-    );
+    const wanted = (await this.projects.listActive()).filter(inProjectScope(input.visibleProjectIds, projectIds));
     const today = this.clock.today();
     const inputs = await digestsFor({ submittals: this.submittals, files: this.files, projects: wanted, filters, today });
     return portfolioKpiSummaryOf({ inputs, filters, reportDate: today });

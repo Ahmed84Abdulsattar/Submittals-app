@@ -9,15 +9,13 @@ import {
   type PortfolioUpdatesQuery,
   type SubmittalPage,
 } from '@innovo/contracts';
-import { Controller, Get, Inject, Param, Query, UseInterceptors } from '@nestjs/common';
+import { Controller, Get, Inject, Param, Query } from '@nestjs/common';
 import { Auth, HeavyRoute, RequirePermission, ZodQuery, type RequestAuth } from '../../../common';
 import { GetFilterOptions, ListPortfolioSubmittals } from '../application/portfolio-queries';
 import { GetPortfolioUpdates } from '../application/project-updates';
-import { SubmittalsErrorInterceptor } from './submittals-error.interceptor';
 
 /** The register across projects and the distinct filter values of one project or of all. Thin. */
 @Controller()
-@UseInterceptors(SubmittalsErrorInterceptor)
 export class PortfolioController {
   constructor(
     @Inject(ListPortfolioSubmittals) private readonly portfolio: ListPortfolioSubmittals,

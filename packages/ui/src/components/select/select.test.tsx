@@ -58,4 +58,22 @@ describe('Select', () => {
     expect(field()).toBeInvalid();
     expect(field()).toHaveAccessibleDescription('Required');
   });
+
+  it('while its options load, is off, says Loading (not "Nothing to choose") and shows a spinner', () => {
+    const { container, rerender } = render(<Select label="Discipline" options={[]} loading />);
+    expect(field()).toBeDisabled();
+    expect(field()).toHaveAttribute('aria-busy', 'true');
+    expect(field()).toHaveAttribute('placeholder', 'Loading');
+    expect(container.querySelector('.ui-spinner')).not.toBeNull();
+    rerender(<Select label="Discipline" options={[]} />);
+    expect(field()).not.toHaveAttribute('aria-busy');
+    expect(field()).toHaveAttribute('placeholder', 'Nothing to choose');
+    expect(container.querySelector('.ui-spinner')).toBeNull();
+  });
+
+  it('keeps showing the chosen option while a refresh of the list loads', () => {
+    render(<Select label="Discipline" options={options} value="STR" loading />);
+    expect(field()).toHaveValue('Structure');
+    expect(field()).toBeDisabled();
+  });
 });

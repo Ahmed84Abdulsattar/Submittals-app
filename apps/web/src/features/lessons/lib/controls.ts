@@ -1,5 +1,5 @@
 import type { Lesson } from '@innovo/contracts';
-import { ApiError } from '@/shared/api';
+import { serverSentenceOf } from '@/shared/api';
 import type { LessonViewer } from './review';
 
 /** A step done at once, without a dialog. */
@@ -21,4 +21,4 @@ export interface LessonControls {
 
 /** The server's sentence for a refused step (e.g. the lesson changed meanwhile), else undefined. */
 export const refusalOf = (error: unknown): string | undefined =>
-  error instanceof ApiError && (error.status === 409 || error.status === 403) ? error.problem?.detail : undefined;
+  serverSentenceOf(error, { statuses: [409, 403], fallback: undefined });

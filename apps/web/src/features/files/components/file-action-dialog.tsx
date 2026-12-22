@@ -66,7 +66,7 @@ export function FileActionDialog({ fileId, action, onClose, onDone }: Props) {
     </>
   );
   return (
-    <Modal open onClose={onClose} title={msg.title} footer={footer} size="sm">
+    <Modal open busy={run.isPending} onClose={onClose} title={msg.title} footer={footer} size="sm">
       {preview.isPending && <Skeleton className="h-20 w-full" />}
       {preview.isError && <ErrorState title={d.previewError} message={busyMessageOf(preview.error)} onRetry={() => void preview.refetch()} />}
       {preview.data && <Consequence action={action} preview={preview.data} />}

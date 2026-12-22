@@ -65,7 +65,7 @@ function StageRow({ stage, index }: { stage: ScanStage; index: number }) {
  */
 export function LiveScan({ stages, reading, sheets }: LiveScanProps) {
   return (
-    <section aria-label={m.label} className="relative overflow-clip rounded-[14px] border border-hair">
+    <section aria-label={m.label} className="relative overflow-clip rounded-md border border-hair">
       {reading && (
         <p role="status" className="sr-only">
           {m.reading}

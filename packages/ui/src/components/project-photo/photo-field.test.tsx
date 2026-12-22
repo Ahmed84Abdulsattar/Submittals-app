@@ -19,7 +19,6 @@ function setup(overrides: Partial<PhotoFieldProps> = {}) {
     onFocalChange: vi.fn(),
     onRemove: vi.fn(),
     code: 'i128',
-    title: 'Dubai Police Academy',
     ...overrides,
   };
   const view = render(<PhotoField {...props} />);
@@ -89,15 +88,15 @@ describe('PhotoField', () => {
     expect(props.onFileSelect).toHaveBeenCalledWith(photo);
   });
 
-  it('with a photo shows the banner with the whole photo, the card with the crop, the focal handle, Replace and Remove', () => {
+  it('with a photo shows the whole photo with the focal handle, the thumbnails with the crop, Replace and Remove', () => {
     const { props, container } = setup({ value: { url: '/p.jpg', focal: { x: 40, y: 30 } } });
-    expect(screen.getByText('Dashboard banner')).toBeInTheDocument();
-    expect(screen.getByText('Projects page')).toBeInTheDocument();
-    const [banner, card, ...more] = container.querySelectorAll('.ui-photo-frame img');
-    expect(more).toHaveLength(0);
-    expect(banner).toHaveClass('ui-photo-whole');
-    expect(card).toHaveStyle({ objectPosition: '40% 30%' });
-    expect(container.querySelector('.ui-photo-frame')).toHaveAttribute('aria-hidden', 'true');
+    expect(screen.queryByText('Dashboard banner')).toBeNull();
+    expect(container.querySelector('.ui-photo-banner')).toBeNull();
+    const thumbs = [...container.querySelectorAll('.ui-thumb')];
+    expect(thumbs.map((t) => t.getAttribute('data-size'))).toEqual(['lg', 'sm']);
+    for (const thumb of thumbs) expect(thumb.querySelector('img')).toHaveStyle({ objectPosition: '40% 30%' });
+    expect(screen.getByText('Project dashboard')).toBeInTheDocument();
+    expect(screen.getByText('Lists and project picker')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Remove' }));
     expect(props.onRemove).toHaveBeenCalled();
     expect(screen.getByRole('button', { name: 'Replace' })).toBeEnabled();
@@ -111,9 +110,7 @@ describe('PhotoField', () => {
     fireEvent.keyDown(slider, { key: 'ArrowDown', shiftKey: true });
     expect(props.onFocalChange).not.toHaveBeenCalled();
     expect(slider).toHaveAttribute('aria-valuetext', '41% across, 40% down');
-    expect(container.querySelector('.ui-project-cover img')).toHaveStyle({
-      objectPosition: '41% 40%',
-    });
+    expect(container.querySelector('.ui-thumb img')).toHaveStyle({ objectPosition: '41% 40%' });
     fireEvent.keyUp(slider, { key: 'ArrowDown' });
     expect(props.onFocalChange).toHaveBeenCalledExactlyOnceWith({ x: 41, y: 40 });
   });

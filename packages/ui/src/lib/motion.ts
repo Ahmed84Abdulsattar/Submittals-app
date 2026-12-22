@@ -7,20 +7,8 @@ export function canAnimate(): boolean {
   return !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
 
-/** The v3 section 12.8 frame-time guard sets `html[data-perf=low]` (apps/web aura backdrop). */
-export function isLowPerf(): boolean {
-  if (typeof document === 'undefined') return false;
-  return document.documentElement.dataset.perf === 'low';
-}
-
 /**
- * Rich motion (v4 section 14.4.9): magnet, View Transition shared elements, digit roll and tween, chart stagger,
- * scan line, toast stack scaling. Off with reduced motion and with `data-perf=low`.
+ * Rich motion: View Transition shared elements, digit roll and tween, chart stagger, toast stack scaling. Off with
+ * reduced motion only (the same rule as `canAnimate`; kept as its own name for the callers).
  */
-export const canAnimateRich = (): boolean => canAnimate() && !isLowPerf();
-
-/** True on a fine pointer that can hover (no magnet, glare or lift on touch). */
-export function hasFinePointer(): boolean {
-  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false;
-  return window.matchMedia('(hover: hover) and (pointer: fine)').matches;
-}
+export const canAnimateRich = (): boolean => canAnimate();

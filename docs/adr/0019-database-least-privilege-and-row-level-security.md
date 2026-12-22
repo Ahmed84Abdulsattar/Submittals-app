@@ -168,3 +168,26 @@ the api and the database (rotation = migration + secret), pgcrypto on Azure, an 
 signing step in the client wrapper. **Recommendation: not now**; revisit if raw SQL grows or a pen test finds an
 injection. Testing runs the app on a login that is api and worker at once (one process); a separate api-only login proves
 R3 (`rls-roles`, `rls-http`).
+
+## Amendment A2 (22 Dec 2026): every app session runs in UTC
+
+**Found.** `@prisma/adapter-pg` 7.10.1 sends a DateTime as its UTC clock time without a zone and reads `timestamptz`
+without its offset. On a server whose time zone is not UTC (the embedded PostgreSQL of a local install, or an
+on-premise server, in Asia/Dubai) every instant the app wrote was stored 4 hours early and read back 4 hours late, while
+database `now()` values (column defaults, triggers) were right, so the two disagreed. Azure Database for PostgreSQL runs
+in UTC and was not affected. The integration tests found it on this machine.
+
+**Decision.** `createPrismaClient` (`src/database/create-prisma-client.ts`, the one factory of the API, the worker, the
+seed and the CLIs) starts every connection with the startup option `-c TimeZone=UTC`, next to `-c app.user_role=SYSTEM`
+when the caller asks for it. The per-transaction RLS settings of this ADR are unchanged. Business days and months stay
+in the app's business time zone (`BUSINESS_TIME_ZONE`, computed in TypeScript); no SQL depends on the session zone (the
+`date_trunc('month', …)` in the views works on DATE columns). pg-boss uses node-pg directly, which keeps offsets.
+`test/dbtests/time-zone.int.test.ts` sets its database to Asia/Dubai and checks reads, writes and `now()`.
+
+**Consequences.**
+- A `DATABASE_URL` must not carry `?options=…`: node-pg lets the URL win over the startup options, which would drop the
+  UTC setting and the SYSTEM role (`.env.example` says so).
+- A connection pooler in front of PostgreSQL must pass the `options` startup parameter through (none is used today).
+- A database that already ran in a non-UTC zone holds older app-written times 4 hours early, while its `now()` values
+  are right, so one uniform shift cannot repair it. Only the local development database was affected; its data is
+  test data.

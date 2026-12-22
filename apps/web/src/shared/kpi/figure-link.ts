@@ -1,5 +1,6 @@
 import { listParam } from '@innovo/contracts';
-import { PROJECT_PARAM, buildReportParams, projectFilters, type ReportFilters } from '../filters';
+import type { ReportFilters } from '../filters';
+import { registerHref } from '../navigation';
 import type { TileTarget } from './tile-target';
 
 /**
@@ -10,13 +11,11 @@ import type { TileTarget } from './tile-target';
  */
 export function figureHref(projectId: string | null, filters: ReportFilters, target: TileTarget, openId?: string): string {
   const { status, overdue, lateVsPlan, overdueMin, overdueMax, ...bar } = target;
-  const start = new URLSearchParams(projectId === null ? {} : { [PROJECT_PARAM]: projectId });
-  const params = buildReportParams(start, { ...projectFilters(filters), ...bar });
-  if (status && status.length > 0) params.set('status', listParam(status));
-  if (overdue) params.set('overdue', 'true');
-  if (lateVsPlan) params.set('lateVsPlan', 'true');
-  if (overdueMin) params.set('overdueMin', String(overdueMin));
-  if (overdueMax) params.set('overdueMax', String(overdueMax));
-  if (openId !== undefined) params.set('open', openId);
-  return `/submittals?${params.toString()}`;
+  const more: Record<string, string> = {};
+  if (status && status.length > 0) more.status = listParam(status);
+  if (overdue) more.overdue = 'true';
+  if (lateVsPlan) more.lateVsPlan = 'true';
+  if (overdueMin) more.overdueMin = String(overdueMin);
+  if (overdueMax) more.overdueMax = String(overdueMax);
+  return registerHref({ projectId, filters: { ...filters, ...bar }, more, openId: openId ?? null });
 }

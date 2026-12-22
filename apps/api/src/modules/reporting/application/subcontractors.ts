@@ -30,6 +30,7 @@ import {
   type SourceFileDirectory,
   type SubmittalReader,
 } from './ports';
+import { inProjectScope } from './project-scope';
 
 export interface SubcontractorRequest {
   /** Active projects the caller may see (the edge decides); `query.projectIds` narrows them further. */
@@ -63,11 +64,7 @@ export class SubcontractorScope {
 
   async load(request: SubcontractorRequest): Promise<LoadedScope> {
     const { projectIds, ...filters } = request.query;
-    const wanted = (await this.directory.listActive()).filter(
-      (p) =>
-        request.visibleProjectIds.includes(p.id) &&
-        (projectIds === undefined || projectIds.length === 0 || projectIds.includes(p.id)),
-    );
+    const wanted = (await this.directory.listActive()).filter(inProjectScope(request.visibleProjectIds, projectIds));
     const today = this.clock.today();
     const inputs = await digestsFor({ submittals: this.submittals, files: this.files, projects: wanted, filters, today });
     return { inputs, projects: projectDigestsOf(inputs), today };
@@ -111,18 +108,19 @@ export class GetSubcontractorProfile {
 
 /**
  * GET /portfolio/subcontractors/{key}/logs: their Shop Drawings, Materials and As Built side by side, each with its own
- * figures (D40: no total over the logs). One log's digests are read at a time.
+ * figures (D40: no total over the logs). The three logs' digests are read at the same time (independent reads).
  */
 @Injectable()
 export class GetSubcontractorLogs {
   constructor(@Inject(SubcontractorScope) private readonly scope: SubcontractorScope) {}
 
   async execute(key: string, request: SubcontractorLogsRequest): Promise<SubcontractorLogs> {
-    const parts: SubcontractorLogPart[] = [];
-    for (const logType of LOG_TYPES) {
-      const { projects } = await this.scope.load({ ...request, query: { ...request.query, logType } });
-      parts.push(subcontractorLogPartOfDigests(projects, key, logType));
-    }
+    const parts: SubcontractorLogPart[] = await Promise.all(
+      LOG_TYPES.map(async (logType) => {
+        const { projects } = await this.scope.load({ ...request, query: { ...request.query, logType } });
+        return subcontractorLogPartOfDigests(projects, key, logType);
+      }),
+    );
     const logs = combineSubcontractorLogs(key, parts);
     if (logs === null) throw new SubcontractorNotFoundError(key);
     return SubcontractorLogsSchema.parse(logs);

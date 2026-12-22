@@ -29,7 +29,7 @@ describe('KPI digest equivalence (ADR-0030, PostgreSQL)', () => {
   let admin: Reader;
 
   /** Every endpoint, unfiltered, on every log type (and narrowed to one project). */
-  const unfiltered = async (reader: Reader): Promise<void> => {
+  const expectSameUnfiltered = async (reader: Reader): Promise<void> => {
     for (const logType of LOG_TYPES) {
       expect(await check.portfolio(reader, { logType })).toBe(true);
       expect(await check.subcontractors(reader, { logType })).toBe(true);
@@ -47,7 +47,7 @@ describe('KPI digest equivalence (ADR-0030, PostgreSQL)', () => {
   afterAll(async () => world?.close());
 
   it('answers the same unfiltered, from the stored digests', async () => {
-    await unfiltered(admin);
+    await expectSameUnfiltered(admin);
   });
 
   it('answers the same for every filter alone, on every log type', async () => {
@@ -64,21 +64,21 @@ describe('KPI digest equivalence (ADR-0030, PostgreSQL)', () => {
 
   it('answers the same after the business day moves on', async () => {
     world.setDay(addDays(START_DAY, 1));
-    await unfiltered(admin);
+    await expectSameUnfiltered(admin);
     await check.portfolio(admin, { logType: 'SD', from: '2026-09-20' });
   });
 
   it('answers the same after review days, the rejection target, a subcontractor merge and a Lists change', async () => {
     const [first = '', second = ''] = world.projectIds;
     world.settings.set(first, baseSettings(21, 10));
-    await unfiltered(admin);
+    await expectSameUnfiltered(admin);
     world.settings.set(second, { ...baseSettings(), rejectionTarget: 0.25 });
-    await unfiltered(admin);
+    await expectSameUnfiltered(admin);
     world.settings.set(second, { ...baseSettings(), subcontractorAliases: [{ fromKey: 'gulfstl', toKey: 'gulfsteel', toName: 'Gulf Steel LLC' }] });
-    await unfiltered(admin);
+    await expectSameUnfiltered(admin);
     const lists = baseSettings();
     world.settings.set(first, { ...lists, categories: [...lists.categories, { name: 'Unknown Cat', group: '9. Other', groupCode: 'O', defaultDiscipline: 'ARC' }] });
-    await unfiltered(admin);
+    await expectSameUnfiltered(admin);
     await check.portfolio(admin, { logType: 'SD', group: ['9. Other'] });
   });
 
@@ -90,9 +90,9 @@ describe('KPI digest equivalence (ADR-0030, PostgreSQL)', () => {
     });
     const body = { field: 'consultantCode', value: 'D', reason: 'Consultant letter not typed in the log.' };
     expect((await tm.client.post(`/projects/${world.h.projectId}/submittals/${row.id}/corrections`, body)).status).toBe(201);
-    await unfiltered(admin);
+    await expectSameUnfiltered(admin);
     await world.sync(world.projectIds[1] ?? '', 'MS', unifiedRecords(78, 'MS', 20));
-    await unfiltered(admin);
+    await expectSameUnfiltered(admin);
   });
 
   it('the stored digest keeps the live-row rule of reporting: removed, retired, corrected and conflicting rows', async () => {
@@ -120,7 +120,7 @@ describe('KPI digest equivalence (ADR-0030, PostgreSQL)', () => {
   it('answers the same as a member of one project (row-level security)', async () => {
     const viewer = await world.h.user('VIEWER');
     const member: Reader = { userId: viewer.id, role: 'VIEWER', visible: [world.h.projectId] };
-    await unfiltered(member);
+    await expectSameUnfiltered(member);
     await check.portfolio(member, { logType: 'SD', discipline: ['STR'] });
   });
 });

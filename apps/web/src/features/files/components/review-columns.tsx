@@ -17,10 +17,10 @@ function decisionCell(r: ReviewRow) {
   );
 }
 
-/** "MAR!34": sheet and Excel row as one 13 / 500 tag, the way a spreadsheet names a cell. */
+/** "MAR!34": sheet and Excel row as one 12 / 500 tag, the way a spreadsheet names a cell. */
 function RowTag({ row }: { row: ReviewRow }) {
   return (
-    <span className="inline-flex items-center rounded-[4px] border border-hair px-1.5 py-0.5 text-[13px] font-medium">
+    <span className="inline-flex items-center rounded-sm border border-hair px-1.5 py-0.5 text-xs font-medium">
       {m.rowTag(row.sheet, row.rowNumber)}
     </span>
   );
@@ -30,7 +30,7 @@ function MissingTags({ missing }: { missing: readonly string[] }) {
   return (
     <span className="flex flex-wrap gap-1">
       {missing.map((name) => (
-        <span key={name} className="rounded-full bg-subtle px-2 py-0.5 text-xs text-fg-muted">
+        <span key={name} className="rounded-sm bg-subtle px-2 py-0.5 text-xs text-fg-muted">
           {name}
         </span>
       ))}

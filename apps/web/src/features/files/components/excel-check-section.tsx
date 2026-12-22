@@ -49,7 +49,7 @@ export function ExcelCheckSection({ file }: { file: FileDetail }) {
   const rows = check.figures.filter((f) => f.agrees === false || (f.agrees === null && f.excel === null));
   return (
     <section aria-labelledby="excel-check" className="space-y-3">
-      <h2 id="excel-check" className="text-[11px] font-semibold uppercase tracking-[0.06em] text-fg-muted">
+      <h2 id="excel-check" className="text-base font-semibold">
         {m.title}
       </h2>
       <p className="flex items-start gap-2 text-sm font-semibold" data-testid="excel-check-result">

@@ -1,24 +1,24 @@
 import { NO_SUBCONTRACTOR, type LogType } from '../codes';
 import { monthOf, type IsoDate } from '../dates';
-import { ratio } from '../ratio';
+import type { ProjectSettings } from '../project';
 import { resolveSubcontractorKey } from '../rules/subcontractor-alias';
 import { subcontractorKey } from '../rules/subcontractor-key';
 import { mergeSubcontractorBuckets, sumTallies, type ProjectDigest, type SubcontractorFigures } from './digest';
-import { aliasesOf, progressOfMonths, subcontractorRowsOf } from './digest-summary';
-import type { SubcontractorLogPart } from './subcontractor-logs';
-import {
-  MIN_RANKED_SUBMITTALS,
-  type SubcontractorPerformance,
-  type SubcontractorRanking,
-  type WholeLogFigures,
-} from './subcontractor-performance';
-import type { SubcontractorDirectoryEntry, SubcontractorProfile, SubcontractorProjectKpis } from './subcontractors';
-import { countWithRate, emptyTally, rejectionOf, tilesOf, type Tally } from './tally';
+import { aliasesOf, subcontractorRowsOf } from './digest-summary';
+import { progressOfMonths } from './progress';
+import { subcontractorPerformanceOfDigests } from './subcontractor-performance';
+import type {
+  SubcontractorDirectoryEntry,
+  SubcontractorLogPart,
+  SubcontractorProfile,
+  SubcontractorProjectKpis,
+} from './subcontractor-types';
+import { tilesOf } from './tally';
 
 const NONE_KEY = subcontractorKey(NO_SUBCONTRACTOR);
 
 /** The key of a name or key: every project carries the same merged names, so the first project's are read. */
-const keyIn = (projects: readonly ProjectDigest[], nameOrKey: string): string =>
+export const subcontractorKeyIn = (projects: readonly { readonly settings: ProjectSettings }[], nameOrKey: string): string =>
   resolveSubcontractorKey(nameOrKey, projects[0]?.settings.subcontractorAliases);
 
 /** `subcontractorDirectory` of the projects these digests were built from (same options), in the same order. */
@@ -30,72 +30,6 @@ export function subcontractorDirectoryOfDigests(projects: readonly ProjectDigest
     aliases: aliasesOf(found.get(s.key)),
     projectCount: projects.filter((p) => p.digest.subcontractor.some((b) => b.key === s.key)).length,
   }));
-}
-
-interface Totals {
-  tally: Tally;
-  reviewedRev0: number;
-  approvedRev0: number;
-  submitted: number;
-  rounds: number;
-}
-
-/** Everyone's figures by key, summed over the projects. */
-function totalsByKey(projects: readonly ProjectDigest[]): Map<string, Totals> {
-  const byKey = new Map<string, Totals>();
-  for (const f of projects.flatMap((p) => p.digest.subcontractorFigures)) {
-    const sum = byKey.get(f.key) ?? { tally: emptyTally(), reviewedRev0: 0, approvedRev0: 0, submitted: 0, rounds: 0 };
-    sum.tally = sumTallies([sum.tally, f.tally]);
-    sum.reviewedRev0 += f.reviewedRev0;
-    sum.approvedRev0 += f.approvedRev0;
-    sum.submitted += f.submitted;
-    sum.rounds += f.rounds;
-    byKey.set(f.key, sum);
-  }
-  return byKey;
-}
-
-function wholeLogOf(all: readonly Totals[]): WholeLogFigures {
-  const sum = (read: (t: Totals) => number): number => all.reduce((n, t) => n + read(t), 0);
-  const total = sum((t) => t.tally.total);
-  const submitted = sum((t) => t.submitted);
-  return {
-    approvalRate: ratio(sum((t) => t.tally.categories.APPROVED), total),
-    firstTimeApprovalRate: ratio(sum((t) => t.approvedRev0), sum((t) => t.reviewedRev0)),
-    rejectionRate: ratio(sum((t) => t.tally.categories.REJECTED), total),
-    averageReviewRounds: submitted === 0 ? null : sum((t) => t.rounds) / submitted,
-  };
-}
-
-const approvalRateOf = (t: Totals): number => ratio(t.tally.categories.APPROVED, t.tally.total) ?? 0;
-
-function rankingOf(byKey: ReadonlyMap<string, Totals>, key: string): SubcontractorRanking {
-  const ranked = [...byKey].filter(([k, t]) => k !== NONE_KEY && t.tally.total >= MIN_RANKED_SUBMITTALS);
-  const mine = byKey.get(key);
-  const isRanked = mine !== undefined && ranked.some(([k]) => k === key);
-  return {
-    rank: isRanked ? 1 + ranked.filter(([, t]) => approvalRateOf(t) > approvalRateOf(mine)).length : null,
-    ranked: ranked.length,
-    sample: mine?.tally.total ?? 0,
-    minimum: MIN_RANKED_SUBMITTALS,
-  };
-}
-
-/** `computeSubcontractorPerformance` for the resolved `key`; null when none of their latest rows is in the selection. */
-export function subcontractorPerformanceOfDigests(projects: readonly ProjectDigest[], key: string): SubcontractorPerformance | null {
-  const byKey = totalsByKey(projects);
-  const mine = byKey.get(key);
-  if (mine === undefined || mine.tally.total === 0) return null;
-  const targets = projects
-    .filter((p) => p.digest.subcontractorFigures.some((f) => f.key === key && f.tally.total > 0))
-    .map((p) => p.settings.rejectionTarget);
-  return {
-    firstTimeApproval: { ...countWithRate(mine.approvedRev0, mine.reviewedRev0), reviewed: mine.reviewedRev0 },
-    rejection: rejectionOf(mine.tally, targets),
-    reviewRounds: { submitted: mine.submitted, average: mine.submitted === 0 ? null : mine.rounds / mine.submitted },
-    ranking: rankingOf(byKey, key),
-    wholeLog: wholeLogOf([...byKey.values()]),
-  };
 }
 
 /** A project with the figures of the subcontractor in it: every identity that `key` names (as the subcontractor filter). */
@@ -133,7 +67,7 @@ export function subcontractorProfileOfDigests(
   nameOrKey: string,
   today: IsoDate,
 ): SubcontractorProfile | null {
-  const key = keyIn(projects, nameOrKey);
+  const key = subcontractorKeyIn(projects, nameOrKey);
   if (key === NONE_KEY) return null;
   const mine = mineOf(projects, key)
     .filter((m) => m.rows > 0)
@@ -168,7 +102,7 @@ export function subcontractorLogPartOfDigests(
   nameOrKey: string,
   logType: LogType,
 ): SubcontractorLogPart {
-  const key = keyIn(projects, nameOrKey);
+  const key = subcontractorKeyIn(projects, nameOrKey);
   const mine = mineOf(projects, key);
   const counted = mine.flatMap((m) => m.counted);
   return {

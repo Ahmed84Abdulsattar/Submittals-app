@@ -1,7 +1,9 @@
 import type { EvaluatedRow } from '../evaluate/types';
+import type { ProjectSettings } from '../project';
 import { listKey } from '../rules/classification';
+import type { DisciplineReviewCount, ProjectDigest, ReviewCount, ReviewDigest } from './digest';
 import { mergeDisplaySettings } from './display-settings';
-import { selectRows, type KpiOptions, type ProjectRows } from './compute-kpis';
+import { selectRows, type KpiOptions, type ProjectRows } from './select';
 import { countWithRate } from './tally';
 import type { CountWithRate } from './types';
 
@@ -35,52 +37,90 @@ export interface ReviewTimes {
   readonly undated: number;
 }
 
-interface Review {
-  readonly days: number;
-  readonly inTime: boolean;
-  readonly resubmission: boolean;
-  readonly discipline: string;
+type Counter = { -readonly [K in keyof ReviewCount]: number };
+
+const noReviews = (): Counter => ({ answered: 0, days: 0, inTime: 0 });
+
+function addReview(count: Counter, days: number, inTime: boolean): void {
+  count.answered += 1;
+  count.days += days;
+  if (inTime) count.inTime += 1;
 }
 
-function reviewOf(e: EvaluatedRow): Review | null {
-  if (e.row.dateReturned === null || e.daysUnderReview === null) return null;
-  return {
-    days: e.daysUnderReview,
-    inTime: e.daysUnderReview <= e.reviewPeriod,
-    resubmission: e.row.rev !== 0,
-    discipline: e.classification.discipline,
-  };
+/**
+ * The review counts of an evaluated population: every answered revision, not only the latest (each one was a review);
+ * a terminated one (TR) was not. Disciplines in first-seen order, labelled by the last row seen.
+ */
+export function reviewDigestOf(population: readonly EvaluatedRow[]): ReviewDigest {
+  const [rev0, resubmission] = [noReviews(), noReviews()];
+  const disciplines = new Map<string, Counter & { label: string }>();
+  let undated = 0;
+  for (const e of population) {
+    if (e.row.consultantCode === null || e.row.consultantCode === 'TR') continue;
+    if (e.row.dateReturned === null || e.daysUnderReview === null) {
+      undated += 1;
+      continue;
+    }
+    const inTime = e.daysUnderReview <= e.reviewPeriod;
+    addReview(e.row.rev !== 0 ? resubmission : rev0, e.daysUnderReview, inTime);
+    const key = listKey(e.classification.discipline);
+    const entry = { ...(disciplines.get(key) ?? noReviews()), label: e.classification.discipline };
+    addReview(entry, e.daysUnderReview, inTime);
+    disciplines.set(key, entry);
+  }
+  const byDiscipline: DisciplineReviewCount[] = [...disciplines].map(([key, entry]) => ({ key, ...entry }));
+  return { rev0, resubmission, byDiscipline, undated };
 }
 
-function timeOf(reviews: readonly Review[]): ReviewTime {
-  const answered = reviews.length;
-  return {
-    answered,
-    averageDays: answered === 0 ? null : reviews.reduce((sum, r) => sum + r.days, 0) / answered,
-    inTime: countWithRate(reviews.filter((r) => r.inTime).length, answered),
-  };
-}
+const sumOf = (counts: readonly ReviewCount[]): ReviewCount => ({
+  answered: counts.reduce((n, c) => n + c.answered, 0),
+  days: counts.reduce((n, c) => n + c.days, 0),
+  inTime: counts.reduce((n, c) => n + c.inTime, 0),
+});
+
+const timeOf = ({ answered, days, inTime }: ReviewCount): ReviewTime => ({
+  answered,
+  averageDays: answered === 0 ? null : days / answered,
+  inTime: countWithRate(inTime, answered),
+});
 
 const sharedBy = (values: readonly number[]): number | null => (new Set(values).size === 1 ? (values[0] ?? null) : null);
 
-function disciplinesOf(reviews: readonly Review[], projects: readonly ProjectRows[]): DisciplineReviewTime[] {
-  const order = mergeDisplaySettings(projects.map((p) => p.settings)).disciplines.map((d) => listKey(d.code));
-  const place = (key: string) => (order.includes(key) ? order.indexOf(key) : order.length);
-  const labels = new Map(reviews.map((r) => [listKey(r.discipline), r.discipline]));
-  return [...labels]
-    .sort(([a, la], [b, lb]) => place(a) - place(b) || la.localeCompare(lb))
-    .map(([key, label]) => ({ key, label, ...timeOf(reviews.filter((r) => listKey(r.discipline) === key)) }));
+/** Disciplines in first-seen order with the label seen last, then in the order of the projects' list. */
+function disciplinesOf(reviews: readonly ReviewDigest[], settings: readonly ProjectSettings[]): DisciplineReviewTime[] {
+  const merged = new Map<string, { label: string; counts: ReviewCount[] }>();
+  for (const d of reviews.flatMap((r) => r.byDiscipline)) {
+    const entry = merged.get(d.key) ?? { label: d.label, counts: [] };
+    entry.label = d.label;
+    entry.counts.push(d);
+    merged.set(d.key, entry);
+  }
+  const order = mergeDisplaySettings(settings).disciplines.map((d) => listKey(d.code));
+  const place = (key: string): number => (order.includes(key) ? order.indexOf(key) : order.length);
+  return [...merged]
+    .sort(([a, x], [b, y]) => place(a) - place(b) || x.label.localeCompare(y.label))
+    .map(([key, { label, counts }]) => ({ key, label, ...timeOf(sumOf(counts)) }));
 }
 
-/** Every answered revision of the selection, not only the latest: each one was a review. A terminated one (TR) was not. */
-export function computeReviewTimes(projects: readonly ProjectRows[], options: KpiOptions): ReviewTimes {
-  const answered = selectRows(projects, options).filter(({ row }) => row.consultantCode !== null && row.consultantCode !== 'TR');
-  const reviews = answered.flatMap((e) => reviewOf(e) ?? []);
+/** Review times from the review counts of the projects (in project order), each with its own settings. */
+function reviewTimesOf(reviews: readonly ReviewDigest[], settings: readonly ProjectSettings[]): ReviewTimes {
+  const rev0 = sumOf(reviews.map((r) => r.rev0));
+  const resubmission = sumOf(reviews.map((r) => r.resubmission));
   return {
-    all: timeOf(reviews),
-    rev0: { ...timeOf(reviews.filter((r) => !r.resubmission)), allowedDays: sharedBy(projects.map((p) => p.settings.reviewDaysRev0)) },
-    resubmission: { ...timeOf(reviews.filter((r) => r.resubmission)), allowedDays: sharedBy(projects.map((p) => p.settings.reviewDaysResubmission)) },
-    byDiscipline: disciplinesOf(reviews, projects),
-    undated: answered.length - reviews.length,
+    all: timeOf(sumOf([rev0, resubmission])),
+    rev0: { ...timeOf(rev0), allowedDays: sharedBy(settings.map((s) => s.reviewDaysRev0)) },
+    resubmission: { ...timeOf(resubmission), allowedDays: sharedBy(settings.map((s) => s.reviewDaysResubmission)) },
+    byDiscipline: disciplinesOf(reviews, settings),
+    undated: reviews.reduce((n, r) => n + r.undated, 0),
   };
+}
+
+/** Review times of the selection (docs/05 section 19). */
+export function computeReviewTimes(projects: readonly ProjectRows[], options: KpiOptions): ReviewTimes {
+  return reviewTimesOf([reviewDigestOf(selectRows(projects, options))], projects.map((p) => p.settings));
+}
+
+/** `computeReviewTimes` of the projects these digests were built from (same options), in the same order. */
+export function reviewTimesOfDigests(projects: readonly ProjectDigest[]): ReviewTimes {
+  return reviewTimesOf(projects.map((p) => p.digest.reviews), projects.map((p) => p.settings));
 }

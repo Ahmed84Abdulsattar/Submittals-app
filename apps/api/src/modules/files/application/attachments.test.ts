@@ -12,70 +12,18 @@ import {
 import { DeleteAttachment } from './delete-attachment';
 import { DownloadAttachment } from './download-attachment';
 import { buildMsSampleWorkbook } from '@innovo/importer/fixtures';
-import type { Actor, AttachmentAuditEntry, AttachmentRecord, AttachmentRepository, NewAttachment } from './ports';
-import type { StoragePort } from './storage-port';
+import { ImmediateUnitOfWork, RecordingAuditTrail as MemoryAudit } from '../../../platform/persistence/testing';
+import { MemoryAttachments, MemoryStorage, file, input, noScan, pdfBytes } from './attachments.fakes.fixture';
+import type { Actor } from './ports';
 import { UploadAttachment } from './upload-attachment';
 
-class MemoryStorage implements StoragePort {
-  readonly blobs = new Map<string, Uint8Array>();
-  put(key: string, bytes: Uint8Array): Promise<void> {
-    this.blobs.set(key, bytes);
-    return Promise.resolve();
-  }
-  get(key: string): Promise<Uint8Array | null> {
-    return Promise.resolve(this.blobs.get(key) ?? null);
-  }
-  delete(key: string): Promise<void> {
-    this.blobs.delete(key);
-    return Promise.resolve();
-  }
-  exists(key: string): Promise<boolean> {
-    return Promise.resolve(this.blobs.has(key));
-  }
-}
-
-class MemoryAttachments implements AttachmentRepository {
-  readonly records = new Map<string, AttachmentRecord>();
-  failInsert = false;
-  submittalExists = (_projectId: string, submittalId: string) => Promise.resolve(submittalId === 's1');
-  list = () => Promise.resolve([...this.records.values()]);
-  find = (_p: string, _s: string, id: string) => Promise.resolve(this.records.get(id) ?? null);
-  insert(a: NewAttachment): Promise<AttachmentRecord> {
-    if (this.failInsert) return Promise.reject(new TypeError('database down'));
-    const record: AttachmentRecord = { ...a, uploadedBy: { id: a.uploadedById, name: 'Uploader' }, createdAt: new Date('2026-10-19T08:00:00Z') };
-    this.records.set(a.id, record);
-    return Promise.resolve(record);
-  }
-  remove(id: string): Promise<void> {
-    this.records.delete(id);
-    return Promise.resolve();
-  }
-}
-
-/** A real PDF header padded to `size` bytes (the content check reads the magic bytes). */
-const pdfBytes = (size: number) => {
-  const bytes = new Uint8Array(size);
-  bytes.set(new TextEncoder().encode('%PDF-').subarray(0, size));
-  return bytes;
-};
-const file = (name: string, size = 8, declaredType = '') => ({ originalName: name, declaredType, bytes: pdfBytes(size) });
-const input = (f: { originalName: string; declaredType: string; bytes: Uint8Array } | undefined, submittalId = 's1') => ({ projectId: 'p1', submittalId, uploadedById: 'u1', file: f });
-
-class MemoryAudit {
-  readonly entries: AttachmentAuditEntry[] = [];
-  record(entry: AttachmentAuditEntry): Promise<void> {
-    this.entries.push(entry);
-    return Promise.resolve();
-  }
-}
-
-const directly = { run: <T>(work: () => Promise<T>) => work() };
+const directly = new ImmediateUnitOfWork();
 
 function setup() {
   const repo = new MemoryAttachments();
   const storage = new MemoryStorage();
   const audit = new MemoryAudit();
-  return { repo, storage, audit, upload: new UploadAttachment(repo, storage, audit, directly) };
+  return { repo, storage, audit, upload: new UploadAttachment(repo, storage, audit, directly, noScan) };
 }
 
 describe('UploadAttachment', () => {
@@ -97,7 +45,7 @@ describe('UploadAttachment', () => {
     expect(storage.blobs.size).toBe(0);
   });
 
-  it('refuses bytes that are not the type of the name, macro-enabled Office files and text that is not UTF-8 (M3)', async () => {
+  it('refuses bytes that are not the type of the name, macro-enabled Office files and text that is not UTF-8', async () => {
     const { upload, storage } = setup();
     const named = (originalName: string, bytes: Uint8Array) => input({ originalName, declaredType: '', bytes });
     const refusal = (originalName: string, bytes: Uint8Array) =>
@@ -113,16 +61,17 @@ describe('UploadAttachment', () => {
     expect(xlsx.contentType).toBe('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
   });
 
-  it('audits the upload with the uploader, the row and the stored name (L5)', async () => {
+  it('audits the upload with the uploader, the row and the stored name', async () => {
     const { upload, audit } = setup();
     const saved = await upload.execute(input(file('../a b.pdf')));
     expect(audit.entries).toEqual([
       {
+        action: 'attachment.uploaded',
+        entityType: 'attachment',
+        entityId: saved.id,
         projectId: 'p1',
         actorId: 'u1',
-        action: 'attachment.uploaded',
-        attachmentId: saved.id,
-        detail: { submittalId: 's1', fileName: 'a_b.pdf', contentType: 'application/pdf', sizeBytes: 8 },
+        after: { submittalId: 's1', fileName: 'a_b.pdf', contentType: 'application/pdf', sizeBytes: 8 },
       },
     ]);
   });
@@ -152,28 +101,48 @@ describe('DeleteAttachment and DownloadAttachment', () => {
     await expect(remove.execute(actor(), 'p1', 's1', 'missing')).rejects.toBeInstanceOf(AttachmentNotFoundError);
   });
 
-  it('audits a delete with the deleting user and what was removed (L5)', async () => {
+  it('audits a delete with the deleting user and what was removed', async () => {
     const { upload, repo, storage } = setup();
     const audit = new MemoryAudit();
     const saved = await upload.execute(input(file('a.pdf')));
     await new DeleteAttachment(repo, storage, audit, directly).execute(actor({ isAdmin: true }), 'p1', 's1', saved.id);
     expect(audit.entries).toEqual([
       {
+        action: 'attachment.deleted',
+        entityType: 'attachment',
+        entityId: saved.id,
         projectId: 'p1',
         actorId: 'u2',
-        action: 'attachment.deleted',
-        attachmentId: saved.id,
-        detail: { submittalId: 's1', fileName: 'a.pdf', contentType: 'application/pdf', sizeBytes: 8 },
+        before: { submittalId: 's1', fileName: 'a.pdf', contentType: 'application/pdf', sizeBytes: 8 },
       },
     ]);
   });
 
   it('downloads the stored bytes with the stored name and type, and answers not found when the bytes are gone', async () => {
     const { upload, repo, storage } = setup();
-    const download = new DownloadAttachment(repo, storage);
+    const download = new DownloadAttachment(repo, storage, new MemoryAudit(), noScan);
     const saved = await upload.execute(input(file('a.pdf', 6)));
-    expect(await download.execute('p1', 's1', saved.id)).toMatchObject({ fileName: 'a.pdf', contentType: 'application/pdf' });
+    expect(await download.execute('u2', 'p1', 's1', saved.id)).toMatchObject({ fileName: 'a.pdf', contentType: 'application/pdf' });
     await storage.delete(`attachments/p1/s1/${saved.id}`);
-    await expect(download.execute('p1', 's1', saved.id)).rejects.toBeInstanceOf(AttachmentNotFoundError);
+    await expect(download.execute('u2', 'p1', 's1', saved.id)).rejects.toBeInstanceOf(AttachmentNotFoundError);
+  });
+
+  it('audits every download with the reader, the project and the file; a missing file is not audited', async () => {
+    const { upload, repo, storage } = setup();
+    const audit = new MemoryAudit();
+    const saved = await upload.execute(input(file('a.pdf', 6)));
+    await new DownloadAttachment(repo, storage, audit, noScan).execute('u2', 'p1', 's1', saved.id);
+    expect(audit.entries).toEqual([
+      {
+        action: 'attachment.downloaded',
+        entityType: 'attachment',
+        entityId: saved.id,
+        projectId: 'p1',
+        actorId: 'u2',
+        before: { submittalId: 's1', fileName: 'a.pdf', contentType: 'application/pdf', sizeBytes: 6 },
+      },
+    ]);
+    await expect(new DownloadAttachment(repo, storage, audit, noScan).execute('u2', 'p1', 's1', 'missing')).rejects.toBeInstanceOf(AttachmentNotFoundError);
+    expect(audit.entries).toHaveLength(1);
   });
 });

@@ -9,7 +9,7 @@ async function projectWithData(w: World, code = 'i200') {
 }
 
 describe('holds: a file that looks dangerous waits for a decision', () => {
-  it('holds MANY_ROWS_REMOVED, applies nothing, announces the hold; confirming applies it as parsed (and is idempotent)', async () => {
+  it('holds MANY_ROWS_REMOVED, applies nothing; confirming applies it as parsed (and is idempotent)', async () => {
     const w = buildWorld();
     const project = await projectWithData(w);
     w.projects.members.set(ENGINEER.userId ?? '', new Set([project.id]));
@@ -17,7 +17,6 @@ describe('holds: a file that looks dangerous waits for a decision', () => {
     expect(held.run.status).toBe('NEEDS_CONFIRMATION');
     expect(held.run.holds.map((h) => h.code)).toEqual(['MANY_ROWS_REMOVED']);
     expect(w.rows.live(project.id, 'UNIFIED')).toBe(51);
-    expect(w.bus.names()).toEqual(['LogSynced', 'SyncHeld']);
     const file = [...w.files.files.values()].find((f) => f.id === held.run.fileId);
     expect(file).toMatchObject({ status: 'PENDING' });
 
@@ -28,7 +27,7 @@ describe('holds: a file that looks dangerous waits for a decision', () => {
     expect(w.rows.live(project.id, 'UNIFIED')).toBe(14);
     expect((await w.decide.confirm(ENGINEER, project.id, held.run.id)).id).toBe(held.run.id);
     expect(w.audit.entries.map((e) => e.action)).toEqual(['sync.hold.confirmed']);
-    expect(w.audit.entries[0]).toMatchObject({ actorId: ENGINEER.userId, runId: held.run.id, detail: { holds: 'MANY_ROWS_REMOVED', removed: 37 } });
+    expect(w.audit.entries[0]).toMatchObject({ actorId: ENGINEER.userId, entityId: held.run.id, after: { holds: 'MANY_ROWS_REMOVED', removed: 37 } });
     expect(w.rows.applyCalls).toBe(2);
     expect([...w.files.files.values()].filter((f) => f.status === 'ACTIVE').map((f) => f.id)).toEqual([held.run.fileId]);
   });
@@ -94,7 +93,7 @@ describe('legacy logs and the switch to the unified file (ADR-0011)', () => {
     expect(confirmed.status).toMatch(/SUCCEEDED/);
     expect(w.rows.live(project.id, 'LEGACY')).toBe(0);
     expect(w.audit.entries.map((e) => e.action)).toEqual(['sync.hold.confirmed', 'legacy.switched']);
-    expect(w.audit.entries[1]?.detail).toMatchObject({ logType: 'MS', legacyRowsRetired: 2 });
+    expect(w.audit.entries[1]?.after).toMatchObject({ logType: 'MS', legacyRowsRetired: 2 });
     expect(w.rows.live(project.id, 'UNIFIED')).toBe(51);
     expect([...w.files.files.values()].filter((f) => f.source === 'LEGACY').map((f) => f.status)).toEqual(['SUPERSEDED']);
   });

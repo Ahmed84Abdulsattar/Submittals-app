@@ -7,7 +7,6 @@ import {
   Post,
   Req,
   Res,
-  UseFilters,
 } from '@nestjs/common';
 import {
   ChangePasswordSchema,
@@ -34,7 +33,6 @@ import {
   LogoutUser,
   type RequestMeta,
 } from '../application';
-import { IdentityErrorFilter } from './identity-error.filter';
 
 const metaOf = (request: Request): RequestMeta => ({
   ip: request.ip ?? null,
@@ -43,7 +41,6 @@ const metaOf = (request: Request): RequestMeta => ({
 
 /** Sign-in, sign-out, change-password, the caller and the deployment config (ADR-0013). Thin: validate, call, map. */
 @Controller()
-@UseFilters(IdentityErrorFilter)
 export class AuthController {
   constructor(
     @Inject(LoginUser) private readonly loginUser: LoginUser,
@@ -86,8 +83,10 @@ export class AuthController {
     @Auth() auth: RequestAuth,
     @Body(new ZodBody(ChangePasswordSchema)) body: ChangePassword,
     @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
   ): Promise<void> {
-    await this.changePasswordUseCase.execute(auth.user.id, auth.sessionId, body, metaOf(request));
+    const { token } = await this.changePasswordUseCase.execute(auth.user.id, body, metaOf(request));
+    this.cookies.issue(response, token);
   }
 
   @Authenticated()

@@ -1,8 +1,9 @@
-import type { FileStatus, LogType } from '@innovo/contracts';
+import { LOG_TYPE_NAMES, type FileStatus, type LogType } from '@innovo/contracts';
+import { plural } from '@/shared/i18n';
 
 /** Wording of the Import hub (docs/product/import-area.md section 4). Plain words only. */
 export const hubMessages = {
-  pageTitle: 'Import',
+  pageTitle: 'Import and sync',
   note: 'Upload an Excel log. The project and the log are found from the file itself.',
   /** For who only uploads, when the SharePoint sync is on. */
   byHand: 'Logs normally arrive from SharePoint by themselves. Upload an Excel log by hand only when it is needed.',
@@ -12,18 +13,18 @@ export const hubMessages = {
     error: 'The list could not be loaded',
     allClear: 'All clear',
     allClearHint: 'No file is waiting, every log was read, no row needs a decision and every ended month is closed.',
-    waitingTitle: (n: number) => (n === 1 ? '1 file is waiting for you' : `${n} files are waiting for you`),
+    waitingTitle: (n: number) => `${plural(n, 'file is', 'files are')} waiting for you`,
     waitingAll: (n: number) => `All ${n} waiting files`,
-    review: (n: number) => (n === 1 ? '1 row to review' : `${n} rows to review`),
+    review: (n: number) => plural(n, 'row to review', 'rows to review'),
     reviewHint: 'Not counted on dashboards until you accept them.',
     reviewLink: 'Review rows',
-    failedTitle: (n: number) => (n === 1 ? '1 log could not be read' : `${n} logs could not be read`),
+    failedTitle: (n: number) => `${plural(n, 'log')} could not be read`,
     failedHint: 'The last good data stays on the dashboards until a newer file is read.',
     /** No number: the Files page lists every refused file, also older ones and those an administrator refused. */
     failedAll: 'All refused files',
     failedWhen: (when: string) => `Tried ${when}`,
     failedNoReason: 'The file could not be read.',
-    monthsTitle: (n: number) => (n === 1 ? '1 ended month is not closed' : `${n} ended months are not closed`),
+    monthsTitle: (n: number) => `${plural(n, 'ended month is', 'ended months are')} not closed`,
     monthsHint: 'Check each month on the Month-end page and confirm it.',
     monthsAll: (n: number) => `All ${n} open months`,
     monthLink: (code: string, month: string, logs: string) => `Close ${month} for ${code}, ${logs}`,
@@ -31,7 +32,7 @@ export const hubMessages = {
   },
   /** SharePoint files that name no project. */
   unmatched: {
-    title: (n: number) => (n === 1 ? '1 file without a project' : `${n} files without a project`),
+    title: (n: number) => `${plural(n, 'file')} without a project`,
     hint: 'Correct the Project Code (cell C4) in SharePoint; the file is read again at the next check. A new code adds its project by itself, active at once.',
     more: (n: number) => `and ${n} more`,
     delete: 'Delete',
@@ -48,7 +49,6 @@ export const hubMessages = {
   noAccess: {
     title: 'Nothing to do here for you',
     description: 'Logs are uploaded by engineers, technical managers and administrators. The dashboard shows the latest figures of your projects.',
-    link: 'Open the dashboard',
   },
   recent: {
     title: 'Recent files',
@@ -78,8 +78,4 @@ export const hubStatusHints: Record<FileStatus, string> = {
 };
 
 /** Which log a file is for, beside its project code (the three logs stay apart, D40). */
-export const hubLogNames: Record<LogType, string> = {
-  SD: 'Shop Drawings',
-  MS: 'Materials',
-  AB: 'As Built',
-};
+export const hubLogNames: Readonly<Record<LogType, string>> = LOG_TYPE_NAMES;

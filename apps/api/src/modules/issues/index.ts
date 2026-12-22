@@ -7,3 +7,5 @@
 export { IssuesModule } from './issues.module';
 export { IssuesProjectPurge } from './application/project-purge';
 export { ProjectIssues } from './application/project-issues';
+/** How this module's domain errors are answered over HTTP (registered with the problem filter by the composition root). */
+export { ISSUES_PROBLEMS } from './http/issues-problems';

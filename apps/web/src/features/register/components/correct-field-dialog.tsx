@@ -16,13 +16,14 @@ interface CorrectFieldDialogProps {
 
 const codeOptions = CONSULTANT_CODES.map((code) => ({ value: code, label: code }));
 
-function ValueInput({ field, value, error, onChange }: {
+function ValueInput({ field, value, error, disabled, onChange }: {
   field: FieldView;
   value: string;
   error: string | undefined;
+  disabled: boolean;
   onChange: (value: string) => void;
 }) {
-  const common = { label: text.newValue, error };
+  const common = { label: text.newValue, error, disabled };
   if (field.kind === 'date') return <DatePicker {...common} value={value} onChange={onChange} />;
   if (field.kind === 'code') {
     return <Select {...common} placeholder={text.blank} options={codeOptions} value={value} onValueChange={onChange} />;
@@ -71,12 +72,13 @@ export function CorrectFieldDialog({ submittal, field, onClose }: CorrectFieldDi
   return (
     <Modal
       open
+      busy={form.pending}
       onClose={onClose}
       title={text.title}
       description={text.description}
       footer={
         <div className="flex flex-wrap justify-end gap-2">
-          <Button variant="secondary" onClick={onClose}>{text.cancel}</Button>
+          <Button variant="secondary" disabled={form.pending} onClick={onClose}>{text.cancel}</Button>
           <Button type="submit" form="correct-field-form" loading={form.pending}>{text.save}</Button>
         </div>
       }
@@ -95,8 +97,8 @@ export function CorrectFieldDialog({ submittal, field, onClose }: CorrectFieldDi
           <span className="text-fg-muted">{text.excelValue}: </span>
           <span className="font-medium">{displayField(field.kind, excelValueOf(submittal, field))}</span>
         </p>
-        <ValueInput field={field} value={form.value} error={form.errors.value} onChange={form.setValue} />
-        <Textarea label={text.reason} hint={text.reasonHint} required value={form.reason} error={form.errors.reason} onChange={(e) => form.setReason(e.target.value)} />
+        <ValueInput field={field} value={form.value} error={form.errors.value} disabled={form.pending} onChange={form.setValue} />
+        <Textarea label={text.reason} hint={text.reasonHint} required disabled={form.pending} value={form.reason} error={form.errors.reason} onChange={(e) => form.setReason(e.target.value)} />
         {form.failure !== null && <p role="alert" className="text-sm font-medium">{form.failure}</p>}
       </form>
     </Modal>

@@ -1,7 +1,7 @@
 import * as XLSX from 'xlsx';
 import { assertReadable, ImportLimitError, MAX_ROWS_PER_SHEET } from './limits';
 import { assertNoMacroParts } from './macros';
-import { assertArchiveLimits } from './zip-scan';
+import { assertArchiveLimits, assertInflatedLimits } from './zip-scan';
 /** Binary workbook as handed over by the browser (File.arrayBuffer()) or Node (fs.readFile). */
 export type WorkbookInput = ArrayBuffer | Uint8Array;
 
@@ -94,13 +94,15 @@ function parse(data: Uint8Array, options: XLSX.ParsingOptions): XLSX.WorkBook {
 
 /**
  * Parses the xlsx bytes. Dates stay serial numbers (cellDates off) so the conversion is ours and testable.
- * Limits (S-M1): size, zip signature and macros (R11, NOT_XLSX) are checked first; only the `wanted` sheets are parsed, without
- * formulas, HTML, styles, VBA or text rendering, and never more than MAX_ROWS_PER_SHEET + 1 rows each.
+ * Limits (S-M1): size, zip signature, macros (R11, NOT_XLSX) and the real inflated size of every part are checked first;
+ * only the `wanted` sheets are parsed, without formulas, HTML, styles, VBA or text rendering, and never more than
+ * MAX_ROWS_PER_SHEET + 1 rows each.
  */
 export function readWorkbook(input: WorkbookInput, wanted: readonly string[]): ReadWorkbook {
   const data = toBytes(input);
   assertReadable(data);
   assertArchiveLimits(data);
+  assertInflatedLimits(data);
   const names = parse(data, { bookSheets: true }).SheetNames;
   const wantedKeys = new Set(wanted.map(normaliseSheetName));
   const sheets = names.filter((n) => wantedKeys.has(normaliseSheetName(n)));

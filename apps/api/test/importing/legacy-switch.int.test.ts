@@ -1,10 +1,10 @@
 import { LEGACY_PROFILES, UNIFIED_MS_V1 } from '@innovo/importer';
 import { buildLegacyWorkbook, buildUnifiedWorkbook, msSampleRows } from '@innovo/importer/fixtures';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import type { PrismaClient } from '../../src/database';
 import { createProject } from '../db/factories';
 import { startTestDatabase, type TestDatabase } from '../db/test-database';
 import { adminClient, type TestApp } from '../http/test-app';
+import { seedTemplate } from '../support/seed-template';
 import { startImportingApp } from './app';
 import { UploadClient } from './uploads';
 
@@ -29,25 +29,6 @@ const unifiedFile = (code: string): Uint8Array =>
   });
 
 /** The template's status codes, as the seed loads them: a legacy log is read against a project that already has them. */
-async function seedTemplate(prisma: PrismaClient): Promise<string> {
-  const template = await prisma.templateVersion.create({ data: { code: 'unified-v1', name: 'T' } });
-  const set = await prisma.referenceSet.create({ data: { templateVersionId: template.id, scopeKey: 'TEMPLATE' } });
-  const codes = [
-    ['A', 'APPROVED'],
-    ['B', 'APPROVED'],
-    ['C', 'REJECTED'],
-    ['D', 'REJECTED'],
-    ['E', 'OTHER'],
-    ['TR', 'OTHER'],
-    ['UR', 'UNDER_REVIEW'],
-    ['NS', 'NOT_SUBMITTED'],
-  ] as const;
-  await prisma.statusCode.createMany({
-    data: codes.map(([code, category], seq) => ({ referenceSetId: set.id, code, description: code, category, seq })),
-  });
-  return template.id;
-}
-
 /** The transitional legacy importer (ADR-0011): import on the Import page, all revisions, then the held switch to the unified file. */
 describe('legacy import and LEGACY_SWITCH (HTTP, PostgreSQL)', () => {
   let db: TestDatabase;

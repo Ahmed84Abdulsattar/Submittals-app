@@ -4,28 +4,25 @@ import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
-  CSRF_COOKIE,
-  CSRF_HEADER,
   CommonModule,
   PROJECT_ACCESS,
-  SESSION_COOKIE,
   SESSION_STORE,
-  SessionCookies,
   configureApp,
   createLogger,
-  sha256,
   type CommonOptions,
   type ProjectAccess,
-  type SessionStore,
-  type SessionUser,
 } from '../../../common';
 import { ListIssueCategories } from '../application/issue-categories';
 import { CreateIssue, ListIssues, UpdateIssue } from '../application/issue-use-cases';
 import { IssueSubmittals } from '../application/issue-submittals';
-import { MemoryIssueAudit, MemoryIssueLinks, MemoryIssues, MemorySubmittals, directUnitOfWork } from '../application/issues.fakes.fixture';
+import { MemoryIssueLinks, MemoryIssues, MemorySubmittals } from '../application/issues.fakes.fixture';
+import { ImmediateUnitOfWork, RecordingAuditTrail } from '../../../platform/persistence/testing';
+import { AUDIT_TRAIL, UNIT_OF_WORK } from '../../../platform/persistence';
 import { SubmittalLookup } from '../../submittals';
-import { ISSUE_AUDIT_TRAIL, ISSUE_LINK_STORE, ISSUE_REPOSITORY, ISSUE_UNIT_OF_WORK } from '../application/ports';
+import { ISSUE_LINK_STORE, ISSUE_REPOSITORY } from '../application/ports';
 import { IssuesController } from './issues.controller';
+import { DOMAIN_PROBLEM_TABLES } from '../../../domain-problems';
+import { sessionStub } from '../../../../test/support/session-stub';
 
 const options: CommonOptions = {
   nodeEnv: 'test',
@@ -36,24 +33,8 @@ const options: CommonOptions = {
   docsEnabled: false,
   logLevel: 'silent',
 };
-const ROLES = { engineer: 'ENGINEER', viewer: 'VIEWER' } as const;
-const userOf = (role: SessionUser['role']): SessionUser => ({
-  id: `u-${role}`,
-  email: `${role}@innovogroup.com`,
-  name: role,
-  role,
-  status: 'ACTIVE',
-  mustChangePassword: false,
-});
-const sessions: SessionStore = {
-  findByTokenHash: (hash) => {
-    for (const role of Object.values(ROLES))
-      if (sha256(role) === hash)
-        return Promise.resolve({ id: role, user: userOf(role), expiresAt: new Date(Date.now() + 600_000), createdAt: new Date(), lastSeenAt: new Date() });
-    return Promise.resolve(null);
-  },
-  extend: () => Promise.resolve(),
-};
+const ROLES = { admin: 'ADMIN', engineer: 'ENGINEER', viewer: 'VIEWER' } as const;
+const { sessions, as } = sessionStub(ROLES, options, (role) => `u-${role}`);
 // No project is reachable and nobody is a member: issues are company-wide (D46), the guard must not ask.
 const access: ProjectAccess = {
   statusOf: () => Promise.resolve(null),
@@ -71,12 +52,12 @@ const access: ProjectAccess = {
 class PortsModule {}
 
 @Module({
-  imports: [CommonModule.forRoot(options, [PortsModule])],
+  imports: [CommonModule.forRoot(options, [PortsModule], DOMAIN_PROBLEM_TABLES)],
   controllers: [IssuesController],
   providers: [
     { provide: ISSUE_REPOSITORY, useClass: MemoryIssues },
-    { provide: ISSUE_AUDIT_TRAIL, useClass: MemoryIssueAudit },
-    { provide: ISSUE_UNIT_OF_WORK, useValue: directUnitOfWork },
+    { provide: AUDIT_TRAIL, useClass: RecordingAuditTrail },
+    { provide: UNIT_OF_WORK, useClass: ImmediateUnitOfWork },
     { provide: ISSUE_LINK_STORE, useClass: MemoryIssueLinks },
     { provide: SubmittalLookup, useValue: new MemorySubmittals() },
     IssueSubmittals,
@@ -87,12 +68,6 @@ class PortsModule {}
   ],
 })
 class TestAppModule {}
-
-const as = (role: keyof typeof ROLES, write = false): Record<string, string> => {
-  const token = ROLES[role];
-  const csrf = new SessionCookies(options).csrfTokenFor(sha256(token));
-  return { cookie: `${SESSION_COOKIE}=${token}; ${CSRF_COOKIE}=${csrf}`, ...(write ? { [CSRF_HEADER]: csrf } : {}) };
-};
 
 describe('issues HTTP', () => {
   let app: INestApplication;
@@ -107,7 +82,7 @@ describe('issues HTTP', () => {
     await app.close();
   });
 
-  it('creates (201), lists and updates an issue without any project; only issues:write may write', async () => {
+  it('creates (201), lists and updates an issue without any project; issues:write creates, only an admin edits', async () => {
     const body = { type: 'CONCERN', title: 'Crane clash', buildingCodes: ['B2'] };
     expect((await http().post('/api/issues').set(as('viewer', true)).send(body)).status).toBe(403);
     const created = await http().post('/api/issues').set(as('engineer', true)).send(body);
@@ -116,7 +91,8 @@ describe('issues HTTP', () => {
     const page = await http().get('/api/issues?type=CONCERN').set(as('viewer'));
     expect(page.body).toMatchObject({ total: 1, page: 1, pageSize: 50 });
     expect(issue.status).toBe('OPEN');
-    const patched = await http().patch(`/api/issues/${issue.id}`).set(as('engineer', true)).send({ status: 'CLOSED' });
+    expect((await http().patch(`/api/issues/${issue.id}`).set(as('engineer', true)).send({ status: 'CLOSED' })).status).toBe(403);
+    const patched = await http().patch(`/api/issues/${issue.id}`).set(as('admin', true)).send({ status: 'CLOSED' });
     expect(IssueSchema.parse(patched.body)).toMatchObject({ status: 'CLOSED', title: 'Crane clash' });
     expect((await http().get('/api/projects/p1/issues').set(as('viewer'))).status).toBe(404);
   });
@@ -143,7 +119,7 @@ describe('issues HTTP', () => {
     expect((await post({ type: 'CONCERN', status: 'OPEN' })).status).toBe(400);
     expect((await post({ type: 'CONCERN', title: 't', status: 'OPEN', hack: 1 })).status).toBe(400);
     expect((await post({ type: 'CONCERN', title: 't', status: 'Open' })).status).toBe(400);
-    const patch = (id: string, b: object) => http().patch(`/api/issues/${id}`).set(as('engineer', true)).send(b);
+    const patch = (id: string, b: object) => http().patch(`/api/issues/${id}`).set(as('admin', true)).send(b);
     expect((await patch('i1', {})).status).toBe(400);
     expect((await patch('i1', { type: 'IMPACT' })).status).toBe(400);
     const missing = await patch('nope', { status: 'CLOSED' });
@@ -156,7 +132,7 @@ describe('issues HTTP', () => {
     const refusedCreate = await post({ type: 'CONCERN', title: 'Born closed', status: 'CLOSED' });
     expect(refusedCreate.status).toBe(422);
     const { id } = IssueSchema.parse((await post({ type: 'IMPACT', title: 'Delay' })).body);
-    const refused = await http().patch(`/api/issues/${id}`).set(as('engineer', true)).send({ status: 'REOPENED' });
+    const refused = await http().patch(`/api/issues/${id}`).set(as('admin', true)).send({ status: 'REOPENED' });
     expect(refused.status).toBe(422);
     expect(refused.body as ProblemDetails).toMatchObject({
       status: 422,

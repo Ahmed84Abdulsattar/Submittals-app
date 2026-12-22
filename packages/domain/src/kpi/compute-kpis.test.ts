@@ -127,6 +127,19 @@ describe('computeKpis', () => {
     expect(structure?.statuses).toHaveLength(8);
     expect(k.statusDistribution.map((s) => s.status)).toEqual(['A', 'B', 'C', 'D', 'E', 'TR', 'UR', 'NS']);
   });
+
+  it("tells for each status of the distribution which figure it counts in, from the project's status codes", () => {
+    const own = {
+      ...settings,
+      statusCodes: settings.statusCodes.map((s) => (s.code === 'B' ? { ...s, category: 'OTHER' as const } : s)),
+    };
+    const categoryOf = (status: string) =>
+      computeKpis(msSampleRows(), own, { today }).statusDistribution.find((s) => s.status === status)?.category;
+    expect(categoryOf('A')).toBe('APPROVED');
+    expect(categoryOf('B')).toBe('OTHER');
+    expect(categoryOf('C')).toBe('REJECTED');
+    expect(categoryOf('UR')).toBe('UNDER_REVIEW');
+  });
 });
 
 describe('computePortfolioKpis', () => {

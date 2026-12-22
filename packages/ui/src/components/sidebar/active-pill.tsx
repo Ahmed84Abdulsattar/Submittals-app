@@ -40,8 +40,8 @@ const same = (a: Box | null, b: Box | null) =>
     a.height === b.height);
 
 /**
- * The one active pill of the side panel (Option A glossy aqua: gradient, glow and top highlight, see .ui-nav-pill). It is a single element that slides to the current
- * item with `translateY` (320 ms spring); item colours cross-fade. It re-measures after every render and when the
+ * The one active row of the side panel: a light fill with a 3 px aqua bar at the inline start (.ui-nav-pill). It is a
+ * single element that moves to the current item with `translateY` (160 ms ease-out); item colours cross-fade. It re-measures after every render and when the
  * navigation resizes (collapse, fonts), and does not animate on the first placement.
  */
 export function ActivePill({ navRef }: { navRef: RefObject<HTMLElement | null> }) {
@@ -77,8 +77,8 @@ export function ActivePill({ navRef }: { navRef: RefObject<HTMLElement | null> }
         transform: `translateY(${box.top}px)`,
       }}
       className={cx(
-        'ui-nav-pill pointer-events-none absolute top-0 -z-10 rounded-xl',
-        ready && 'ui-motion transition-transform duration-320 ease-spring',
+        'ui-nav-pill pointer-events-none absolute top-0 -z-10',
+        ready && 'ui-motion transition-transform duration-160 ease-out',
       )}
     />
   );

@@ -1,15 +1,15 @@
 'use client';
 
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { UpdateGroupIdSchema, type PortfolioUpdates, type UpdateGroupId } from '@innovo/contracts';
-import { DataTable, EmptyState, Figure, Input, inlineLinkClass, type Column, type SortState } from '@innovo/ui';
-import { PROJECT_PARAM, logTypeLabel } from '@/shared/filters';
+import { DataTable, EmptyState, Input, countColumn as uiCountColumn, inlineLinkClass, type Column, type SortState } from '@innovo/ui';
+import { logTypeLabel } from '@/shared/filters';
 import { useFirstRows } from '@/shared/lists';
+import { updatesHref } from '@/shared/navigation';
 import { matchesText } from '@/shared/search';
-import { PERIOD_PARAM } from '../lib/url-view';
 import { updatesMessages } from '../messages';
+import { useNavigate } from '@/shared/layout';
 
 const text = updatesMessages.all;
 type ProjectLine = PortfolioUpdates['projects'][number];
@@ -31,15 +31,8 @@ const WIDTH: Record<UpdateGroupId, string> = {
   REMOVED: '7rem',
 };
 
-const countColumn = (id: string, header: string, width: string, of: (line: ProjectLine) => number): Column<ProjectLine> => ({
-  id,
-  header,
-  width,
-  align: 'end',
-  wrapHeader: true,
-  sortable: true,
-  cell: (line) => <Figure value={of(line)} format="count" mutedZero />,
-});
+const countColumn = (id: string, header: string, width: string, of: (line: ProjectLine) => number): Column<ProjectLine> =>
+  uiCountColumn<ProjectLine>({ id, header, width, wrapHeader: true, value: of });
 
 function columnsOf(hrefOf: (line: ProjectLine) => string): Column<ProjectLine>[] {
   return [
@@ -53,7 +46,7 @@ function columnsOf(hrefOf: (line: ProjectLine) => string): Column<ProjectLine>[]
           <Link href={hrefOf(line)} className={inlineLinkClass}>
             {line.name}
           </Link>
-          <span className="block text-caption text-fg-muted">{line.code}</span>
+          <span className="block text-xs text-fg-muted">{line.code}</span>
         </>
       ),
     },
@@ -72,7 +65,7 @@ function sorted(lines: readonly ProjectLine[], { columnId, direction }: SortStat
 }
 
 const hrefIn = (data: PortfolioUpdates) => (line: ProjectLine) =>
-  `/updates?${new URLSearchParams({ [PROJECT_PARAM]: line.projectId, logType: data.logType, [PERIOD_PARAM]: data.period }).toString()}`;
+  updatesHref({ projectId: line.projectId, logType: data.logType, period: data.period });
 
 function Search({ value, onChange }: { value: string; onChange: (value: string) => void }) {
   return (
@@ -91,7 +84,7 @@ function Search({ value, onChange }: { value: string; onChange: (value: string) 
 
 /** One line per project with how much changed, the busiest first; a line opens the project on the same log and period. */
 export function ProjectsOverview({ data }: { data: PortfolioUpdates }) {
-  const router = useRouter();
+  const navigate = useNavigate();
   const [search, setSearch] = useState('');
   const [sort, setSort] = useState(MOST_CHANGES);
   const changed = data.projects.filter((line) => line.listed > 0);
@@ -113,7 +106,7 @@ export function ProjectsOverview({ data }: { data: PortfolioUpdates }) {
           columns={columnsOf(hrefOf)}
           rows={shown}
           getRowId={(line) => line.projectId}
-          onRowClick={(line) => router.push(hrefOf(line))}
+          onRowClick={(line) => void navigate(hrefOf(line))}
           sort={sort}
           onSortChange={(next) => setSort(next ?? MOST_CHANGES)}
           layout="fixed"

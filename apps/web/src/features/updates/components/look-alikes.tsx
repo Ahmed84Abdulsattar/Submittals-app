@@ -50,7 +50,7 @@ function CountAsOneDialog({ pair, onClose }: { pair: LookAlike; onClose: () => v
     </>
   );
   return (
-    <Modal open onClose={onClose} title={text.dialogTitle} description={text.dialogText(pair.name, pair.like)} footer={footer}>
+    <Modal open busy={saving} onClose={onClose} title={text.dialogTitle} description={text.dialogText(pair.name, pair.like)} footer={footer}>
       <form id={formId} noValidate onSubmit={submit}>
         <Textarea label={text.reason} value={reason} rows={2} maxLength={MAX_MERGE_REASON} error={error} disabled={saving} required onChange={(e) => setReason(e.target.value)} />
       </form>

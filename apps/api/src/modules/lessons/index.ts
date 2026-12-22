@@ -4,3 +4,5 @@
  */
 export { LessonsModule } from './lessons.module';
 export { LessonsProjectPurge } from './application/project-purge';
+/** How this module's domain errors are answered over HTTP (registered with the problem filter by the composition root). */
+export { LESSONS_PROBLEMS } from './http/lessons-problems';

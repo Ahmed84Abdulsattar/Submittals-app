@@ -9,7 +9,10 @@ export interface SpinnerProps {
   className?: string;
 }
 
-/** Indeterminate progress ring. Inherits the text colour. */
+/**
+ * Indeterminate progress ring. Inherits the text colour. It keeps turning under reduced motion (it is not a
+ * ui-motion element): a still ring reads as a frozen screen, and a small steady rotation is not decorative motion.
+ */
 export function Spinner({ size = 20, label = 'Loading', className }: SpinnerProps) {
   return (
     <span
@@ -17,7 +20,7 @@ export function Spinner({ size = 20, label = 'Loading', className }: SpinnerProp
       aria-label={label || undefined}
       aria-hidden={label ? undefined : true}
       className={cx(
-        'ui-motion inline-block shrink-0 rounded-full border-2 border-current border-e-transparent',
+        'ui-spinner inline-block shrink-0 rounded-full border-2 border-current border-e-transparent',
         className,
       )}
       style={{ width: size, height: size, animation: 'ui-spin 0.8s linear infinite' }}

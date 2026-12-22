@@ -1,6 +1,4 @@
 import { countLatest, type LogType, type RowSource, type SubmittalRowData } from '@innovo/domain';
-import type { EventBus, EventDefinition } from '../../../platform/events';
-import type { JsonObject } from '../../../platform/json';
 import type { Snapshot } from './fake-repositories.fixture';
 import type {
   Actor,
@@ -17,8 +15,8 @@ import type {
   RunLock,
   StoredPlanRow,
   SyncRows,
-  UnitOfWork,
 } from './ports';
+import type { UnitOfWork } from '../../../platform/persistence';
 
 export class FakeProjects implements ProjectsDirectory, ProjectVisibility {
   readonly projects = new Map<string, ProjectRef>();
@@ -176,7 +174,6 @@ export class FakeRows implements SyncRows {
       correctionsResolved: 0,
       correctionsInConflict: 0,
       conflicts: [],
-      afterCommit: () => Promise.resolve(),
     });
   }
 
@@ -261,25 +258,3 @@ export class FakeUnitOfWork implements UnitOfWork {
     }
   }
 }
-
-export class RecordingBus implements EventBus {
-  readonly events: { name: string; payload: JsonObject }[] = [];
-
-  publish<T extends JsonObject>(event: EventDefinition<T>, payload: T): Promise<void> {
-    this.events.push({ name: event.name, payload });
-    return Promise.resolve();
-  }
-
-  publishOrFail<T extends JsonObject>(event: EventDefinition<T>, payload: T): Promise<void> {
-    return this.publish(event, payload);
-  }
-
-  subscribe(): () => void {
-    return () => undefined;
-  }
-
-  names(): string[] {
-    return this.events.map((e) => e.name.replace('importing.', ''));
-  }
-}
-

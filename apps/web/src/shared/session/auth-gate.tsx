@@ -2,12 +2,13 @@
 
 import { ErrorState, Spinner } from '@innovo/ui';
 import { usePathname, useRouter } from 'next/navigation';
-import { useEffect, type ReactNode } from 'react';
-import { busyMessageOf, isApiUnreachable } from '../api';
+import { Fragment, useEffect, type ReactNode } from 'react';
+import { busyMessageOf, isApiUnreachable, usePrefetchSession } from '../api';
 import { ApiOfflineScreen } from '../feedback';
 import { decideAccess } from './access';
 import { sessionMessages as text } from './messages';
-import { CHANGE_PASSWORD_PATH, loginPathFor } from './routes';
+import { CHANGE_PASSWORD_PATH, isBareRoute, loginPathFor } from './routes';
+import { useBusinessTimeZone } from './use-business-time-zone';
 import { useMe } from './use-me';
 
 /**
@@ -17,9 +18,13 @@ import { useMe } from './use-me';
 export function AuthGate({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
+  // The project list (on every page) is asked together with `me`, not one round trip after it.
+  usePrefetchSession(!isBareRoute(pathname));
   const { me, isLoading, unauthenticated, error, refetch } = useMe();
   const failed = error !== null && !me;
   const access = decideAccess({ pathname, me, isLoading: isLoading && !failed, unauthenticated });
+  // A signed-in screen waits for the business time zone too, so no date is painted in UTC first.
+  const zone = useBusinessTimeZone(me !== undefined && !isBareRoute(pathname));
   const redirect = failed || access.kind !== 'redirect' ? null : access.to;
 
   useEffect(() => {
@@ -39,12 +44,13 @@ export function AuthGate({ children }: { children: ReactNode }) {
       />
     );
   }
-  if (access.kind !== 'allow') {
+  if (access.kind !== 'allow' || zone === null) {
     return (
       <div className="flex justify-center py-16">
         <Spinner size={28} label={text.checking} />
       </div>
     );
   }
-  return <>{children}</>;
+  // Keyed by the zone: a zone that arrives late (after a failed first try) redraws every date.
+  return <Fragment key={zone}>{children}</Fragment>;
 }

@@ -92,7 +92,7 @@ export function SubmittalRecords({ query, caption }: SubmittalRecordsProps) {
         getRowId={(row) => row.id}
         groupBy={groupBy}
         loading={page.query.isPending}
-        empty={<EmptyState title={text.emptyTitle} description={text.emptyDescription} />}
+        empty={<EmptyState graphic={false} title={text.emptyTitle} description={text.emptyDescription} />}
         layout="fixed"
         minTableWidth="52rem"
         density="compact"

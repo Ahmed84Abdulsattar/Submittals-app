@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import type { FileSummary } from '@innovo/contracts';
-import { Icon, Tag, cx, formatCount, formatDateTime, formatRelative } from '@innovo/ui';
+import { Icon, Tag, Tooltip, cx, formatCount, formatDateTime, formatRelative } from '@innovo/ui';
 import { fileHref } from '../lib/href';
 import { FileStatusChip } from './file-status-chip';
 import { filesMessages as m } from '../messages';
@@ -19,15 +19,17 @@ export function FormatTag({ format }: { format: FileSummary['format'] }) {
 function SourceGlyph({ origin }: { origin: FileSummary['origin'] }) {
   const label = origin === 'SHAREPOINT' ? m.origins.SHAREPOINT : m.origins.UPLOAD;
   return (
-    <span title={label} className="inline-flex shrink-0 text-fg-muted">
-      <Icon name={origin === 'SHAREPOINT' ? 'layers' : 'import'} size={16} />
-      <span className="sr-only">{label}</span>
-    </span>
+    <Tooltip content={label} className="inline-flex shrink-0">
+      <span className="inline-flex text-fg-muted">
+        <Icon name={origin === 'SHAREPOINT' ? 'layers' : 'import'} size={16} />
+        <span className="sr-only">{label}</span>
+      </span>
+    </Tooltip>
   );
 }
 
 /**
- * File name (14 / 500, two lines at most, full name in the tooltip) with its source glyph and the old-format tag.
+ * File name (14 / 500, wrapping to two lines at most) with its source glyph and the old-format tag.
  * In a version stack, history files (depth 1) sit 24 px in on a 1 px connector, in muted ink.
  */
 export function FileNameCell({ file, depth = 0 }: { file: FileSummary; depth?: 0 | 1 }) {
@@ -39,7 +41,7 @@ export function FileNameCell({ file, depth = 0 }: { file: FileSummary; depth?: 0
     >
       <span className="flex items-start gap-2">
         <SourceGlyph origin={file.origin} />
-        <span data-file-name className="line-clamp-2 text-sm font-medium [overflow-wrap:anywhere]" title={file.fileName}>
+        <span data-file-name className="line-clamp-2 text-sm font-medium [overflow-wrap:anywhere]">
           {file.fileName}
         </span>
       </span>
@@ -57,20 +59,20 @@ export function ProjectCell({ file }: { file: FileSummary }) {
   return (
     <span className="block min-w-28">
       <span className="flex items-center gap-2">
-        <span className="rounded-[4px] border border-hair px-1.5 text-[13px] font-semibold">{file.project.code}</span>
-        <span className="truncate">{file.project.name}</span>
+        <span className="rounded-sm border border-hair px-1.5 text-xs font-semibold">{file.project.code}</span>
+        <span className="line-clamp-2 [overflow-wrap:anywhere]">{file.project.name}</span>
       </span>
       <span className="block text-xs text-fg-muted">{m.logs[file.logType]}</span>
     </span>
   );
 }
 
-/** Relative upload time and who; the absolute time and the Excel save time in the tooltip (zone in the page caption). */
+/** Relative upload time and who; the absolute time and the Excel save time are read out, and shown on the file's page. */
 export function UploadedCell({ file }: { file: FileSummary }) {
   const tip = `${formatDateTime(file.uploadedAt)} · ${m.excelSaved(formatDateTime(file.lastModifiedAt))}`;
   return (
     <span className="block min-w-24">
-      <time dateTime={file.uploadedAt} title={tip} className="block">
+      <time dateTime={file.uploadedAt} className="block">
         {formatRelative(file.uploadedAt)}
         <span className="sr-only">, {tip}</span>
       </time>
@@ -122,7 +124,7 @@ export function ReviewCell({ file }: { file: FileSummary }) {
   );
 }
 
-/** The status chip; a refused file also says why, in the server's words (two lines, full text in the tooltip). */
+/** The status chip; a refused file also says why, in the server's words (two lines; the file's page has it in full). */
 export function StatusCell({ file }: { file: FileSummary }) {
   return (
     <span className="block min-w-28">
@@ -130,7 +132,7 @@ export function StatusCell({ file }: { file: FileSummary }) {
       {file.status === 'REFUSED' && file.refusedReason && (
         <span className="mt-1 block max-w-56 text-xs">
           <span className="sr-only">{m.refusedReason}: </span>
-          <span className="line-clamp-2 [overflow-wrap:anywhere]" title={file.refusedReason}>
+          <span className="line-clamp-2 [overflow-wrap:anywhere]">
             {file.refusedReason}
           </span>
         </span>

@@ -1,4 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { AUDIT_TRAIL, type AuditTrail } from '../../../platform/persistence';
+import { importAuditRecord } from './import-audit';
 import type { ImportMapping } from '@innovo/contracts';
 import { sameProjectCode } from '@innovo/domain';
 import { LEGACY_FIELD_LABELS, LEGACY_PROFILES, type LegacyAutoResult, type LegacyField, type LegacyLogType, type LegacyMapping } from '@innovo/importer';
@@ -6,12 +8,10 @@ import { LegacyMappingInvalidError, ProjectNotFoundError } from '../domain/error
 import { assertNotSwitched } from './legacy-checks';
 import {
   FILE_REPOSITORY,
-  IMPORT_AUDIT,
   LEGACY_MAPPINGS,
   PROJECTS_DIRECTORY,
   type Actor,
   type FileRepository,
-  type ImportAudit,
   type LegacyMappings,
   type ProjectRef,
   type ProjectsDirectory,
@@ -51,7 +51,7 @@ export class LegacyUpload {
     @Inject(PROJECTS_DIRECTORY) private readonly projects: ProjectsDirectory,
     @Inject(FILE_REPOSITORY) private readonly files: FileRepository,
     @Inject(LEGACY_MAPPINGS) private readonly mappings: LegacyMappings,
-    @Inject(IMPORT_AUDIT) private readonly audit: ImportAudit,
+    @Inject(AUDIT_TRAIL) private readonly audit: AuditTrail,
     @Inject(SyncFile) private readonly sync: SyncFile,
     @Inject(WORKBOOK_READER) private readonly reader: WorkbookReader,
   ) {}
@@ -118,14 +118,14 @@ export class LegacyUpload {
 
   private async saveMapping(project: ProjectRef, mapping: LegacyMapping, actor: Actor): Promise<void> {
     const { profileId, version } = await this.mappings.save(project.code, mapping, actor.userId);
-    await this.audit.record({
+    await this.audit.record(importAuditRecord({
       projectId: project.id,
       actorId: actor.userId,
       action: 'legacy.mapping.saved',
       runId: profileId,
       // The whole mapping, so an overwritten version can be rebuilt from the audit trail.
       detail: { version, logType: mapping.logType, sheet: mapping.sheet, headerRow: mapping.headerRow, columns: { ...mapping.columns } },
-    });
+    }));
   }
 
   private async run(input: LegacyUploadInput, legacy: LegacyRequest): Promise<LegacyUploadOutcome> {

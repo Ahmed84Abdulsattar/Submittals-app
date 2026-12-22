@@ -1,7 +1,6 @@
 import type { DataCheckId, UpdateGroupId } from '@innovo/contracts';
-
-const count = (n: number): string => n.toLocaleString('en-GB');
-const plural = (n: number, one: string, many = `${one}s`): string => `${count(n)} ${n === 1 ? one : many}`;
+import { formatCount as count } from '@innovo/ui';
+import { plural } from '@/shared/i18n';
 
 const groups: Readonly<Record<UpdateGroupId, string>> = {
   APPROVED: 'Approved by the consultant',
@@ -37,15 +36,14 @@ const checks: Readonly<Record<DataCheckId, { title: string; fix: string }>> = {
   VALUE_TRUNCATED: { title: 'Text too long, shortened here', fix: 'Shorten the text in the cell.' },
 };
 
-/** Wording of the Updates screen (ADR-0004). */
+/** Wording of the Log changes screen (route /updates, ADR-0004). */
 export const updatesMessages = {
-  title: 'Updates',
-  allProjects: 'All projects',
+  title: 'Log changes',
   noProjectTitle: 'No project to show',
-  noProjectDescription: 'Updates appear here once a project has a log.',
+  noProjectDescription: 'Changes appear here once a project has a log.',
   controls: 'Project, log and period',
   logType: 'Log',
-  tabs: 'Updates',
+  tabs: 'Log changes',
   period: { label: 'Show', LATEST: 'Latest file', WEEK: '7 days', MONTH: '30 days' },
   changed: {
     tab: 'What changed',

@@ -8,6 +8,7 @@ import { NoteFields } from './note-fields';
 import { Checklist, DraftFigures, IssueLines } from './report-parts';
 import { useConfirmMonth, useDraftText } from './use-month-report';
 import { isLate } from './waiting-months';
+import { useToday } from '@/shared/session';
 
 type Draft = ReturnType<typeof useDraftText>;
 
@@ -23,7 +24,7 @@ function Notes({ draft }: { draft: Draft }) {
     <Card title={m.text.heading} headingLevel={3} description={m.text.description} lift={false}>
       <div className="space-y-4">
         <NoteFields text={text} onChange={setText} onLeave={() => void flush().catch(() => undefined)} />
-        <p role={failed ? 'alert' : 'status'} className="text-caption text-fg-muted">
+        <p role={failed ? 'alert' : 'status'} className="text-xs text-fg-muted">
           {failed ? m.text.failed : saveState(draft)}
         </p>
       </div>
@@ -62,12 +63,12 @@ function ConfirmBar({ month, warnings, pending, error, onConfirm }: ConfirmProps
 }
 
 /** What happens to this draft if nobody does anything. */
-function draftNote({ autoFreezeOn, logs, month }: MonthReport): string {
-  if (month > monthOf(new Date().toISOString().slice(0, 10))) return m.draft.future;
+function draftNote({ autoFreezeOn, logs, month }: MonthReport, today: string): string {
+  if (month > monthOf(today)) return m.draft.future;
   if (logs.length === 0) return m.draft.noLogs;
   if (logs.every((l) => l.tiles === null)) return m.draft.running;
   if (autoFreezeOn === null) return m.draft.manual;
-  return isLate(autoFreezeOn) ? m.draft.late : m.draft.auto(formatDate(lastConfirmDayOf(autoFreezeOn)));
+  return isLate(autoFreezeOn, today) ? m.draft.late : m.draft.auto(formatDate(lastConfirmDayOf(autoFreezeOn)));
 }
 
 /** One draft from top to bottom: figures, checks, issues, notes, confirm. */
@@ -75,6 +76,7 @@ export function DraftPanel({ report, onClosed }: { report: MonthReport; onClosed
   const { project, month, logs, checklist, issues } = report;
   const toast = useToast();
   const draft = useDraftText(report);
+  const today = useToday();
   const confirm = useConfirmMonth(project.id, month, draft.flush);
   const ended = logs.some((l) => l.tiles !== null);
   // The notes are optional, so having none is not counted as something to look at.
@@ -86,10 +88,10 @@ export function DraftPanel({ report, onClosed }: { report: MonthReport; onClosed
   return (
     <div className="space-y-4">
       <header className="space-y-1">
-        <h2 className="text-title font-semibold">
+        <h2 className="text-base font-semibold">
           {m.draft.heading(`${project.code} · ${project.name}`, formatMonth(month))}
         </h2>
-        <p className="text-sm text-fg-muted">{draftNote(report)}</p>
+        <p className="text-sm text-fg-muted">{draftNote(report, today)}</p>
       </header>
       {ended && <DraftFigures logs={logs} month={month} />}
       {ended && <Checklist items={checklist} />}

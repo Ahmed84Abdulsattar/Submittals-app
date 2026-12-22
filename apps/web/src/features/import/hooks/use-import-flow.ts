@@ -1,8 +1,8 @@
 'use client';
 
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation } from '@tanstack/react-query';
 import type { CommitImport } from '@innovo/contracts';
-import { useApiClient, useSingleMutation } from '@/shared/api';
+import { useApiClient, useInvalidateAllData, useSingleMutation } from '@/shared/api';
 
 /**
  * Reads a file and reports what an import would do. Nothing is written, and the file picked last must win, so this one
@@ -13,12 +13,15 @@ export function useAnalyseUpload() {
   return useMutation({ mutationFn: (file: File) => client.analyseUpload(file) });
 }
 
-/** Imports an analysed upload. It may create a project, so every query is refreshed, and a double click sends it once. */
+/**
+ * Imports an analysed upload. It may create a project, so every data query is refreshed (in the background, the dialog
+ * shows the result at once), and a double click sends it once.
+ */
 export function useCommitImport() {
   const client = useApiClient();
-  const queryClient = useQueryClient();
+  const refresh = useInvalidateAllData();
   return useSingleMutation({
     mutationFn: ({ uploadId, input }: { uploadId: string; input: CommitImport }) => client.commitImport(uploadId, input),
-    onSettled: () => queryClient.invalidateQueries(),
+    onSettled: refresh,
   });
 }

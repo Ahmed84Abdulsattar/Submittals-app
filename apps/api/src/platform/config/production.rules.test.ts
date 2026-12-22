@@ -89,6 +89,14 @@ describe('production configuration (D58)', () => {
     expect(variablesOf({ ...app, NODE_ENV: 'development' })).toEqual([]);
   });
 
+  it('refuses the delegated SharePoint sign-in in production: it lives in one process memory (ADR-0008 A5)', () => {
+    const delegated = { ...PRODUCTION, ...SHAREPOINT_APP, SHAREPOINT_AB_FOLDER: 'Logs/As Built', SHAREPOINT_AUTH: 'delegated', SHAREPOINT_TOKEN_KEY: 'q3Vt8ZkP1mXa7RwL0cYb5NfH2sJd9GuE4oTi6KpB/Ml+Qx' };
+    expect(variablesOf(delegated)).toEqual(['SHAREPOINT_AUTH']);
+    expect(variablesOf({ ...delegated, NODE_ENV: 'development' })).toEqual([]);
+    // SharePoint off: the auth mode is not used, so it is not checked.
+    expect(variablesOf({ ...PRODUCTION, SHAREPOINT_AUTH: 'delegated' })).toEqual([]);
+  });
+
   it('lists every problem at once and never prints a value', () => {
     const raw = {
       NODE_ENV: 'production',
@@ -98,6 +106,7 @@ describe('production configuration (D58)', () => {
     const issues = issuesOf(raw);
     expect(issues.map((i) => i.variable)).toEqual([
       'SESSION_SECRET',
+      'TRUST_PROXY',
       'ALLOWED_ORIGINS',
       'DATABASE_URL',
       'STORAGE_LOCAL_PATH',
@@ -115,11 +124,21 @@ describe('production configuration (D58)', () => {
 
   it('parses TRUST_PROXY as off, hops or a list', () => {
     const trust = (value: string) => loadConfig({ ...PRODUCTION, TRUST_PROXY: value }).http.trustProxy;
-    expect(trust('false')).toBe(false);
+    expect(loadConfig({ ...PRODUCTION, NODE_ENV: 'development', TRUST_PROXY: 'false' }).http.trustProxy).toBe(false);
     expect(trust('true')).toBe(1);
     expect(trust('3')).toBe(3);
     expect(trust('loopback, 10.0.0.0/8')).toEqual(['loopback', '10.0.0.0/8']);
     expect(variablesOf({ ...PRODUCTION, TRUST_PROXY: 'everyone' })).toEqual(['TRUST_PROXY']);
     expect(variablesOf({ ...PRODUCTION, TRUST_PROXY: '50' })).toEqual(['TRUST_PROXY']);
+  });
+
+  it('requires TRUST_PROXY in production: behind the proxy every client would share one address', () => {
+    for (const off of ['false', '0', '', undefined]) {
+      const issues = issuesOf({ ...PRODUCTION, TRUST_PROXY: off });
+      expect(issues.map((i) => i.variable), String(off)).toEqual(['TRUST_PROXY']);
+      expect(issues[0]?.message).toMatch(/required in production/);
+    }
+    expect(variablesOf({ ...PRODUCTION, TRUST_PROXY: '1' })).toEqual([]);
+    expect(variablesOf({ ...PRODUCTION, NODE_ENV: 'development', TRUST_PROXY: undefined })).toEqual([]);
   });
 });

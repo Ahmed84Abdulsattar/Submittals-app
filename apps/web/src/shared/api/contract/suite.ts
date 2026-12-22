@@ -7,6 +7,7 @@ import { describeFiles } from './files-tests';
 import { makeClients, type Shared } from './helpers';
 import { describeLessons } from './lessons-tests';
 import { describeKpis } from './kpi-tests';
+import { describeShopDrawingKpis } from './sd-kpi-tests';
 import { describeImportFlow } from './import-flow-tests';
 import { describeImportProjectCode } from './import-code-tests';
 import { describeIssueCategories } from './issue-categories-tests';
@@ -40,6 +41,7 @@ export function describeApiContract(name: string, target: ContractTarget): void 
     describeBasics(clients);
     describeSync(clients, target, shared);
     describeKpis(clients, target, shared);
+    describeShopDrawingKpis(clients, target);
     describeSubcontractors(clients, target, shared);
     describeSubcontractorMerges(clients, shared);
     describeRegister(clients, target, shared);

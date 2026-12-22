@@ -100,8 +100,6 @@ export interface ApplyRowsResult {
   readonly correctionsResolved: number;
   readonly correctionsInConflict: number;
   readonly conflicts: readonly ConflictDetail[];
-  /** Publishes the correction events; call it after the transaction committed. */
-  afterCommit(): Promise<void>;
 }
 
 export interface FileRowCounts {

@@ -12,10 +12,11 @@
 	tls {$CADDY_TLS:internal}
 	encode zstd gzip
 
-	# Uploads: UPLOAD_MAX_MB=50 in compose (the API default) plus multipart overhead; the API enforces the real per-route
-	# limits (importer 15 MB, attachments 10 MB, photos 5 MB). Security review M7.
+	# Uploads: the largest file is an attachment of 50 MiB (MAX_ATTACHMENT_BYTES, = UPLOAD_MAX_MB=50 in compose) plus
+	# about 1 MiB of multipart overhead. Caddy reads "MB" as 1,000,000 bytes, so the limit is written in MiB (52MB would
+	# refuse a 50 MiB file). The API enforces the real per-route limits: logs 15 MiB, attachments 50 MiB, photos 5 MiB.
 	request_body {
-		max_size 52MB
+		max_size 51MiB
 	}
 
 	# HSTS comes from the apps themselves (web: WEB_ENFORCE_HTTPS=true, api: secure cookies), not twice from here.

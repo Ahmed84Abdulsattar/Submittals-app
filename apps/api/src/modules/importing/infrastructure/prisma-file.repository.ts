@@ -1,13 +1,10 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { SourceFileRef } from '@innovo/contracts';
 import type { LogType, RowSource } from '@innovo/domain';
-import { Prisma, TransactionRunner } from '../../../database';
+import { Prisma, TransactionRunner, isForeignKeyViolation } from '../../../database';
 import { SOURCE_FILE_WITH_PROFILE, sourceFileRefOf, type SourceFileWithProfile } from '../../projects';
 import type { FileRepository, FileWrite, SharePointItem, StoredFile } from '../application/ports';
 import { handCopyToSweep } from './sweep-note';
-
-const isForeignKeyViolation = (error: unknown): boolean =>
-  typeof error === 'object' && error !== null && 'code' in error && (error as { code: unknown }).code === 'P2003';
 
 const WITH_PROFILE = SOURCE_FILE_WITH_PROFILE;
 type FileRow = SourceFileWithProfile;

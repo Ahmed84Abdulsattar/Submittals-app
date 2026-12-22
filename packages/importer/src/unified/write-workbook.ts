@@ -1,4 +1,4 @@
-import type { DashboardFigure, DashboardValues } from '@innovo/domain';
+import { MS_PER_DAY, type DashboardFigure, type DashboardValues } from '@innovo/domain';
 import * as XLSX from 'xlsx';
 import { BUILTIN_LISTS } from './lists';
 import type { ReferenceLists } from './lists-types';
@@ -42,7 +42,6 @@ export interface FixtureWorkbookSpec {
 }
 
 const EXCEL_EPOCH_MS = Date.UTC(1899, 11, 30);
-const MS_PER_DAY = 86_400_000;
 
 export function isoToSerial(iso: string): number {
   return Math.round((Date.parse(`${iso}T00:00:00Z`) - EXCEL_EPOCH_MS) / MS_PER_DAY);
@@ -59,7 +58,8 @@ function toCell(spec: FieldSpec, value: FixtureValue | undefined): string | numb
   return value;
 }
 
-function columnLetters(index: number): string {
+/** Excel column letters of a 0-based column index (0 = A, 25 = Z, 26 = AA). */
+export function columnLetters(index: number): string {
   return XLSX.utils.encode_col(index);
 }
 

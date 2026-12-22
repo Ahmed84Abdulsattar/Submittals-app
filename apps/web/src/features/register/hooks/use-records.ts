@@ -5,9 +5,10 @@ import type { SortState } from '@innovo/ui';
 import { keepPreviousData, useQueries, useQuery, type UseQueryResult } from '@tanstack/react-query';
 import { useState } from 'react';
 import { queryKeys, useApiClient } from '@/shared/api';
+import { LIST_PAGE_SIZE } from '@/shared/lists';
 import { submittalSort } from '../lib/sort';
 
-const PAGE_SIZE = 25;
+const PAGE_SIZE = LIST_PAGE_SIZE;
 
 interface View {
   /** The filters the view was made for: new filters start again on page 1. */

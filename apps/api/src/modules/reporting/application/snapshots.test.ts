@@ -1,6 +1,7 @@
 import { MonthAwaitingCloseListSchema, MonthEndSnapshotSchema, PortfolioSnapshotSchema } from '@innovo/contracts';
-import { describe, expect, it } from 'vitest';
-import { ADMIN_ID, createWorld, must, projectOf, row } from './reporting.fixture';
+import { describe, expect, it, vi } from 'vitest';
+import { readExportSheets } from '@innovo/importer/fixtures';
+import { ADMIN_ID, createWorld, msSampleRows, must, projectOf, row } from './reporting.fixture';
 
 const MONTH = '2026-09';
 const ctx = (world: ReturnType<typeof createWorld>, id = 'i128') => ({ projectId: id, month: MONTH, closedById: ADMIN_ID, world });
@@ -48,7 +49,6 @@ describe('closing a month', () => {
     expect(snap?.closedBy).toEqual({ id: ADMIN_ID, name: `Name of ${ADMIN_ID}` });
     expect(snap?.rejectionTarget).toBe(0.1);
     expect(snap?.sourceFiles).toEqual([{ id: 'file-i128', eTag: 'e1', lastSavedAt: '2026-10-18T09:00:00.000Z' }]);
-    expect(world.published.map((e) => e.name)).toEqual(['reporting.MonthClosed']);
   });
 
   it('refuses a month that has not ended and a project that is not active', async () => {
@@ -115,7 +115,6 @@ describe('re-closing', () => {
     expect(items.map((v) => v.version)).toEqual([1, 2]);
     expect((await world.snapshot.execute({ projectId: 'i128', logType: 'MS', month: MONTH })).version).toBe(2);
     expect((await world.snapshot.execute({ projectId: 'i128', logType: 'MS', month: MONTH, version: 1 })).trigger).toBe('CLOSE');
-    expect(world.published.at(-1)?.payload).toMatchObject({ version: 2, reclose: true });
   });
 
   it('refuses a month that was never closed (404 NOT_FOUND mapping)', async () => {
@@ -181,6 +180,22 @@ describe('portfolio close and portfolio snapshot', () => {
     expect(both.logType).toBe('MS');
   });
 
+  it('reads the newest version of every project in one store read, not one read per project', async () => {
+    const world = portfolio();
+    await world.close.execute({ projectId: 'p1', month: MONTH, closedById: ADMIN_ID });
+    await world.close.execute({ projectId: 'p2', month: MONTH, closedById: ADMIN_ID });
+    await world.reclose.execute({ projectId: 'p2', month: MONTH, closedById: ADMIN_ID, reason: 'Late returns' });
+    const finds = vi.spyOn(world.store, 'find');
+    const newest = vi.spyOn(world.store, 'newestOfMonth');
+    const sum = await world.portfolioSnapshot.execute({ month: MONTH, logType: 'MS', visibleProjectIds: visible });
+    expect(finds).not.toHaveBeenCalled();
+    expect(newest).toHaveBeenCalledTimes(1);
+    expect(sum.projectIds).toEqual(['p1', 'p2']);
+    const p2 = await world.snapshot.execute({ projectId: 'p2', logType: 'MS', month: MONTH });
+    expect(p2.version).toBe(2);
+    expect(sum.kpis.byProject.find((p) => p.code === 'P2')?.tiles).toEqual(p2.kpis.tiles);
+  });
+
   it('sums one log type only (D40): the AB snapshots never mix with the MS ones', async () => {
     const world = portfolio();
     const ab = row({ logType: 'AB', submittalRef: 'AB-1', consultantCode: 'A', dateSubmitted: '2026-08-01', dateReturned: '2026-08-20' });
@@ -215,6 +230,34 @@ describe('exports', () => {
     await expect(world.exporter.execute({ projectId: 'i128', month: MONTH, format: 'pdf', logType: 'SD' })).rejects.toMatchObject({
       code: 'MONTH_NOT_CLOSED',
     });
+  });
+
+  it('prefixes formula-looking text in the frozen rows with an apostrophe, as every Excel export does', async () => {
+    const world = createWorld();
+    const [first, ...rest] = msSampleRows();
+    world.add(projectOf('i128'), [{ ...must(first), title: '=SUM(A1)', materialDescription: '=SUM(A1)' }, ...rest]);
+    await world.close.execute(ctx(world));
+    const xlsx = await world.exporter.execute({ projectId: 'i128', month: MONTH, format: 'xlsx', logType: 'MS' });
+    const cells = (await readExportSheets(xlsx.bytes)).flatMap((sheet) => sheet.rows.flat());
+    expect(cells).toContain("'=SUM(A1)");
+    expect(cells).not.toContain('=SUM(A1)');
+  });
+
+  it('audits every produced month-end export with its format, log, month and file; a refused one is not audited', async () => {
+    const world = setup();
+    await world.close.execute(ctx(world));
+    await world.exporter.execute({ projectId: 'i128', month: MONTH, format: 'xlsx', logType: 'MS' });
+    await world.reportExporter.execute('i128', MONTH);
+    await expect(world.exporter.execute({ projectId: 'i128', month: '2026-08', format: 'pdf', logType: 'MS' })).rejects.toThrow();
+    const exported = (fileName: string, format: string, logType: string | null) => ({
+      action: 'export.created',
+      entityType: 'project',
+      entityId: 'i128',
+      projectId: 'i128',
+      actorId: null,
+      after: { kind: 'month-report', format, logType, period: MONTH, fileName },
+    });
+    expect(world.audit.entries).toEqual([exported('I128-2026-09.xlsx', 'xlsx', 'MS'), exported('I128-2026-09-all-logs.pdf', 'pdf', null)]);
   });
 });
 

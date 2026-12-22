@@ -1,6 +1,7 @@
 'use client';
 
-import { useRef, useState, type RefObject } from 'react';
+import { useMemo, useRef, useState, type RefObject } from 'react';
+import { useStableHandler } from '@/shared/react';
 import type { ReviewDecision, ReviewRow, ReviewRowPage } from '@innovo/contracts';
 import {
   Button,
@@ -21,8 +22,8 @@ import { reviewMessages as m } from '../messages';
 import { SelectionActions } from './review-actions';
 import { reviewColumns } from './review-columns';
 import { busyMessageOf } from '@/shared/api';
+import { LIST_PAGE_SIZE } from '@/shared/lists';
 
-const PAGE_SIZE = 25;
 const TABS: readonly ReviewDecision[] = ['PENDING', 'ACCEPTED', 'REJECTED'];
 
 interface Props {
@@ -48,7 +49,7 @@ function useReviewState(fileId: string | undefined, projectId: string | undefine
   const rows = useReviewRows(fileId ?? null, {
     decision: [tab],
     page,
-    pageSize: PAGE_SIZE,
+    pageSize: LIST_PAGE_SIZE,
     ...(projectId ? { projectId } : {}),
   });
   const toggle = (id: string) =>
@@ -124,7 +125,7 @@ function GroupHeader({
 }
 
 /** One line with a check when nothing waits (v4 §14.3), never a centred empty state inside a table. */
-function AllClear() {
+function NoRowsToReview() {
   return (
     <p className="flex items-center gap-2 text-sm">
       <Icon name="check-circle" size={18} />
@@ -133,15 +134,17 @@ function AllClear() {
   );
 }
 
+const EMPTY: readonly ReviewRow[] = [];
+
 function useTriage(s: State, scope: RefObject<HTMLDivElement | null>) {
   const deferred = useDeferredDecisions();
   const pending = s.tab === 'PENDING';
-  const items = s.rows.data?.items ?? [];
-  const rows = pending ? visibleRows(items, deferred.hidden) : items;
-  const decideRows = (list: readonly ReviewRow[], d: Decision) => {
+  const items = s.rows.data?.items ?? EMPTY;
+  const rows = useMemo(() => (pending ? visibleRows(items, deferred.hidden) : items), [pending, items, deferred.hidden]);
+  const decideRows = useStableHandler((list: readonly ReviewRow[], d: Decision) => {
     deferred.run(list.map((r) => r.id), d, list.length === 1 && list[0] ? rowLabel(list[0]) : m.rowsLabel(list.length));
     s.setSelected((sel) => new Set([...sel].filter((id) => !list.some((r) => r.id === id))));
-  };
+  });
   const keys = useTriageKeys({ rows, enabled: pending, scope, decide: (r, d) => decideRows([r], d), toggle: s.toggle });
   const counts = s.rows.data ? optimisticCounts(s.rows.data.counts, items, deferred.hidden) : undefined;
   return { pending, rows, decideRows, cursor: keys.cursor, counts };
@@ -149,11 +152,28 @@ function useTriage(s: State, scope: RefObject<HTMLDivElement | null>) {
 
 type Triage = ReturnType<typeof useTriage>;
 
-const groupsOf = (t: Triage) => (r: ReviewRow): RowGroup => {
-  const g = groupOf(r);
-  const members = t.rows.filter((x) => groupOf(x).id === g.id);
-  return { id: g.id, label: <GroupHeader missing={g.missing} rows={members} decide={t.decideRows} /> };
-};
+/** The group of every row, built once per list: the members of each group and its header (with Accept / Reject all). */
+function useGroups(t: Triage): ((r: ReviewRow) => RowGroup) | undefined {
+  const { pending, rows, decideRows } = t;
+  return useMemo(() => {
+    if (!pending) return undefined;
+    const members = new Map<string, ReviewRow[]>();
+    for (const r of rows) {
+      const id = groupOf(r).id;
+      const list = members.get(id);
+      if (list) list.push(r);
+      else members.set(id, [r]);
+    }
+    const groups = new Map<string, RowGroup>();
+    for (const r of rows) {
+      const g = groupOf(r);
+      if (!groups.has(g.id)) groups.set(g.id, { id: g.id, label: <GroupHeader missing={g.missing} rows={members.get(g.id) ?? []} decide={decideRows} /> });
+    }
+    return (r: ReviewRow) => groups.get(groupOf(r).id) ?? { id: groupOf(r).id, label: null };
+  }, [pending, rows, decideRows]);
+}
+
+const reviewRowId = (r: ReviewRow): string => r.id;
 
 /** The ui DataTable selection: checkboxes, page select-all and the floating bar with Accept / Reject / Clear. */
 function selectionOf(s: State, t: Triage): TableSelection<ReviewRow> | undefined {
@@ -171,9 +191,14 @@ function selectionOf(s: State, t: Triage): TableSelection<ReviewRow> | undefined
 }
 
 function Queue({ s, t, showProject }: { s: State; t: Triage; showProject: boolean }) {
+  const groupBy = useGroups(t);
+  const { pending, decideRows } = t;
+  const columns = useMemo(
+    () => reviewColumns({ showProject, decide: pending ? (r: ReviewRow, d: Decision) => decideRows([r], d) : null }),
+    [showProject, pending, decideRows],
+  );
   if (s.rows.isError) return <ErrorState title={m.error.title} message={busyMessageOf(s.rows.error)} onRetry={() => void s.rows.refetch()} />;
-  if (t.pending && !s.rows.isPending && t.rows.length === 0 && s.page === 1) return <AllClear />;
-  const decide = t.pending ? (r: ReviewRow, d: Decision) => t.decideRows([r], d) : null;
+  if (t.pending && !s.rows.isPending && t.rows.length === 0 && s.page === 1) return <NoRowsToReview />;
   return (
     // Edge to edge inside the section card, ending at its bottom edge (audit 2026-11-23: it was a glass card inside a
     // glass card, with a 24 px lip of the outer card under it).
@@ -181,15 +206,15 @@ function Queue({ s, t, showProject }: { s: State; t: Triage; showProject: boolea
       <DataTable
         surface="none"
         caption={m.caption}
-        columns={reviewColumns({ showProject, decide })}
+        columns={columns}
         selection={selectionOf(s, t)}
         rows={t.rows}
-        getRowId={(r) => r.id}
+        getRowId={reviewRowId}
         selectedRowId={t.pending ? t.cursor : null}
         loading={s.rows.isPending}
         empty={<EmptyState title={m.emptyFiltered.title} description={m.emptyFiltered.description} graphic={false} />}
-        groupBy={t.pending ? groupsOf(t) : undefined}
-        pagination={{ page: s.page, pageSize: PAGE_SIZE, total: s.rows.data?.total ?? 0, onPageChange: s.setPage }}
+        groupBy={groupBy}
+        pagination={{ page: s.page, pageSize: LIST_PAGE_SIZE, total: s.rows.data?.total ?? 0, onPageChange: s.setPage }}
       />
     </div>
   );
@@ -210,7 +235,7 @@ export function ReviewRows({ fileId, projectId, title = m.title }: Props) {
     return (
       <Card title={title ?? undefined}>
         <div id="review" ref={scope} className="scroll-mt-24">
-          <AllClear />
+          <NoRowsToReview />
         </div>
       </Card>
     );

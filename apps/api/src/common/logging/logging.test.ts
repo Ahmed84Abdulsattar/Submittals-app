@@ -1,5 +1,6 @@
 import { Writable } from 'node:stream';
 import { describe, expect, it } from 'vitest';
+import { actorContext } from '../../platform/actor-context';
 import { createLogger } from './logger';
 import { PinoNestLogger } from './nest-logger';
 
@@ -47,5 +48,20 @@ describe('structured logs (D58)', () => {
       ['warn', 'Jobs', 'sync'],
     ]);
     expect(lines()[1]?.['stack']).toContain('Error: x');
+  });
+
+  it('adds the request id, or the job and its id, to a line written inside that flow', () => {
+    const { stream, lines } = capture();
+    const logger = createLogger({ logLevel: 'info' }, stream);
+    logger.info('outside');
+    actorContext.runRequest(() => logger.info('in a use case'), 'req-12345678');
+    actorContext.runAs({ kind: 'system', userId: null }, () => logger.info('in a job'), { job: 'a.b', jobId: 'j1' });
+    actorContext.runRequest(() => logger.info({ requestId: 'given' }, 'explicit wins'), 'req-12345678');
+    expect(lines().map((l) => [l['msg'], l['requestId'], l['jobId'], l['job']])).toEqual([
+      ['outside', undefined, undefined, undefined],
+      ['in a use case', 'req-12345678', undefined, undefined],
+      ['in a job', undefined, 'j1', 'a.b'],
+      ['explicit wins', 'given', undefined, undefined],
+    ]);
   });
 });

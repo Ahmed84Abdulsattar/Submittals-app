@@ -1,5 +1,5 @@
 import type { Lesson } from '@innovo/contracts';
-import type { LessonActor, LessonReviewState } from '@innovo/domain';
+import { LESSON_TEXT_FIELDS, type LessonActor, type LessonReviewState, type LessonTextField } from '@innovo/domain';
 
 /** The signed-in user on the lessons page: who they are, whether they write, whether they review (ADR-0022). */
 export interface LessonViewer extends LessonActor {
@@ -20,9 +20,6 @@ export function reviewStateOf(lesson: Lesson): LessonReviewState {
   };
 }
 
-const TEXT_FIELDS = ['title', 'date', 'description', 'recommendation'] as const;
-export type LessonTextField = (typeof TEXT_FIELDS)[number];
-
 export interface FieldChange {
   readonly field: LessonTextField;
   readonly from: string;
@@ -33,7 +30,7 @@ type LessonText = Pick<Lesson, LessonTextField>;
 
 /** The fields a proposed change really changes, with the approved and the proposed text. */
 export function changedFields(approved: LessonText, proposed: LessonText): FieldChange[] {
-  return TEXT_FIELDS.filter((field) => approved[field] !== proposed[field]).map((field) => ({
+  return LESSON_TEXT_FIELDS.filter((field) => approved[field] !== proposed[field]).map((field) => ({
     field,
     from: approved[field],
     to: proposed[field],

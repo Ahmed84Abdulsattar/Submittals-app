@@ -2,14 +2,15 @@ import type { LogType, ProjectAdminRow, ProjectLogFile } from '@innovo/contracts
 import { formatDateTime } from '@innovo/ui';
 import { fileStatusNames, projectsMessages as m } from '../messages';
 
-export const projectHref = (code: string) => `/projects/${encodeURIComponent(code)}/settings`;
+/** A project's settings page (the shared route; the name is kept for this feature's callers). */
+export { projectSettingsHref as projectHref } from '@/shared/navigation';
 
 /** The file in use for one log (name wraps), its status muted under it. */
 export function LogFileCell({ file }: { file: ProjectLogFile | null }) {
   if (!file) return <span className="text-fg-muted">{m.noFile}</span>;
   return (
     <span className="block min-w-32">
-      <span className="line-clamp-2 [overflow-wrap:anywhere]" title={file.fileName}>
+      <span className="line-clamp-2 [overflow-wrap:anywhere]">
         {file.fileName}
       </span>
       <span className="block text-xs text-fg-muted">{fileStatusNames[file.status]}</span>

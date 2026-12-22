@@ -1,20 +1,14 @@
-import Link from 'next/link';
 import type { LogType, SubcontractorLogs, SubcontractorProfile } from '@innovo/contracts';
-import { Figure, Icon, TitleBlock, linkClass, type TitleBlockCell } from '@innovo/ui';
-import { buildReportParams, logTypeLabel, type ReportFilters } from '@/shared/filters';
+import { Breadcrumbs, Figure, TitleBlock, type TitleBlockCell } from '@innovo/ui';
+import { logTypeLabel, type ReportFilters } from '@/shared/filters';
+import { TrailLink, hereCrumb, navCrumb } from '@/shared/layout';
+import { subcontractorsHref } from '@/shared/navigation';
 import { profileMessages as text } from '../../messages-profile';
 
-/** Back to the list, on the same log and dates. */
-export function BackLink({ filters }: { filters: ReportFilters }) {
-  const qs = buildReportParams(new URLSearchParams(), { logType: filters.logType, from: filters.from, to: filters.to }).toString();
-  return (
-    // A back link points back only: the action pill's trailing chevron is hidden (it read "< Subcontractors >"), as
-    // on File detail.
-    <Link href={qs ? `/subcontractors?${qs}` : '/subcontractors'} className={`${linkClass} self-start before:hidden`}>
-      <Icon name="chevron-left" size={16} aria-hidden="true" className="ui-nudge-start" />
-      {text.back}
-    </Link>
-  );
+/** The trail "Subcontractors > {name}": the list step opens it on the same log and dates. */
+export function ProfileTrail({ filters, name }: { filters: ReportFilters; name: string | undefined }) {
+  const list = navCrumb('/subcontractors', subcontractorsHref(filters));
+  return <Breadcrumbs items={name === undefined ? [list] : [list, hereCrumb(name)]} linkComponent={TrailLink} />;
 }
 
 const otherNames = ({ name, aliases }: Pick<SubcontractorLogs, 'name' | 'aliases'>): TitleBlockCell[] => {

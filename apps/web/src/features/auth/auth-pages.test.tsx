@@ -202,6 +202,18 @@ describe('ChangePasswordPage', () => {
     expect(await screen.findByText('The password needs: not a common password')).toBeTruthy();
   });
 
+  it('shows a failure it cannot place on a field as a danger note', async () => {
+    renderWithSession(<ChangePasswordPage />, { getMe: () => Promise.resolve(meOf('VIEWER')), changePassword: () => Promise.reject(new Error('down')) });
+    await screen.findByText('Your new password replaces the current one.');
+    fill('Current password', 'old');
+    fill('^New password', 'Harbour-View-2031');
+    fill('Confirm new password', 'Harbour-View-2031');
+    submit();
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toContain('The password could not be changed.');
+    expect(alert.getAttribute('data-tone')).toBe('danger');
+  });
+
   it('has a show / hide button on every password field (D61b)', async () => {
     renderWithSession(<ChangePasswordPage />, { getMe: () => Promise.resolve(meOf('VIEWER')) });
     await screen.findByText('Your new password replaces the current one.');

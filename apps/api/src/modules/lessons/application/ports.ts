@@ -63,7 +63,7 @@ export type LessonAuditAction =
   | 'lesson.change_returned'
   | 'lesson.change_withdrawn';
 
-/** One `audit_log` entry of a lesson (security review L5); company-wide, so no project (D46). */
+/** What a lesson change writes to the audit trail; company-wide, so no project (D46). */
 export interface LessonAuditEntry {
   readonly actorId: string;
   readonly action: LessonAuditAction;
@@ -71,14 +71,3 @@ export interface LessonAuditEntry {
   readonly before: LessonAuditFields | null;
   readonly after: LessonAuditFields | null;
 }
-
-export interface LessonAuditTrail {
-  record(entry: LessonAuditEntry): Promise<void>;
-}
-export const LESSON_AUDIT = Symbol('LESSON_AUDIT');
-
-/** Runs a lesson write and its audit entry in one transaction. */
-export interface LessonUnitOfWork {
-  run<T>(work: () => Promise<T>): Promise<T>;
-}
-export const LESSON_UNIT_OF_WORK = Symbol('LESSON_UNIT_OF_WORK');

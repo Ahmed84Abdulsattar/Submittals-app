@@ -14,15 +14,15 @@ export const WHOLE_PROJECT: PeriodChoice = { kind: 'whole' };
 /** How far back the month pickers go when the project's first month is not known. */
 export const EXPORT_MONTHS_BACK = 36;
 
-/** The current month in UTC, the zone every date of the app is shown in. */
-export const currentMonth = (now: Date = new Date()): IsoMonth => monthOf(now.toISOString().slice(0, 10));
+/** The month of the business day `today` (YYYY-MM-DD, from `useToday`: the server's business time zone, not UTC). */
+export const currentMonth = (today: string): IsoMonth => monthOf(today);
 
 /**
  * The months the pickers offer, newest first: from the project's first month (when known and not in the future) up to
  * the current month, else the last 36 months.
  */
-export function exportMonths(now: Date, first?: IsoMonth | null): IsoMonth[] {
-  const last = currentMonth(now);
+export function exportMonths(today: string, first?: IsoMonth | null): IsoMonth[] {
+  const last = currentMonth(today);
   const count = first && first <= last ? monthsFrom(first, last) : EXPORT_MONTHS_BACK;
   return monthsEnding(last, count).reverse();
 }
@@ -52,7 +52,7 @@ export function periodParams(period: PeriodChoice): ExportPeriod {
 }
 
 /** The default months period: the current month in both pickers. */
-export const thisMonthPeriod = (now: Date = new Date()): MonthsChoice => {
-  const month = currentMonth(now);
+export const thisMonthPeriod = (today: string): MonthsChoice => {
+  const month = currentMonth(today);
   return { kind: 'months', from: month, to: month };
 };

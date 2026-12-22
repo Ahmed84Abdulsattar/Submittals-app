@@ -1,9 +1,9 @@
 import { writePlainWorkbook } from '@innovo/importer';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import type { PrismaClient } from '../../src/database';
 import { createProject } from '../db/factories';
 import { startTestDatabase, type TestDatabase } from '../db/test-database';
 import { adminClient, type TestApp } from '../http/test-app';
+import { seedTemplate } from '../support/seed-template';
 import { startImportingApp } from './app';
 import { UploadClient } from './uploads';
 
@@ -15,14 +15,6 @@ const data = [
 ];
 const file = (statusHeader: string): Uint8Array =>
   writePlainWorkbook([{ name: 'Log', header: ['Submittal Reference No', 'Rev', 'Material Description', 'Date Submitted', 'Reply Date', statusHeader], rows: data }]);
-
-async function seedTemplate(prisma: PrismaClient): Promise<string> {
-  const template = await prisma.templateVersion.create({ data: { code: 'unified-v1', name: 'T' } });
-  const set = await prisma.referenceSet.create({ data: { templateVersionId: template.id, scopeKey: 'TEMPLATE' } });
-  const codes = [['A', 'APPROVED'], ['B', 'APPROVED'], ['C', 'REJECTED'], ['D', 'REJECTED'], ['E', 'OTHER'], ['TR', 'OTHER'], ['UR', 'UNDER_REVIEW'], ['NS', 'NOT_SUBMITTED']] as const;
-  await prisma.statusCode.createMany({ data: codes.map(([code, category], seq) => ({ referenceSetId: set.id, code, description: code, category, seq })) });
-  return template.id;
-}
 
 /** Old-format logs of a project nobody wrote a profile for (D23): detection, the mapping question, the saved mapping (D30 import). */
 describe('generic legacy import (HTTP, PostgreSQL)', () => {

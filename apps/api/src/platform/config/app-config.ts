@@ -64,6 +64,10 @@ export interface AppConfig {
         readonly container: string;
         readonly uploadMaxBytes: number;
       };
+  /** Optional malware scan of attachments (MALWARE_SCAN_DRIVER; off by default, owner decision 21 Dec 2026). */
+  readonly malwareScan:
+    | { readonly driver: 'none' }
+    | { readonly driver: 'clamav'; readonly host: string; readonly port: number };
   readonly sharepoint: SharePointConfig;
   /**
    * Sync holds (ADR-0008 A1) as fractions 0..1: a run is held when removed rows ÷ stored rows > `manyRemoved`, or
@@ -105,6 +109,11 @@ const toStorage = (env: Env): AppConfig['storage'] => {
       };
 };
 
+const toMalwareScan = (env: Env): AppConfig['malwareScan'] =>
+  env.MALWARE_SCAN_DRIVER === 'none'
+    ? { driver: 'none' }
+    : { driver: 'clamav', host: must(env.CLAMAV_HOST, 'CLAMAV_HOST'), port: env.CLAMAV_PORT };
+
 const toSharePoint = (env: Env): SharePointConfig =>
   !env.SHAREPOINT_ENABLED
     ? { enabled: false }
@@ -132,6 +141,15 @@ const cookieSecure = (env: Env): boolean =>
     ? env.NODE_ENV === 'production'
     : env.SESSION_COOKIE_SECURE === 'true' || env.SESSION_COOKIE_SECURE === '1';
 
+const toAuth = (env: Env): AppConfig['auth'] => ({
+  sessionSecret: env.SESSION_SECRET,
+  sessionIdleMinutes: env.SESSION_IDLE_MINUTES,
+  sessionAbsoluteHours: env.SESSION_ABSOLUTE_HOURS,
+  cookieSecure: cookieSecure(env),
+  allowedEmailDomain: env.ALLOWED_EMAIL_DOMAIN,
+  loginRateLimitPerIp: env.LOGIN_RATE_LIMIT_PER_IP,
+});
+
 export const toAppConfig = (env: Env): AppConfig => ({
   env: env.NODE_ENV,
   http: {
@@ -156,16 +174,10 @@ export const toAppConfig = (env: Env): AppConfig => ({
     migrate: flag(env.JOBS_MIGRATE, env.NODE_ENV !== 'production'),
     poolMax: env.JOBS_POOL_MAX ?? null,
   },
-  auth: {
-    sessionSecret: env.SESSION_SECRET,
-    sessionIdleMinutes: env.SESSION_IDLE_MINUTES,
-    sessionAbsoluteHours: env.SESSION_ABSOLUTE_HOURS,
-    cookieSecure: cookieSecure(env),
-    allowedEmailDomain: env.ALLOWED_EMAIL_DOMAIN,
-    loginRateLimitPerIp: env.LOGIN_RATE_LIMIT_PER_IP,
-  },
+  auth: toAuth(env),
   allowLogEdits: env.ALLOW_LOG_EDITS,
   storage: toStorage(env),
+  malwareScan: toMalwareScan(env),
   sharepoint: toSharePoint(env),
   syncHolds: {
     manyRemoved: env.SYNC_HOLD_MANY_REMOVED_PERCENT / 100,

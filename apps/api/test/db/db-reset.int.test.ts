@@ -1,8 +1,8 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { startTestDatabase, type TestDatabase } from './test-database';
+import { withClient } from '../support/pg-client';
 
 /**
  * docs/ops/db-reset.sql (clean start after UAT): as the migrator, it drops every object of public and the jobs schema
@@ -17,16 +17,6 @@ const resetScript = (): string =>
   readFileSync(RESET_SQL, 'utf8')
     .replace(/^\\if[\s\S]*?^\\endif\s*$/m, '')
     .replaceAll(":'jobs_schema'", "'pgboss'");
-
-async function withClient<T>(url: string, work: (c: pg.Client) => Promise<T>, options?: string): Promise<T> {
-  const client = new pg.Client({ connectionString: url, ...(options === undefined ? {} : { options }) });
-  await client.connect();
-  try {
-    return await work(client);
-  } finally {
-    await client.end();
-  }
-}
 
 const STATE_SQL = `
   SELECT

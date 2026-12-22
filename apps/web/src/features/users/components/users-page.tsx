@@ -2,13 +2,14 @@
 
 import { useMemo } from 'react';
 import type { ProjectSummary } from '@innovo/contracts';
-import { Button, EmptyState, ErrorState, Skeleton } from '@innovo/ui';
+import { Button, ErrorState, PageHeader } from '@innovo/ui';
 import { useProjectOptions } from '@/shared/filters';
-import { ScreenHeader } from '@/shared/project';
+import { NoAccessState } from '@/shared/feedback';
+import { ReportBoundary } from '@/shared/project';
 import { useCan, useMe } from '@/shared/session';
 import { useUsers } from '@/shared/users';
 import { useUserActions } from '../hooks/use-user-actions';
-import { useAppConfig } from '../hooks/use-users';
+import { useAppConfig } from '@/shared/session';
 import { usersMessages as m } from '../messages';
 import { DisableUserDialog } from './disable-user-dialog';
 import { ResetPasswordDialog } from './reset-password-dialog';
@@ -22,9 +23,15 @@ export function UsersPage() {
   const { isLoading: meLoading } = useMe();
   const allowed = useCan('users:manage');
   const config = useAppConfig();
-  if (meLoading) return <Skeleton className="h-48 w-full" />;
-  if (!allowed) {
-    return <EmptyState title={m.noAccess.title} description={m.noAccess.message} />;
+  if (meLoading || !allowed) {
+    return (
+      <div className="flex flex-col gap-4">
+        <PageHeader title={m.pageTitle} />
+        <ReportBoundary isLoading={meLoading} error={null} onRetry={() => undefined}>
+          <NoAccessState title={m.noAccess.title} description={m.noAccess.message} />
+        </ReportBoundary>
+      </div>
+    );
   }
   return <Accounts domain={config.data?.allowedEmailDomain} />;
 }
@@ -37,10 +44,10 @@ function Accounts({ domain }: { domain: string | undefined }) {
   const { projects } = useProjectOptions(false);
   const actions = useUserActions();
   return (
-    <div className="space-y-6">
-      <ScreenHeader
+    <div className="flex flex-col gap-4">
+      <PageHeader
         title={m.pageTitle}
-        aside={
+        actions={
           <Button icon="plus" onClick={actions.openCreate} disabled={domain === undefined}>
             {m.createButton}
           </Button>

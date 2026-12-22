@@ -1,5 +1,6 @@
 import type { LogType } from '@innovo/domain';
 import type { RowView } from './row-model';
+import { sameList } from './same-list';
 
 /** The row warnings the classification raises (classificationOf); a reclassify replaces exactly these. */
 const CLASSIFICATION_WARNINGS: ReadonlySet<string> = new Set([
@@ -21,9 +22,6 @@ export function reclassifiedWarnings(stored: readonly string[], fresh: readonly 
   const added = fresh.filter((code) => CLASSIFICATION_WARNINGS.has(code) && !kept.includes(code));
   return [...kept, ...new Set(added)];
 }
-
-const sameList = (a: readonly string[], b: readonly string[]): boolean =>
-  a.length === b.length && a.every((value, i) => value === b[i]);
 
 /**
  * D48 backfill (ADR-0017 A7): the rows whose stored discipline or classification warnings differ from what the rules

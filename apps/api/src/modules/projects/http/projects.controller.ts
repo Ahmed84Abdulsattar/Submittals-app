@@ -8,7 +8,6 @@ import {
   Post,
   Put,
   Query,
-  UseFilters,
 } from '@nestjs/common';
 import {
   CreateProjectSchema,
@@ -34,13 +33,11 @@ import {
   ReplaceProjectMembers,
   UpdateProject,
 } from '../application';
-import { ProjectsErrorFilter } from './projects-error.filter';
 
 const logTypeQuery = new ZodQuery<LogTypeQuery>(logTypeQueryFromParams);
 
 /** Project list, portfolio list, one project, members and reference lists. Thin: validate, call, map. */
 @Controller()
-@UseFilters(ProjectsErrorFilter)
 export class ProjectsController {
   constructor(
     @Inject(ListProjects) private readonly listProjects: ListProjects,

@@ -34,9 +34,9 @@ flowchart LR
 | Token | 256-bit random value in a cookie; only its SHA-256 is stored (`sessions.token_hash`) |
 | Cookie | `__Host-innovo_session`: httpOnly, Secure, SameSite=Strict, Path=/ (production) |
 | CSRF | double submit: header `x-csrf-token` must equal the `__Host-innovo_csrf` cookie (an HMAC of the session); plus the `Origin` header must be in `ALLOWED_ORIGINS` (or the own host) on every write, sign-in included |
-| Idle timeout | sliding, `SESSION_IDLE_MINUTES` (default 120) |
+| Idle timeout | sliding, `SESSION_IDLE_MINUTES` (default 120); when the server slides a session (at most once a minute) it re-issues both cookies with the remaining lifetime, so the browser keeps them exactly as long as the session lives |
 | Absolute timeout | `SESSION_ABSOLUTE_HOURS` (default 12, max 168) from sign-in, whatever the activity |
-| Revocation | logout, password change, admin reset, role or status change end the user's sessions |
+| Revocation | logout, password change, admin reset, role or status change end the user's sessions; a password change ends every session, the current one included, and signs the caller in again with a new token |
 | Fixation | a new token is issued at every sign-in |
 | Secret rotation | a new `SESSION_SECRET` signs everyone out (runbook "Rotate secrets") |
 
@@ -49,7 +49,8 @@ Sessions are server-side rather than JWTs, so revocation is immediate and no tok
 - Hash: **argon2id**, 19 MiB, 2 passes, 1 lane (OWASP minimum profile). Unknown e-mails are verified against a dummy
   hash, so timing does not reveal whether an account exists.
 - **Lockout:** 5 failures in a row lock the account for 15 minutes (423 `ACCOUNT_LOCKED`), with the same answer for
-  unknown accounts.
+  unknown accounts. After the hash, the decision runs in one transaction on the account row locked `FOR UPDATE`, so
+  parallel attempts on one account are counted one after the other (no lost updates).
 
 ## 4. Authorisation
 Every route declares exactly one access level (`@Public`, `@Authenticated` or `@RequirePermission`); a route without
@@ -60,18 +61,26 @@ session-only, 92 permission-guarded). Permissions per role come from `ROLE_PERMI
 | Permission | Admin | Technical Manager | Engineer | Viewer |
 |---|:-:|:-:|:-:|:-:|
 | `projects:read`, `kpis:read`, `submittals:read`, `sync:read`, `mapping:read`, `snapshot:read`, `comments:read`, `attachments:read`, `issues:read` | ✓ | ✓ | ✓ | ✓ |
-| `comments:write`, `attachments:write`, `issues:write`, `sync:run` (upload, analyse, commit a log) | ✓ | ✓ | ✓ | – |
+| `comments:write`, `attachments:write`, `issues:write`, `sync:run` (upload, analyse, commit a log; confirm or reject a held sync run, ADR-0008) | ✓ | ✓ | ✓ | – |
 | `submittal:correct` (field corrections, conflict decisions; ADR-0012) | – | ✓ | – | – |
 | `projects:approve`, `projects:create`, `projects:delete`, `projects:image` | ✓ | – | – | – |
 | `users:manage` (create, reset, disable, role; SharePoint administration) | ✓ | – | – | – |
-| `sync:manage` (holds, files, undo, rows to review) | ✓ | – | – | – |
+| `sync:manage` (imported files, undo, reuse, delete, rows to review, Import "Needs your attention") | ✓ | – | – | – |
 | `legacy:import`, `legacy:switch` (ADR-0011) | ✓ | – | – | – |
 | `snapshot:close`, `snapshot:reclose` (ADR-0010) | ✓ | – | – | – |
+| `issues:manage` (edit, close, reopen an existing issue; owner rule 21 Dec 2026) | ✓ | – | – | – |
 | `lessons:write` (write, submit, propose a change; ADR-0022) | ✓ | ✓ | ✓ | – |
 | `lessons:approve` (approve or return) | ✓ | – | – | – |
 | `subcontractors:merge` (merge two subcontractor names, undo; ADR-0015 A2) | ✓ | – | – | – |
 
 - The admin deliberately does **not** hold `submittal:correct`: only the Technical Manager corrects log data.
+- **Issues and Lessons learned are company-wide** (D46, ADR-0017), the one exception to project scoping: every signed-in
+  user reads them and may create one (`issues:write`, `lessons:write`). Only an admin edits, closes, reopens or deletes an
+  existing one (owner rule 21 Dec 2026): `issues:manage` for issues. For lessons the review rules of `packages/domain`
+  apply: the author edits and submits their own draft or returned lesson and deletes it only then; an approved lesson
+  changes only through a proposed change that an admin approves. PostgreSQL enforces the same: `issues` UPDATE / DELETE
+  for admins only, `lessons` DELETE for admins or the author of a draft or returned lesson
+  (migration `20261226100000_issue_lesson_admin_edits`). The UI hides these controls from everyone else.
 - **Project scope:** a route with `{projectId}` answers **404** unless the caller is an admin or a member of that ACTIVE
   project, so existence is never revealed. Objects addressed by id must belong to the project in the path.
 - The UI hides controls based on `GET /me` `permissions`, but every decision is made by the API and again by PostgreSQL.
@@ -98,30 +107,45 @@ signed-in database contexts (follow-up: a separate credentials table).
 | CORS | none: the browser reaches the API only through the web's same-origin `/api/*` forwarder; the api has internal ingress only |
 | Errors | RFC 7807 problem+json with a stable `code`; no stack, SQL or driver text; 500s are logged with the request id |
 | Input | Zod pipes on params, query and body; strict objects; unknown query parameters rejected with 400; JSON bodies ≤ 1 MB |
-| Output | React text rendering; Excel exports write every text as a string cell, never a formula, so formula-like text (`=`, `+`, `-`, `@`) opens as text unchanged (since 18 Dec 2026 without the old leading `'`; `packages/importer/src/security.test.ts` reads the file back and checks it); attachments download as files |
+| Output | React text rendering; Excel exports write every text as a string cell, never a formula. In every Excel export (register, corrections and the month-end `.xlsx`: its subcontractor, progress, row and "Issues of the month" sheets), a data cell whose text starts with `=`, `+`, `-`, `@`, tab or CR also gets a leading `'` that is part of the value, so it stays text even when a user saves a copy as CSV and opens it again (owner decision, 21 Dec 2026). Title blocks, the summary sheet and the written month-end notes keep their text unchanged. `packages/importer/src/security.test.ts` and the month-end export test (`reporting/application/snapshots.test.ts`) read the files back and check this; attachments download as files |
 | Logs | pino JSON; tokens, cookies, secrets and (in production) e-mail addresses redacted; no request bodies or query strings |
 | Swagger UI | `/api/docs` from the bundled `swagger-ui-dist`; disabled in production (`API_DOCS_ENABLED=false`) |
-| Configuration | validated at start; production refuses placeholder secrets, insecure cookies and `FIXED_TODAY` |
+| Configuration | validated at start; production refuses placeholder secrets, insecure cookies, `FIXED_TODAY` and a missing `TRUST_PROXY` |
 
 ## 7. Uploads
 | Upload | Limit | Checks |
 |---|---|---|
-| Excel logs (`/imports/analyse`, legacy files) | `UPLOAD_MAX_MB` (default 50) per request; the importer refuses workbooks over 15 MB or 200 MB unpacked | type by magic bytes (xlsx only); **macro workbooks refused** (`vbaProject.bin`); zip-bomb pre-scan of the declared sizes; parsing in a worker thread with a 120 s timeout and a heap cap (422 `IMPORT_FILE_INVALID`); analysed uploads are bound to the uploader |
-| Attachments | `MAX_ATTACHMENT_BYTES` (contracts) | content type allow-list by magic bytes; stored behind `StoragePort` under a generated key; downloaded as attachments |
+| Excel logs (`/imports/analyse`, legacy files) | 15 MB per file (the importer's limit, even when `UPLOAD_MAX_MB` is higher); the importer refuses workbooks over 15 MB or 200 MB unpacked | type by magic bytes (xlsx only); **macro workbooks refused** (`vbaProject.bin`); zip-bomb checks: the declared sizes, then every part inflated with a cap at its declared size before the workbook is parsed (a part that expands further, local headers that differ from the central directory, zip64 sizes and shared local headers are refused); a 3 GB container memory cap as a backstop; parsing in a worker thread with a 120 s timeout and a heap cap (422 `IMPORT_FILE_INVALID`); analysed uploads are bound to the uploader |
+| Attachments | `MAX_ATTACHMENT_BYTES` (contracts) | content type allow-list by magic bytes; stored behind `StoragePort` under a generated key; downloaded as attachments; uploads, deletes and downloads are audited (`attachment.uploaded`, `.deleted`, `.downloaded`); optional malware scan (below) |
 | Project photos | ≤ 5 MB, ≤ 50 megapixels | JPEG / PNG / WebP by magic bytes only; decoded and re-encoded by `sharp` to new WebP renditions without metadata (decompression-bomb guard) |
 
 File names are decoded as UTF-8, normalised and length-limited; path separators, NUL and control characters are
-neutralised. On Azure, Defender for Storage malware scanning can be enabled (`enableMalwareScanning`); the app does not
-act on its verdicts yet.
+neutralised.
+
+**Malware scan of attachments** (owner decision, 21 Dec 2026), off by default, behind `MalwareScanPort` (files module):
+- `MALWARE_SCAN_DRIVER=none` (default): nothing is scanned; attachments are stored as `NOT_SCANNED` and downloaded as before.
+- `MALWARE_SCAN_DRIVER=clamav` (`CLAMAV_HOST`, `CLAMAV_PORT`, default 3310): every upload is streamed to clamd
+  (`INSTREAM` over TCP, `node:net`, no dependency) before it is stored. An infected file is refused (415, rule
+  `MALWARE_FOUND`), not stored, and the attempt is audited (`attachment.infected`). A scanner that gives no verdict
+  (down, 30 s silence, an error such as a stream over clamd's `StreamMaxLength`, which must be ≥ 51M) refuses the upload
+  (503 `SERVICE_BUSY`, `Retry-After: 60`): nothing unscanned gets in. The reason (e.g. `ECONNREFUSED`) is logged on the
+  server only, never in the answer. Downloads are refused (403) unless the attachment is `CLEAN`; one stored before the
+  scanner was switched on is scanned at its first download and the verdict kept (`attachments.scan_status`); a threat
+  found then is audited (`attachment.infected`, the downloader as actor).
+- An attachment once found `INFECTED` is never downloaded again, also after the driver is set back to `none`.
+- Microsoft Defender for Storage is not wired in: it scans a blob after it is written and reports through a blob index
+  tag later, which an upload cannot wait for. It can still be enabled on the account (`enableMalwareScanning`) as a
+  second line; the app does not act on its verdicts.
 
 ## 8. Rate limits and capacity guards
 | Guard | Where | Behaviour |
 |---|---|---|
 | Sign-in and password change per client address | `common/auth/login-rate-limit.ts` | `LOGIN_RATE_LIMIT_PER_IP` (default 100) password checks per 15 minutes per address, then 429 + `Retry-After`; not reset by a forged `X-Forwarded-For`. In memory per api replica; the account lockout in PostgreSQL is the shared limit |
 | Password hashing queue | identity | at most 4 argon2 verifications run at once per process, 50 wait, then 429 |
+| Multipart uploads (log analyse, attachments, project photos) | `common/http/upload-gate.ts` (`UploadGate()`, `UPLOAD_SLOTS`) | each upload is buffered in memory: at most 3 run per process for attachments and photos, and 3 more for Excel logs (own slots, so slow attachments never block an import); one at a time per user; the next answers **503 `SERVICE_BUSY`** with `Retry-After` before its body is read. A request whose body has not fully arrived after 120 s is cut off (`REQUEST_TIMEOUT_MS`, `configure-app.ts`) |
 | Workbook readers | importing | a bounded worker-thread pool; when all readers are busy, 429 + `Retry-After` |
 | Heavy portfolio reads (`GET /portfolio/kpis`, `/portfolio/submittals`, `/portfolio/subcontractors`) | `common/http/heavy-route.ts` (`@HeavyRoute()`) | at most `PORTFOLIO_MAX_CONCURRENT` (default 2) run per process and `PORTFOLIO_MAX_QUEUED` (default 4) wait up to `PORTFOLIO_QUEUE_WAIT_MS` (default 5,000 ms); the rest answer **503 `SERVICE_BUSY`** with `Retry-After: 5` at once. |
-| Excel exports (`GET /projects/{id}/exports/submittals`, `/exports/corrections`; one project by whole months, there is no portfolio export, ADR-0031) | `common/http/heavy-route.ts` (`@ExcelExportRoute()`) | the styled workbook is built in memory: at most `PORTFOLIO_EXPORT_MAX_CONCURRENT` (default 1) run per process and 2 wait up to `PORTFOLIO_QUEUE_WAIT_MS`; the rest answer **503 `SERVICE_BUSY`** with `Retry-After`. The export gate only, not the portfolio gate |
+| Excel exports (`GET /projects/{id}/exports/submittals`, `/exports/corrections`, and the month-end `export.xlsx`, `export.pdf`, `report.pdf`; one project by whole months, there is no portfolio export, ADR-0031) | `common/http/heavy-route.ts` (`@ExcelExportRoute()`) | the styled workbook is built in memory: at most `PORTFOLIO_EXPORT_MAX_CONCURRENT` (default 1) run per process and 2 wait up to `PORTFOLIO_QUEUE_WAIT_MS`; the rest answer **503 `SERVICE_BUSY`** with `Retry-After`. The export gate only, not the portfolio gate |
 | Database pool | Prisma pg adapter | `DATABASE_POOL_MAX` (default 20) connections per process; a request that waits longer than `DATABASE_POOL_WAIT_MS` (default 5,000) for a connection answers **503 `SERVICE_BUSY`** with `Retry-After` instead of hanging or failing with 500 |
 | Graceful drain | api | on SIGTERM `/api/ready` answers 503 while in-flight requests finish |
 | Connection limits | PostgreSQL roles | `innovo_api` 120, `innovo_worker` 40, `innovo_migrator` 5 (sized for 2 api replicas during a rollout overlap) |

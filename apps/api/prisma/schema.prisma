@@ -143,6 +143,14 @@ enum IssueType {
   IMPACT
 }
 
+/// What the optional malware scan said of an attachment (MALWARE_SCAN_DRIVER, owner decision 21 Dec 2026).
+/// NOT_SCANNED: stored without a scanner; an infected upload is refused, so INFECTED is only found in a later scan.
+enum AttachmentScanStatus {
+  NOT_SCANNED
+  CLEAN
+  INFECTED
+}
+
 /// D57: fixed issue status. New issues start OPEN; Close -> CLOSED; Reopen a closed issue -> REOPENED.
 enum IssueStatus {
   OPEN
@@ -1021,6 +1029,8 @@ model Attachment {
   /// Key behind the StoragePort (local disk or Azure Blob).
   storageKey  String   @map("storage_key")
   sha256      String?
+  /// With a scanner configured, only a CLEAN attachment is downloaded.
+  scanStatus  AttachmentScanStatus @default(NOT_SCANNED) @map("scan_status")
   uploadedBy  String   @map("uploaded_by") @db.Uuid
   createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt   DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)

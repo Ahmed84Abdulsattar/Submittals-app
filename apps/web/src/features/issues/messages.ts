@@ -1,3 +1,5 @@
+import { plural } from '@/shared/i18n';
+
 /** Wording of the issues screen (UK English, ADR-0004). Components read from here; no inline strings in JSX. */
 export const issuesMessages = {
   pageTitle: 'Issues',
@@ -28,7 +30,7 @@ export const issuesMessages = {
     notSet: 'Not set',
     emptyTitle: 'No issues yet',
     emptyHint: 'Issues are added here in the app.',
-    affects: (count: number) => `Affects ${count} ${count === 1 ? 'submittal' : 'submittals'}`,
+    affects: (count: number) => `Affects ${plural(count, 'submittal')}`,
     columns: {
       title: 'Title',
       buildings: 'Buildings',

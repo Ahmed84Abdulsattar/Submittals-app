@@ -1,8 +1,8 @@
-import { cleanup, screen } from '@testing-library/react';
+import { cleanup, fireEvent, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ReportFilterBar, type ReportFilterBarProps } from './report-filter-bar';
 import { SearchField } from './search-field';
-import { renderScreen } from './test-utils';
+import { filterOptions, renderScreen } from './test-utils';
 
 afterEach(() => {
   cleanup();
@@ -28,9 +28,12 @@ const end = () => document.querySelector('[data-filter-end]') as HTMLElement;
 const classes = (el: Element | null | undefined) => el?.className.split(/\s+/) ?? [];
 
 describe('ReportFilterBar row (D53)', () => {
-  it('says that it sticks to the top edge, so the compact page title never covers its labels', () => {
+  it('sticks from 1024 px only, never on a phone, and not on a page with the scope bar (only that bar sticks)', () => {
     renderBar();
-    expect(screen.getByRole('group', { name: 'Filters' }).closest('[data-sticky-toolbar]')).not.toBeNull();
+    const row = screen.getByRole('group', { name: 'Filters' });
+    expect(classes(row)).toEqual(expect.arrayContaining(['lg:sticky', 'lg:top-0', 'lg:in-data-scoped:static']));
+    expect(classes(row)).not.toContain('sticky');
+    expect(classes(row).some((c) => c.startsWith('lg:in-data-scoped:top'))).toBe(false);
   });
 
   it('keeps Filters right after the last control when the row has no search (no lone button at the far edge)', () => {
@@ -78,7 +81,7 @@ describe('ReportFilterBar row (D53)', () => {
     expect(screen.getByRole('button', { name: /^Date submitted: / })).toBeTruthy();
   });
 
-  it('puts every row control on one 20 px label line and a 44 px control line (Filters too)', () => {
+  it('puts every row control on one 20 px label line of 14 px text and a 44 px control line (Filters too)', () => {
     renderBar();
     const filters = screen.getByRole('button', { name: /Filters/ });
     expect(classes(filters)).toContain('min-h-11');
@@ -86,8 +89,8 @@ describe('ReportFilterBar row (D53)', () => {
     expect(classes(date)).toContain('min-h-11');
     for (const line of [date.previousElementSibling, screen.getByRole('radiogroup', { name: 'Log' }).previousElementSibling]) {
       expect(classes(line)).toContain('h-5');
-      const text = classes(line).includes('text-caption') ? line : line?.querySelector('.text-caption');
-      expect(classes(text)).toEqual(expect.arrayContaining(['text-caption', 'leading-5', 'font-medium']));
+      const text = classes(line).includes('text-sm') ? line : line?.querySelector('.text-sm');
+      expect(classes(text)).toEqual(expect.arrayContaining(['text-sm', 'leading-5', 'font-medium']));
     }
   });
 
@@ -106,5 +109,16 @@ describe('ReportFilterBar row (D53)', () => {
     expect(log.dataset.fit).toBe('content');
     expect(panel?.contains(screen.getByLabelText('Submitted from'))).toBe(true);
     expect(screen.queryByRole('button', { name: /^Date submitted: / })).toBeNull();
+  });
+
+  it('shows a list still on its way as loading, and an empty loaded list as having nothing to choose', () => {
+    renderBar({ fields: ['discipline'], optionsLoading: true });
+    fireEvent.click(screen.getByRole('button', { name: /Filters/ }));
+    const discipline = () => screen.getByRole('combobox', { name: /^Discipline/ });
+    expect(discipline().getAttribute('aria-busy')).toBe('true');
+    cleanup();
+    renderBar({ fields: ['discipline'], options: { ...filterOptions, disciplines: [] }, optionsLoading: false });
+    fireEvent.click(screen.getByRole('button', { name: /Filters/ }));
+    expect(discipline().getAttribute('aria-busy')).toBeNull();
   });
 });

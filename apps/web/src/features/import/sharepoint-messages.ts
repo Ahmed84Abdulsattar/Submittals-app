@@ -1,7 +1,12 @@
+import { LOG_TYPE_NAMES } from '@innovo/contracts';
+import { formatCount } from '@innovo/ui';
+import { plural } from '@/shared/i18n';
+
 /** Wording of the admin "SharePoint connection" panel (UK English, ADR-0004). */
 export const sharePointMessages = {
   title: 'SharePoint connection',
   description: 'How the app reads the log files from SharePoint. A log with a new Project Code adds its project by itself, active at once. Only administrators see this.',
+  loading: 'Loading the SharePoint connection',
   loadError: 'The SharePoint connection could not be loaded.',
   off: 'SharePoint sync is off. Manual upload is the fallback.',
   enabled: 'Sync on',
@@ -21,7 +26,7 @@ export const sharePointMessages = {
     title: 'Watched folders',
     caption: 'Folders the app watches in SharePoint',
     columns: { log: 'Log', folder: 'Folder', file: 'Current file', eTag: 'eTag' },
-    logTypes: { SD: 'Shop Drawings', MS: 'Materials', AB: 'As Built' },
+    logTypes: LOG_TYPE_NAMES,
     none: 'None yet',
   },
   signIn: 'Sign in to SharePoint',
@@ -37,11 +42,12 @@ export const sharePointMessages = {
     lateHint: 'The figures may be behind the Excel files. Use Check now in the SharePoint connection card; if it does not help, the server needs a look.',
     signIn: 'The sign-in to SharePoint is not valid',
     signInHint: 'No log is read until somebody signs in. Use the sign-in button in the SharePoint connection card.',
-    missingTitle: (n: number) => (n === 1 ? '1 log is no longer in its SharePoint folder' : `${n} logs are no longer in their SharePoint folders`),
+    missingTitle: (n: number) =>
+      `${plural(n, 'log is', 'logs are')} no longer in ${n === 1 ? 'its SharePoint folder' : 'their SharePoint folders'}`,
     missingHint: 'The last figures stay on the dashboards. Put the file back in its folder, or upload the log by hand.',
     missing: (code: string, log: string) => `The log of ${code} ${log} is no longer in its folder`,
     missingSince: (when: string) => `noticed ${when}`,
-    missingMore: (n: number) => (n === 1 ? 'and 1 more' : `and ${n} more`),
+    missingMore: (n: number) => `and ${formatCount(n)} more`,
   },
   device: {
     title: 'Enter this code to sign in',

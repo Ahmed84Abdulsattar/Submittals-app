@@ -1,6 +1,6 @@
 import { ProjectsError } from './errors';
 
-/** Typed failures of the project photo (D43). The HTTP layer maps each `code` to a problem (projects-error.filter). */
+/** Typed failures of the project photo (D43). The HTTP layer maps each `code` to a problem (http/projects-problems.ts). */
 
 /** No `file` part in the upload. HTTP 400 on `file`. */
 export class ProjectImageFileMissingError extends ProjectsError {

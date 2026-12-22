@@ -1,15 +1,14 @@
 import { fallbackDiscipline, type LogType } from '@innovo/domain';
 import { Inject, Injectable } from '@nestjs/common';
 import { logsToReclassify, reclassificationsOf, type DisciplineInUse, type Reclassification } from '../domain/reclassify';
+import { UNIT_OF_WORK, type UnitOfWork } from '../../../platform/persistence';
 import {
   LOG_LOCK,
   PROJECT_SETTINGS_READER,
   ROW_REPOSITORY,
-  UNIT_OF_WORK,
   type LogLock,
   type ProjectSettingsReader,
   type RowRepository,
-  type UnitOfWork,
 } from './ports';
 import { RegisterIndexer } from './register-indexer';
 import { RowViewLoader } from './row-view-loader';
@@ -66,12 +65,11 @@ export class FindLogsToReclassify {
   async execute(): Promise<{ projectId: string; logType: LogType }[]> {
     const inUse = await this.store.disciplinesInUse();
     const codes = new Map<string, ReadonlySet<string>>();
-    for (const projectId of new Set(inUse.map((d) => d.projectId))) {
-      const project = await this.projects.get(projectId);
-      if (project === null) continue;
+    // One batched read of every project with a stored discipline (projects that no longer exist are left out).
+    for (const project of await this.projects.getMany([...new Set(inUse.map((d) => d.projectId))])) {
       const { disciplines } = project.settings;
       // Without a fallback in the set an unknown stays "?": count it as done, or it would be visited forever.
-      codes.set(projectId, new Set([...disciplines.map((d) => d.code), fallbackDiscipline(disciplines)]));
+      codes.set(project.id, new Set([...disciplines.map((d) => d.code), fallbackDiscipline(disciplines)]));
     }
     return logsToReclassify(inUse, (id) => codes.get(id));
   }

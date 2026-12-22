@@ -1,5 +1,12 @@
 import { DEFAULT_PROJECT_IMAGE_FOCAL, type ProjectImage, type ProjectImageFocal } from '@innovo/contracts';
-import type { FocalPoint } from '@innovo/ui';
+import type { FocalPoint, ThumbPlace } from '@innovo/ui';
+import { settingsMessages } from '../messages';
+
+/** Where the small square appears, at its size there: the card and the editor say it the same way. */
+export const PHOTO_PLACES: readonly ThumbPlace[] = [
+  { size: 'lg', label: settingsMessages.photo.onDashboard },
+  { size: 'sm', label: settingsMessages.photo.inLists },
+];
 
 /** The API stores the focal point as fractions (0..1); the UI components speak percent (0..100). */
 export const toFocalPoint = (image: Pick<ProjectImage, 'focalX' | 'focalY'>): FocalPoint => ({

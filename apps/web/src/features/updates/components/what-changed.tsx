@@ -3,7 +3,7 @@ import { EmptyState, StatusChip, formatDate, formatDateTime, type Column } from 
 import { updatesMessages as text } from '../messages';
 import { firstPageOf, placeIn, type GroupView } from '../lib/group-view';
 import { GroupList, rowColumns } from './group-list';
-import { KindPicker } from './kind-picker';
+import { KindPicker, MASTER_DETAIL } from './kind-picker';
 
 const DATED: readonly UpdateGroupId[] = ['SUBMITTED', 'PLAN_MOVED'];
 /** Groups whose name says everything: no Change column. */
@@ -67,21 +67,23 @@ export function WhatChanged({ data, projectId, view, onView, busy }: WhatChanged
       {group === undefined ? (
         <EmptyState title={text.changed.empty} description={text.changed.emptyHint} graphic={false} />
       ) : (
-        <>
+        <div className={MASTER_DETAIL}>
           <KindPicker
             label={text.kinds.changed}
             kinds={data.groups.map(({ id, count }) => ({ id, count, label: text.groups[id] }))}
             chosen={group.id}
             onChoose={(id) => onView(firstPageOf(id))}
           />
-          <GroupList
-            key={`${projectId}:${data.logType}:${data.period}:${group.id}`}
-            title={text.groups[group.id]}
-            columns={columnsOf(group.id)}
-            {...{ group, busy, projectId, logType: data.logType }}
-            {...placeIn(view, group.id, onView)}
-          />
-        </>
+          <div className="min-w-0">
+            <GroupList
+              key={`${projectId}:${data.logType}:${data.period}:${group.id}`}
+              title={text.groups[group.id]}
+              columns={columnsOf(group.id)}
+              {...{ group, busy, projectId, logType: data.logType }}
+              {...placeIn(view, group.id, onView)}
+            />
+          </div>
+        </div>
       )}
     </div>
   );

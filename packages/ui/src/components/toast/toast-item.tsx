@@ -70,7 +70,7 @@ function ActionButton({ action, onDone }: { action: ToastAction; onDone: () => v
         action.onClick();
         onDone();
       }}
-      className="ui-focus ui-press ui-raise -my-1 inline-flex min-h-9 shrink-0 cursor-pointer items-center rounded-full border border-edge-tint bg-tint px-3 text-sm font-semibold hover:bg-tint-hover active:bg-tint-press"
+      className="ui-focus ui-press -my-1 inline-flex min-h-9 shrink-0 cursor-pointer items-center rounded-md border border-edge-tint bg-tint px-3 text-sm font-semibold hover:bg-tint-hover active:bg-tint-press"
     >
       {action.label}
     </button>
@@ -102,7 +102,7 @@ export function ToastItem({ toast, depth, leaving, paused, onClose, dismissLabel
         type="button"
         aria-label={dismissLabel}
         onClick={() => onClose(toast.id, 'dismiss')}
-        className="ui-focus ui-press ui-pop -m-1 inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full hover:bg-tint-hover active:bg-tint-press"
+        className="ui-focus ui-press ui-pop -m-1 inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-md hover:bg-tint-hover active:bg-tint-press"
       >
         <Icon name="x" size={20} />
       </button>

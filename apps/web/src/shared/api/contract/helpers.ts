@@ -148,18 +148,20 @@ export async function importLog(
   });
 }
 
-/** Polls a run until it has left RUNNING. */
+const SETTLE_MS = 30_000;
+
+/** Polls a run until it has left RUNNING; a run still RUNNING after 30 s fails with that message, not a later mismatch. */
 export async function settled(
   client: HttpApiClient,
   projectId: string,
   run: SyncRun,
 ): Promise<SyncRun> {
-  let current = run;
-  for (let i = 0; i < 50 && current.status === 'RUNNING'; i += 1) {
-    await new Promise((resolve) => setTimeout(resolve, 100));
-    current = await client.getSyncRun(projectId, run.id);
-  }
-  return current;
+  if (run.status !== 'RUNNING') return run;
+  return eventually(async () => {
+    const current = await client.getSyncRun(projectId, run.id);
+    if (current.status === 'RUNNING') throw new Error(`sync run ${run.id} still RUNNING after 30 s`);
+    return current;
+  }, SETTLE_MS, 100);
 }
 
 /** Calls `read` until it resolves (work done by a background job), for at most `timeoutMs`; then its last error is thrown. */

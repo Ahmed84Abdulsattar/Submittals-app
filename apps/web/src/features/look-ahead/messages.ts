@@ -1,7 +1,6 @@
 /** Wording of the Look-ahead screen (ADR-0004). */
 export const lookAheadMessages = {
   title: 'Look-ahead',
-  subtitle: 'What is planned for submission and what is due back from the consultant.',
   weeks: { label: 'Show the next', two: '2 weeks', four: '4 weeks' },
   late: {
     label: 'Already past their date',

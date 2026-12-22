@@ -5,24 +5,21 @@ import { join } from 'node:path';
 import { CreatedUserSchema } from '@innovo/contracts';
 import { defaultProjectSettings, rowKeyOf, type SubmittalRowData } from '@innovo/domain';
 import type { INestApplication } from '@nestjs/common';
-import { Test, type TestingModuleBuilder } from '@nestjs/testing';
-import type { Logger } from 'pino';
+import type { TestingModuleBuilder } from '@nestjs/testing';
 import request, { type Response } from 'supertest';
-import { AppModule, toCommonOptions } from '../../src/app.module';
-import { LOGGER, configureApp } from '../../src/common';
 import type { PrismaClient } from '../../src/database';
 import { PROJECT_SETTINGS_READER } from '../../src/modules/submittals/application/ports';
 import type { FileRecord } from '../../src/modules/submittals';
 import type { Clock } from '../../src/platform/clock';
 import { loadConfig, type AppConfig } from '../../src/platform/config';
 import { createProject, createSourceFile } from '../db/factories';
-import { seedAdmin } from '../http/test-app';
+import { bootAppModule } from '../support/boot-app';
+import { signInFirstAdmin, signInFirstTime } from '../support/sign-in';
 
 export const REPORT_DATE = '2026-10-19';
 
 /** Real time for sessions and audit stamps, a fixed business date for the rules (report date 2026-10-19). */
 const CLOCK_OF_TESTS: Clock = { now: () => new Date(), today: () => REPORT_DATE };
-const PASSWORD = 'A-new-password-for-tests-1';
 
 export interface Reply {
   readonly status: number;
@@ -138,33 +135,20 @@ function settingsReader(prisma: PrismaClient) {
       const p = await prisma.project.findUnique({ where: { id } });
       return p === null ? null : contextOf(p);
     },
-    // P1: the portfolio register and export read many projects at once (ProjectSettingsReader.getMany).
+    // The portfolio register and export read many projects at once (ProjectSettingsReader.getMany).
     getMany: async (ids: readonly string[]) =>
       (await prisma.project.findMany({ where: { id: { in: [...ids] } }, orderBy: { code: 'asc' } })).map(contextOf),
   };
 }
 
-async function bootApp(prisma: PrismaClient, config: AppConfig, configure: Configure | undefined) {
-  const builder = Test.createTestingModule({
-    imports: [AppModule.forRoot(config, 'api', { jobsDriver: 'in-memory', clock: CLOCK_OF_TESTS })],
-  })
-    .overrideProvider(PROJECT_SETTINGS_READER)
-    .useValue(settingsReader(prisma));
-  const moduleRef = await (configure?.(builder) ?? builder).compile();
-  const app = moduleRef.createNestApplication({ bodyParser: false });
-  configureApp(app, toCommonOptions(config), app.get<Logger>(LOGGER), '0.0.0-test');
-  await app.init();
-  return app;
-}
-
-/** The first admin, signed in with a permanent password. */
-async function signInAdmin(server: Server, prisma: PrismaClient): Promise<Client> {
-  const temporary = await seedAdmin(prisma);
-  const admin = new Client(server);
-  const login = await admin.login('admin@innovogroup.com', temporary);
-  const changed = await admin.post('/auth/change-password', { currentPassword: temporary, newPassword: PASSWORD });
-  if (login.status !== 200 || changed.status >= 300) throw new TypeError(`admin setup failed: ${login.status} / ${changed.status}`);
-  return admin;
+function bootApp(prisma: PrismaClient, config: AppConfig, configure: Configure | undefined) {
+  return bootAppModule(config, {
+    clock: CLOCK_OF_TESTS,
+    configure: (builder) => {
+      const settled = builder.overrideProvider(PROJECT_SETTINGS_READER).useValue(settingsReader(prisma));
+      return configure?.(settled) ?? settled;
+    },
+  });
 }
 
 async function newUser(server: Server, admin: Client, projectId: string, role: string) {
@@ -173,8 +157,7 @@ async function newUser(server: Server, admin: Client, projectId: string, role: s
   if (reply.status !== 201) throw new TypeError(`create user failed: ${reply.status} ${JSON.stringify(reply.body)}`);
   const created = CreatedUserSchema.parse(reply.body);
   const client = new Client(server);
-  await client.login(email, created.temporaryPassword);
-  await client.post('/auth/change-password', { currentPassword: created.temporaryPassword, newPassword: PASSWORD });
+  await signInFirstTime(client, email, created.temporaryPassword);
   return { client, id: created.user.id };
 }
 
@@ -196,7 +179,7 @@ export async function startHarness(
   });
   const app = await bootApp(prisma, config, options.configure);
   const server = app.getHttpServer() as Server;
-  const admin = await signInAdmin(server, prisma);
+  const admin = await signInFirstAdmin(prisma, new Client(server));
   const project = await createProject(prisma, { status: 'ACTIVE' });
   const file = await createSourceFile(prisma, project.id, 'SD');
   return {

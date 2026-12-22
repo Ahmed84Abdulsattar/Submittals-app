@@ -8,7 +8,6 @@ import { DataTable } from './components/data-table/data-table';
 import { Disclosure } from './components/disclosure/disclosure';
 import { Skeleton } from './components/feedback/spinner';
 import { Input } from './components/input/input';
-import { Reveal } from './components/reveal/reveal';
 import { SegmentedControl } from './components/segmented-control/segmented-control';
 import { Select } from './components/select/select';
 
@@ -105,7 +104,7 @@ export const Controls: Story = {
   ),
 };
 
-/** Clickable card: arrow-up-right at rest, lift 2 px and the raised shadow on hover, 0.98 press. */
+/** Clickable card: arrow-up-right at rest, the raised shadow on hover; nothing moves. */
 export const ClickableCards: Story = {
   render: () => (
     <div className="grid gap-6 sm:grid-cols-2">
@@ -136,19 +135,6 @@ export const Table: Story = {
       sort={{ columnId: 'a', direction: 'asc' }}
       onRowClick={() => undefined}
     />
-  ),
-};
-
-/** Cards rise 12 px and fade (450 ms spring, 50 ms stagger) the first time they are 20 % in view, once. */
-export const Entrance: Story = {
-  render: () => (
-    <div className="grid gap-6 sm:grid-cols-3">
-      {[0, 1, 2, 3, 4, 5].map((i) => (
-        <Reveal key={i} index={i} className="h-full">
-          <Card title={`Card ${i + 1}`}>Reveal index {i}</Card>
-        </Reveal>
-      ))}
-    </div>
   ),
 };
 

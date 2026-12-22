@@ -1,7 +1,9 @@
+import { plural } from '@/shared/i18n';
+
 /** Subcontractors wording (ADR-0004). */
 export const subcontractorsMessages = {
   title: 'Subcontractors',
-  latestCount: (count: string, n: number) => `${count} latest ${n === 1 ? 'submittal' : 'submittals'}`,
+  latestCount: (n: number) => plural(n, 'latest submittal'),
   toolbar: {
     search: 'Search subcontractors',
     searchPlaceholder: 'Search name',
@@ -13,7 +15,7 @@ export const subcontractorsMessages = {
     filteredEmptyTitle: 'No subcontractors match',
     filteredEmptyDescription: 'Try a different search or clear the filters.',
     clear: 'Clear filters',
-    inProjects: (n: number) => (n === 1 ? '1 project' : `${n} projects`),
+    inProjects: (n: number) => plural(n, 'project'),
     distribution: {
       approved: 'Approved',
       reviseOrRejected: 'Revise / rejected',

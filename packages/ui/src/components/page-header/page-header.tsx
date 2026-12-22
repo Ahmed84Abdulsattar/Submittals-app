@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { cx } from '../../lib/cx';
+import { Breadcrumbs, type Crumb, type LinkComponent } from './breadcrumbs';
 
 export interface PageHeaderProps {
   /** The page title (the one h1). */
@@ -13,23 +14,31 @@ export interface PageHeaderProps {
   meta?: ReactNode;
   /** Buttons at the inline end of the title row (they wrap under the title on phones). All 44 px tall. */
   actions?: ReactNode;
+  /**
+   * The trail above the title, on child pages only (Import and sync > Files > the file). The last step is this page;
+   * it is marked aria-current="page". Replaces hand-made back links.
+   */
+  breadcrumbs?: readonly Crumb[];
+  /** Renders the breadcrumb links (pass the router's Link). Default a plain anchor. */
+  linkComponent?: LinkComponent;
   className?: string;
 }
 
 /**
- * The one page header (v3 11.12): title 28 / 600 / -0.02em, subtitle 14 muted, actions at the end, 24 px below.
+ * The one page header: optional breadcrumbs, title 24 / 600, subtitle 14 muted, actions at the end; no outer margin.
  * Dashboard, Register, Lessons and every other screen use it, so titles and actions never differ by a few pixels.
  * The colour comes from the theme text token, so it is readable in both themes.
  */
-export function PageHeader({ title, subtitle, meta, actions, className }: PageHeaderProps) {
+export function PageHeader({ title, subtitle, meta, actions, breadcrumbs, linkComponent, className }: PageHeaderProps) {
   return (
     <header
       className={cx(
-        'mb-6 flex flex-col gap-3 text-fg sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-x-4',
+        'flex flex-col gap-3 text-fg sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-x-4',
         className,
       )}
     >
       <div className="min-w-0">
+        {breadcrumbs && <Breadcrumbs items={breadcrumbs} linkComponent={linkComponent} />}
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <h1 className="ui-page-title min-w-0 wrap-anywhere text-page font-semibold tracking-[-0.02em] text-fg">{title}</h1>
           {meta && (
@@ -38,7 +47,7 @@ export function PageHeader({ title, subtitle, meta, actions, className }: PageHe
             </div>
           )}
         </div>
-        {subtitle && <p className="mt-1 text-caption text-fg-muted">{subtitle}</p>}
+        {subtitle && <p className="mt-1 text-sm text-fg-muted">{subtitle}</p>}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
     </header>

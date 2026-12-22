@@ -1,12 +1,12 @@
 'use client';
 
-import { useState, type ReactNode } from 'react';
+import { useCallback, useMemo, useState, type ReactNode } from 'react';
 import type { FileSummary } from '@innovo/contracts';
 import { Button, Card, DataTable, EmptyState, ErrorState, Pagination, useLastPage, type Column } from '@innovo/ui';
 import { useNavigate } from '@/shared/layout';
 import type { FileFilterState, FileFilters } from '../hooks/use-file-filters';
 import { useFiles } from '../hooks/use-files';
-import { useNarrowScreen } from '@/shared/lists';
+import { LIST_PAGE_SIZE, useNarrowScreen } from '@/shared/lists';
 import { groupFiles, type StackedFile } from '../lib/groups';
 import { fileHref } from '../lib/href';
 import { filesMessages as m } from '../messages';
@@ -15,7 +15,6 @@ import { FileNameCell, ProjectCell, ReviewCell, StatusCell, SubmittalsCell, Uplo
 import { FileFiltersBar, isActive, type FileView } from './file-filters';
 import { busyMessageOf } from '@/shared/api';
 
-const PAGE_SIZE = 25;
 
 export { fileHref };
 
@@ -54,22 +53,26 @@ function rowsOf(files: readonly FileSummary[], view: FileView, fixedProject: boo
 
 function Empty({ filtered, onClear }: { filtered: boolean; onClear: () => void }) {
   return filtered ? (
-    <EmptyState title={m.empty.filtered} description={m.empty.filteredHint} action={<Button variant="secondary" icon="x" onClick={onClear}>{m.filters.clear}</Button>} />
+    <EmptyState graphic={false} title={m.empty.filtered} description={m.empty.filteredHint} action={<Button variant="secondary" icon="x" onClick={onClear}>{m.filters.clear}</Button>} />
   ) : (
-    <EmptyState title={m.empty.title} description={m.empty.description} />
+    <EmptyState graphic={false} title={m.empty.title} description={m.empty.description} />
   );
 }
 
 /** The row's name and status chip become the File detail's H1 and lifecycle node (shared elements, §14.4.3). */
+/** Stable (module level), like the columns and rows below: the table's rows are memoised on their props. */
+const fileIdOf = (r: Row): string => r.file.id;
+const groupOf = (r: Row) => r.group ?? null;
+
 function useOpenFile() {
   const navigate = useNavigate();
-  return (row: Row) => {
+  return useCallback((row: Row) => {
     const tr = document.querySelector(`[data-file-row="${row.file.id.replace(/["\\]/g, '')}"]`)?.closest('tr');
     void navigate(fileHref(row.file.id), {
       from: { 'file-name': tr?.querySelector('[data-file-name]'), 'file-status': tr?.querySelector('[data-file-status]') },
       to: () => ({ 'file-name': document.querySelector('h1'), 'file-status': document.querySelector('.ui-track-node[data-state="current"]') }),
     });
-  };
+  }, [navigate]);
 }
 
 interface Props {
@@ -88,7 +91,7 @@ function useFileList(projectId: string | undefined, kept: FileFilterState | unde
   const { filters, setFilters } = kept ?? { filters: own, setFilters: setOwn };
   const [view, setView] = useState<FileView>('grouped');
   const [page, setPage] = useState(1);
-  const files = useFiles({ ...filters, ...(projectId ? { projectId } : {}), page, pageSize: PAGE_SIZE });
+  const files = useFiles({ ...filters, ...(projectId ? { projectId } : {}), page, pageSize: LIST_PAGE_SIZE });
   const change = (next: FileFilters) => {
     setFilters(next);
     setPage(1);
@@ -96,13 +99,44 @@ function useFileList(projectId: string | undefined, kept: FileFilterState | unde
   return { filters, change, view, setView, page, setPage, files };
 }
 
+interface FileRowsProps {
+  items: readonly FileSummary[];
+  view: FileView;
+  fixedProject: boolean;
+  loading: boolean;
+  empty: ReactNode;
+  pagination: { page: number; pageSize: number; total: number; onPageChange: (page: number) => void };
+}
+
+/** The wide-screen table: columns and rows kept between renders, so unchanged rows are not drawn again. */
+function FileRowsTable({ items, view, fixedProject, loading, empty, pagination }: FileRowsProps) {
+  const open = useOpenFile();
+  const tableColumns = useMemo(() => columns(view, fixedProject), [view, fixedProject]);
+  const rows = useMemo(() => rowsOf(items, view, fixedProject), [items, view, fixedProject]);
+  return (
+    <DataTable
+      caption={m.caption}
+      columns={tableColumns}
+      rows={rows}
+      getRowId={fileIdOf}
+      layout="fixed"
+      minTableWidth="40rem"
+      groupBy={groupOf}
+      loading={loading}
+      onRowClick={open}
+      empty={empty}
+      pagination={pagination}
+    />
+  );
+}
+
 export function FilesTable({ projectId, title, renderHeader, filterState }: Props) {
   const narrow = useNarrowScreen();
-  const open = useOpenFile();
   const { filters, change, view, setView, page, setPage, files } = useFileList(projectId, filterState);
   const fixedProject = projectId !== undefined;
-  const items = files.data?.items ?? [];
-  const pagination = { page, pageSize: PAGE_SIZE, total: files.data?.total ?? 0, onPageChange: setPage };
+  const data = files.data?.items;
+  const items = useMemo(() => data ?? [], [data]);
+  const pagination = { page, pageSize: LIST_PAGE_SIZE, total: files.data?.total ?? 0, onPageChange: setPage };
   // The table does this by itself; the cards of a narrow screen have the paging bar only.
   useLastPage(narrow ? pagination : undefined, items.length, files.isPending);
   const empty = <Empty filtered={isActive(filters)} onClear={() => change({})} />;
@@ -116,22 +150,10 @@ export function FilesTable({ projectId, title, renderHeader, filterState }: Prop
         ) : narrow ? (
           <>
             <FileCards files={items} loading={files.isPending} fixedProject={fixedProject} empty={empty} />
-            {pagination.total > PAGE_SIZE && <Pagination {...pagination} />}
+            {pagination.total > LIST_PAGE_SIZE && <Pagination {...pagination} />}
           </>
         ) : (
-          <DataTable
-            caption={m.caption}
-            columns={columns(view, fixedProject)}
-            rows={rowsOf(items, view, fixedProject)}
-            getRowId={(r) => r.file.id}
-            layout="fixed"
-            minTableWidth="40rem"
-            groupBy={(r) => r.group ?? null}
-            loading={files.isPending}
-            onRowClick={open}
-            empty={empty}
-            pagination={pagination}
-          />
+          <FileRowsTable {...{ items, view, fixedProject, empty, pagination }} loading={files.isPending} />
         )}
       </Card>
     </>

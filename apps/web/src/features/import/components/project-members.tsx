@@ -25,7 +25,14 @@ function MembersForm({ projectId, onSaved }: { projectId: string; onSaved: () =>
         options={options}
         value={userIds}
         onChange={setUserIds}
+        loading={users.isPending}
+        disabled={save.isPending}
       />
+      {users.isError && (
+        <p role="alert" className="text-sm font-medium">
+          {m.usersFailed}
+        </p>
+      )}
       {users.data && options.length === 0 && <p className="text-sm text-fg-muted">{m.none}</p>}
       {save.isError && (
         <p role="alert" className="text-sm font-medium">

@@ -3,6 +3,7 @@ import type { FileRejectCode } from '@innovo/contracts';
 import { LEGACY_PROFILES } from '@innovo/importer';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { CLOCK, type Clock } from '../../../platform/clock';
+import { UNIT_OF_WORK, type UnitOfWork } from '../../../platform/persistence';
 import { RegisterUpload } from '../../integrations/sharepoint';
 import { isPlaceholderProjectCode } from '@innovo/domain';
 import { NewProjectNeedsAdminError, ProjectNotFoundError, SyncInProgressError } from '../domain/errors';
@@ -11,7 +12,6 @@ import { assertNotSwitched, checkLegacyParse } from './legacy-checks';
 import type { ParsedFile } from './parse-file';
 import {
   FILE_REPOSITORY,
-  IMPORT_UNIT_OF_WORK,
   PROJECTS_DIRECTORY,
   PROJECT_VISIBILITY,
   RUN_REPOSITORY,
@@ -22,12 +22,10 @@ import {
   type ProjectsDirectory,
   type RunRepository,
   type RunWrite,
-  type UnitOfWork,
 } from './ports';
 import { refusePlaceholderCode } from './placeholder-code';
 import { fileWriteOf, runView, type RunContext } from './run-context';
 import { RunApplier, type RunResult } from './run-applier';
-import { RunEvents } from './run-events';
 import { ZERO_COUNTS } from './run-records';
 import type { SyncOutcome, SyncRequest } from './sync-request';
 import { WORKBOOK_READER, type WorkbookReader } from './workbook-jobs';
@@ -49,9 +47,8 @@ export class SyncFile {
     @Inject(PROJECT_VISIBILITY) private readonly visibility: ProjectVisibility,
     @Inject(FILE_REPOSITORY) private readonly files: FileRepository,
     @Inject(RUN_REPOSITORY) private readonly runs: RunRepository,
-    @Inject(IMPORT_UNIT_OF_WORK) private readonly uow: UnitOfWork,
+    @Inject(UNIT_OF_WORK) private readonly uow: UnitOfWork,
     @Inject(RunApplier) private readonly applier: RunApplier,
-    @Inject(RunEvents) private readonly events: RunEvents,
     @Inject(RegisterUpload) private readonly keep: RegisterUpload,
     @Inject(WORKBOOK_READER) private readonly reader: WorkbookReader,
   ) {}
@@ -136,8 +133,6 @@ export class SyncFile {
       if (!(error instanceof SyncInProgressError)) await this.recordFailureQuietly(ctx, this.logFailure(ctx, error));
       throw error;
     }
-    await result.afterCommit();
-    await this.events.announce(result.write);
     return { run: runView(result.write), reused: false, rejection: null };
   }
 
@@ -159,6 +154,7 @@ export class SyncFile {
       project: found.project,
       replacesFileId: req.legacy?.replacesFileId ?? null,
       now,
+      today: this.clock.today(),
       retireLegacy: false,
       confirmed: false,
       startedAt: now,
@@ -188,7 +184,6 @@ export class SyncFile {
         await this.runs.save(write);
       });
     }
-    await this.events.announce(write);
     return { run: runView(write), reused: false, rejection: { code: rejection.code, message: rejection.message } };
   }
 
@@ -227,7 +222,6 @@ export class SyncFile {
         await this.runs.save(write);
       });
     }
-    await this.events.announce(write);
   }
 
   /**

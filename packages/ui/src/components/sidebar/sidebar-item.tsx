@@ -13,7 +13,7 @@ const Anchor: SidebarLinkComponent = ({ children, ...rest }) => <a {...rest}>{ch
 
 /** Row height: the rail's density variable (40 / 36 px), 44 px elsewhere (the phone drawer). */
 const ROW =
-  'ui-focus ui-tint flex min-h-[var(--nav-row,2.75rem)] w-full items-center gap-3 overflow-hidden rounded-xl ps-3.5 pe-3 text-sm outline-none hover:bg-(--nav-hover) active:bg-white/14';
+  'ui-focus ui-tint flex min-h-[var(--nav-row,2.75rem)] w-full items-center gap-3 overflow-hidden rounded-md ps-3.5 pe-3 text-sm outline-none hover:bg-(--nav-hover) active:bg-white/14';
 
 /** Icon (20 px, 1.5 px stroke) and a label that fades and slides 8 px when the rail changes. */
 function RowContent({ icon, label }: { icon: IconName; label: string; active?: boolean }) {
@@ -103,7 +103,7 @@ export function SidebarSection({ label, children }: SidebarSectionProps) {
       {collapsed ? (
         <hr aria-hidden="true" className="mx-3 mb-2 border-hero-line" />
       ) : (
-        <h2 className="mb-1 ps-3.5 text-xs font-medium tracking-wide text-hero-muted uppercase">
+        <h2 className="mb-1 ps-3.5 text-xs font-medium text-hero-muted">
           {label}
         </h2>
       )}
@@ -120,7 +120,7 @@ export interface SidebarToggleProps {
 }
 
 const ICON_BUTTON =
-  'ui-focus ui-press ui-pop relative inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full bg-white/8 text-hero-fg outline-none before:absolute before:-inset-1 before:content-[""] hover:bg-white/14 active:bg-white/20';
+  'ui-focus ui-press ui-pop relative inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-md bg-transparent text-hero-fg outline-none before:absolute before:-inset-1 before:content-[""] hover:bg-white/8 active:bg-white/14';
 
 /** Collapse / expand button: aria-expanded and aria-controls point at the navigation; `[` does the same from the keyboard. */
 export function SidebarToggle({

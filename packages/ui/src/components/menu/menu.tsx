@@ -5,6 +5,7 @@ import { cx } from '../../lib/cx';
 import { layerStyle, useAnchoredLayer, type LayerPlace } from '../../lib/use-anchored-layer';
 import { useDismiss } from '../../lib/use-dismiss';
 import { useSlidingHighlight } from '../../lib/use-sliding-highlight';
+import { Spinner } from '../feedback/spinner';
 import { Kbd } from '../kbd/kbd';
 import { usePresence } from '../overlay/dialog-motion';
 
@@ -16,6 +17,11 @@ export interface MenuItem {
   /** Destructive entry (Delete file): rejected-colour text. */
   tone?: 'default' | 'danger';
   disabled?: boolean;
+  /**
+   * The server action this entry started is still running: a spinner at the row end, aria-busy, and choosing it again
+   * does nothing (it stays focusable, so the busy state is read out).
+   */
+  loading?: boolean;
   /** A line above it sets the entry apart from the ones before. */
   separated?: boolean;
   /** Key hint at the row end. */
@@ -87,20 +93,23 @@ function MenuEntry({ id, item, close }: { id: string; item: MenuItem; close: (re
       role="menuitem"
       tabIndex={-1}
       disabled={item.disabled}
+      aria-disabled={item.loading || undefined}
+      aria-busy={item.loading || undefined}
       onPointerMove={(e) => e.currentTarget !== document.activeElement && e.currentTarget.focus()}
       onClick={() => {
+        if (item.loading) return;
         close(true);
         item.onSelect();
       }}
       className={cx(
-        'ui-focus relative z-10 flex min-h-11 w-full cursor-pointer items-center gap-2.5 rounded-md px-3 text-start text-sm outline-none disabled:cursor-not-allowed disabled:text-fg-disabled',
+        'ui-focus relative z-10 flex min-h-11 w-full cursor-pointer items-center gap-2.5 rounded-md px-3 text-start text-sm outline-none disabled:cursor-not-allowed disabled:text-fg-disabled aria-busy:cursor-progress',
         item.tone === 'danger' && 'text-rejected',
         item.separated && 'mt-1 border-t border-row pt-1',
       )}
     >
       {item.icon && <Icon name={item.icon} size={18} />}
       <span className="flex-1">{item.label}</span>
-      {item.shortcut && <Kbd shortcut={item.shortcut} />}
+      {item.loading ? <Spinner size={16} label="" /> : item.shortcut && <Kbd shortcut={item.shortcut} />}
     </button>
   );
 }
@@ -166,7 +175,7 @@ export function Menu({ label, items, trigger, title, note, align = 'end', trigge
   };
   return (
     <>
-      <button ref={button} type="button" aria-label={typeof trigger === 'string' ? undefined : label} title={title} aria-haspopup="menu" aria-expanded={open} onClick={toggle} className={triggerClassName ?? 'ui-focus ui-press ui-pop inline-grid size-11 cursor-pointer place-items-center rounded-full aria-expanded:bg-hover'}>
+      <button ref={button} type="button" aria-label={typeof trigger === 'string' ? undefined : label} title={title} aria-haspopup="menu" aria-expanded={open} onClick={toggle} className={triggerClassName ?? 'ui-focus ui-press ui-pop inline-grid size-11 cursor-pointer place-items-center rounded-md aria-expanded:bg-hover'}>
         {trigger ?? <Icon name="chevron-down" size={18} className="ui-nudge-down" />}
       </button>
       {mounted && place && createPortal(<MenuPanel label={label} items={items} note={note} place={place} panel={panel} leaving={leaving} panelClassName={panelClassName} close={close} />, document.body)}

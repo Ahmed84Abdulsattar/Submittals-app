@@ -51,17 +51,14 @@ export class GetPortfolioUpdates {
 
   async execute(visible: readonly string[], { logType, period }: PortfolioUpdatesQuery): Promise<PortfolioUpdates> {
     const since = periodStart(period, null, this.clock.now().toISOString()) ?? '';
-    const [loaded, changes] = await Promise.all([
-      this.loader.forProjects(visible, { retired: false, removed: true, logType }),
-      this.changes.listSinceOf(visible, logType, since),
-    ]);
-    const projects = loaded
-      .filter(({ views }) => views.length > 0)
-      .map(({ project, views }) => {
-        const groups = updatesSince({ rows: views.map(toLogged), changes: changes.get(project.id) ?? [], since, settings: project.settings });
-        return { projectId: project.id, code: project.code, name: project.name, ...countUpdates(groups) };
-      })
-      .sort((a, b) => a.code.localeCompare(b.code));
+    const changes = await this.changes.listSinceOf(visible, logType, since);
+    // One project's rows at a time: counted, then dropped (never every project's rows at once).
+    const counted = await this.loader.eachProject(visible, { retired: false, removed: true, logType }, ({ project, views }) => {
+      if (views.length === 0) return null;
+      const groups = updatesSince({ rows: views.map(toLogged), changes: changes.get(project.id) ?? [], since, settings: project.settings });
+      return { projectId: project.id, code: project.code, name: project.name, ...countUpdates(groups) };
+    });
+    const projects = counted.filter((line): line is NonNullable<typeof line> => line !== null).sort((a, b) => a.code.localeCompare(b.code));
     return { logType, period, total: sumUpdates(projects), projects };
   }
 }

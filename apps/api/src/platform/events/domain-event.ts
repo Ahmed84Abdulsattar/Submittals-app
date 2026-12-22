@@ -11,10 +11,10 @@ export interface EventDefinition<TPayload extends JsonObject> {
   readonly __payload?: TPayload;
 }
 
-/** `export const LogSynced = defineEvent<LogSyncedPayload>('importing.LogSynced');` */
+/** `export const SourceFilesGone = defineEvent<SourceFilesGonePayload>('integrations/sharepoint.SourceFilesGone');` */
 export const defineEvent = <TPayload extends JsonObject>(name: string): EventDefinition<TPayload> => {
   if (!/^[a-z][a-z-]*(\/[a-z][a-z-]*)?\.[A-Z][A-Za-z]+$/.test(name)) {
-    throw new TypeError(`Event name "${name}" must be "<module>.<PastTenseName>", e.g. importing.LogSynced`);
+    throw new TypeError(`Event name "${name}" must be "<module>.<PastTenseName>", e.g. integrations/sharepoint.SourceFilesGone`);
   }
   return Object.freeze({ name });
 };

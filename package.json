@@ -4,16 +4,17 @@
   "version": "1.2.1",
   "packageManager": "pnpm@12.10.1",
   "engines": {
-    "node": ">=20"
+    "node": ">=24"
   },
   "scripts": {
     "dev": "node scripts/dev/api-dev.mjs --web",
     "dev:api": "node scripts/dev/api-dev.mjs",
     "dev:web": "turbo run dev --filter=@innovo/web",
     "build": "turbo run build",
-    "lint": "turbo run lint && eslint e2e playwright.config.ts",
+    "lint": "turbo run lint && eslint --max-warnings 0 e2e playwright.config.ts scripts",
     "typecheck": "turbo run typecheck && tsc -p tsconfig.json",
     "test": "turbo run test && node --test \"scripts/**/*.test.mjs\"",
+    "test:coverage": "pnpm --filter @innovo/domain --filter @innovo/importer run test:coverage",
     "test:e2e": "node scripts/dev/e2e-live.mjs",
     "arch:check": "depcruise apps packages --config .dependency-cruiser.cjs",
     "storybook": "pnpm --filter @innovo/ui storybook",
@@ -38,6 +39,7 @@
     "@innovo/config": "workspace:*",
     "@playwright/test": "^1.64.0",
     "@types/node": "^26.6.5",
+    "@vitest/coverage-v8": "5.0.4",
     "autocannon": "^9.0.0",
     "dependency-cruiser": "^18.6.0",
     "embedded-postgres": "16.15.0-beta.19",

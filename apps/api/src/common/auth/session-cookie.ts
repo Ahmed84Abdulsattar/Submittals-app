@@ -47,7 +47,8 @@ export function safeEqual(a: string, b: string): boolean {
 
 /**
  * Issues and clears the session cookie (httpOnly, Secure, SameSite=Strict) and its CSRF companion. Used by the auth
- * module's login, logout and change-password use cases; the guard uses `csrfTokenFor` to verify writes.
+ * module's login, logout and change-password use cases; the guard uses `csrfTokenFor` to verify writes and re-issues
+ * both cookies when it slides the session.
  */
 @Injectable()
 export class SessionCookies {
@@ -68,8 +69,9 @@ export class SessionCookies {
     return createHmac('sha256', this.options.csrfSecret).update(tokenHash).digest('base64url');
   }
 
-  issue(response: Response, token: string): void {
-    const maxAge = this.options.sessionIdleMinutes * 60_000;
+  /** Sets both cookies; `lifetimeMs` defaults to the idle time (sign-in) and is the session's remaining time on a refresh. */
+  issue(response: Response, token: string, lifetimeMs: number = this.options.sessionIdleMinutes * 60_000): void {
+    const maxAge = Math.max(0, lifetimeMs);
     const base = {
       secure: this.options.cookieSecure,
       sameSite: 'strict' as const,

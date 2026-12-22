@@ -2,6 +2,7 @@
 
 import type { IsoMonth } from '@innovo/domain';
 import { useMemo, useState } from 'react';
+import { useToday } from '@/shared/session';
 import {
   WHOLE_PROJECT,
   exportMonths,
@@ -33,10 +34,10 @@ export interface ExportPeriodState {
  * `first` is the project's first month when known; otherwise the pickers go back 36 months.
  */
 export function useExportPeriod(first?: IsoMonth | null): ExportPeriodState {
-  const [now] = useState(() => new Date());
+  const today = useToday();
   const [kind, setKind] = useState<PeriodChoice['kind']>('whole');
-  const [months, setMonths] = useState<MonthsChoice>(() => thisMonthPeriod(now));
-  const fromMonths = useMemo(() => exportMonths(now, first), [now, first]);
+  const [months, setMonths] = useState<MonthsChoice>(() => thisMonthPeriod(today));
+  const fromMonths = useMemo(() => exportMonths(today, first), [today, first]);
   const toMonths = useMemo(() => monthsFromOn(fromMonths, months.from), [fromMonths, months.from]);
   return {
     period: kind === 'whole' ? WHOLE_PROJECT : months,

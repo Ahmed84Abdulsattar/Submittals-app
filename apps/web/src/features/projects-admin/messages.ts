@@ -1,20 +1,23 @@
 import type { FileStatus, ProjectStatus } from '@innovo/contracts';
+import { formatCount } from '@innovo/ui';
+import { plural } from '@/shared/i18n';
 
 /** Wording of the admin Projects area (docs/product/import-area.md section 3). Plain words only. */
 export const projectsMessages = {
-  title: 'Projects',
-  count: (n: number) => (n === 1 ? '1 project' : `${n} projects`),
-  pending: (n: number) => `${n} pending`,
-  archived: (n: number) => `${n} archived`,
+  title: 'Project settings',
+  count: (n: number) => plural(n, 'project'),
+  pending: (n: number) => `${formatCount(n)} pending`,
+  archived: (n: number) => `${formatCount(n)} archived`,
   caption: 'All projects',
   all: 'All',
   search: 'Search',
   searchPlaceholder: 'Code or name',
-  found: (n: number) => (n === 1 ? '1 project found' : `${n} projects found`),
+  found: (n: number) => plural(n, 'project found', 'projects found'),
   noMatch: { title: 'No project matches', description: 'Change the search or the status.', clear: 'Show all projects' },
-  showing: (n: number, total: number) => `Showing ${n} of ${total} projects`,
-  more: 'Show more',
-  noAccess: 'Only administrators can manage projects.',
+  noAccess: {
+    title: 'Only administrators manage projects',
+    description: 'The dashboard shows the figures of the projects you are a member of.',
+  },
   error: { title: 'The projects could not be loaded' },
   empty: { title: 'No projects yet', description: 'A project is created when you upload its first Excel log.' },
   columns: {
@@ -22,12 +25,12 @@ export const projectsMessages = {
     status: 'Status',
     file: (log: string) => `${log} file`,
     submittals: 'Submittals',
+    rowsToReview: 'To review',
     lastImport: 'Last import',
     members: 'Members',
+    actions: 'Actions',
   },
-  log: 'Log',
   noFile: 'No file',
-  rowsToReview: (count: number) => (count === 1 ? '1 row to review' : `${count} rows to review`),
   never: 'Never',
   none: '-',
   open: (name: string) => `Open ${name}`,
@@ -54,9 +57,7 @@ export const fileStatusNames: Record<FileStatus, string> = {
 };
 
 export const settingsMessages = {
-  back: 'All projects',
   notFound: { title: 'This project does not exist', description: 'Check the project code in the address.' },
-  error: { title: 'The project could not be loaded' },
   details: {
     title: 'Details',
     description: 'The name and the rules this project is read with.',
@@ -101,7 +102,11 @@ export const settingsMessages = {
   },
   photo: {
     title: 'Project photo',
-    description: 'Shown whole on the dashboards, and small on the Projects page and next to the project name.',
+    description: 'Shown as a small square next to the project name: on its dashboard, in lists and in the project picker.',
+    photoAlt: (name: string) => `Photo of ${name}`,
+    onDashboard: 'Project dashboard',
+    inLists: 'Lists and project picker',
+    caption: 'The small squares show the part of the photo around the focal point.',
     label: 'Project photo',
     change: 'Change photo',
     add: 'Add photo',
@@ -119,6 +124,7 @@ export const settingsMessages = {
     none: 'This project has no photo yet.',
     readOnly: 'Only administrators can change the photo.',
   },
+  tabs: { label: 'Project settings', details: 'Details', files: 'Files', review: 'Rows to review', photo: 'Photo', members: 'Members' },
   files: { title: 'Files of this project' },
   review: { title: 'Rows to review' },
   upload: 'Upload a file for this project',

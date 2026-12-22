@@ -7,7 +7,7 @@ import { startTestDatabase, type TestDatabase } from '../db/test-database';
 
 /**
  * The owner's "can someone reach the database from the browser's dev tools?" (D59) and A01/A04 defence in depth
- * (penetration test, D63). The browser only ever talks to /api (e2e/security/devtools.spec.ts checks the bundle); here:
+ * (penetration test, D63). The browser only ever talks to /api (the bundle scan was removed with the demo build, ADR-0028, risk R-SEC3); here:
  *  - a database login outside the app roles, even one granted SELECT on everything, setting app.user_role = 'ADMIN',
  *    reads 0 rows from EVERY row-level-security table (extends R1 in test/db/rls-roles.int.test.ts, which
  *    checks 6 tables);

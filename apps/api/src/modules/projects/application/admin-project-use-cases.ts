@@ -8,21 +8,18 @@ import {
 } from '@innovo/contracts';
 import { ProjectMemberships } from '../../identity';
 import { CLOCK, type Clock } from '../../../platform/clock';
+import { AUDIT_TRAIL, UNIT_OF_WORK, type AuditTrail, type UnitOfWork } from '../../../platform/persistence';
 import { ProjectNotFoundError, assertStatusChange, stripSurroundingQuotes } from '../domain';
 import {
-  PROJECTS_AUDIT_TRAIL,
-  PROJECTS_UNIT_OF_WORK,
   PROJECT_FIGURES,
   IMPORT_OVERVIEW_READER,
   PROJECT_REPOSITORY,
-  type AuditTrail,
   type ProjectFigures,
   type ProjectHeader,
   type ProjectFilesOverview,
   type ProjectImportOverviewReader,
   type ProjectPatch,
   type ProjectRepository,
-  type UnitOfWork,
 } from './ports';
 import { PROJECT_IMAGE_REPOSITORY, type ProjectImageRepository } from './project-image-ports';
 import { imageOf } from './project-image-presenter';
@@ -98,8 +95,8 @@ export class UpdateProject {
   constructor(
     @Inject(PROJECT_REPOSITORY) private readonly projects: ProjectRepository,
     @Inject(ProjectAssembler) private readonly assembler: ProjectAssembler,
-    @Inject(PROJECTS_AUDIT_TRAIL) private readonly audit: AuditTrail,
-    @Inject(PROJECTS_UNIT_OF_WORK) private readonly unitOfWork: UnitOfWork,
+    @Inject(AUDIT_TRAIL) private readonly audit: AuditTrail,
+    @Inject(UNIT_OF_WORK) private readonly unitOfWork: UnitOfWork,
     @Inject(CLOCK) private readonly clock: Clock,
   ) {}
 

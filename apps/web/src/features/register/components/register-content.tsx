@@ -52,7 +52,7 @@ export function RegisterContent({ scope, state }: RegisterContentProps) {
         projects={open.projects}
         state={state}
         onOpenRow={openFrom}
-        toolbar={<RegisterToolbar query={state.query} scope={scope} projects={open.projects} onFilters={state.setFilters} onProject={state.selectProject} />}
+        toolbar={<RegisterToolbar query={state.query} scope={scope} projects={open.projects} onFilters={state.setFilters} />}
       />
       {open.project && (
         <SubmittalDrawer

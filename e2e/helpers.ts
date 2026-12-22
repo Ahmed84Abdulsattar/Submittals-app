@@ -28,6 +28,11 @@ const required = (name: string): string => {
 export const firstAdmin = (): Account => ({ email: required('E2E_ADMIN_EMAIL'), password: required('E2E_ADMIN_PASSWORD') });
 /** The password the admin chooses in the first check, on a database that is deleted afterwards. */
 export const CHOSEN_PASSWORD = 'Strong-Lantern-2026#';
+/** The first admin after the first check changed the password. */
+export const admin = (): Account => ({ email: firstAdmin().email, password: CHOSEN_PASSWORD });
+/** Accounts the main path creates (app.spec.ts) and the other flows reuse; their passwords are chosen at first sign-in. */
+export const manager: Account = { email: 'tariq@innovogroup.com', password: 'Silver-Bridge-2026#' };
+export const viewer: Account = { email: 'vera@innovogroup.com', password: 'Quiet-Harbour-2026#' };
 
 export async function submitLogin(page: Page, { email, password }: Account): Promise<void> {
   await page.goto('/login');
@@ -61,12 +66,18 @@ export async function signOut(page: Page): Promise<void> {
   await expect(page).toHaveURL(/\/login/);
 }
 
-/** Uploads a log on the Import page in one step and waits until it is imported. */
-export async function uploadLog(page: Page, file: UploadFile): Promise<Locator> {
+/** Opens Upload Excel on the Import page and chooses the file; returns the dialog with the file analysed. */
+export async function chooseUpload(page: Page, file: UploadFile): Promise<Locator> {
   await page.goto('/import');
   await page.getByRole('button', { name: 'Upload Excel' }).click();
   const dialog = page.getByRole('dialog', { name: 'Upload Excel' });
   await dialog.locator('input[type="file"]').setInputFiles(file);
+  return dialog;
+}
+
+/** Uploads a log on the Import page in one step and waits until it is imported. */
+export async function uploadLog(page: Page, file: UploadFile): Promise<Locator> {
+  const dialog = await chooseUpload(page, file);
   await dialog.getByRole('button', { name: /^Import \d+ submittals?$/ }).click({ timeout: 60_000 });
   await expect(dialog.getByRole('region', { name: 'Import finished' })).toBeVisible({ timeout: 60_000 });
   return dialog;
@@ -77,7 +88,7 @@ export const kpiTile = (page: Page, name: string): Locator => page.getByTestId(`
 
 export async function expectRegisterTotal(page: Page, count: number): Promise<void> {
   await expect(page.locator('table[aria-busy="true"]')).toHaveCount(0, { timeout: 30_000 });
-  await expect(page.getByTestId('register-total')).toHaveText(`${count} submittals`, { timeout: 30_000 });
+  await expect(page.getByTestId('register-total')).toHaveText(`${count} submittal${count === 1 ? '' : 's'}`, { timeout: 30_000 });
 }
 
 /** Opens a dropdown field and clicks the choice with this text. */
@@ -110,11 +121,27 @@ export async function projectIdOf(page: Page, code: string): Promise<string> {
   return project.id;
 }
 
-/** Opens the first submittal of the register shown. */
-export async function openFirstRow(page: Page): Promise<Locator> {
+/**
+ * Waits until the page's table has loaded: first that a table is there at all (before it renders, "no busy table" is
+ * already true), then that it is no longer busy (its placeholder rows are gone).
+ */
+export async function tableLoaded(page: Page): Promise<void> {
+  await expect(page.getByRole('table').first()).toBeVisible({ timeout: 30_000 });
   await expect(page.locator('table[aria-busy="true"]')).toHaveCount(0, { timeout: 30_000 });
-  await page.locator('tbody').getByRole('row').filter({ has: page.getByRole('cell') }).first().click();
+}
+
+/** Opens the first submittal of the register shown; the drawer is headed by a Ref. No. of that row. */
+export async function openFirstRow(page: Page): Promise<Locator> {
+  await tableLoaded(page);
+  // Rows that open a submittal take the keyboard focus; loading placeholder rows do not.
+  const row = page.locator('tbody tr[tabindex="0"]').first();
+  const rowText = await row.innerText();
+  await row.click();
   const drawer = page.getByRole('dialog');
-  await expect(drawer.getByRole('heading').first()).toBeVisible();
+  const heading = drawer.getByRole('heading').first();
+  await expect(heading).toBeVisible();
+  const ref = (await heading.innerText()).trim();
+  expect(ref, 'the drawer heading').not.toBe('');
+  expect(rowText, 'the drawer belongs to the row that was clicked').toContain(ref);
   return drawer;
 }

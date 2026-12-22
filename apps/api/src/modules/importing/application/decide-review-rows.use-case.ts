@@ -1,13 +1,14 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { ReviewDecision } from '@innovo/importer';
 import { CLOCK, type Clock } from '../../../platform/clock';
+import { AUDIT_TRAIL, UNIT_OF_WORK, type AuditTrail, type UnitOfWork } from '../../../platform/persistence';
+import { importAuditRecord } from './import-audit';
 import { plainStatusOf } from '../domain/file-status';
 import { NotPermittedError, ReviewRowNotFoundError, ProjectNotFoundError, SourceFileNotFoundError } from '../domain/errors';
 import { FILE_CATALOG, type FileCatalog } from './file-catalog';
-import { IMPORT_AUDIT, IMPORT_UNIT_OF_WORK, PROJECTS_DIRECTORY, type Actor, type ImportAudit, type ProjectsDirectory, type UnitOfWork } from './ports';
+import { PROJECTS_DIRECTORY, type Actor, type ProjectsDirectory } from './ports';
 import { FileRestorer } from './restore-file';
 import { REVIEW_ROWS, type ReviewRows } from './review-ports';
-import { RunEvents } from './run-events';
 
 export interface ReviewDecisionInput {
   /** Rows to decide; null = every row of the file that is still PENDING ("Accept all" / "Reject all"). */
@@ -34,10 +35,9 @@ export class DecideReviewRows {
     @Inject(PROJECTS_DIRECTORY) private readonly projects: ProjectsDirectory,
     @Inject(FILE_CATALOG) private readonly catalog: FileCatalog,
     @Inject(REVIEW_ROWS) private readonly reviews: ReviewRows,
-    @Inject(IMPORT_UNIT_OF_WORK) private readonly uow: UnitOfWork,
+    @Inject(UNIT_OF_WORK) private readonly uow: UnitOfWork,
     @Inject(FileRestorer) private readonly restorer: FileRestorer,
-    @Inject(IMPORT_AUDIT) private readonly audit: ImportAudit,
-    @Inject(RunEvents) private readonly events: RunEvents,
+    @Inject(AUDIT_TRAIL) private readonly audit: AuditTrail,
   ) {}
 
   async execute(actor: Actor, fileId: string, input: ReviewDecisionInput): Promise<ReviewDecisionResult> {
@@ -54,19 +54,17 @@ export class DecideReviewRows {
     const at = this.clock.now();
     const applied = await this.uow.run(async () => {
       const decided = await this.reviews.decide({ fileId, ids: rows.map((r) => r.id), decision: input.decision, by: actor.userId, at });
-      await this.audit.record({
+      await this.audit.record(importAuditRecord({
         projectId: file.projectId ?? '',
         actorId: actor.userId,
         action: input.decision === 'ACCEPTED' ? 'review.accepted' : 'review.rejected',
         runId: fileId,
         detail: { fileName: file.fileName, rows: decided, refs: rows.slice(0, 20).map((r) => r.ref) },
-      });
+      }));
       // The file in use is applied again so the decision takes effect (and is visible in the file's import history).
       const result = inUse && bytes !== null && project !== null ? await this.restorer.reapply({ actor, file, project, bytes, replacesFileId: null, at }) : null;
       return { decided, result };
     });
-    await applied.result?.afterCommit();
-    if (applied.result !== null) await this.events.announce(applied.result.write);
     const pending = (await this.reviews.countsByFile([fileId])).get(fileId)?.pending ?? 0;
     return { decided: applied.decided, pending };
   }

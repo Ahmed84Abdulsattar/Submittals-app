@@ -56,11 +56,13 @@ describe('Lessons learned: the buttons follow the review rules', () => {
   it.each<[string, Lesson, typeof ADMIN, string[]]>([
     ['viewer, approved', lesson, READER, []],
     ['author, draft', draft, WRITER, ['Submit for review', 'Edit', 'Delete']],
-    ['author, waiting', waiting, WRITER, ['Delete']],
+    // Owner rule 21 Dec 2026: once in review, only an administrator deletes it.
+    ['author, waiting', waiting, WRITER, []],
     ['author, returned', returned, WRITER, ['Submit for review', 'Edit', 'Delete']],
     ['writer, approved', lesson, WRITER, ['Propose a change']],
     ['writer, somebody else proposed', hidden, WRITER, []],
     ['proposer', mine, WRITER, ['Revise the change', 'Withdraw the change']],
+    // ... while an administrator still deletes it there.
     ['admin, waiting', waiting, ADMIN, ['Approve', 'Return', 'Delete']],
     ['admin, waiting change', proposal, ADMIN, ['Approve change', 'Return change', 'Withdraw the change', 'Delete']],
   ])('%s', async (_who, item, permissions, expected) => {
@@ -100,7 +102,9 @@ describe('Lessons learned: author', () => {
     fireEvent.click(await within(await openFirst()).findByRole('button', { name: 'Propose a change' }));
     const dialog = await screen.findByRole('dialog', { name: 'Propose a change' });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Send for review' }));
-    expect((await within(dialog).findByRole('alert')).textContent).toContain('Nothing changed');
+    const alert = await within(dialog).findByRole('alert');
+    expect(alert.textContent).toContain('Nothing changed');
+    expect(alert.getAttribute('data-tone')).toBe('danger');
     expect(proposeLessonChange).not.toHaveBeenCalled();
     fireEvent.change(within(dialog).getByLabelText(/^Recommendation/), { target: { value: 'Order in week one.' } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Send for review' }));
@@ -144,7 +148,7 @@ describe('Lessons learned: reviewer', () => {
   it('shows the approved and the proposed text of the changed fields only, under their own labels', async () => {
     renderPage(showing(proposal), ADMIN);
     const block = within(await openFirst()).getByRole('region', { name: 'Proposed change' });
-    expect(within(block).getByText('by Elena Engineer on 1 Oct 2026 · 08:00')).toBeTruthy();
+    expect(within(block).getByText('by Elena Engineer on 1 Oct 2026 · 12:00')).toBeTruthy();
     expect(within(block).getAllByRole('heading', { level: 5 }).map((h) => h.textContent)).toEqual(['Recommendation']);
     expect(within(block).getAllByRole('term').map((t) => t.textContent)).toEqual(['Approved text', 'Proposed text']);
     expect(within(block).getAllByRole('definition').map((d) => d.textContent)).toEqual([

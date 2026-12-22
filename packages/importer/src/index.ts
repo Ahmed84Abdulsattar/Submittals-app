@@ -23,7 +23,7 @@ export type { ImportLimitCode } from './limits';
 export type { WorkbookInput } from './sheet-reader';
 export { importLegacy } from './legacy/import-legacy';
 export type { LegacyImportOptions, LegacyImportResult, LegacyImportSummary } from './legacy/import-legacy';
-export { buildUnifiedWorkbook, asText } from './unified/write-workbook';
+export { buildUnifiedWorkbook, asText, columnLetters } from './unified/write-workbook';
 export type { FixtureRow, FixtureValue, FixtureWorkbookSpec, TextCell } from './unified/write-workbook';
 export { writePlainWorkbook, writeWorkbook } from './write-sheets';
 export type { CellValue, ColumnKind, ColumnSpec, MetaLine, PlainSheet, PlainValue, SheetSpec, TypedCell, WorkbookOptions } from './write-sheets';

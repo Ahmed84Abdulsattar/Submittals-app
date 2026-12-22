@@ -6,16 +6,13 @@ import type {
 import { Inject, Injectable } from '@nestjs/common';
 import { SubmittalNotFoundError } from '../domain/errors';
 import { pageWindow, slicePage } from '../../../platform/paging';
+import { AUDIT_TRAIL, UNIT_OF_WORK, type AuditTrail, type UnitOfWork } from '../../../platform/persistence';
 import {
-  AUDIT_TRAIL,
   COMMENT_REPOSITORY,
   ROW_REPOSITORY,
-  UNIT_OF_WORK,
-  type AuditTrail,
   type CommentRecord,
   type CommentRepository,
   type RowRepository,
-  type UnitOfWork,
 } from './ports';
 
 const COMMENT_PAGE_SIZE = 200;

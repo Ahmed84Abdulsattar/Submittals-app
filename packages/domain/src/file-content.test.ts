@@ -12,7 +12,7 @@ const text = (value: string): Uint8Array =>
     part.length === 3 ? parseInt(part.slice(1), 16) : part.charCodeAt(0),
   );
 
-describe('checkFileContent (security review M3)', () => {
+describe('checkFileContent: the bytes must be the type of the extension', () => {
   it('accepts real PDF, PNG and JPEG bytes', () => {
     expect(checkFileContent('application/pdf', text('%PDF-1.7\n...'))).toBeNull();
     expect(checkFileContent('application/pdf', text('\r\n %PDF-1.4'))).toBeNull();

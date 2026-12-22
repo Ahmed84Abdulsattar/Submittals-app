@@ -2,39 +2,35 @@
 
 import { useState } from 'react';
 import type { LogType, ProjectAdminRow } from '@innovo/contracts';
-import { Button, Card, EmptyState, ErrorState, Skeleton } from '@innovo/ui';
+import { Button, EmptyState, ErrorState } from '@innovo/ui';
 import { busyMessageOf } from '@/shared/api';
 import { usePermissions } from '@/shared/session';
 import { useAdminProjects } from '../hooks/use-projects-admin';
 import { shownProjects, statusCounts, type StatusFilter } from '../lib/project-filter';
 import { projectsMessages as m } from '../messages';
 import { DeleteProjectDialog } from './delete-project-dialog';
-import { ProjectCards, ProjectCardsSkeleton } from './project-cards';
+import { ProjectsTable } from './projects-table';
 import { ProjectsToolbar } from './projects-toolbar';
 
 type OnDelete = ((p: ProjectAdminRow) => void) | null;
 
-function Empty({ onClear }: { onClear?: () => void }) {
+/** Nothing matches the search and status (no rings beside a table). */
+function NoMatch({ onClear }: { onClear: () => void }) {
   return (
-    <Card>
-      {onClear ? (
-        <EmptyState
-          title={m.noMatch.title}
-          description={m.noMatch.description}
-          action={
-            <Button variant="secondary" onClick={onClear}>
-              {m.noMatch.clear}
-            </Button>
-          }
-        />
-      ) : (
-        <EmptyState title={m.empty.title} description={m.empty.description} />
-      )}
-    </Card>
+    <EmptyState
+      graphic={false}
+      title={m.noMatch.title}
+      description={m.noMatch.description}
+      action={
+        <Button variant="secondary" onClick={onClear}>
+          {m.noMatch.clear}
+        </Button>
+      }
+    />
   );
 }
 
-/** Search, status and log above the cards; a search or another status starts again at the first cards. */
+/** Search, status and log above the table; a search or another status starts again at the first page. */
 function FilteredProjects({ projects, onDelete }: { projects: readonly ProjectAdminRow[]; onDelete: OnDelete }) {
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState<StatusFilter>('ALL');
@@ -47,34 +43,31 @@ function FilteredProjects({ projects, onDelete }: { projects: readonly ProjectAd
   };
   return (
     <>
-      <ProjectsToolbar search={search} onSearch={setSearch} status={status} counts={statusCounts(projects)} onStatus={setStatus} log={log} onLog={setLog} />
       <p role="status" className="sr-only">{filtered && m.found(shown.length)}</p>
-      {shown.length === 0 ? <Empty onClear={clear} /> : <ProjectCards key={`${status}|${search}`} projects={shown} log={log} onDelete={onDelete} />}
+      <ProjectsTable
+        resetKey={`${status}|${search}`}
+        projects={shown}
+        log={log}
+        onDelete={onDelete}
+        toolbar={<ProjectsToolbar search={search} onSearch={setSearch} status={status} counts={statusCounts(projects)} onStatus={setStatus} log={log} onLog={setLog} />}
+        empty={<NoMatch onClear={clear} />}
+      />
     </>
   );
 }
 
-/** Every project (Active, Archived) as a large card (D47); a card opens the project page. */
+/** Every project (Active, Archived) as one sortable table; a row opens the project's settings. */
 export function ProjectsList() {
   const projects = useAdminProjects();
   const [target, setTarget] = useState<ProjectAdminRow | null>(null);
   const { can } = usePermissions();
   if (projects.isError) {
-    return (
-      <Card>
-        <ErrorState title={m.error.title} message={busyMessageOf(projects.error)} onRetry={() => void projects.refetch()} />
-      </Card>
-    );
+    return <ErrorState title={m.error.title} message={busyMessageOf(projects.error)} onRetry={() => void projects.refetch()} />;
   }
   return (
-    <div className="space-y-4">
-      {projects.isPending && (
-        <>
-          <Skeleton className="h-16 w-full" />
-          <ProjectCardsSkeleton />
-        </>
-      )}
-      {projects.data?.items.length === 0 && <Empty />}
+    <div className="flex flex-col gap-4">
+      {projects.isPending && <ProjectsTable projects={[]} log="SD" loading />}
+      {projects.data?.items.length === 0 && <EmptyState graphic={false} title={m.empty.title} description={m.empty.description} />}
       {projects.data && projects.data.items.length > 0 && (
         <FilteredProjects projects={projects.data.items} onDelete={can('projects:delete') ? setTarget : null} />
       )}

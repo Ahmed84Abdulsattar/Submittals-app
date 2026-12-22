@@ -25,7 +25,9 @@ describe('merging subcontractor names (ADR-0015 A2)', () => {
       {
         actorId: ADMIN,
         action: 'subcontractor.merged',
-        mergeId: created.id,
+        entityType: 'subcontractor_alias',
+        entityId: created.id,
+        projectId: null,
         reason: input.reason,
         before: null,
         after: { fromKey: 'gulfstl', fromName: 'Gulf Stl', toKey: 'gulfsteel', toName: 'Gulf Steel LLC' },

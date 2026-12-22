@@ -1,9 +1,9 @@
 'use client';
 
 import { Fragment, useEffect, useId, useRef, type ReactNode } from 'react';
-import { CountOf, DOT, Figure, Skeleton, StatusChip, canAnimateRich, cx, entranceStep, formatRate } from '@innovo/ui';
+import { CountOf, DOT, Figure, Skeleton, StatusChip, canAnimateRich, cx, formatRate } from '@innovo/ui';
 import { CountHelp } from './count-help';
-import { inLens, type Ledger, type LedgerFigure } from './ledger-model';
+import type { Ledger, LedgerFigure } from './ledger-model';
 import { kpiMessages as text } from './messages';
 import { Sparkline } from './sparkline';
 import type { TileTarget } from './tile-target';
@@ -11,12 +11,6 @@ import type { TileTarget } from './tile-target';
 export interface KpiLedgerProps {
   ledger?: Ledger;
   loading?: boolean;
-  /** The letters the status lens shows (hovered or pinned); null when no lens is on. */
-  lens?: readonly string[] | null;
-  /** Hover / focus of a figure's letters (null on leave). */
-  onLens?: (codes: readonly string[] | null) => void;
-  /** Click / Enter on a figure's letters pins the lens. */
-  onPin?: (codes: readonly string[]) => void;
   /** Opens the register on what a figure counts; omit when no register can be opened (portfolio without a project). */
   onOpen?: (target: TileTarget) => void;
   /** hero (dashboards, with the trend sparkline) or light (Progress: smaller figures, no sparkline). */
@@ -30,13 +24,13 @@ export interface KpiLedgerProps {
 function Secondary({ figure }: { figure: LedgerFigure }) {
   if (figure.base === 0) {
     return (
-      <span data-testid={`${figure.id}-count`} className="block text-caption text-fg-muted">
+      <span data-testid={`${figure.id}-count`} className="block text-xs text-fg-muted">
         {figure.noBase}
       </span>
     );
   }
   return (
-    <span data-testid={`${figure.id}-count`} className="block text-caption text-fg-muted">
+    <span data-testid={`${figure.id}-count`} className="block text-xs text-fg-muted">
       <CountOf value={figure.count} base={figure.base} className="text-fg" />
       {figure.extra.map((part) => (
         <span key={part}>
@@ -68,51 +62,26 @@ function ExtraPart({ part }: { part: string }) {
   );
 }
 
-interface LensProps extends Pick<KpiLedgerProps, 'lens' | 'onLens' | 'onPin'> {
-  figure: LedgerFigure;
-}
-
-/** The figure's letters as one control: hover or focus lights the lens, click or Enter pins it (14.3 status lens). */
-function LensChips({ figure, lens, onLens, onPin }: LensProps) {
+/** The figure's status letters, as text: a click on the figure opens its rows in the register. */
+function Letters({ figure }: { figure: LedgerFigure }) {
   if (figure.codes.length === 0) return null;
-  const codes = figure.codes.map((c) => c.code);
-  const pinned = inLens(figure, lens ?? null);
-  // A space between the chips: the visible text is "A B", not "AB", and the button's name starts with it (WCAG 2.5.3).
-  const chips = figure.codes.map((c, i) => (
-    <Fragment key={c.code}>
-      {i > 0 && ' '}
-      <StatusChip code={c.code} description={c.description} size="sm" />
-    </Fragment>
-  ));
-  // Without a lens on the page (Progress) the letters are plain text, not a button that does nothing.
-  if (!onLens && !onPin) return <span className="inline-flex shrink-0 items-center gap-1 p-1">{chips}</span>;
+  // A space between the chips: the visible text is "A B", not "AB".
   return (
-    <button
-      type="button"
-      aria-label={text.lensOf(codes.join(' '))}
-      aria-pressed={pinned}
-      onPointerEnter={() => onLens?.(codes)}
-      onPointerLeave={() => onLens?.(null)}
-      onFocus={() => onLens?.(codes)}
-      onBlur={() => onLens?.(null)}
-      onClick={() => onPin?.(codes)}
-      className="ui-focus ui-press relative z-10 inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-full p-1 hover:bg-hover"
-    >
-      {chips}
-    </button>
+    <span className="inline-flex shrink-0 items-center gap-1 p-1">
+      {figure.codes.map((c, i) => (
+        <Fragment key={c.code}>
+          {i > 0 && ' '}
+          <StatusChip code={c.code} description={c.description} size="sm" />
+        </Fragment>
+      ))}
+    </span>
   );
 }
 
-/** Lead figure 64 / 600, the others 40 / 600 (14.3). */
-const LEAD_FIGURE = 'text-[4rem] leading-[4rem]';
-const COLUMN_FIGURE = 'text-[2.5rem] leading-[2.75rem]';
-/** Light ledger (Progress): lead 48 / 600, the others 32 / 600. */
-const LIGHT_LEAD = 'text-[3rem] leading-[3.25rem]';
-const LIGHT_COLUMN = 'text-[2rem] leading-[2.5rem]';
-
+/** Brand scale only: the lead figure 40 / 600, the others 32 / 600; Progress (light) one step smaller. */
 function figureSize(lead: boolean | undefined, light: boolean): string {
-  if (light) return lead ? LIGHT_LEAD : LIGHT_COLUMN;
-  return lead ? LEAD_FIGURE : COLUMN_FIGURE;
+  if (light) return lead ? 'text-3xl' : 'text-2xl';
+  return lead ? 'text-4xl' : 'text-3xl';
 }
 
 /** `--ease-out-expo` as a literal (the Web Animations API does not read custom properties). */
@@ -129,10 +98,12 @@ function FrozenRule({ settle }: { settle?: boolean }) {
   return <span ref={rule} aria-hidden="true" data-frozen-rule="" className="mt-0.5 block h-px w-full origin-left bg-current opacity-40" />;
 }
 
-/** Phones: lead on its own row, then 2 x 2; tablets: lead, then 4 in a row; desktop: 4 + 2 x 4 of 12 columns. */
-const LEAD_SPAN = 'col-span-2 border-b border-(--kpi-rule) md:col-span-4 lg:col-span-4 lg:border-b-0';
-/** -1 px start margin: the divider of a row's first column slips under the band's clipped edge. */
-const REST_SPAN = '-ms-px border-s border-(--kpi-rule) [&:nth-child(n+4)]:border-t md:col-span-1 md:[&:nth-child(n+4)]:border-t-0 lg:col-span-2';
+/** Phones: the lead on its own row, then 2 x 2; from 768 px five equal columns in one strip. */
+const LEAD_SPAN = 'col-span-2 border-b border-(--kpi-rule) md:col-span-1 md:border-b-0';
+/** -1 px start margin: the divider of a row's first column slips under the strip's clipped edge. */
+const REST_SPAN = '-ms-px border-s border-(--kpi-rule) [&:nth-child(n+4)]:border-t md:[&:nth-child(n+4)]:border-t-0';
+/** The band: a solid card with hairline dividers between the figures (glass.css `.glass-kpi`, no blur). */
+const STRIP = 'glass-kpi grid grid-cols-2 overflow-hidden rounded-card md:grid-cols-5';
 
 interface ColumnProps extends KpiLedgerProps {
   figure: LedgerFigure;
@@ -144,8 +115,8 @@ interface ColumnProps extends KpiLedgerProps {
 function Value({ figure, lead, onOpen, variant, frozen, settle }: ColumnProps) {
   const value = (
     <span className="inline-block">
-      <span data-testid={`${figure.id}-value`} className={cx('block whitespace-nowrap font-semibold tracking-[-0.025em]', figureSize(lead, variant === 'light'))}>
-        <Figure value={figure.rate} format="percent" animate="roll" unitClassName="ms-[0.04em] text-[0.45em] font-medium text-fg-muted" />
+      <span data-testid={`${figure.id}-value`} className={cx('block whitespace-nowrap font-semibold tracking-[-0.02em] tabular-nums', figureSize(lead, variant === 'light'))}>
+        <Figure value={figure.rate} format="percent" animate="none" unitClassName="ms-0.5 text-base font-medium text-fg-muted" />
       </span>
       {frozen && <FrozenRule settle={settle} />}
     </span>
@@ -155,7 +126,7 @@ function Value({ figure, lead, onOpen, variant, frozen, settle }: ColumnProps) {
   return (
     <button
       type="button"
-      // An explicit name ("Approved 62.5%"), not aria-labelledby: it must not depend on how the rolling digits are built.
+      // An explicit name ("Approved 62.5%"), not aria-labelledby: it must not depend on how the digits are built.
       aria-label={`${figure.label} ${formatRate(figure.rate)}`}
       title={text.openFigure(figure.label)}
       onClick={() => onOpen(target)}
@@ -170,7 +141,7 @@ function Value({ figure, lead, onOpen, variant, frozen, settle }: ColumnProps) {
 function ColumnHead({ figure, labelId, onOpen }: { figure: ColumnProps['figure']; labelId: string; onOpen?: () => void }) {
   return (
     <div className="flex min-h-7 min-w-0 items-center gap-1.5">
-      <span id={labelId} className="whitespace-nowrap text-caption font-medium text-fg-muted">
+      <span id={labelId} className="whitespace-nowrap text-sm font-medium text-fg-muted">
         {figure.label}
       </span>
       <CountHelp label={figure.label} help={figure.help} onOpen={onOpen} />
@@ -179,40 +150,37 @@ function ColumnHead({ figure, labelId, onOpen }: { figure: ColumnProps['figure']
 }
 
 function Column(props: ColumnProps) {
-  const { figure, lead, lens, loading, onOpen, foot } = props;
+  const { figure, lead, loading, onOpen, foot } = props;
   const labelId = useId();
-  const dimmed = lens != null && !inLens(figure, lens);
   const clickable = Boolean(onOpen && figure.open);
   return (
     <div
       data-testid={figure.id}
-      data-lens={lens == null ? undefined : dimmed ? 'out' : 'in'}
       className={cx(
-        // Subgrid (4 rows: head, value, count, foot): a head that wraps lines up every value in the band row.
-        'ui-ledger-col relative row-span-4 grid min-w-0 grid-rows-subgrid gap-y-1 p-4 transition-[background-color,opacity] duration-(--motion-hover) sm:p-5',
+        // Subgrid (4 rows: head, value, count, foot): a head that wraps lines up every value in the strip row.
+        'ui-ledger-col relative row-span-4 grid min-w-0 grid-rows-subgrid gap-y-1 p-4 transition-colors duration-(--motion-hover)',
         lead ? LEAD_SPAN : REST_SPAN,
         clickable && 'hover:bg-hover',
-        dimmed && 'opacity-72',
       )}
     >
       {/* Design review P1: the letters left the head row (in the 2-of-12 columns they wrapped onto a second head line
           pushed to the end, so every column's head had a different shape): value row first, count line elsewhere. */}
       <ColumnHead figure={figure} labelId={labelId} onOpen={clickable && figure.open ? () => onOpen?.(figure.open as TileTarget) : undefined} />
       {loading ? (
-        <Skeleton className={cx('my-1', lead ? 'h-16 w-40' : 'h-10 w-24')} />
+        <Skeleton className={cx('my-1', lead ? 'h-10 w-32' : 'h-8 w-24')} />
       ) : (
         <div className="flex min-w-0 items-center justify-between gap-x-2">
           <Value {...props} />
-          {lead && <LensChips {...props} />}
+          {lead && <Letters figure={figure} />}
         </div>
       )}
-      {/* The 2-of-12 columns are too narrow for "30.0%" and two letters: there they end the count line ("6 of 20  C D"). */}
+      {/* The other columns are too narrow for "30.0%" and two letters: there they end the count line ("6 of 20  C D"). */}
       {loading ? (
         <span />
       ) : (
         <div className="flex min-w-0 items-start justify-between gap-x-2">
           <Secondary figure={figure} />
-          {!lead && <LensChips {...props} />}
+          {!lead && <Letters figure={figure} />}
         </div>
       )}
       {foot ? <div className="self-end pt-3">{foot}</div> : <span aria-hidden="true" />}
@@ -221,9 +189,9 @@ function Column(props: ColumnProps) {
 }
 
 /**
- * The asymmetric KPI ledger of the dashboards (docs/design/v2-direction.md 14.3), feature-side stand-in until the
- * designer's KpiLedger lands in packages/ui: Approved leads (4 of 12 columns, 64 px figure, sparkline foot), then
- * Under review, Revise / rejected, Overdue and Late vs plan (2 each, 40 px), hairline-divided on one glass band.
+ * The KPI strip of the dashboards: five equal columns in one bordered strip, Approved first (40 px figure, sparkline
+ * foot), then Under review, Revise / rejected, Overdue and Late vs plan (32 px). The figures come from the API as they
+ * are; nothing is counted here. No motion: the digits do not roll.
  */
 export function KpiLedger(props: KpiLedgerProps) {
   const { ledger, loading, variant = 'hero', frozen } = props;
@@ -231,12 +199,11 @@ export function KpiLedger(props: KpiLedgerProps) {
   const light = variant === 'light';
   return (
     <section
-      {...(light ? {} : entranceStep('primary'))}
       aria-label={frozen ? `${text.label}, ${text.frozen.toLowerCase()}` : text.label}
       aria-busy={loading || undefined}
       data-testid={light ? 'kpi-ledger' : 'kpi-hero'}
       data-frozen={frozen ? '' : undefined}
-      className="glass-kpi grid grid-cols-2 overflow-hidden rounded-card md:grid-cols-4 lg:grid-cols-12"
+      className={STRIP}
     >
       <Column {...props} figure={ledger.lead} lead foot={light ? undefined : <Sparkline values={ledger.trend} />} />
       {ledger.rest.map((figure) => (
@@ -249,11 +216,11 @@ export function KpiLedger(props: KpiLedgerProps) {
 /** The ledger's own skeleton (14.4.6): the same columns with digit-slot blocks. */
 export function LedgerSkeleton() {
   return (
-    <section aria-label={text.label} aria-busy="true" data-testid="kpi-hero" className="glass-kpi grid grid-cols-2 overflow-hidden rounded-card md:grid-cols-4 lg:grid-cols-12">
+    <section aria-label={text.label} aria-busy="true" data-testid="kpi-hero" className={STRIP}>
       {[0, 1, 2, 3, 4].map((i) => (
-        <div key={i} className={cx('flex flex-col gap-2 p-5', i === 0 ? LEAD_SPAN : REST_SPAN)}>
+        <div key={i} className={cx('flex flex-col gap-2 p-4', i === 0 ? LEAD_SPAN : REST_SPAN)}>
           <Skeleton className="h-4 w-24" />
-          <Skeleton className={i === 0 ? 'h-16 w-40' : 'h-10 w-24'} />
+          <Skeleton className={i === 0 ? 'h-10 w-32' : 'h-8 w-24'} />
           <Skeleton className="h-3 w-28" />
         </div>
       ))}

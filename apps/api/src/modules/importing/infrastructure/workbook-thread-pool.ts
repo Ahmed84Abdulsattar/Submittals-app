@@ -3,7 +3,7 @@ import { Worker } from 'node:worker_threads';
 import { ImportLimitError, type ImportLimitCode } from '@innovo/importer';
 import type { OnModuleDestroy } from '@nestjs/common';
 import type { WorkbookJobInput, WorkbookJobKind, WorkbookJobOutput, WorkbookReader } from '../application/workbook-jobs';
-import { WorkbookReaderBusyError } from '../domain/errors';
+import { WorkbookReaderBusyError, WorkbookReaderStoppedError } from '../domain/errors';
 
 /** What the worker thread answers (workbook-worker.ts): the job's plain-data result, or why it failed. */
 export type WorkerReply =
@@ -83,7 +83,7 @@ export class WorkbookThreadPool implements WorkbookReader, OnModuleDestroy {
 
   read<K extends WorkbookJobKind>(kind: K, input: WorkbookJobInput<K>): Promise<WorkbookJobOutput<K>> {
     return new Promise<WorkbookJobOutput<K>>((resolve, reject) => {
-      if (this.closed) return reject(new Error('The workbook reader is shut down'));
+      if (this.closed) return reject(new WorkbookReaderStoppedError());
       // The worker answers with the job's own output type (WORKBOOK_JOBS[kind]), structured-cloned.
       const job: Job = { id: this.nextId++, kind, input, resolve: (value) => resolve(value as WorkbookJobOutput<K>), reject };
       const idle = this.slots.find((slot) => slot.job === null);
@@ -100,7 +100,7 @@ export class WorkbookThreadPool implements WorkbookReader, OnModuleDestroy {
 
   async onModuleDestroy(): Promise<void> {
     this.closed = true;
-    for (const job of this.queue.splice(0)) job.reject(new Error('The workbook reader is shut down'));
+    for (const job of this.queue.splice(0)) job.reject(new WorkbookReaderStoppedError());
     await Promise.all(this.slots.map((slot) => slot.worker?.terminate()));
   }
 

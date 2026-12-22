@@ -10,7 +10,7 @@ import {
 } from '@nestjs/common';
 import { APP_CONFIG, type AppConfig } from '../config';
 import { JobCatalog } from './job-catalog';
-import { jobFailureFields } from './job-failure';
+import { jobDoneFields, jobFailureFields } from './job-failure';
 import { JOB_QUEUE, JOB_REGISTRY, type ProcessRole, type QueueActivity } from './job';
 import { InMemoryJobQueue } from './infrastructure/in-memory-job-queue';
 import { PgBossJobQueue } from './infrastructure/pg-boss-job-queue';
@@ -81,6 +81,8 @@ const createAdapter = (options: JobsModuleOptions, config: AppConfig): object =>
       onError: (error) => logger.error(error.message, error.stack),
       // At error level: the `app-errors` alert (infra/azure/monitoring) counts these lines.
       onJobFailed: (failure) => logger.error(jobFailureFields(failure)),
+      onJobDone: (run) => logger.log(jobDoneFields(run)),
+      onNotice: ({ level, ...fields }) => (level === 'warn' ? logger.warn(fields) : logger.log(fields)),
       stopTimeoutMs: Math.max(1, config.shutdownGraceSeconds - 2) * 1000,
       migrate: config.jobs.migrate,
       poolMax: config.jobs.poolMax ?? DEFAULT_JOBS_POOL_MAX[options.role],

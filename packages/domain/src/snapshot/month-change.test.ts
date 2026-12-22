@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import type { KpiTiles } from '../kpi/types';
-import { monthChange, previousClosedMonth } from './month-change';
+import {
+  isRateFigure,
+  monthChange,
+  monthFigureChangeOf,
+  previousClosedMonth,
+  type MonthFigure,
+  type MonthFigureId,
+} from './month-change';
 
 const tiles = (total: number, approved: number, rate: number | null, overdue = 0): KpiTiles => ({
   total,
@@ -24,6 +31,29 @@ describe('monthChange', () => {
   it('has no rate change when one month had nothing to rate', () => {
     const rate = monthChange(tiles(0, 0, null), tiles(4, 1, 0.25)).find((f) => f.id === 'APPROVAL_RATE');
     expect(rate).toEqual({ id: 'APPROVAL_RATE', before: null, now: 0.25, change: null });
+  });
+});
+
+describe('monthFigureChangeOf', () => {
+  const figure = (id: MonthFigureId, change: number | null): MonthFigure => ({ id, before: 0, now: 0, change });
+
+  it('keeps a count as it is', () => {
+    expect(monthFigureChangeOf(figure('OVERDUE', -3))).toEqual({ value: -3, unit: 'count' });
+  });
+
+  it('gives the approval rate in percentage points, one decimal', () => {
+    expect(monthFigureChangeOf(figure('APPROVAL_RATE', 0.0153))).toEqual({ value: 1.5, unit: 'pts' });
+    expect(monthFigureChangeOf(figure('APPROVAL_RATE', -0.25))).toEqual({ value: -25, unit: 'pts' });
+  });
+
+  it('reads a rate change too small to show as no change, and an unknown side as null', () => {
+    expect(monthFigureChangeOf(figure('APPROVAL_RATE', 0.0004))).toEqual({ value: 0, unit: 'pts' });
+    expect(monthFigureChangeOf(figure('TOTAL', null))).toBeNull();
+  });
+
+  it('knows which figure is a rate', () => {
+    expect(isRateFigure({ id: 'APPROVAL_RATE' })).toBe(true);
+    expect(isRateFigure({ id: 'APPROVED' })).toBe(false);
   });
 });
 

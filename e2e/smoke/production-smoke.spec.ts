@@ -4,8 +4,8 @@ import { HEALTH_PATHS, smokeEnv } from './smoke-env';
 /**
  * Production smoke (D58): a short, read-only check of a deployed instance after every deploy. Runs against SMOKE_BASE_URL
  * as the smoke user from SMOKE_USER_EMAIL / SMOKE_USER_PASSWORD: a read-only VIEWER who is a member of exactly one smoke
- * project (security review I2: least privilege; the suite fails if the account has more). Skips when they are not set (so the regular
- * `pnpm test:e2e` never runs it). Nothing is created, changed or deleted: one sign-in, page loads, sign out.
+ * project (least privilege; the suite fails if the account has more). Skips when none of them is set (so the regular
+ * `pnpm test:e2e` never runs it) and fails when only some are set (e2e/smoke/smoke-env.ts). Nothing is created, changed or deleted: one sign-in, page loads, sign out.
  * Run: `pnpm exec playwright test -c e2e/smoke/playwright.smoke.config.ts` (see e2e/README.md, "Production smoke").
  */
 const env = smokeEnv();
@@ -47,11 +47,11 @@ test.describe('health', () => {
   });
 });
 
-test('the sign-in page loads over the deployed URL with the security headers', async ({ page, baseURL }) => {
+test('the sign-in page loads over the deployed URL with the security headers', async ({ page }) => {
   const response = await page.goto('/login');
   expect(response?.status()).toBe(200);
   const headers = response?.headers() ?? {};
-  // D58 web hardening (security review): presence and "contains", not exact values, so a tuned policy does not fail the deploy.
+  // D58 web hardening: presence and "contains", not exact values, so a tuned policy does not fail the deploy.
   expect(headers['x-content-type-options']).toBe('nosniff');
   expect(headers['x-frame-options'], 'X-Frame-Options').toBeTruthy();
   expect(headers['referrer-policy'], 'Referrer-Policy').toBeTruthy();
@@ -64,17 +64,20 @@ test('the sign-in page loads over the deployed URL with the security headers', a
   // A fresh nonce per response.
   const again = (await page.request.get('/login')).headers()['content-security-policy'] ?? '';
   expect(nonceOf(again)).not.toBe(nonceOf(csp));
-  // HSTS is only sent (ingress, WEB_ENFORCE_HTTPS) over https; a plain-http staging URL skips it.
-  if (baseURL?.startsWith('https://') === true) {
-    const hsts = headers['strict-transport-security'] ?? '';
-    expect(hsts, 'Strict-Transport-Security').toMatch(/max-age=\d+/);
-    // Sent once (ingress or proxy.ts, not both): a duplicate shows up as two max-age values in the merged header.
-    expect(hsts.match(/max-age=/g) ?? [], 'HSTS sent once').toHaveLength(1);
-    expect(csp).toContain('upgrade-insecure-requests');
-  }
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
   await expect(page.getByLabel('Email')).toBeVisible();
   await expect(page.getByLabel(/^Password/)).toBeVisible();
+});
+
+test('over https the sign-in page sends HSTS once and upgrades insecure requests', async ({ page, baseURL }) => {
+  // HSTS is only sent (ingress, WEB_ENFORCE_HTTPS) over https; a plain-http staging URL skips this check.
+  test.skip(baseURL?.startsWith('https://') !== true, 'the deployed URL is plain http');
+  const headers = (await page.request.get('/login')).headers();
+  const hsts = headers['strict-transport-security'] ?? '';
+  expect(hsts, 'Strict-Transport-Security').toMatch(/max-age=\d+/);
+  // Sent once (ingress or proxy.ts, not both): a duplicate shows up as two max-age values in the merged header.
+  expect(hsts.match(/max-age=/g) ?? [], 'HSTS sent once').toHaveLength(1);
+  expect(headers['content-security-policy'] ?? '').toContain('upgrade-insecure-requests');
 });
 
 test.describe('signed in as the smoke viewer (read only)', () => {
@@ -107,27 +110,29 @@ test.describe('signed in as the smoke viewer (read only)', () => {
     expect(caller.role, 'the smoke user is a VIEWER').toBe('VIEWER');
     expect(caller.projectIds ?? [], 'the smoke user sees exactly one project').toHaveLength(1);
     await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Users', exact: true })).toHaveCount(0);
-    // Cookie names: __Host-innovo_session / __Host-innovo_csrf when Secure (production), innovo_* otherwise.
-    const https = env?.baseUrl.startsWith('https://') === true;
     const session = await cookie(page, SESSION_COOKIE);
     expect(session, 'session cookie').toBeDefined();
     expect(session?.httpOnly, 'session cookie is HttpOnly').toBe(true);
     expect(session?.sameSite, 'session cookie is SameSite=Strict').toBe('Strict');
-    if (https) {
-      expect(session?.secure, 'session cookie is Secure').toBe(true);
-      expect(session?.name, 'session cookie has the __Host- prefix').toMatch(/^__Host-/);
-      expect(session?.path, '__Host- cookie path').toBe('/');
-    }
     const csrf = await cookie(page, CSRF_COOKIE);
-    if (csrf !== undefined) expect(csrf.httpOnly, 'the CSRF cookie is readable by the page').toBe(false);
+    expect(csrf, 'CSRF cookie').toBeDefined();
+    expect(csrf?.httpOnly, 'the CSRF cookie is readable by the page').toBe(false);
+  });
+
+  test('over https the session cookie is Secure with the __Host- prefix', async () => {
+    // Cookie names: __Host-innovo_session / __Host-innovo_csrf when Secure (production), innovo_* otherwise.
+    test.skip(env?.baseUrl.startsWith('https://') !== true, 'the deployed URL is plain http');
+    const session = await cookie(page, SESSION_COOKIE);
+    expect(session?.secure, 'session cookie is Secure').toBe(true);
+    expect(session?.name, 'session cookie has the __Host- prefix').toMatch(/^__Host-/);
+    expect(session?.path, '__Host- cookie path').toBe('/');
   });
 
   test('the dashboard loads with figures (or the empty state before the first import)', async () => {
     await page.goto('/');
     const figures = page.getByTestId('kpi-total-value').first();
     const empty = page.getByRole('heading', { name: 'No data yet' });
-    await expect(figures.or(empty)).toBeVisible({ timeout: 30_000 });
-    if (await figures.isVisible()) await expect(figures).toHaveText(/^\d[\d,]*$/);
+    await expect(figures.or(empty).first()).toHaveText(/^(\d[\d,]*|No data yet)$/, { timeout: 30_000 });
     await expect(page.getByRole('alert').filter({ hasText: /error|failed|could not/i })).toHaveCount(0);
   });
 

@@ -1,16 +1,17 @@
 'use client';
 
-import { useQueries, useQuery, type UseQueryResult } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { useCallback, useMemo, useState } from 'react';
 import {
   LOG_TYPES,
   LogTypeSchema,
   type LogType,
   type PortfolioSubmittalQuery,
-  type SubmittalPage,
 } from '@innovo/contracts';
 import type { CommandToken } from '@innovo/ui';
 import { queryKeys, useApiClient } from '../../api';
+import { useSubmittalSearch } from '../../search';
+import { useProjects } from '../../project/use-projects';
 import { usePermissions } from '../../session';
 import { useNavItems } from '../use-nav-items';
 import { commandMessages as m } from './messages';
@@ -58,42 +59,10 @@ export function submittalSearch(
   }));
 }
 
-/** One list per log, taken in turns (SD, MS, AB, SD…) so every log shows its best matches within the group's limit. */
-export function interleave<T>(lists: readonly (readonly T[])[]): T[] {
-  const longest = Math.max(0, ...lists.map((l) => l.length));
-  return Array.from({ length: longest }, (_, i) => lists.flatMap((l) => (i < l.length ? [l[i] as T] : []))).flat();
-}
-
-type SubmittalResult = UseQueryResult<SubmittalPage>;
-
-/** Stable (module level), so TanStack Query keeps the combined result while the queries do not change. */
-const combineSearch = (results: SubmittalResult[]) => ({
-  items: interleave(results.map((r) => r.data?.items ?? [])),
-  fetching: results.some((r) => r.isFetching),
-});
-
-/** The submittals matching the search in every log searched, interleaved; `fetching` while any log is still loading. */
-function useSubmittalSearch(open: boolean, searches: readonly PortfolioSubmittalQuery[] | null) {
-  const client = useApiClient();
-  return useQueries({
-    queries: (searches ?? []).map((query) => ({
-      queryKey: ['palette', 'submittals', query],
-      queryFn: () => client.listPortfolioSubmittals(query),
-      enabled: open,
-      staleTime: 30_000,
-    })),
-    combine: combineSearch,
-  });
-}
-
 function useLists(open: boolean) {
   const client = useApiClient();
   const { can } = usePermissions();
-  const projects = useQuery({
-    queryKey: queryKeys.projects(),
-    queryFn: () => client.listProjects(),
-    enabled: open,
-  });
+  const projects = useProjects(open);
   const fileQuery = { pageSize: FILE_LIMIT };
   const files = useQuery({
     queryKey: queryKeys.files(fileQuery),
@@ -101,6 +70,8 @@ function useLists(open: boolean) {
     enabled: open && can('sync:manage'),
   });
   return {
+    /** The first answer of a list the palette searches has not arrived yet. */
+    pending: projects.isPending || (can('sync:manage') && files.isPending),
     projects: projects.data?.items ?? [],
     files: files.data?.items ?? [],
     /** How many files are searched when there are more; null when all of them are. */
@@ -120,7 +91,7 @@ export function usePaletteEntries(open: boolean) {
   const pages = useNavItems();
   const lists = useLists(open);
   const [search, setSearch] = useState<PortfolioSubmittalQuery[] | null>(null);
-  const submittals = useSubmittalSearch(open, search);
+  const submittals = useSubmittalSearch(search, open);
   const onSearch = useCallback(
     (text: string, tokens: readonly CommandToken[]) =>
       setSearch(submittalSearch(text, tokens, lists.projects)),
@@ -144,7 +115,7 @@ export function usePaletteEntries(open: boolean) {
     emptyText: lists.newestFiles === null ? m.empty : m.emptyNewest(lists.newestFiles),
     vocabulary: vocab,
     onSearch,
-    loading: search !== null && submittals.fetching,
+    loading: (open && lists.pending) || (search !== null && submittals.fetching),
     projects: lists.projects,
   };
 }

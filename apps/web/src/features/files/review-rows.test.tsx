@@ -117,7 +117,7 @@ describe('Rows to review: triage queue', () => {
     );
     renderFiles(<ReviewRows fileId="f1" />, { listFileReviewRows });
     fireEvent.click(await screen.findByRole('radio', { name: 'Accepted (1)' }));
-    expect(await screen.findByText('Amira Admin, 17 Nov 2026 · 10:00')).toBeTruthy();
+    expect(await screen.findByText('Amira Admin, 17 Nov 2026 · 14:00')).toBeTruthy();
   });
 
   it('is one line with a check when nothing waits, and shows an error with a retry', async () => {
@@ -157,6 +157,13 @@ describe('Rows to review page (all files)', () => {
     expect(screen.getAllByText(/not counted until you accept them/)).toHaveLength(1);
   });
 
+  it('shows the trail Import and sync > Rows to review, back to the page that lists them', async () => {
+    renderFiles(<ReviewPage />, { listReviewRows: () => Promise.resolve(reviewPage(rows())) });
+    const trail = await screen.findByRole('navigation', { name: 'Breadcrumb' });
+    expect(within(trail).getByRole('link', { name: 'Import and sync' }).getAttribute('href')).toBe('/import');
+    expect(within(trail).getByText('Rows to review').getAttribute('aria-current')).toBe('page');
+  });
+
   it('narrows the queue to one project and back, starting at its first page', async () => {
     const listReviewRows = vi.fn((q?: { projectId?: string }) => Promise.resolve(q?.projectId === undefined ? { ...reviewPage(rows()), total: 40, totalPages: 2 } : reviewPage([reviewRow()])));
     renderFiles(<ReviewPage />, { listReviewRows });
@@ -172,6 +179,8 @@ describe('Rows to review page (all files)', () => {
 
   it('is for administrators only', async () => {
     renderFiles(<ReviewPage />, {}, 'ENGINEER');
-    expect(await screen.findByText('Only administrators can see the uploaded files.')).toBeTruthy();
+    const state = await screen.findByTestId('no-access');
+    expect(within(state).getByRole('heading', { name: 'Only administrators see the uploaded files' })).toBeTruthy();
+    expect(within(state).getByRole('link', { name: 'Go to the dashboard' })).toBeTruthy();
   });
 });

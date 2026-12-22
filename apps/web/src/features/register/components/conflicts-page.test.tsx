@@ -1,6 +1,8 @@
 import type { Correction } from '@innovo/contracts';
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { registerHref } from '@/shared/navigation';
+import { dayIn } from '@/shared/session';
 import { currentMonth } from '../lib/export-period';
 import { VIEWER, renderConflicts, sessionMethods } from '../test/harness';
 import { currentSearch } from '../test/navigation-mock';
@@ -35,12 +37,19 @@ const inForce: Correction = { ...conflict, id: 'c2', status: 'ACTIVE', conflictE
 const ENGINEER = sessionMethods(VIEWER);
 
 describe('correction conflicts', () => {
+  it('shows the trail Register > Corrections, the register step on the project in view', async () => {
+    renderConflicts({ listCorrections: () => Promise.resolve(page([])) });
+    const trail = await screen.findByRole('navigation', { name: 'Breadcrumb' });
+    expect(within(trail).getByRole('link', { name: 'Register' }).getAttribute('href')).toBe(registerHref({ projectId: 'p1' }));
+    expect(within(trail).getByText('Corrections').getAttribute('aria-current')).toBe('page');
+  });
+
   it('lists the conflicts with the three values side by side', async () => {
     const listCorrections = vi.fn().mockResolvedValue(page([conflict]));
     renderConflicts({ listCorrections });
     const table = await screen.findByRole('table', { name: 'Open correction conflicts' });
     expect(within(table).getByRole('link', { name: /^SD-ARC-001\s*Rev 0, open in the register$/ }).getAttribute('href')).toBe(
-      '/submittals?project=p1&logType=SD&open=s1',
+      registerHref({ projectId: 'p1', logType: 'SD', openId: 's1' }),
     );
     expect(within(table).getByText('SD Log, row 12')).toBeTruthy();
     expect(within(table).getByText('Date returned')).toBeTruthy();
@@ -62,6 +71,16 @@ describe('correction conflicts', () => {
     await waitFor(() =>
       expect(resolveCorrection).toHaveBeenCalledWith('p1', 'c1', { decision: 'KEEP_CORRECTION', reason: 'Engineer confirmed' }),
     );
+  });
+
+  it('cannot be closed or changed while the decision is on its way', async () => {
+    renderConflicts({ listCorrections: () => Promise.resolve(page([conflict])), resolveCorrection: () => new Promise<never>(() => undefined) });
+    fireEvent.click(await screen.findByRole('button', { name: 'Keep correction: Date returned on SD-ARC-001' }));
+    const form = await screen.findByRole('dialog', { name: 'Keep the correction' });
+    fireEvent.click(within(form).getByRole('button', { name: 'Confirm' }));
+    await waitFor(() => expect(form.getAttribute('aria-busy')).toBe('true'));
+    expect(within(form).getByRole('button', { name: 'Cancel' })).toHaveProperty('disabled', true);
+    expect(within(form).getByLabelText(/Note/)).toHaveProperty('disabled', true);
   });
 
   it('accepts the Excel value without a note', async () => {
@@ -151,7 +170,7 @@ describe('corrections in force and history', () => {
     fireEvent.click(within(dialog).getByRole('radio', { name: 'Months' }));
     fireEvent.click(within(dialog).getByRole('button', { name: 'Export' }));
 
-    const month = currentMonth();
+    const month = currentMonth(dayIn('Asia/Dubai', new Date()) ?? '');
     await waitFor(() => expect(exportCorrections).toHaveBeenCalledWith('p1', { status: ['ACTIVE'], fromMonth: month, toMonth: month }));
     await waitFor(() => expect(downloads).toEqual([`i128-corrections-${month}.xlsx`]));
     click.mockRestore();

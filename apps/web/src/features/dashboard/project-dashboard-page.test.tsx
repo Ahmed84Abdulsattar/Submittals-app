@@ -3,10 +3,13 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import type { DashboardCheck, SourceFileRef } from '@innovo/contracts';
 import { currentPath, currentSearch, navigationMock, resetUrl } from '@/shared/filters/test-navigation';
 import { renderScreen } from '@/shared/filters/test-utils';
+import { RouteTransitionProvider } from '@/shared/layout/route-transition';
 import { kpis, project, projectMethods } from '@/shared/project/test-utils';
+import { ScopeBar } from '@/shared/layout/scope-bar';
 import { ProjectDashboardPage } from './project-dashboard-page';
 
-vi.mock('next/navigation', () => navigationMock('/'));
+let pathname = '/';
+vi.mock('next/navigation', () => ({ ...navigationMock('/'), usePathname: () => pathname }));
 
 /** jsdom has no layout engine: the v2 charts measure their card with a ResizeObserver (see packages/ui test setup). */
 class ResizeObserverStub {
@@ -16,7 +19,10 @@ class ResizeObserverStub {
 }
 
 beforeAll(() => vi.stubGlobal('ResizeObserver', ResizeObserverStub));
-beforeEach(() => resetUrl());
+beforeEach(() => {
+  pathname = '/';
+  resetUrl();
+});
 afterEach(cleanup);
 
 const msFile: SourceFileRef = {
@@ -37,6 +43,9 @@ const msFile: SourceFileRef = {
 };
 
 
+/** The facts of the title block (the h1's header). */
+const facts = () => screen.getByRole('heading', { level: 1 }).closest('header') as HTMLElement;
+
 /** The ledger first shows a loading state; the figures are in once the approved count appears. */
 const loaded = () => screen.findByTestId('kpi-approved-count');
 
@@ -49,16 +58,15 @@ describe('Project dashboard', () => {
     expect(getKpis).toHaveBeenCalledWith('p1', { logType: 'SD' });
   });
 
-  it('keeps the facts strip under the banner: total, review days, rejection target and the Excel saved time of the log', async () => {
+  it('shows the facts in the title block: total, review days, rejection target and the Excel saved time of the log', async () => {
     resetUrl('logType=MS');
     const withFiles = { ...project, sourceFiles: { ...project.sourceFiles, MS: msFile } };
     renderScreen(<ProjectDashboardPage projectCode="i128" />, { ...projectMethods([withFiles]), getKpis: () => Promise.resolve(kpis) });
     await loaded();
     expect(await screen.findByText('Rev 0 14 · Resub 7')).toBeTruthy();
-    const facts = screen.getByRole('region', { name: 'Project facts' });
-    expect(within(facts).getByText('10%')).toBeTruthy();
-    expect(within(facts).getByText('19 Oct 2026 · 09:00')).toBeTruthy();
-    expect(within(facts).getByText('Excel saved · UTC')).toBeTruthy();
+    expect(within(facts()).getByText('10%')).toBeTruthy();
+    expect(within(facts()).getByText('19 Oct 2026 · 13:00')).toBeTruthy();
+    expect(within(facts()).getByText('Excel saved')).toBeTruthy();
     expect(screen.getByTestId('kpi-total-value').textContent).toBe('1,695');
     expect(screen.getByTestId('dashboard-log').textContent).toBe('Materials');
   });
@@ -101,7 +109,9 @@ describe('Project dashboard', () => {
     renderScreen(<ProjectDashboardPage projectCode="i128" />, { getKpis: () => Promise.resolve(kpis) });
     await loaded();
     expect(await screen.findByText('No file yet')).toBeTruthy();
-    expect(screen.getAllByRole('radio').map((r) => r.textContent)).toEqual(['Shop Drawings', 'Materials', 'As Built']);
+    // Project and log are chosen in the scope bar, not on the page (ADR-0026).
+    expect(screen.queryByRole('radiogroup', { name: 'Log' })).toBeNull();
+    expect(screen.queryByRole('combobox', { name: 'Project' })).toBeNull();
   });
 
   it('shows when an old-format log was uploaded (it has no saved time), not "No file yet"', async () => {
@@ -111,20 +121,26 @@ describe('Project dashboard', () => {
     const onOldFormat = { ...project, sourceFiles: { ...project.sourceFiles, legacy: files } };
     renderScreen(<ProjectDashboardPage projectCode="i128" />, { ...projectMethods([onOldFormat]), getKpis: () => Promise.resolve(kpis) });
     await loaded();
-    const facts = screen.getByRole('region', { name: 'Project facts' });
-    expect(await within(facts).findByText('Excel uploaded · UTC')).toBeTruthy();
-    expect(within(facts).getByText('19 Oct 2026 · 09:00')).toBeTruthy();
-    expect(within(facts).queryByText('No file yet')).toBeNull();
+    expect(await within(facts()).findByText('Excel uploaded')).toBeTruthy();
+    expect(within(facts()).getByText('19 Oct 2026 · 13:00')).toBeTruthy();
+    expect(within(facts()).queryByText('No file yet')).toBeNull();
   });
 
-  it('opens a Materials-only project on Materials, shown as its one log (no switch)', async () => {
+  it('opens a Materials-only project on Materials, shown in the scope bar as its one log (no switch)', async () => {
+    pathname = '/projects/i128';
     const withFiles = { ...project, sourceFiles: { ...project.sourceFiles, MS: msFile } };
     const getKpis = vi.fn(() => Promise.resolve(kpis));
-    renderScreen(<ProjectDashboardPage projectCode="i128" />, { ...projectMethods([withFiles]), getKpis });
+    const page = (
+      <>
+        <ScopeBar />
+        <ProjectDashboardPage projectCode="i128" />
+      </>
+    );
+    renderScreen(page, { ...projectMethods([withFiles]), getKpis });
     await loaded();
     await waitFor(() => expect(currentSearch().get('logType')).toBe('MS'));
     expect(getKpis).toHaveBeenLastCalledWith('p1', { logType: 'MS' });
-    expect(await screen.findByText('19 Oct 2026 · 09:00')).toBeTruthy();
+    expect(await screen.findByText('19 Oct 2026 · 13:00')).toBeTruthy();
     // One log: no switch, the log is stated as text (D53).
     expect(screen.queryAllByRole('radio')).toHaveLength(0);
     expect(screen.getByRole('group', { name: 'Log' }).textContent).toContain('Materials');
@@ -169,6 +185,17 @@ describe('Project dashboard', () => {
   it('says so when the project does not exist', async () => {
     renderScreen(<ProjectDashboardPage projectCode="zzz" />, {});
     expect(await screen.findByText('Project not found')).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'Back to the portfolio' }).getAttribute('href')).toBe('/');
+    expect(screen.getByRole('link', { name: 'Back to All projects' }).getAttribute('href')).toBe('/');
+  });
+
+  it('shows the page progress bar at once when a figure opens the register of this project', async () => {
+    renderScreen(<RouteTransitionProvider><ProjectDashboardPage projectCode="i128" /></RouteTransitionProvider>, {
+      getKpis: () => Promise.resolve(kpis),
+    });
+    await loaded();
+    expect(screen.queryByRole('progressbar', { name: 'Loading the page' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /^Approved / }));
+    expect(screen.getByRole('progressbar', { name: 'Loading the page' })).toBeTruthy();
+    expect(currentPath()).toBe('/submittals');
   });
 });

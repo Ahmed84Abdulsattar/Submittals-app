@@ -35,7 +35,7 @@ export function StatusKey({ items, label = 'Key', className }: StatusKeyProps) {
         aria-expanded={open}
         aria-controls={panelId}
         onClick={() => setOpen((v) => !v)}
-        className="ui-focus ui-press ui-raise inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-full border border-edge-tint bg-tint px-4 text-sm font-medium text-fg hover:bg-tint-hover active:bg-tint-press"
+        className="ui-focus ui-press inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-md px-3 text-sm font-medium text-fg-muted hover:bg-tint-hover hover:text-fg active:bg-tint-press"
       >
         <Icon name="info" size={16} />
         {label}

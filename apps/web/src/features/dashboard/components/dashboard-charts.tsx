@@ -1,10 +1,17 @@
 import type { ReactNode } from 'react';
-import { cx, entranceStep } from '@innovo/ui';
+import { cx } from '@innovo/ui';
 import type { KpiSummary } from '@innovo/contracts';
-import { MonthlyProgressChart } from '@/shared/kpi';
 import { dashboardMessages } from '../messages';
 import { ReviewTimesCard } from './review-times';
-import { CategoryChart, DisciplineChart, GroupChart, LocationChart, RejectionChart, StatusSplitChart } from './chart-cells';
+import {
+  CategoryChart,
+  DisciplineChart,
+  GroupChart,
+  LocationChart,
+  MonthlyProgressChart,
+  RejectionChart,
+  StatusSplitChart,
+} from './lazy-charts';
 
 const text = dashboardMessages.charts;
 
@@ -24,16 +31,15 @@ interface Slot {
 }
 
 /**
- * One grid row of up to two surfaces. The shell's entrance conductor runs them by row, not per card (14.4.2): each row
- * 40 ms after the one above, the end-side card 30 ms after the start-side one. A row whose partner is missing gives its
- * surface the whole width, so no half-empty row is left. The cards of a row end together (each fills its cell): a short
- * card beside a tall one left a hole of page background under it.
+ * One grid row of up to two surfaces. A row whose partner is missing gives its surface the whole width, so no
+ * half-empty row is left. The cards of a row end together (each fills its cell): a short card beside a tall one left a
+ * hole of page background under it. Nothing moves on load.
  */
-function Row({ index, slots }: { index: number; slots: readonly Slot[] }) {
+function Row({ slots }: { slots: readonly Slot[] }) {
   return (
     <>
-      {slots.map((slot, col) => (
-        <div key={slot.key} {...entranceStep('surface', { row: index, col })} className={cx('min-w-0 [&>*]:h-full', SPAN[slots.length === 1 ? 12 : slot.span])}>
+      {slots.map((slot) => (
+        <div key={slot.key} className={cx('min-w-0 [&>*]:h-full', SPAN[slots.length === 1 ? 12 : slot.span])}>
           {slot.node}
         </div>
       ))}
@@ -46,26 +52,24 @@ type Slots = readonly (Slot | false)[];
 interface GroupProps {
   id: string;
   title: string;
-  /** Index of the group's first row on the page (the entrance runs by row). */
-  first: number;
   rows: readonly Slots[];
 }
 
 /**
- * A named part of the page ("Where we stand"): its heading, then its rows on the 12-column grid. Rows and groups with
+ * A named part of the page ("Status"): its heading, then its rows on the 12-column grid. Rows and groups with
  * nothing to show are left out, so no heading stands over an empty space.
  */
-function Group({ id, title, first, rows }: GroupProps) {
+function Group({ id, title, rows }: GroupProps) {
   const filled = rows.map((slots) => slots.filter((s): s is Slot => s !== false)).filter((slots) => slots.length > 0);
   if (filled.length === 0) return null;
   return (
     <section aria-labelledby={id} className="mt-8 first-of-type:mt-0">
-      <h2 id={id} className="mb-3 ps-1 text-base font-semibold text-fg">
+      <h2 id={id} className="mb-4 text-base font-semibold text-fg">
         {title}
       </h2>
-      <div className="grid grid-cols-1 gap-5 md:grid-cols-6 xl:grid-cols-12">
-        {filled.map((slots, i) => (
-          <Row key={slots[0]?.key} index={first + i} slots={slots} />
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-6 xl:grid-cols-12">
+        {filled.map((slots) => (
+          <Row key={slots[0]?.key} slots={slots} />
         ))}
       </div>
     </section>
@@ -112,9 +116,9 @@ const categoryCap = (kpis: KpiSummary) => Math.max(4, kpis.byDiscipline.length);
 const groups = text.groups;
 
 /**
- * Portfolio. Where we stand: Projects on the whole width (beside the donut its last figures, Overdue first, were cut
+ * Portfolio. Status: Projects on the whole width (beside the donut its last figures, Overdue first, were cut
  * off on a 1366 px laptop), Status split (4) | Status by group (8), then Rejection vs target; without groups the
- * rejection bars sit beside the donut. By discipline and category: the two side by side. Over time: Monthly progress |
+ * rejection bars sit beside the donut. By discipline and category: the two side by side. Trend: Monthly progress |
  * Review time, in halves (a third was too narrow for the review table's "In time" column).
  */
 function PortfolioRows({ kpis, projectsPanel }: { kpis: KpiSummary; projectsPanel: ReactNode }) {
@@ -123,9 +127,9 @@ function PortfolioRows({ kpis, projectsPanel }: { kpis: KpiSummary; projectsPane
   const stand: readonly Slots[] = byGroup ? [[projects], [status(kpis), byGroup], [rejection(kpis, 12)]] : [[projects], [status(kpis), rejection(kpis, 8)]];
   return (
     <>
-      <Group id="charts-stand" title={groups.stand} first={0} rows={stand} />
-      <Group id="charts-breakdown" title={groups.breakdown} first={stand.length} rows={[[discipline(kpis, 6), category(kpis, 6, categoryCap(kpis))]]} />
-      <Group id="charts-time" title={groups.time} first={stand.length + 1} rows={[[progress(kpis, 6), review(kpis, 6)]]} />
+      <Group id="charts-stand" title={groups.stand} rows={stand} />
+      <Group id="charts-breakdown" title={groups.breakdown} rows={[[discipline(kpis, 6), category(kpis, 6, categoryCap(kpis))]]} />
+      <Group id="charts-time" title={groups.time} rows={[[progress(kpis, 6), review(kpis, 6)]]} />
     </>
   );
 }
@@ -138,22 +142,21 @@ const location = (kpis: KpiSummary): Slot | false =>
   };
 
 /**
- * Project. Where we stand: Status split (4) | Status by group (8); without groups the rejection bars take that place.
- * By discipline and category: Rejection (by discipline) | Discipline, Category (cap 8) | Building / block. Over time:
+ * Project. Status: Status split (4) | Status by group (8); without groups the rejection bars take that place.
+ * By discipline and category: Rejection (by discipline) | Discipline, Category (cap 8) | Building / block. Trend:
  * Monthly progress | Review time, in halves.
  */
 function ProjectRows({ kpis }: { kpis: KpiSummary }) {
   const byGroup = group(kpis, 8);
   return (
     <>
-      <Group id="charts-stand" title={groups.stand} first={0} rows={[[status(kpis), byGroup || rejection(kpis, 8)]]} />
+      <Group id="charts-stand" title={groups.stand} rows={[[status(kpis), byGroup || rejection(kpis, 8)]]} />
       <Group
         id="charts-breakdown"
         title={groups.breakdown}
-        first={1}
         rows={[[byGroup && rejection(kpis, 6), discipline(kpis, 6)], [category(kpis, 6, 8), location(kpis)]]}
       />
-      <Group id="charts-time" title={groups.time} first={3} rows={[[progress(kpis, 6), review(kpis, 6)]]} />
+      <Group id="charts-time" title={groups.time} rows={[[progress(kpis, 6), review(kpis, 6)]]} />
     </>
   );
 }

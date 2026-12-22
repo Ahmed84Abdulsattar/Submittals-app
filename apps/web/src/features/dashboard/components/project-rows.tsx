@@ -1,16 +1,16 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { Card, DataTable, Input, ShowAll, type SortState } from '@innovo/ui';
 import type { KpiSummary, LogType, ProjectSummary } from '@innovo/contracts';
 import { matchesText } from '@/shared/search';
-import { projectHref } from '../lib/project-link';
+import { projectHref } from '@/shared/navigation';
 import { DEFAULT_SORT, nextSort, sortProjects, type ProjectRow } from '../lib/project-order';
 import { dashboardMessages } from '../messages';
 import { NoRowsLine } from './no-rows-line';
 import { projectColumns, type RowLinks } from './project-row-cells';
 import { StackedRows } from './project-rows-stacked';
+import { useNavigate } from '@/shared/layout';
 
 const text = dashboardMessages.projects;
 
@@ -56,7 +56,7 @@ function More({ rows, first, open, onToggle }: Pick<ListProps, 'rows' | 'open' |
 }
 
 function Rows({ rows, links, open, onToggle, sort, onSort }: ListProps & { sort: SortState; onSort: (sort: SortState) => void }) {
-  const router = useRouter();
+  const navigate = useNavigate();
   const first = (n: number) => (open ? rows : rows.slice(0, n));
   return (
     <>
@@ -70,7 +70,7 @@ function Rows({ rows, links, open, onToggle, sort, onSort }: ListProps & { sort:
           columns={projectColumns(links)}
           rows={first(FIRST_ROWS)}
           getRowId={(r) => r.projectId}
-          onRowClick={(r) => router.push(links.hrefOf(r))}
+          onRowClick={(r) => void navigate(links.hrefOf(r))}
           sort={sort}
           onSortChange={(asked) => onSort(nextSort(sort, asked))}
           scroll="page"

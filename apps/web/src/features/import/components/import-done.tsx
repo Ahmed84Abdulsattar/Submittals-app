@@ -6,6 +6,7 @@ import { Button, Icon, Spinner, linkClass } from '@innovo/ui';
 import { ProjectMembers } from './project-members';
 import { useSyncRun } from '../hooks/use-sync';
 import { flowMessages } from '../flow-messages';
+import { fileHref } from '@/shared/navigation';
 import { useCan } from '@/shared/session';
 import { reachable, refusalOfRun, type FixTarget } from '../lib/refusal';
 import { refusalMessages } from '../refusal-messages';
@@ -41,7 +42,7 @@ function Held({ run }: { run: SyncRun }) {
         </p>
       ))}
       {isAdmin && (
-        <Link href={`/import/files/${encodeURIComponent(run.fileId)}`} className={linkClass}>
+        <Link href={fileHref(run.fileId)} className={linkClass}>
           {m.held.open}
         </Link>
       )}
@@ -124,7 +125,7 @@ export function ImportDone({ accepted, projectLabel, onOpen, onAnother, onChange
           <Icon name={run.status === 'NEEDS_CONFIRMATION' ? 'history' : 'check'} size={24} className={ok ? 'check-draw' : undefined} />
         </span>
         <div className="min-w-0 space-y-1 text-sm">
-          <h3 className="text-[17px] font-semibold">{title}</h3>
+          <h3 className="text-base font-semibold">{title}</h3>
           <Outcome run={run} projectLabel={projectLabel} />
         </div>
       </div>

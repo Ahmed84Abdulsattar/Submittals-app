@@ -1,10 +1,10 @@
 import 'reflect-metadata';
 import { describe, expect, it } from 'vitest';
+import { ImmediateUnitOfWork, RecordingAuditTrail } from '../../../platform/persistence/testing';
 import { FixedClock } from '../../../platform/clock';
 import type { ProjectMemberships } from '../../identity';
 import { InvalidProjectCodeError } from '../domain';
 import type {
-  AuditEntry,
   ImportedProjectData,
   NewProject,
   ProjectHeader,
@@ -15,7 +15,8 @@ import { ProjectRegistryService } from './project-registry';
 
 function build() {
   const rows: ProjectHeader[] = [];
-  const audit: AuditEntry[] = [];
+  const trail = new RecordingAuditTrail();
+  const audit = trail.entries;
   const row = (code: string, name: string, status: 'ACTIVE'): ProjectHeader => {
     const r: ProjectHeader = {
       id: `p${rows.length + 1}`, code, name, client: null, consultant: null, mainContractor: null,
@@ -38,7 +39,7 @@ function build() {
   } as unknown as ProjectImportStore;
   const service = new ProjectRegistryService(
     projects, store, {} as ProjectMemberships,
-    { record: async (e) => void audit.push(e) }, { run: (w) => w() },
+    trail, new ImmediateUnitOfWork(),
     new FixedClock(new Date('2026-11-18T08:00:00Z')),
   );
   return { service, audit };

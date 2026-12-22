@@ -19,7 +19,7 @@ export interface NewAccount {
   readonly createdBy: string;
 }
 
-/** Accounts. Adapters run inside the ambient transaction of {@link UnitOfWork}. */
+/** Accounts. Adapters run inside the ambient transaction of the shared unit of work (platform/persistence). */
 export interface UserRepository {
   findByEmail(email: string): Promise<Account | null>;
   findById(id: string): Promise<Account | null>;
@@ -31,6 +31,11 @@ export interface UserRepository {
   update(id: string, patch: AccountPatch): Promise<void>;
   /** Stores the hash, clears the failed-login counter and the lock, and sets `mustChangePassword`. */
   setPassword(id: string, passwordHash: string, mustChangePassword: boolean, at: Date): Promise<void>;
+  /**
+   * Re-reads the account and locks its row until the surrounding transaction ends (`FOR UPDATE`): parallel sign-in
+   * attempts of one account take turns, each sees the lock state the one before wrote. Null when there is no such account.
+   */
+  lockForSignIn(id: string): Promise<Account | null>;
   saveLock(id: string, lock: LockState): Promise<void>;
   recordLogin(id: string, at: Date): Promise<void>;
   /** Locks the rows of every active admin for the rest of the transaction and returns their ids (last-admin guard). */
@@ -69,20 +74,6 @@ export interface AttemptLog {
   failureTimes(email: string, since: Date): Promise<Date[]>;
 }
 
-export interface AuditEntry {
-  readonly actorId: string | null;
-  readonly action: string;
-  readonly entityType: string;
-  readonly entityId: string | null;
-  readonly after?: Record<string, unknown>;
-  readonly ip?: string | null;
-}
-
-/** The audit trail. Never put a password or hash in an entry. */
-export interface AuditTrail {
-  record(entry: AuditEntry): Promise<void>;
-}
-
 /** Slow password hash (argon2id) and its verification. `dummyHash` is a valid hash of an unknown password. */
 export interface PasswordHasher {
   hash(password: string): Promise<string>;
@@ -103,11 +94,6 @@ export interface TokenIssuer {
   newToken(): { token: string; tokenHash: string };
 }
 
-/** Runs the work in one database transaction (nested calls join the outer one). */
-export interface UnitOfWork {
-  run<T>(work: () => Promise<T>): Promise<T>;
-}
-
 /** Deployment settings the identity use cases need (from the validated environment). */
 export interface IdentitySettings {
   readonly allowedEmailDomain: string;
@@ -119,9 +105,7 @@ export interface IdentitySettings {
 export const USER_REPOSITORY = Symbol('USER_REPOSITORY');
 export const SESSION_REPOSITORY = Symbol('SESSION_REPOSITORY');
 export const ATTEMPT_LOG = Symbol('ATTEMPT_LOG');
-export const AUDIT_TRAIL = Symbol('AUDIT_TRAIL');
 export const PASSWORD_HASHER = Symbol('PASSWORD_HASHER');
 export const PASSWORD_GENERATOR = Symbol('PASSWORD_GENERATOR');
 export const TOKEN_ISSUER = Symbol('TOKEN_ISSUER');
-export const UNIT_OF_WORK = Symbol('UNIT_OF_WORK');
 export const IDENTITY_SETTINGS = Symbol('IDENTITY_SETTINGS');

@@ -16,11 +16,17 @@ describe('register table', () => {
     expect(screen.getByLabelText('UR, Under Review')).toBeTruthy();
     expect(screen.getByLabelText('B, Approved as Noted')).toBeTruthy();
     expect(screen.getByRole('cell', { name: '5' })).toBeTruthy();
-    // Submitted · Returned in one short cell, the full dates in its tooltip.
-    expect(screen.getAllByTitle(/^Submitted 1 Sep 2026 · Returned/)).toHaveLength(2);
-    expect(screen.getByTitle('Submitted 1 Sep 2026 · Returned 10 Sep 2026').textContent).toBe('1 Sep · 10 Sep');
+    // Submitted · Returned in one short cell, the full dates read out (no hover-only tooltip).
+    expect(screen.getAllByText(/^Submitted 1 Sep 2026 · Returned/)).toHaveLength(2);
+    const dates = screen.getByText('Submitted 1 Sep 2026 · Returned 10 Sep 2026');
+    expect(dates.className).toContain('sr-only');
+    expect(dates.parentElement?.textContent).toContain('1 Sep · 10 Sep');
+    expect(dates.parentElement?.hasAttribute('title')).toBe(false);
     // Time in state, from the API's days under review.
-    expect(screen.getByTitle('14 days under review').textContent).toBe('14\u00a0d');
+    const days = screen.getByText('14 days under review');
+    expect(days.className).toContain('sr-only');
+    expect(days.parentElement?.textContent).toContain('14\u00a0d');
+    expect(days.parentElement?.hasAttribute('title')).toBe(false);
   });
 
   it('shows the overdue days in rejected ink only when above zero, zeros muted', async () => {
@@ -39,7 +45,13 @@ describe('register table', () => {
   it('shows the filtered total with a thousands separator', async () => {
     renderRegister({ listSubmittals: () => Promise.resolve(pageOf([row()], 1, 1695)) });
     await screen.findByText('SD-ARC-001');
-    expect(screen.getByTestId('register-total').textContent).toBe('1,695 submittals');
+    const total = screen.getByTestId('register-total');
+    expect(total.textContent).toBe('1,695 submittals');
+    // Under the table, not in the page header, which names no project (the scope bar does).
+    expect(total.closest('header')).toBeNull();
+    expect(screen.getByRole('heading', { level: 1, name: 'Register' }).closest('header')?.textContent).not.toContain('Project i128');
+    const table = screen.getByRole('table', { name: 'Submittal register' });
+    expect(table.compareDocumentPosition(total) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it('uses the singular for a single match', async () => {
@@ -63,6 +75,8 @@ describe('register table', () => {
   it('says so when filters match nothing', async () => {
     renderRegister({ listSubmittals: () => Promise.resolve(pageOf([])) }, 'status=B');
     expect(await screen.findByText('No submittals match these filters')).toBeTruthy();
+    // Beside a table: no rings.
+    expect(document.querySelector('.ui-empty-rings')).toBeNull();
     // The empty state offers its own Clear filters next to the chips' one.
     const clear = screen.getAllByRole('button', { name: 'Clear filters' });
     expect(clear.length).toBeGreaterThanOrEqual(2);

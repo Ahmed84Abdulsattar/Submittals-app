@@ -1,7 +1,7 @@
 'use client';
 
 import type { Me } from '@innovo/contracts';
-import { Button, Icon, useDismiss, useSidebar } from '@innovo/ui';
+import { Button, Icon, formatTimeZone, useDismiss, useSidebar } from '@innovo/ui';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useRef, useState } from 'react';
@@ -19,7 +19,7 @@ function UserBlock({ me, compact, collapsed, open }: { me: Me; compact: boolean;
         data-testid="user-avatar"
         data-initials={initialsOf(me.name)}
         aria-hidden="true"
-        className="grid size-9 shrink-0 place-items-center rounded-full bg-primary text-[13px] font-semibold leading-none text-white shadow-[inset_0_1px_0_rgb(255_255_255/0.35)] before:content-[attr(data-initials)] [[data-theme='dark']_&]:text-[var(--color-slate)]"
+        className="grid size-9 shrink-0 place-items-center rounded-full bg-aqua text-xs font-semibold leading-none text-slate before:content-[attr(data-initials)]"
       />
       {!compact && !collapsed && (
         <span className="min-w-0 leading-tight">
@@ -40,7 +40,8 @@ function UserBlock({ me, compact, collapsed, open }: { me: Me; compact: boolean;
 
 /**
  * User menu for the foot of the side panel (and the phone bar with `compact`): initials, name and role;
- * the menu offers the theme switch, change password and sign out. Hidden on the sign-in screens.
+ * the menu names the time zone every time in the app is shown in (stated once here, not under each page title), and
+ * offers the theme switch, change password and sign out. Hidden on the sign-in screens.
  */
 export function UserMenu({ compact = false }: { compact?: boolean }) {
   const pathname = usePathname();
@@ -59,7 +60,7 @@ export function UserMenu({ compact = false }: { compact?: boolean }) {
         aria-label={text.userMenuLabel(me.name, ROLE_LABELS[me.role])}
         title={me.name}
         onClick={() => setOpen((v) => !v)}
-        className="ui-focus flex min-h-[var(--nav-row,2.75rem)] w-full items-center gap-3 overflow-hidden cursor-pointer rounded-lg ps-2 pe-3 text-start text-sm transition-[background-color,transform] duration-150 hover:bg-white/8 active:scale-97 active:bg-white/10 aria-expanded:bg-white/10"
+        className="ui-focus flex min-h-[var(--nav-row,2.75rem)] w-full items-center gap-3 overflow-hidden cursor-pointer rounded-md ps-2 pe-3 text-start text-sm ui-press transition-[background-color] duration-150 hover:bg-white/8 active:bg-white/10 aria-expanded:bg-white/10"
       >
         <UserBlock me={me} compact={compact} collapsed={collapsed} open={open} />
       </button>
@@ -71,10 +72,14 @@ export function UserMenu({ compact = false }: { compact?: boolean }) {
 function MenuPanel({ me, compact, onNavigate }: { me: Me; compact: boolean; onNavigate: () => void }) {
   const logout = useLogout();
   return (
-    <div className={`absolute z-40 w-64 ${compact ? 'end-0 top-full mt-1' : 'bottom-full start-0 mb-1'} max-w-[calc(100vw-1rem)] rounded-lg border border-line bg-card p-3 text-fg shadow-overlay`}>
+    <div className={`absolute z-40 w-64 ${compact ? 'end-0 top-full mt-1' : 'bottom-full start-0 mb-1'} max-w-[calc(100vw-1rem)] rounded-xl glass-overlay p-3 text-fg shadow-overlay`}>
       <p className="truncate text-sm font-semibold">{me.name}</p>
       <p className="truncate text-xs text-fg-muted">{me.email}</p>
-      <p className="mb-3 text-xs text-fg-muted">{ROLE_LABELS[me.role]}</p>
+      <p className="text-xs text-fg-muted">{ROLE_LABELS[me.role]}</p>
+      {/* Dates and times are written in this zone everywhere (the shared formatters' default). */}
+      <p data-testid="time-zone" className="mb-3 text-xs text-fg-muted">
+        {formatTimeZone()}
+      </p>
       <div className="flex flex-col gap-2">
         <ThemeSwitch />
         <Link

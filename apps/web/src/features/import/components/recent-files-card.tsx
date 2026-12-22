@@ -6,6 +6,7 @@ import { Badge, Card, EmptyState, ErrorState, Skeleton, Tooltip, formatDateTime,
 import { useImportAttention } from '../hooks/use-attention';
 import { hubLogNames, hubMessages, hubStatusHints, hubStatusNames } from '../hub-messages';
 import { busyMessageOf } from '@/shared/api';
+import { fileHref } from '@/shared/navigation';
 
 const m = hubMessages.recent;
 
@@ -49,7 +50,7 @@ export function RecentFilesCard() {
           {files.map((f) => (
             <li key={f.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5 first:pt-0 last:pb-0">
               <div className="min-w-0">
-                <Link href={`/import/files/${encodeURIComponent(f.id)}`} className={`${inlineLinkClass} break-words text-sm font-medium`}>
+                <Link href={fileHref(f.id)} className={`${inlineLinkClass} break-words text-sm font-medium`}>
                   {f.fileName}
                 </Link>
                 <p className="text-xs text-fg-muted">

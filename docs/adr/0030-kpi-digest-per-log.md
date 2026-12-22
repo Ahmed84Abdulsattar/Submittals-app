@@ -194,3 +194,15 @@ ADR-0029's optional B6 and B7 come after K5.
 - **WP-K5 Proof and measurement** (backend engineer; the lead schedules the run): `test/support/reference-kpis.ts`, the
   endpoint equivalence suite, the budgets.
 - **API engineer:** nothing. **Architect:** review K1 to K4; `docs/02-architecture.md` when accepted.
+
+## Amendment A1 (2026-12-21): the other portfolio reads, one project at a time
+- **`GET /portfolio/updates`** no longer loads the rows of every visible project at once. `RowViewLoader.eachProject`
+  reads the settings and log versions of all projects in one batched read, then loads, counts and drops one project's
+  logs at a time; memory is bounded by the largest project. It is not read from the digest: it counts what changed in a
+  period, which the digest does not hold. The heavy-route gate still bounds it.
+- **`GET /portfolio/snapshots/{month}`** reads the newest snapshot of every project in two statements
+  (`SnapshotStore.newestOfMonth`), not one query per project.
+- **Sync writes** of changed rows and the overrides of reconciled rows are set-based: one statement per 500 rows
+  (`src/database/queries/sync-rows.queries.ts`).
+- Verify on the 100-project data set with the other budgets (WP-K5): API memory during `GET /portfolio/updates` stays
+  within the per-project bound, and its answer equals the previous implementation's.

@@ -59,6 +59,8 @@ describe('Issues screen', () => {
     expect(await screen.findByText('No issues yet')).toBeTruthy();
     expect(screen.getByText('Issues are added here in the app.')).toBeTruthy();
     expect(screen.getAllByRole('button', { name: 'New issue' })).toHaveLength(1);
+    // The one primary action sits in the page header, not in the empty state or the control row.
+    expect(screen.getByRole('button', { name: 'New issue' }).closest('header')).not.toBeNull();
   });
 
   it('lists the issues of every project first, and narrows to the ones that name the chosen project', async () => {
@@ -79,20 +81,22 @@ describe('Issues screen', () => {
     const named = { ...concern, projectIds: ['p1', 'p2', 'hidden'] };
     renderWithApi(<IssuesPage />, fakeClient({ ...projects, listIssues: () => Promise.resolve(page([named])) }));
     const codes = await screen.findByText('i128, i125');
-    expect(codes.title).toBe('i128 Project i128, i125 Marina Heights');
+    // Codes wrap to two lines; no hover-only tooltip.
+    expect(codes.hasAttribute('title')).toBe(false);
+    expect(codes.className).toContain('line-clamp-2');
     expect(codes.closest('td')?.textContent).toContain('Crane clash');
   });
 
-  it('cuts long free text to one line with the whole text as a tooltip', async () => {
+  it('wraps long free text to two lines, with no hover-only tooltip', async () => {
     const buildingCodes = Array.from({ length: 12 }, (_, i) => `B${i + 1}`);
     const long = { ...impact, buildingCodes, letterReference: 'INN/2026/CONS/LET/000123', risk: 'High, on the critical path', originator: 'Consultant, structural team' };
     renderWithApi(<IssuesPage />, fakeClient({ listIssues: () => Promise.resolve(page([long])) }));
     fireEvent.click(screen.getByRole('tab', { name: 'Impact log' }));
     await screen.findByText('Late drawings');
     for (const text of [buildingCodes.join(', '), long.letterReference, long.risk, long.originator]) {
-      const cell = screen.getByTitle(text);
-      expect(cell.className).toContain('truncate');
-      expect(cell.textContent).toBe(text);
+      const cell = screen.getByText(text);
+      expect(cell.closest('[title]')).toBeNull();
+      expect(cell.closest('.ui-clamp')).not.toBeNull();
     }
   });
 
@@ -160,6 +164,25 @@ describe('Issues screen', () => {
     expect(within(group).getByRole('button', { name: 'Close issue' })).toBeTruthy();
   });
 
+  it('while the status changes, the edits cannot be saved and the drawer stays open; while saving, the status waits', async () => {
+    renderWithApi(<IssuesPage />, fakeClient({ listIssues: (query) => byType(query), updateIssue: () => new Promise<never>(() => undefined) }));
+    fireEvent.click(await screen.findByText('Crane clash'));
+    const drawer = await screen.findByRole('dialog');
+    fireEvent.click(within(drawer).getByRole('button', { name: 'Close issue' }));
+    await waitFor(() => expect(drawer.getAttribute('aria-busy')).toBe('true'));
+    expect(within(drawer).getByRole('button', { name: 'Save changes' })).toHaveProperty('disabled', true);
+    expect(within(drawer).getByLabelText(/Action by/)).toHaveProperty('disabled', true);
+  });
+
+  it('while the edits are saved, the status cannot be changed', async () => {
+    renderWithApi(<IssuesPage />, fakeClient({ listIssues: (query) => byType(query), updateIssue: () => new Promise<never>(() => undefined) }));
+    fireEvent.click(await screen.findByText('Crane clash'));
+    const drawer = await screen.findByRole('dialog');
+    fireEvent.change(within(drawer).getByLabelText(/Action by/), { target: { value: 'Consultant' } });
+    fireEvent.click(within(drawer).getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => expect(within(drawer).getByRole('button', { name: 'Close issue' })).toHaveProperty('disabled', true));
+  });
+
   it('shows the server refusal sentence when a status change is refused', async () => {
     const sentence = 'An issue can only be closed when open or reopened, and reopened when closed.';
     const problem = {
@@ -174,8 +197,36 @@ describe('Issues screen', () => {
     renderWithApi(<IssuesPage />, fakeClient({ listIssues: () => Promise.resolve(page([closed])), updateIssue }));
     fireEvent.click(await screen.findByText('Crane clash'));
     fireEvent.click(await screen.findByRole('button', { name: 'Reopen issue' }));
-    expect((await screen.findByRole('alert')).textContent).toContain(sentence);
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toContain(sentence);
+    expect(alert.getAttribute('data-tone')).toBe('danger');
     expect(screen.getByRole('button', { name: 'Reopen issue' })).toBeTruthy();
+  });
+
+  it('opens an existing issue read-only for an engineer, who may still create issues', async () => {
+    const engineer = meOf('ENGINEER', { permissions: ['issues:read', 'issues:write'] });
+    renderWithApi(
+      <IssuesPage />,
+      fakeClient({ listIssues: (query) => byType(query), getMe: () => Promise.resolve(engineer) }),
+    );
+    expect(await screen.findByRole('button', { name: /New issue/ })).toBeTruthy();
+    fireEvent.click(await screen.findByText('Crane clash'));
+    expect(await screen.findByText('You can view this issue but not change it.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Save changes' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Close issue|Reopen issue/ })).toBeNull();
+  });
+
+  it('lets an administrator edit, close and reopen an existing issue', async () => {
+    const admin = meOf('ADMIN', { permissions: ['issues:read', 'issues:write', 'issues:manage'] });
+    renderWithApi(
+      <IssuesPage />,
+      fakeClient({ listIssues: (query) => byType(query), getMe: () => Promise.resolve(admin) }),
+    );
+    fireEvent.click(await screen.findByText('Crane clash'));
+    expect(await screen.findByRole('button', { name: 'Save changes' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Close issue' })).toBeTruthy();
+    expect((screen.getByLabelText(/Title/) as HTMLInputElement).disabled).toBe(false);
+    expect(screen.queryByText('You can view this issue but not change it.')).toBeNull();
   });
 
   it('opens an issue read-only for a user without issues:write', async () => {

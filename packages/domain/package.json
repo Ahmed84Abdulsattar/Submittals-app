@@ -4,13 +4,15 @@
   "private": true,
   "description": "Pure business rules (KPI calculation, workflow rules). No framework, no I/O, no runtime dependencies.",
   "type": "module",
+  "sideEffects": false,
   "exports": {
     ".": "./src/index.ts"
   },
   "scripts": {
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "test:coverage": "vitest run --coverage --testTimeout=30000"
   },
   "devDependencies": {
     "@innovo/config": "workspace:*"

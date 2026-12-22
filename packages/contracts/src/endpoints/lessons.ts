@@ -56,7 +56,7 @@ export const LESSONS_ENDPOINTS: readonly Endpoint[] = [
     method: 'delete',
     path: '/lessons/{lessonId}',
     tag: 'Lessons',
-    summary: 'Delete a lesson (reviewers; the author until it is approved)',
+    summary: 'Delete a lesson (an admin; or its author while it is a draft or returned)',
     access: 'lessons:write',
     status: 204,
     problems: ['CONFLICT'],

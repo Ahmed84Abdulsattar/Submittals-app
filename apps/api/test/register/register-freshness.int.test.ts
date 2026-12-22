@@ -3,7 +3,8 @@ import { addDays, applyCorrections, digestOf, type LogType } from '@innovo/domai
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { RebuildRegisterIndex, SubmittalLog, SubmittalReports } from '../../src/modules/submittals';
 import { ReclassifyLog } from '../../src/modules/submittals/application/reclassify';
-import { RegisterIndexScanJob, isFresh, wantedStampOf } from '../../src/modules/submittals/application/register-freshness';
+import { RegisterIndexScanJob } from '../../src/modules/submittals/application/jobs';
+import { isFresh, wantedStampOf } from '../../src/modules/submittals/application/register-freshness';
 import { REGISTER_INDEX_STORE, type RegisterIndexStore } from '../../src/modules/submittals/application/register-index.port';
 import { actorContext } from '../../src/platform/actor-context';
 import { JOB_QUEUE } from '../../src/platform/jobs';

@@ -1,5 +1,5 @@
 import type { Project, Submittal } from '@innovo/contracts';
-import { Drawer, ErrorState, Spinner } from '@innovo/ui';
+import { Drawer, ErrorState } from '@innovo/ui';
 import { ApiError } from '@/shared/api';
 import { useRegisterAccess } from '../hooks/use-access';
 import { drawerNav, useDrawerKeys } from '../hooks/use-drawer-nav';
@@ -7,6 +7,7 @@ import { useSubmittal } from '../hooks/use-submittals';
 import { registerMessages } from '../messages';
 import { DrawerHead } from './drawer-head';
 import { SubmittalDetails } from './submittal-details';
+import { PanelSkeleton } from './panel-skeleton';
 
 const text = registerMessages.drawer;
 
@@ -32,7 +33,7 @@ function DrawerContent(props: SubmittalDrawerProps) {
   const nav = drawerNav(rows.map((r) => r.id), submittalId);
   const anchor = useDrawerKeys(submittalId !== null, nav, onOpen);
   if (submittalId === null) return null;
-  if (isPending) return <Spinner label={text.loading} />;
+  if (isPending) return <PanelSkeleton label={text.loading} />;
   if (error) {
     const missing = error instanceof ApiError && error.status === 404;
     return (

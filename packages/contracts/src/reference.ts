@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { CodeSchema, IdSchema } from './common';
+import { CodeSchema, IdSchema, IsoDateSchema } from './common';
 import { StatusCodeDefinitionSchema } from './project';
 
 /** Project-specific lists read from the file's `Lists` sheet (data, never constants: CONTRIBUTING.md 4.7). */
@@ -76,6 +76,8 @@ export const PERMISSIONS = [
   'attachments:write',
   'issues:read',
   'issues:write',
+  /** Edit, change the status of or delete an existing issue (owner rule 21 Dec 2026: admins only). */
+  'issues:manage',
   'lessons:write',
   'lessons:approve',
   /** Merge two names of one subcontractor and undo it (ADR-0015 A2): changes the figures of every project (admins). */
@@ -109,6 +111,13 @@ export const AppConfigSchema = z.object({
     MS: z.array(z.string()),
     AB: z.array(z.string()),
   }),
+  /**
+   * The business day on the server's clock (BUSINESS_TIME_ZONE): the "today" of the report date, the running month and
+   * the month-end deadlines. The browser's own date or UTC can be a day off around midnight.
+   */
+  today: IsoDateSchema,
+  /** The IANA time zone business days are counted in, e.g. "Asia/Dubai". */
+  businessTimeZone: z.string().min(1),
 });
 
 export type ReferenceLists = z.infer<typeof ReferenceListsSchema>;
@@ -155,6 +164,7 @@ export const ROLE_PERMISSIONS: Readonly<Record<Role, readonly Permission[]>> = {
     'sync:manage',
     'snapshot:close',
     'snapshot:reclose',
+    'issues:manage',
     'lessons:write',
     // ADR-0022: admins review lessons learned before they are published.
     'lessons:approve',

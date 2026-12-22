@@ -20,7 +20,7 @@ afterEach(() => {
 describe('One-step upload', () => {
   it('has no Upload Excel button for users who cannot upload', async () => {
     renderImport(VIEWER);
-    await screen.findByRole('heading', { name: 'Import' });
+    await screen.findByRole('heading', { name: 'Import and sync' });
     expect(screen.queryByRole('button', { name: 'Upload Excel' })).toBeNull();
   });
 
@@ -245,7 +245,8 @@ describe('One-step upload', () => {
     renderImport(ENGINEER, { analyseUpload: spy(ready({ olderThanInUse })), commitImport });
     await openUpload();
     chooseFile();
-    const notice = await screen.findByRole('alert', { name: 'This file is older than the one in use' });
+    const notice = (await screen.findByText('This file is older than the one in use')).closest('[role="alert"]') as HTMLElement;
+    expect(notice.getAttribute('data-tone')).toBe('warning');
     expect(within(notice).getByText('This file was saved on 19 Oct 2026. The one in use was saved on 15 Dec 2026.')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Import 379 submittals' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Use the older file' }));
@@ -257,7 +258,7 @@ describe('One-step upload', () => {
     renderImport(ENGINEER, { analyseUpload: spy(ready({ olderThanInUse })) });
     await openUpload();
     chooseFile();
-    expect(await screen.findByText('This file was saved on 15 Dec 2026 · 07:00 UTC. The one in use was saved on 15 Dec 2026 · 10:00 UTC.')).toBeTruthy();
+    expect(await screen.findByText('This file was saved on 15 Dec 2026 · 11:00. The one in use was saved on 15 Dec 2026 · 14:00.')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Change the log type' }));
     chooseOption(screen.getByRole('combobox'), 'MS');
     expect(screen.queryByText('This file is older than the one in use')).toBeNull();

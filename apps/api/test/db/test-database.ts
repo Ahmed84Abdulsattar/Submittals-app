@@ -2,17 +2,17 @@ import { spawnSync } from 'node:child_process';
 import { readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
-import pg from 'pg';
 import { startEmbeddedServer } from './embedded-server';
 import { createPrismaClient, type PrismaClient } from '../../src/database';
+import { withClient } from '../support/pg-client';
 
 /**
  * Integration-test database: a throw-away PostgreSQL 16 with every migration applied, exactly the schema production
  * gets ( runs the same SQL files in the same order). Where the server comes from, in order:
  *   1. TEST_DATABASE_URL: an existing empty database (CI service container); or TEST_DATABASE_SERVER_URL: a running
  *      server (any database URL on it, superuser) where every call creates its own fresh database (fast local runs);
- *   2. Testcontainers, when a Docker engine answers;
- *   3. embedded-postgres: a real PostgreSQL 16 on a free port, no Docker and no admin rights needed.
+ *   2. Testcontainers, when a Docker engine answers (always in CI: with CI set and no Docker the run fails);
+ *   3. embedded-postgres (never in CI): a real PostgreSQL 16 on a free port, no Docker and no admin rights needed.
  *
  *   const db = await startTestDatabase();   // beforeAll
  *   await db.reset();                        // beforeEach: empties every table
@@ -83,6 +83,8 @@ async function startServer(): Promise<{ url: string; kind: TestDatabase['kind'];
     const container: StartedPostgreSqlContainer = await new PostgreSqlContainer(POSTGRES_IMAGE).start();
     return { url: container.getConnectionUri(), kind: 'docker', stop: async () => void (await container.stop()) };
   }
+  // The CI job promises PostgreSQL in a container: without Docker it fails instead of quietly using another server.
+  if (process.env['CI']) throw new Error('CI is set but Docker does not answer: the integration job needs Testcontainers.');
   const embedded = await startEmbeddedServer();
   return { ...embedded, kind: 'embedded' };
 }
@@ -111,16 +113,6 @@ export async function startTestDatabase(options: TestDatabaseOptions = {}): Prom
       await server.stop();
     },
   };
-}
-
-async function withClient<T>(url: string, work: (client: pg.Client) => Promise<T>): Promise<T> {
-  const client = new pg.Client({ connectionString: url });
-  await client.connect();
-  try {
-    return await work(client);
-  } finally {
-    await client.end();
-  }
 }
 
 function migrationFolders(): string[] {

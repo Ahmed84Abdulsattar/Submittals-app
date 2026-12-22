@@ -94,12 +94,14 @@ function setup(world: World) {
     header: (name: string) => headers[name.toLowerCase()],
     params: world.projectId === undefined ? {} : { projectId: world.projectId },
   } as unknown as Request;
+  const cookie = vi.fn();
+  const response = { cookie };
   const context = {
-    switchToHttp: () => ({ getRequest: () => request }),
+    switchToHttp: () => ({ getRequest: () => request, getResponse: () => response }),
     getHandler: () => undefined,
     getClass: () => undefined,
   } as unknown as ExecutionContext;
-  return { guard, context, request, extend };
+  return { guard, context, request, extend, cookie };
 }
 
 async function codeOf(world: World): Promise<string> {
@@ -113,7 +115,7 @@ async function codeOf(world: World): Promise<string> {
   return 'OK';
 }
 
-describe('AuthGuard absolute session lifetime (security review M1)', () => {
+describe('AuthGuard absolute session lifetime', () => {
   const HOUR = 3_600_000;
 
   it('ends a session 12 h after sign-in however active it is', async () => {
@@ -240,5 +242,24 @@ describe('AuthGuard', () => {
     const stale = setup({ access: 'submittals:read', lastSeenMsAgo: 120_000 });
     await stale.guard.canActivate(stale.context);
     expect(stale.extend).toHaveBeenCalledOnce();
+  });
+
+  it('re-issues both cookies with the slid lifetime, so the browser keeps them as long as the session lives', async () => {
+    const fresh = setup({ access: 'session', lastSeenMsAgo: 1000 });
+    await fresh.guard.canActivate(fresh.context);
+    expect(fresh.cookie).not.toHaveBeenCalled();
+    const stale = setup({ access: 'session', lastSeenMsAgo: 120_000 });
+    await stale.guard.canActivate(stale.context);
+    const calls = stale.cookie.mock.calls as [string, string, { maxAge: number; httpOnly: boolean }][];
+    expect(calls.map(([name]) => name)).toEqual([SESSION_COOKIE, CSRF_COOKIE]);
+    expect(calls[0]?.[1]).toBe(TOKEN);
+    expect(calls[1]?.[1]).toBe(cookies.csrfTokenFor(sha256(TOKEN)));
+    for (const [, , flags] of calls) expect(Math.abs(flags.maxAge - 30 * 60_000)).toBeLessThan(5000);
+    // Near the absolute end, the cookie lasts only until it.
+    const ending = setup({ access: 'session', lastSeenMsAgo: 120_000, signedInMsAgo: 12 * 3_600_000 - 5 * 60_000 });
+    await ending.guard.canActivate(ending.context);
+    const [, , flags] = ending.cookie.mock.calls[0] as [string, string, { maxAge: number }];
+    expect(flags.maxAge).toBeLessThanOrEqual(5 * 60_000);
+    expect(flags.maxAge).toBeGreaterThan(4 * 60_000);
   });
 });

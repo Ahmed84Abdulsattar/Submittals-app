@@ -1,14 +1,24 @@
+import { MAX_IMPORT_BYTES } from '@innovo/importer';
 import { ProblemException } from '../../../common';
 
 /**
- * Multer options of the log uploads. Limits (security review L6): one file and at most three tiny text fields (the analyse
- * step sends none); breaking one is a 400 naming the limit, a big file a 422 TOO_LARGE.
+ * Multer options of the log uploads. Limits: one file and at most three tiny text fields (the analyse step sends none);
+ * breaking one is a 400 naming the limit, a big file a 422 TOO_LARGE. The file is buffered in memory, so it is cut at
+ * the importer's own limit (MAX_IMPORT_BYTES, one byte over so the importer still names it) even when the general upload
+ * limit (UPLOAD_MAX_MB, sized for attachments) is higher: a log the importer refuses is never held whole.
  * `defParamCharset` (penetration test F4): browsers send the file name as raw UTF-8; multer's default (latin1) stored a name such as
  * "Übersicht – i901.xlsx" garbled.
  */
 export function logUploadOptions(uploadMaxBytes: number) {
   return {
-    limits: { fileSize: uploadMaxBytes, files: 1, fields: 3, fieldSize: 200, fieldNameSize: 50, parts: 4 },
+    limits: {
+      fileSize: Math.min(uploadMaxBytes, MAX_IMPORT_BYTES + 1),
+      files: 1,
+      fields: 3,
+      fieldSize: 200,
+      fieldNameSize: 50,
+      parts: 4,
+    },
     defParamCharset: 'utf8',
   } as const;
 }

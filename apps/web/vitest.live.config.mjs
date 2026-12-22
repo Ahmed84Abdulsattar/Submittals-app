@@ -14,5 +14,9 @@ export default defineConfig({
     testTimeout: 60_000,
     hookTimeout: 120_000,
     fileParallelism: false,
+    // The suite is one ordered session (src/shared/api/contract/suite.ts): each test reads what the one before left.
+    // Never shuffled, and the first failure stops the run, so the report shows the cause and not dozens of follow-ups.
+    sequence: { shuffle: false },
+    bail: 1,
   },
 });

@@ -1,3 +1,4 @@
+import { MS_PER_DAY } from '@innovo/domain';
 import { cellText } from '../cells';
 import { isCellError, type Cell } from '../sheet-reader';
 
@@ -27,7 +28,6 @@ export function parseText(cell: Cell, keepLines = false): Parsed<string> {
 }
 
 const EXCEL_EPOCH_MS = Date.UTC(1899, 11, 30);
-const MS_PER_DAY = 86_400_000;
 const DATE_1904_OFFSET = 1462;
 const MIN_DATE = '2000-01-01';
 const MAX_DATE = '2100-12-31';

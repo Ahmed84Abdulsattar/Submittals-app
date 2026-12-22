@@ -4,6 +4,21 @@ Source of truth: `docs/branding/brand-notes.md`. Tokens live in `packages/ui/src
 are mirrored in `packages/ui/src/tokens.ts`. `tokens.contrast.test.ts` parses the CSS and fails if a pair drops below AA.
 The app ships the light theme; the dark theme is ready (`<html data-theme="dark">`).
 
+## Current direction: quiet gloss (21 Dec 2026)
+Modern and polished (think Linear, Vercel, the Stripe dashboard), never plain and never old-ERP; the gloss is turned
+down, not off.
+- Page `#f4f6f6` with one aqua radial light at the top end (`canvas.css`); no rings, grain or extra gradients.
+- Cards, tables and the KPI strip: solid white, 1 px slate hairline (`--glass-card-edge`), soft two-layer shadow.
+  Blur only on the sticky scope / filter bar, the table header (8 px), the phone top bar and overlays.
+- Side panel: solid slate, flush to the edge, full height, thin native scrollbar; active row `#ffffff14` with a 3 px aqua bar.
+- Primary button slate with aqua hover text; secondary a white field with a steel edge; 2 % press. Nothing lifts,
+  glows, nudges or follows the pointer; a clickable card only deepens its shadow.
+- Type on the brand scale only (12 / 14 / 16 / 20 / 24 / 32 / 40): page title 24 / 600, labels 14 / 500, small labels
+  12 / 500 sentence case (no capitals, no letter-spacing), KPI lead 40, other KPIs 32. Figures do not roll on load.
+- Tabs are underline tabs (views); the segmented control is for filter values. Tags are 4 px state markers; counts
+  are plain text. Table rows 48 px (40 compact), headers 12 / 500 sentence case.
+- One `Notice` for inline messages; breadcrumbs above the H1 on child pages.
+
 ## Colour
 Raw palette (static, identical in both themes)
 
@@ -43,8 +58,10 @@ Inputs use 16px so mobile browsers do not zoom. Headings semibold, labels medium
 
 ## Spacing, radius, shadow, motion
 Spacing: Tailwind 4px step (`--spacing`). Card padding 16 (20 from `sm`). Touch targets at least 44px (`min-h-11`), small buttons 36px.
-Radius: `rounded-sm` 4, `rounded-md` 8 (controls), `rounded-lg` 12 (cards, dialogs), `rounded-full` (badges). Shadows: `shadow-card`, `shadow-overlay` only.
-Motion is short (150 to 200ms) and disabled under `prefers-reduced-motion` (`.ui-motion`).
+Radius: `rounded-sm` 4 (tags, badges, chips), `rounded-md` 8 (buttons, fields, segmented controls, menu items),
+`rounded-card` / `rounded-lg` 12 (cards, tables, KPI strip), `rounded-xl` 16 (dialogs, drawers, popovers). `rounded-full`
+only for status letter chips, avatars and the count dot. Shadows: `shadow-card`, `shadow-overlay` only.
+Motion is short (120 to 160 ms for hover and state, 140 to 240 ms for overlays) and disabled under `prefers-reduced-motion` (`.ui-motion`).
 
 ## Iconography
 Inline SVG set in `packages/ui/src/icons/icon.tsx` (24px grid, 1.75px stroke, `currentColor`). No icon font, no CDN. Icons are decorative (`aria-hidden`) unless given a `title`.

@@ -2,8 +2,9 @@
 
 import { useState } from 'react';
 import { MAX_LESSON_TEXT, type Lesson } from '@innovo/contracts';
-import { Button, DatePicker, Input, Modal, Textarea, useToast } from '@innovo/ui';
+import { Button, DatePicker, Input, Modal, Notice, Textarea, useToast } from '@innovo/ui';
 import { ApiError } from '@/shared/api';
+import { useToday } from '@/shared/session';
 import { useCreateLesson, useProposeChange, useUpdateLesson } from '../hooks/use-lessons';
 import { refusalOf } from '../lib/controls';
 import { checkDraft, draftOf, emptyDraft, type DraftErrors, type DraftKey, type LessonDraft } from '../lib/draft';
@@ -20,7 +21,6 @@ interface LessonFormProps {
 }
 
 const FORM_ID = 'lesson-form';
-const today = () => new Date().toISOString().slice(0, 10);
 
 const TEXT = {
   create: { title: m.form.createTitle, description: m.form.createDescription, save: m.form.save, saved: m.form.saved },
@@ -29,8 +29,8 @@ const TEXT = {
 } as const;
 
 /** A proposal starts from the viewer's own pending change when there is one, else from the approved text. */
-function firstDraft(target: FormTarget): LessonDraft {
-  if (target.kind === 'create') return emptyDraft(today());
+function firstDraft(target: FormTarget, today: string): LessonDraft {
+  if (target.kind === 'create') return emptyDraft(today);
   return draftOf((target.kind === 'propose' ? target.lesson.pendingChange : null) ?? target.lesson);
 }
 
@@ -48,7 +48,8 @@ function useLessonForm(target: FormTarget, onSaved: () => void) {
   const create = useCreateLesson();
   const update = useUpdateLesson();
   const propose = useProposeChange();
-  const [draft, setDraft] = useState<LessonDraft>(() => firstDraft(target));
+  const today = useToday();
+  const [draft, setDraft] = useState<LessonDraft>(() => firstDraft(target, today));
   const [errors, setErrors] = useState<DraftErrors>({});
   const [failure, setFailure] = useState<string>();
 
@@ -108,6 +109,19 @@ function Fields({ form }: { form: ReturnType<typeof useLessonForm> }) {
   );
 }
 
+function FormFooter({ saving, saveLabel, onClose }: { saving: boolean; saveLabel: string; onClose: () => void }) {
+  return (
+    <>
+      <Button variant="secondary" onClick={onClose} disabled={saving}>
+        {m.form.cancel}
+      </Button>
+      <Button type="submit" form={FORM_ID} loading={saving}>
+        {saveLabel}
+      </Button>
+    </>
+  );
+}
+
 /** New lesson, edit and propose-a-change dialog (writers only; the page decides who sees the buttons). */
 export function LessonForm({ target, onClose, onSaved }: LessonFormProps) {
   const form = useLessonForm(target, onSaved);
@@ -115,20 +129,12 @@ export function LessonForm({ target, onClose, onSaved }: LessonFormProps) {
   return (
     <Modal
       open
+      busy={form.saving}
       onClose={onClose}
       size="lg"
       title={text.title}
       description={text.description}
-      footer={
-        <>
-          <Button variant="secondary" onClick={onClose} disabled={form.saving}>
-            {m.form.cancel}
-          </Button>
-          <Button type="submit" form={FORM_ID} loading={form.saving}>
-            {text.save}
-          </Button>
-        </>
-      }
+      footer={<FormFooter saving={form.saving} saveLabel={text.save} onClose={onClose} />}
     >
       <form
         id={FORM_ID}
@@ -140,9 +146,9 @@ export function LessonForm({ target, onClose, onSaved }: LessonFormProps) {
         }}
       >
         {form.failure !== undefined && (
-          <p role="alert" className="rounded-md border border-rejected bg-rejected-tint p-3 text-sm">
+          <Notice tone="danger" role="alert">
             {form.failure}
-          </p>
+          </Notice>
         )}
         <Fields form={form} />
       </form>

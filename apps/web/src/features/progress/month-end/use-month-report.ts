@@ -3,7 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 import type { CloseBaseline, MonthReport, MonthReportText } from '@innovo/contracts';
-import { queryKeys, useApiClient, useInvalidateProject } from '@/shared/api';
+import { queryKeys, useApiClient, useInvalidateProject, useSingleMutation } from '@/shared/api';
 
 /** Every ended month of an active project that is still open, newest first (admins only). */
 export function useWaitingMonths(enabled: boolean) {
@@ -29,13 +29,23 @@ interface SaveInput {
   reason?: string;
 }
 
-export function useSaveReport(projectId: string, month: string) {
+function useSaveOptions(projectId: string, month: string) {
   const client = useApiClient();
   const queryClient = useQueryClient();
-  return useMutation({
+  return {
     mutationFn: (input: SaveInput) => client.saveMonthReport(projectId, month, input),
-    onSuccess: (report) => queryClient.setQueryData(queryKeys.monthReport(projectId, month), report),
-  });
+    onSuccess: (report: MonthReport) => queryClient.setQueryData(queryKeys.monthReport(projectId, month), report),
+  };
+}
+
+/** Saves the notes of a draft; every save is sent, one after the other (`useDraftText`), each with the newest text. */
+export function useSaveReport(projectId: string, month: string) {
+  return useMutation(useSaveOptions(projectId, month));
+}
+
+/** Changes the notes of a closed month, once per click: every save of a closed month is a new version. */
+export function useEditClosedReport(projectId: string, month: string) {
+  return useSingleMutation(useSaveOptions(projectId, month));
 }
 
 const sameText = (a: MonthReportText, b: MonthReportText) =>
@@ -72,7 +82,7 @@ export function useDraftText({ project, month, text: initial }: MonthReport) {
 export function useCloseOlder(projectId: string) {
   const client = useApiClient();
   const refresh = useInvalidateProject(projectId);
-  return useMutation({
+  return useSingleMutation({
     mutationFn: (input: CloseBaseline) => client.closeBaseline(projectId, input),
     // Also after an error: the months before the one that failed are closed.
     onSettled: refresh,
@@ -83,7 +93,7 @@ export function useCloseOlder(projectId: string) {
 export function useConfirmMonth(projectId: string, month: string, flush: () => Promise<void>) {
   const client = useApiClient();
   const refresh = useInvalidateProject(projectId);
-  return useMutation({
+  return useSingleMutation({
     mutationFn: async () => {
       await flush();
       return client.closeMonth(projectId, month, {});

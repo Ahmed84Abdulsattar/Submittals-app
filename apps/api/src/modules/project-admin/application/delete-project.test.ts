@@ -2,8 +2,9 @@ import 'reflect-metadata';
 import { describe, expect, it } from 'vitest';
 import { FixedClock } from '../../../platform/clock';
 import { ProjectBusyError, ProjectToDeleteNotFoundError } from '../domain';
-import { DeleteProject, PreviewProjectDeletion } from './delete-project';
-import type { DeletionAuditEntry } from './ports';
+import { DeleteProject, PURGE_TIMEOUT_MS, PreviewProjectDeletion } from './delete-project';
+import { RecordingAuditTrail } from '../../../platform/persistence/testing';
+import type { UnitOfWorkOptions } from '../../../platform/persistence';
 import { ProjectParts } from './project-parts';
 
 const PROJECT = { id: 'p1', code: 'i121', name: 'Marina' };
@@ -29,17 +30,23 @@ function build(options: { readonly syncRunning?: boolean } = {}) {
     part('issues', {}) as never,
     part('lessons', {}) as never,
   );
-  const audit: DeletionAuditEntry[] = [];
+  const trail = new RecordingAuditTrail();
+  const audit = trail.entries;
   const removed: string[][] = [];
+  const runs: (UnitOfWorkOptions | undefined)[] = [];
   const transaction = {
-    run: async <T>(work: () => Promise<T>) => (steps.push('begin'), await work().then((out) => (steps.push('commit'), out))),
+    run: async <T>(work: () => Promise<T>, options?: UnitOfWorkOptions) => {
+      runs.push(options);
+      steps.push('begin');
+      return work().then((out) => (steps.push('commit'), out));
+    },
   };
   const after = {
     removeStoredBytes: async (keys: readonly string[]) => void removed.push([...keys]),
   };
   const clock = new FixedClock(new Date('2026-11-19T08:00:00Z'));
-  const remove = new DeleteProject(parts, transaction, { recordDeleted: async (e) => void audit.push(e) }, after, clock);
-  return { steps, audit, removed, remove, preview: new PreviewProjectDeletion(parts) };
+  const remove = new DeleteProject(parts, transaction, trail, after, clock);
+  return { steps, audit, removed, runs, remove, preview: new PreviewProjectDeletion(parts) };
 }
 
 const COUNTS = {
@@ -57,13 +64,21 @@ describe('PreviewProjectDeletion', () => {
 
 describe('DeleteProject', () => {
   it('purges children first in one transaction, audits, then removes stored bytes (photo too)', async () => {
-    const { remove, steps, audit, removed } = build();
+    const { remove, steps, audit, removed, runs } = build();
     await remove.execute('p1', 'admin');
+    expect(runs).toEqual([{ timeoutMs: PURGE_TIMEOUT_MS }]);
     expect(steps).toEqual([
       'begin', 'lock', 'submittals', 'reporting', 'issues', 'lessons', 'importing', 'projects', 'commit',
     ]);
     expect(audit).toEqual([
-      { actorId: 'admin', projectId: 'p1', after: { code: 'i121', name: 'Marina', at: '2026-11-19T08:00:00.000Z', counts: COUNTS } },
+      {
+        action: 'project.deleted',
+        entityType: 'project',
+        entityId: 'p1',
+        projectId: 'p1',
+        actorId: 'admin',
+        after: { code: 'i121', name: 'Marina', at: '2026-11-19T08:00:00.000Z', counts: COUNTS },
+      },
     ]);
     expect(removed).toEqual([
       ['att/a.pdf', 'log/sd.xlsx', 'projects/p1/image/u1-banner.webp', 'projects/p1/image/u1-thumb.webp'],

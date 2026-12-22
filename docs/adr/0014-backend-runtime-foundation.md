@@ -52,7 +52,7 @@ how jobs are declared, and how CONTRIBUTING.md §4 is enforced for the backend. 
    the publish, so the SharePoint poll keeps its position and reads the same changes again at the next poll.
    Payloads may gain fields; renaming/removing one needs the architect. Defined now (B1, so B2 teams share one contract):
    `integrations/sharepoint.SourceFileChanged`, `importing.LogSynced | SyncFailed | SyncHeld`,
-   `submittals.CorrectionApplied | CorrectionConflictRaised`, `reporting.MonthClosed`.
+   `submittals.CorrectionApplied | CorrectionConflictRaised`, `reporting.MonthClosed`. [**A5: all but the SharePoint events removed.**]
 4. **Jobs.** `defineJob<Data>('<module>.<kebab-name>', { concurrency, retryLimit, retryDelaySeconds, expireInSeconds })`.
    `concurrency` is ours, mapped to pg-boss policies: `parallel` (standard), `one-active` (singleton — e.g. one sync per
    source file with `send(job, data, { key: sourceFileId })`), `one-waiting-one-active` (stately — pollers). Modules
@@ -75,7 +75,8 @@ how jobs are declared, and how CONTRIBUTING.md §4 is enforced for the backend. 
 + Tests boot the real composition root without PostgreSQL (`jobsDriver: 'in-memory'`, stubbed Prisma, fixed clock).
 − The in-process bus does **not** cross processes: an event published in the worker (e.g. `LogSynced` after a sync) is
   not seen by handlers in the API process. Rule until a relay exists: cross-process reactions go through a job or the
-  database (e.g. `reporting` reads KPIs from SQL views refreshed by the worker, not from an API-memory cache). If an
+  database (e.g. `reporting` reads KPIs from SQL views refreshed by the worker, not from an API-memory cache) [**A5: the
+  counts are written with the rows; see ADR-0020, ADR-0030**]. If an
   API-side cache is needed, add a Postgres `LISTEN/NOTIFY` relay adapter behind `EventBus` (payloads are already JSON).
 − No outbox: an event can be lost if the process dies between commit and publish. Acceptable for cache refresh and
   notifications; anything critical is sent as a job by the use case itself (durable once `send` returns), or a later
@@ -144,3 +145,96 @@ stopped cleanly by the platform, and to be operated (migrate, first admin, Share
    migrates its schema at start. In production the runtime roles have DML only (ADR-0019) and the migrate job's
    `pg-boss migrate` step owns the DDL. Creating a queue at run time is DML only (a row in the queue table; no per-queue
    partition is used).
+
+## Amendment A4 (2026-12-21): worker replicas — safe with N, run with one
+**Context.** Three documents gave two answers: docs/02 §2, `docs/architecture/deployment.md` and `infra/azure/README.md`
+said "exactly one worker"; decision 4 above, docs/02 §8 and the header of `src/worker.ts` said "scale by adding
+workers". A rolling deploy already starts the new worker revision next to the old one, so two workers do run at once.
+
+**Decision.** The worker code is **correct with any number of replicas**; production runs **one** replica.
+- Correct with N, because no job depends on running in only one process:
+  - every scheduled job (SharePoint poll, month-end, the nightly prunes and sweeps, the reclassify and register-index
+    scans) uses the `one-waiting-one-active` policy (pg-boss "stately"): at most one runs and one waits across all
+    workers; pg-boss sends each cron tick once, whatever the number of workers;
+  - one sync per source file (`importing.sync-file`, `one-active` with `key: sourceFileId`), one close per project +
+    month (`reporting.close-month`, `one-active`), one reclassify per log (`submittals.reclassify-log`, `one-active`)
+    and one index rebuild running and one waiting per log (`submittals.register-index-log`, keyed by log), each enforced
+    by pg-boss in the database, across workers;
+  - every write to a log (sync, correction, index rebuild, reclassify) takes the per-log advisory lock first
+    (`lockLog`, `src/database/queries/log-lock.queries.ts`), and the replacement of a project's Lists a second lock
+    (`lockProjectLists`), so two workers on one log run one after the other;
+  - in-memory state of a worker is a cache that is exact by its stamp (ADR-0020), never a source of truth;
+  - the start-up `register-index-scan` sent by each worker is absorbed by the stately queue.
+- Run with one, because of memory and connections, not correctness: an import reads the whole workbook in memory
+  (files up to 15 MB, up to 200 MB unpacked) in a 2 GiB container, and the `innovo_worker` login has a connection
+  limit of 40 sized for one worker × 2 overlapping revisions (`infra/azure/README.md`, "Sizing"). A second replica needs
+  the role limit raised first (`docs/ops/db-roles.sql`, database engineer).
+- Throughput: one worker handles one job at a time per queue (`boss.work` without local concurrency), so a second
+  replica is the lever when the register-index rebuild after a deploy or the nightly jobs get too slow.
+
+**Consequences.**
++ One statement everywhere: docs/02 §2 and §8, `deployment.md` and the Azure README say "1 replica, safe with more".
++ A rollout that overlaps the old and new worker is a supported case, not luck.
+− No test runs two worker processes against one queue yet; the guarantees above come from pg-boss policies and the
+  advisory locks, each tested on its own (`log-lock`, the job definitions).
+
+## Amendment A5 (2026-12-21): two events, one error filter, reconciled schedules, traced log lines
+**Context.** Decision 3 defined eight events "so B2 teams share one contract". By December six had no subscriber: the
+KPI counts are written with the rows (ADR-0020, ADR-0030), failed and held syncs are read from the sync runs (D62), the
+conflict list and closed months are read from their tables. Domain errors reached HTTP three ways (a global table, four
+interceptors with local tables, four `@Catch` filters), so an unlisted code was 400 on one route and 500 on another.
+The worker never removed a stored schedule (pg-boss keeps it until unscheduled) nor updated a changed queue option. Log
+lines written inside a use case or a job carried no request or job id. The first consequence below still spoke of
+"SQL views refreshed by the worker", which is no longer how the counts are kept.
+
+**Decision.**
+1. **Events.** `importing.LogSynced`, `SyncFailed`, `SyncHeld`, `submittals.CorrectionApplied`,
+   `CorrectionConflictRaised` and `reporting.MonthClosed` are removed with their definitions and publishes. Two events
+   remain, `integrations/sharepoint.SourceFileChanged` and `SourceFilesGone`: they keep the integration from importing
+   `importing` (ADR-0009), each handler only sends a job, and both are published with `publishOrFail`. A new event is
+   added only together with its first subscriber; "planned" events are not defined ahead.
+2. **One error filter.** `common/problem/problem.filter.ts` (`ProblemFilter`) is the only exception filter. Every business
+   error is a `DomainError` (from `@innovo/domain`) with a `code`; each module exports one `DomainProblemTable`
+   (`<MODULE>_PROBLEMS` from its `index.ts`, kept in `http/<module>-problems.ts`) that maps each code to a problem code
+   and optionally the field, the rule id, `Retry-After` and extra body members. The composition root lists the tables
+   in `src/domain-problems.ts` (`DOMAIN_PROBLEM_TABLES`) and passes them to `CommonModule.forRoot`; `DomainProblems`
+   (`common/problem/domain-problems.ts`) also holds the errors of `packages/domain` (`DOMAIN_ERROR_PROBLEM` in the
+   contracts) as its base table; a code listed twice stops the start. Every answer names the rule in `errors[0].code`. An
+   unlisted domain code answers 400 `VALIDATION_FAILED`; a code mapped to `INTERNAL`, or anything that is not a known
+   error, answers 500 `INTERNAL` with the request id, and the cause goes only to the log. `Retry-After` is data in the
+   table (fixed or read from the error), e.g. `WorkbookReaderStoppedError` (process shutting down) → 503 `SERVICE_BUSY`.
+   A route whose upload is too large answers its own domain error through `@UploadTooLarge(...)`
+   (`common/http/upload-too-large.ts`), which the same filter maps. The four module interceptors and four module filters
+   are removed. `src/domain-problems.test.ts` checks that every domain error code raised in `modules/**` and
+   `packages/domain` is in exactly one table, and that no table lists a code nothing raises.
+3. **Jobs.** Each module keeps its job definitions in `application/jobs.ts` and registers handlers and schedules in
+   `application/jobs.registration.ts`. At start the worker applies the declared schedules and **removes stored schedules
+   no module declares** (a removed job, or the poll when `SHAREPOINT_ENABLED=false`); it **updates a stored queue's
+   retry and expiry options** that differ from the definition and logs a warning for a policy pg-boss cannot change in
+   place (the queue must then be recreated by hand, runbook). Reconciling removes **schedules only**: jobs already
+   waiting in the queue of a removed definition are not deleted; no worker takes them, and they stay in the queue
+   table until pg-boss's retention removes them. A **rollback** is the same start with the older image: its worker
+   removes the schedules the newer release added and sets the queue options back to the older definitions; the next
+   roll forward restores both. A job the newer release queued for a job both releases know runs on the older handler,
+   so job data, like event payloads (decision 3), may only gain fields between releases.
+4. **Traced log lines.** The request id (HTTP) or the job name and id (worker) is kept in `actorContext`
+   (`platform/actor-context`, AsyncLocalStorage) and added to every log line by the logger's mixin. The worker writes one
+   line per job attempt (name, id, retry count, duration, outcome).
+5. **One unit of work and one audit trail.** `UNIT_OF_WORK` (run work in one transaction, optionally the consistent
+   view of the database, `{ consistent: true }`) and `AUDIT_TRAIL` (append one entry: action, entity, project, before, after, reason)
+   are ports in `src/platform/persistence`, implemented once in `src/database/prisma-persistence.ts` and provided by
+   `PrismaModule`; `platform/persistence` holds only these two and their test fakes (`testing.ts`). The per-module
+   copies (nine unit-of-work and eight audit adapters) are removed: a module turns its event into an `AuditRecord` with
+   a pure mapper (e.g. `attachmentAudit`, `importAuditRecord`) and writes it through `AUDIT_TRAIL`. The audit of exports
+   (`export.created`) is `ExportAudit` in `submittals`, which `reporting` uses through `submittals/index.ts`. One direct
+   writer is left, the nightly file-history prune of `importing` (ADR-0032 §2).
+6. **Concurrency inside one worker.** Each queue runs its jobs one at a time in a worker, whatever the policy;
+   `parallel` only means several workers may take jobs of the same queue at once (`platform/jobs/job.ts`).
+
+**Consequences.**
++ Docs/02 §4b and §7 describe what the code does; a reader no longer looks for subscribers that do not exist.
++ Every route answers the same code the same way; the problem tables are data a test can check.
++ A removed or disabled schedule stops creating jobs nobody consumes.
+− The first consequence of this ADR now reads: cross-process reactions go through a job or the database; the counts
+  are written in the transaction that changes the rows (ADR-0020, ADR-0030), not refreshed by the worker.
+− Queue depth and the oldest waiting job are still not reported (docs/02 §10).

@@ -8,14 +8,17 @@ const EMPTY = <span className="text-fg-muted" aria-label={m.table.notSet}>–</s
 
 type NamedProject = Pick<ProjectSummary, 'id' | 'code' | 'name'>;
 
-/** One line with an ellipsis and the whole text as a tooltip: free text never sets the width of the table. */
+/**
+ * Up to two lines, then an ellipsis: free text never sets the width of the table. The whole text is in the issue's
+ * drawer (no hover-only tooltip, which keyboard and touch cannot reach).
+ */
 const shortText = (id: string, header: string, width: string, read: (r: Issue) => string | null): Column<Issue> => ({
   id,
   header,
   width,
-  truncate: true,
-  cellTitle: (r) => read(r) || undefined,
-  cell: (r) => read(r) || EMPTY,
+  wrap: true,
+  clamp: 2,
+  cell: (r) => <span className="wrap-anywhere">{read(r) || EMPTY}</span>,
 });
 
 /** Long text: up to three lines, sharing the free width with the title. */
@@ -24,7 +27,6 @@ const longText = (id: string, header: string, read: (r: Issue) => string | null)
   header,
   wrap: true,
   clamp: 3,
-  cellTitle: (r) => read(r) || undefined,
   cell: (r) => <span className="wrap-anywhere">{read(r) || EMPTY}</span>,
 });
 
@@ -35,11 +37,11 @@ function TitleCell({ issue, projects }: { issue: Issue; projects: readonly Named
     <>
       <span className="font-medium wrap-anywhere">{issue.title}</span>
       {named.length > 0 && (
-        <span title={named.map((p) => `${p.code} ${p.name}`).join(', ')} className="block truncate text-caption text-fg-muted">
+        <span className="line-clamp-2 block text-xs text-fg-muted [overflow-wrap:anywhere]">
           {named.map((p) => p.code).join(', ')}
         </span>
       )}
-      {issue.submittals.length > 0 && <span className="block text-caption text-fg-muted">{m.table.affects(issue.submittals.length)}</span>}
+      {issue.submittals.length > 0 && <span className="block text-xs text-fg-muted">{m.table.affects(issue.submittals.length)}</span>}
     </>
   );
 }

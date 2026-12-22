@@ -1,10 +1,11 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { RouteTransitionProvider, internalTarget, useNavigate } from './route-transition';
+import { PanelLink } from './panel-link';
+import { PENDING_LIMIT_MS, RouteTransitionProvider, internalTarget, useNavigate } from './route-transition';
 
 let pathname = '/import/files';
 const push = vi.fn();
-vi.mock('next/navigation', () => ({ usePathname: () => pathname, useRouter: () => ({ push }) }));
+vi.mock('next/navigation', () => ({ usePathname: () => pathname, useRouter: () => ({ push, prefetch: vi.fn() }) }));
 
 type StartViewTransition = (update: () => Promise<void>) => {
   updateCallbackDone: Promise<void>;
@@ -123,5 +124,63 @@ describe('RouteTransitionProvider', () => {
     expect(event.defaultPrevented).toBe(true);
     expect(push).toHaveBeenCalledWith('/submittals');
     expect(started).toBe(1);
+  });
+});
+
+describe('pending navigation', () => {
+  const bar = () => screen.queryByRole('progressbar', { name: 'Loading the page' });
+
+  it('shows the progress bar from the navigate call until the new page has committed', async () => {
+    const { rerender } = render(<RouteTransitionProvider><Row /></RouteTransitionProvider>);
+    expect(bar()).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'open' }));
+    expect(bar()).not.toBeNull();
+    // Visible on the slate top bar below 1024 px (aqua), slate only over the light page above it.
+    const fill = bar()?.firstElementChild?.className ?? '';
+    expect(fill).toContain('bg-aqua');
+    expect(fill).toContain('lg:bg-primary');
+    pathname = '/import/files/f1';
+    await act(async () => rerender(<RouteTransitionProvider><Row /></RouteTransitionProvider>));
+    expect(bar()).toBeNull();
+  });
+
+  it('shows it at once for a plain link click that Next navigates itself (no View Transitions)', () => {
+    render(
+      <RouteTransitionProvider>
+        <a href="/submittals">Register</a>
+      </RouteTransitionProvider>,
+    );
+    const event = new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 });
+    act(() => {
+      screen.getByRole('link', { name: 'Register' }).dispatchEvent(event);
+    });
+    expect(event.defaultPrevented).toBe(false);
+    expect(bar()).not.toBeNull();
+  });
+
+  it('gives up after the time limit when the page never commits', () => {
+    vi.useFakeTimers();
+    try {
+      render(<RouteTransitionProvider><Row /></RouteTransitionProvider>);
+      fireEvent.click(screen.getByRole('button', { name: 'open' }));
+      expect(bar()).not.toBeNull();
+      act(() => vi.advanceTimersByTime(PENDING_LIMIT_MS));
+      expect(bar()).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('marks the clicked side panel link while its page is on its way', () => {
+    render(
+      <RouteTransitionProvider>
+        <PanelLink href="/submittals?project=p1">Register</PanelLink>
+      </RouteTransitionProvider>,
+    );
+    const link = screen.getByRole('link', { name: 'Register' });
+    expect(link.hasAttribute('data-route-pending')).toBe(false);
+    fireEvent.click(link);
+    expect(link.hasAttribute('data-route-pending')).toBe(true);
+    expect(link.getAttribute('aria-busy')).toBe('true');
   });
 });

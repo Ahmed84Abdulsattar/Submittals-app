@@ -137,6 +137,14 @@ const storageSchema = z.object({
   AZURE_STORAGE_CONNECTION_STRING: optionalText,
   AZURE_STORAGE_CONTAINER: optionalText,
   UPLOAD_MAX_MB: int(50, 1, 1024),
+  /**
+   * Optional malware scan of attachments (owner decision 21 Dec 2026). `none`: stored as not scanned and downloadable;
+   * `clamav`: every upload is streamed to clamd (CLAMAV_HOST:CLAMAV_PORT), an infected one is refused, and only a clean
+   * attachment is downloaded.
+   */
+  MALWARE_SCAN_DRIVER: z.enum(['none', 'clamav']).default('none'),
+  CLAMAV_HOST: optionalText,
+  CLAMAV_PORT: int(3310, 1, 65535),
 });
 
 const sharepointSchema = z.object({

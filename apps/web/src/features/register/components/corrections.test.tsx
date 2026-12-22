@@ -112,6 +112,18 @@ describe('correcting a field', () => {
     expect(createCorrection).toHaveBeenCalledTimes(1);
   });
 
+  it('cannot be closed or changed while the correction is being saved', async () => {
+    technicalManager({ createCorrection: () => new Promise<never>(() => undefined) });
+    const form = await openForm('Correct field: Title');
+    fireEvent.change(within(form).getByLabelText('New value'), { target: { value: 'Door and frame schedule' } });
+    fireEvent.change(within(form).getByLabelText(/Reason/), { target: { value: LONG_REASON } });
+    fireEvent.click(within(form).getByRole('button', { name: 'Save correction' }));
+    await waitFor(() => expect(form.getAttribute('aria-busy')).toBe('true'));
+    expect(within(form).getByRole('button', { name: 'Cancel' })).toHaveProperty('disabled', true);
+    expect(within(form).getByLabelText('New value')).toHaveProperty('disabled', true);
+    expect(within(form).getByLabelText(/Reason/)).toHaveProperty('disabled', true);
+  });
+
   it('sends a date as an ISO date', async () => {
     const createCorrection = vi.fn().mockResolvedValue(created);
     technicalManager({ createCorrection });
@@ -228,6 +240,18 @@ describe('correction history', () => {
     await waitFor(() =>
       expect(withdrawCorrection).toHaveBeenCalledWith('p1', 'c1', { reason: 'Excel was fixed by the engineer' }),
     );
+  });
+
+  it('cannot be closed or changed while the withdrawal is on its way', async () => {
+    technicalManager({ listRowCorrections: () => Promise.resolve(page), withdrawCorrection: () => new Promise<never>(() => undefined) });
+    const dialog = await openHistory();
+    fireEvent.click(await within(dialog).findByRole('button', { name: 'Withdraw correction: Title' }));
+    const form = await screen.findByRole('dialog', { name: 'Withdraw correction' });
+    fireEvent.change(within(form).getByLabelText(/Reason/), { target: { value: 'Excel was fixed by the engineer' } });
+    fireEvent.click(within(form).getByRole('button', { name: 'Withdraw correction' }));
+    await waitFor(() => expect(form.getAttribute('aria-busy')).toBe('true'));
+    expect(within(form).getByRole('button', { name: 'Cancel' })).toHaveProperty('disabled', true);
+    expect(within(form).getByLabelText(/Reason/)).toHaveProperty('disabled', true);
   });
 
   it('says so when the row has no corrections', async () => {

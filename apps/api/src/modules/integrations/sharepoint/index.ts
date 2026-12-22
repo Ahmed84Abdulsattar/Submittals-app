@@ -23,3 +23,5 @@ export {
   uploadStorageKey,
   type SourceRef,
 } from './domain/source-ref';
+/** How this module's domain errors are answered over HTTP (registered with the problem filter by the composition root). */
+export { SHAREPOINT_PROBLEMS } from './http/sharepoint-problems';

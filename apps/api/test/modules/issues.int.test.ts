@@ -1,38 +1,31 @@
 import { randomUUID } from 'node:crypto';
 import { IssueSchema, type Issue, type ProblemDetails } from '@innovo/contracts';
 import { Module, type INestApplication } from '@nestjs/common';
-import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
-  CSRF_COOKIE,
-  CSRF_HEADER,
   CommonModule,
   PROJECT_ACCESS,
-  SESSION_COOKIE,
   SESSION_STORE,
-  SessionCookies,
-  configureApp,
-  createLogger,
-  sha256,
   type CommonOptions,
   type ProjectAccess,
-  type SessionStore,
-  type SessionUser,
 } from '../../src/common';
-import { PrismaService, TransactionRunner } from '../../src/database';
+import { bootModule } from '../support/boot-app';
+import { sessionStub } from '../support/session-stub';
+import { PrismaAuditTrail, PrismaService, PrismaUnitOfWork, TransactionRunner } from '../../src/database';
 import { ListIssueCategories } from '../../src/modules/issues/application/issue-categories';
 import { CreateIssue, ListIssues, UpdateIssue } from '../../src/modules/issues/application/issue-use-cases';
 import { IssueSubmittals } from '../../src/modules/issues/application/issue-submittals';
-import { ISSUE_AUDIT_TRAIL, ISSUE_LINK_STORE, ISSUE_REPOSITORY, ISSUE_UNIT_OF_WORK } from '../../src/modules/issues/application/ports';
+import { ISSUE_LINK_STORE, ISSUE_REPOSITORY } from '../../src/modules/issues/application/ports';
 import { IssuesController } from '../../src/modules/issues/http/issues.controller';
-import { PrismaIssueAuditTrail, PrismaIssueUnitOfWork } from '../../src/modules/issues/infrastructure/prisma-issue-audit';
+import { AUDIT_TRAIL, UNIT_OF_WORK } from '../../src/platform/persistence';
 import { PrismaIssueLinkStore } from '../../src/modules/issues/infrastructure/prisma-issue-link.store';
 import { PrismaIssueRepository } from '../../src/modules/issues/infrastructure/prisma-issue.repository';
 import { SubmittalLookup } from '../../src/modules/submittals';
 import { PrismaSubmittalLookup } from '../../src/modules/submittals/infrastructure/prisma-submittal-lookup';
 import { createProject, createRow, createSourceFile } from '../db/factories';
 import { startTestDatabase, type TestDatabase } from '../db/test-database';
+import { DOMAIN_PROBLEM_TABLES } from '../../src/domain-problems';
 
 const options: CommonOptions = {
   nodeEnv: 'test',
@@ -43,34 +36,14 @@ const options: CommonOptions = {
   docsEnabled: false,
   logLevel: 'silent',
 };
-const ROLES = { engineer: 'ENGINEER', viewer: 'VIEWER' } as const;
-const USERS = new Map<string, SessionUser>(
-  Object.values(ROLES).map((role) => [
-    role,
-    { id: randomUUID(), email: `${role.toLowerCase()}@innovogroup.com`, name: role, role, status: 'ACTIVE', mustChangePassword: false },
-  ]),
-);
-const sessions: SessionStore = {
-  findByTokenHash: (hash) => {
-    for (const [role, user] of USERS)
-      if (sha256(role) === hash)
-        return Promise.resolve({ id: role, user, expiresAt: new Date(Date.now() + 600_000), createdAt: new Date(), lastSeenAt: new Date() });
-    return Promise.resolve(null);
-  },
-  extend: () => Promise.resolve(),
-};
+const ROLES = { admin: 'ADMIN', engineer: 'ENGINEER', viewer: 'VIEWER' } as const;
+const { users: USERS, sessions, as } = sessionStub(ROLES, options);
 /** Nobody is a member of any project: issues are company-wide (D46), the guard must never ask. */
 const access: ProjectAccess = {
   statusOf: () => Promise.resolve('ACTIVE'),
   isMember: () => Promise.resolve(false),
   visibleProjectIds: () => Promise.resolve([]),
 };
-const as = (role: keyof typeof ROLES, write = false): Record<string, string> => {
-  const token = ROLES[role];
-  const csrf = new SessionCookies(options).csrfTokenFor(sha256(token));
-  return { cookie: `${SESSION_COOKIE}=${token}; ${CSRF_COOKIE}=${csrf}`, ...(write ? { [CSRF_HEADER]: csrf } : {}) };
-};
-
 interface ListBody {
   items: { title: string }[];
   total: number;
@@ -97,14 +70,14 @@ describe('issues (company-wide, D46) against real PostgreSQL', () => {
     class PortsModule {}
 
     @Module({
-      imports: [CommonModule.forRoot(options, [PortsModule])],
+      imports: [CommonModule.forRoot(options, [PortsModule], DOMAIN_PROBLEM_TABLES)],
       controllers: [IssuesController],
       providers: [
         { provide: PrismaService, useValue: { base: db.prisma, client: db.prisma } },
         TransactionRunner,
         { provide: ISSUE_REPOSITORY, useClass: PrismaIssueRepository },
-        { provide: ISSUE_AUDIT_TRAIL, useClass: PrismaIssueAuditTrail },
-        { provide: ISSUE_UNIT_OF_WORK, useClass: PrismaIssueUnitOfWork },
+        { provide: AUDIT_TRAIL, useClass: PrismaAuditTrail },
+        { provide: UNIT_OF_WORK, useClass: PrismaUnitOfWork },
         { provide: ISSUE_LINK_STORE, useClass: PrismaIssueLinkStore },
         { provide: SubmittalLookup, useClass: PrismaSubmittalLookup },
         IssueSubmittals,
@@ -116,9 +89,7 @@ describe('issues (company-wide, D46) against real PostgreSQL', () => {
     })
     class TestAppModule {}
 
-    app = (await Test.createTestingModule({ imports: [TestAppModule] }).compile()).createNestApplication();
-    configureApp(app, options, createLogger(options), '0.0.0-test');
-    await app.init();
+    app = await bootModule(TestAppModule, options);
   }, 180_000);
   afterAll(async () => {
     await app.close();
@@ -128,7 +99,7 @@ describe('issues (company-wide, D46) against real PostgreSQL', () => {
     await db.reset();
   });
 
-  it('creates an issue without a project (201), lists and updates it; only issues:write may write', async () => {
+  it('creates an issue without a project (201), lists and updates it; issues:write creates, only an admin edits', async () => {
     expect((await http().post(url).set(as('viewer', true)).send(concern())).status).toBe(403);
     const created = await http().post(url).set(as('engineer', true)).send(concern({ buildingCodes: ['B2'], targetDate: '2026-12-01' }));
     expect(created.status).toBe(201);
@@ -139,7 +110,9 @@ describe('issues (company-wide, D46) against real PostgreSQL', () => {
     const page = await http().get(`${url}?type=CONCERN`).set(as('viewer'));
     expect(page.body).toMatchObject({ total: 1, page: 1, pageSize: 50 });
     expect(stored.status).toBe('OPEN');
-    const patched = await http().patch(`${url}/${issue.id}`).set(as('engineer', true)).send({ status: 'CLOSED' });
+    // Owner rule 21 Dec 2026: an engineer creates issues but edits none, not even their own; an admin edits.
+    expect((await http().patch(`${url}/${issue.id}`).set(as('engineer', true)).send({ status: 'CLOSED' })).status).toBe(403);
+    const patched = await http().patch(`${url}/${issue.id}`).set(as('admin', true)).send({ status: 'CLOSED' });
     expect(IssueSchema.parse(patched.body)).toMatchObject({ status: 'CLOSED', title: 'Crane clash', targetDate: '2026-12-01' });
     expect((await http().patch(`${url}/${issue.id}`).set(as('viewer', true)).send({ status: 'REOPENED' })).status).toBe(403);
   });
@@ -150,7 +123,7 @@ describe('issues (company-wide, D46) against real PostgreSQL', () => {
     await http().post(url).set(as('engineer', true)).send(concern());
     const all = (await http().get(url).set(as('viewer'))).body as ListBody;
     expect(all.items.map((i) => i.title)).toEqual(['Crane clash', 'Old delay']);
-    const patched = await http().patch(`${url}/${old.id}`).set(as('engineer', true)).send({ status: 'CLOSED' });
+    const patched = await http().patch(`${url}/${old.id}`).set(as('admin', true)).send({ status: 'CLOSED' });
     expect(patched.status).toBe(200);
     expect((await db.prisma.issue.findUniqueOrThrow({ where: { id: old.id } })).projectId).toBe(project.id);
     expect((await http().get(`/api/projects/${project.id}/issues`).set(as('viewer'))).status).toBe(404);
@@ -170,7 +143,7 @@ describe('issues (company-wide, D46) against real PostgreSQL', () => {
       const page = (await http().get(`${url}?submittalId=${row.id}`).set(as('viewer'))).body as { items: Issue[] };
       expect(page.items).toMatchObject([{ id, submittals: [{ ...link, submittalRef: 'MS-001', submittalId: rev1.id }] }]);
     }
-    const patch = (body: object) => http().patch(`${url}/${id}`).set(as('engineer', true)).send(body);
+    const patch = (body: object) => http().patch(`${url}/${id}`).set(as('admin', true)).send(body);
     expect((await patch({ title: 'Renamed', submittals: [{ ...link, submittalRef: 'MS-999' }] })).status).toBe(400);
     expect(await db.prisma.issue.findUniqueOrThrow({ where: { id } })).toMatchObject({ title: 'Crane clash' });
     expect(IssueSchema.parse((await patch({ submittals: [] })).body).submittals).toEqual([]);
@@ -180,7 +153,7 @@ describe('issues (company-wide, D46) against real PostgreSQL', () => {
     const add = (over: object) => http().post(url).set(as('engineer', true)).send(concern(over));
     await add({ title: 'Crane clash', buildingCodes: ['B1'], targetDate: '2026-12-10' });
     const steel = await add({ title: 'Late steel', buildingCodes: ['B2'], targetDate: '2026-11-30' });
-    await http().patch(`${url}/${IssueSchema.parse(steel.body).id}`).set(as('engineer', true)).send({ status: 'CLOSED' });
+    await http().patch(`${url}/${IssueSchema.parse(steel.body).id}`).set(as('admin', true)).send({ status: 'CLOSED' });
     const impact = await add({ type: 'IMPACT', title: 'Rain delay', risk: 'High', issuedAt: '2026-10-01', targetDate: '2026-11-15', buildingCodes: ['B2'] });
     const list = async (query: string) => ((await http().get(`${url}${query}`).set(as('viewer'))).body as ListBody).items.map((i) => i.title);
     expect(await list('?type=IMPACT')).toEqual(['Rain delay']);
@@ -195,7 +168,7 @@ describe('issues (company-wide, D46) against real PostgreSQL', () => {
     expect(paged).toMatchObject({ total: 3, totalPages: 2 });
     expect(paged.items).toHaveLength(1);
     const { id } = IssueSchema.parse(impact.body);
-    const cleared = await http().patch(`${url}/${id}`).set(as('engineer', true)).send({ targetDate: null });
+    const cleared = await http().patch(`${url}/${id}`).set(as('admin', true)).send({ targetDate: null });
     expect(IssueSchema.parse(cleared.body)).toMatchObject({ targetDate: null, issuedAt: '2026-10-01', risk: 'High' });
   });
 
@@ -226,7 +199,7 @@ describe('issues (company-wide, D46) against real PostgreSQL', () => {
     expect((await post({ type: 'CONCERN', status: 'OPEN' })).status).toBe(400);
     expect((await post({ ...concern(), status: 'In progress' })).status).toBe(400);
     expect((await post({ ...concern(), hack: 1 })).status).toBe(400);
-    const patch = (id: string, b: object) => http().patch(`${url}/${id}`).set(as('engineer', true)).send(b);
+    const patch = (id: string, b: object) => http().patch(`${url}/${id}`).set(as('admin', true)).send(b);
     expect((await patch(randomUUID(), {})).status).toBe(400);
     expect((await patch(randomUUID(), { type: 'IMPACT' })).status).toBe(400);
     for (const id of [randomUUID(), 'nope']) {
@@ -237,7 +210,7 @@ describe('issues (company-wide, D46) against real PostgreSQL', () => {
   });
 
   describe('status OPEN | CLOSED | REOPENED (D57)', () => {
-    const patch = (id: string, body: object) => http().patch(`${url}/${id}`).set(as('engineer', true)).send(body);
+    const patch = (id: string, body: object) => http().patch(`${url}/${id}`).set(as('admin', true)).send(body);
     const create = async (over: object = {}) => IssueSchema.parse((await http().post(url).set(as('engineer', true)).send(concern(over))).body);
     const auditOf = (id: string) =>
       db.prisma.auditLog.findMany({ where: { entityType: 'issue', entityId: id }, orderBy: { createdAt: 'asc' } });
@@ -248,7 +221,7 @@ describe('issues (company-wide, D46) against real PostgreSQL', () => {
       expect((await patch(id, { status: 'REOPENED', risk: 'High' })).body).toMatchObject({ status: 'REOPENED', risk: 'High' });
       expect((await patch(id, { status: 'REOPENED', title: 'Crane clash B2' })).body).toMatchObject({ status: 'REOPENED', title: 'Crane clash B2' });
       expect((await patch(id, { status: 'CLOSED' })).body).toMatchObject({ status: 'CLOSED' });
-      const actorId = USERS.get('ENGINEER')?.id;
+      const actorId = USERS.get('ADMIN')?.id;
       expect((await auditOf(id)).map(({ action, actorId: by, projectId, before, after }) => ({ action, by, projectId, before, after }))).toEqual([
         { action: 'issue.closed', by: actorId, projectId: null, before: { status: 'OPEN' }, after: { status: 'CLOSED' } },
         { action: 'issue.reopened', by: actorId, projectId: null, before: { status: 'CLOSED' }, after: { status: 'REOPENED' } },

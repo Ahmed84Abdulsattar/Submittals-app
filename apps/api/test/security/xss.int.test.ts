@@ -9,9 +9,9 @@ import { readZip } from './zip';
 
 /**
  * OWASP A03 Injection, stored XSS and spreadsheet-formula injection (penetration test, D63). The API is a JSON API: a payload is
- * data. It must come back byte for byte as a JSON string (the React UI renders text, e2e/security/xss-render.spec.ts),
+ * data. It must come back byte for byte as a JSON string (the React UI renders text; its browser check was removed with the demo build, ADR-0028, risk R-SEC3),
  * under `application/json` + `nosniff` + a `default-src 'none'` CSP, never as HTML; downloads are attachments; an Excel
- * export never turns text into a formula (security review M1).
+ * export never turns text into a formula, and prefixes formula-looking text with an apostrophe (owner decision 21 Dec 2026).
  */
 export const XSS: readonly string[] = [
   '<script>window.__pwned=1</script>',
@@ -103,16 +103,21 @@ describe('stored XSS and formula injection are kept as data (A03)', () => {
     assertJsonData(files);
   });
 
-  it('the Excel export writes formula-looking text as text: no formula cell, the value unchanged', async () => {
+  it('the Excel export writes formula-looking text as a text cell with a leading apostrophe, never as a formula', async () => {
     const exported = await world.as.viewer.get(`/projects/${world.ids.p1}/exports/submittals?logType=MS`);
     expect(exported.status).toBe(200);
     expect(String(exported.headers['content-disposition'])).toMatch(/^attachment;/);
     const parts = readZip(exported.bytes);
     const sheets = [...parts].filter(([name]) => name.startsWith('xl/worksheets/')).map(([, data]) => data.toString('utf8'));
     expect(sheets.join('\n')).not.toMatch(/<f[ >]/);
-    // The styled writer stores every string as a string cell (never a formula), so the text comes back exactly as stored.
+    // Every string is a string cell (never a formula). In the register export a text that starts with = + - @ (or tab,
+    // CR) also gets a leading apostrophe as part of its value, so it stays text even when a copy is saved as CSV.
     const subcontractors = (await exportSheets(exported.bytes)).flatMap((sheet) => columnOf(sheet, 'Subcontractor'));
-    for (const formula of FORMULAS) expect(subcontractors, formula).toContain(formula);
+    for (const formula of FORMULAS) {
+      const cell = subcontractors.find((value) => value === `'${formula}`);
+      expect(typeof cell, formula).toBe('string');
+      expect(subcontractors, formula).not.toContain(formula);
+    }
   });
 
   it('downloads an attachment with HTML inside as text/plain attachment, never inline HTML', async () => {

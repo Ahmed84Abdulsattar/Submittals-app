@@ -17,7 +17,7 @@ function FigureCell({ log, id, shown }: { log: MonthReportLog; id: MonthFigure['
   return (
     <>
       {shown}
-      {moved !== null && <span className="block whitespace-nowrap text-caption text-fg-muted">{moved}</span>}
+      {moved !== null && <span className="block whitespace-nowrap text-xs text-fg-muted">{moved}</span>}
     </>
   );
 }
@@ -27,10 +27,10 @@ function LogName({ log }: { log: MonthReportLog }) {
     <>
       {logTypeLabel(log.logType)}
       {log.closedVersion !== null && (
-        <span className="block text-caption text-fg-muted">{figures.closed(log.closedVersion)}</span>
+        <span className="block text-xs text-fg-muted">{figures.closed(log.closedVersion)}</span>
       )}
       {log.tiles && log.change && (
-        <span className="block whitespace-nowrap text-caption text-fg-muted">{figures.since(formatMonth(log.change.previousMonth))}</span>
+        <span className="block whitespace-nowrap text-xs text-fg-muted">{figures.since(formatMonth(log.change.previousMonth))}</span>
       )}
     </>
   );
@@ -105,7 +105,7 @@ function IssueLine({ issue }: { issue: MonthReportIssue }) {
   return (
     <li className="space-y-1 text-sm">
       <p className="font-medium">{issue.title}</p>
-      <p className="text-caption text-fg-muted">{issue.category === null ? dates : `${issue.category} · ${dates}`}</p>
+      <p className="text-xs text-fg-muted">{issue.category === null ? dates : `${issue.category} · ${dates}`}</p>
       {issue.resolution && <p className="whitespace-pre-line">{`${issueText.resolution}: ${issue.resolution}`}</p>}
       {issue.actionsTaken && <p className="whitespace-pre-line">{`${issueText.actions}: ${issue.actionsTaken}`}</p>}
     </li>

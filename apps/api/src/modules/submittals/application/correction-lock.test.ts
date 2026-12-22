@@ -2,20 +2,18 @@ import type { Correction, LogType } from '@innovo/domain';
 import { describe, expect, it } from 'vitest';
 import { FixedClock } from '../../../platform/clock';
 import type { AppConfig } from '../../../platform/config';
-import type { EventBus } from '../../../platform/events';
 import { SyncRunningError } from '../domain/errors';
 import type { StoredRow } from '../domain/row-model';
 import { storedRow } from '../domain/rows.fixture';
 import { CreateCorrectionUseCase } from './create-correction';
 import { CorrectionDecisions } from './decide-correction';
+import type { AuditTrail, UnitOfWork } from '../../../platform/persistence';
 import type {
-  AuditTrail,
   CorrectionRecord,
   CorrectionRepository,
   LogLock,
   LogRowWriter,
   RowRepository,
-  UnitOfWork,
 } from './ports';
 import type { ReadModelRefresher } from './read-model-refresher';
 import type { CorrectionReconciler } from './reconcile-corrections';
@@ -68,17 +66,18 @@ function world(options: { busy?: boolean; rowReads?: readonly StoredRow[] } = {}
     },
     save: () => Promise.resolve(void steps.push('correction.save')),
   } as unknown as CorrectionRepository;
-  const audit: AuditTrail = { append: () => Promise.resolve(void steps.push('audit')) };
+  const audit: AuditTrail = {
+    record: () => Promise.resolve(void steps.push('audit')),
+    append: () => Promise.resolve(void steps.push('audit')),
+  };
   const refresher = { forRef: () => Promise.resolve(), forProject: () => Promise.resolve() } as unknown as ReadModelRefresher;
-  const published: string[] = [];
-  const bus = { publish: (e: { name: string }) => Promise.resolve(void published.push(e.name)) } as unknown as EventBus;
   const uow: UnitOfWork = { run: (work) => work() };
   const config = { allowLogEdits: true } as AppConfig;
   const clock = new FixedClock(new Date('2026-10-19T08:00:00Z'));
   return {
-    steps, saved, published, lock, uow, clock, refresher, bus,
-    create: new CreateCorrectionUseCase(config, clock, uow, rows, corrections, audit, refresher, bus, lock),
-    decisions: new CorrectionDecisions(config, clock, uow, rows, corrections, audit, refresher, bus, lock),
+    steps, saved, lock, uow, clock, refresher,
+    create: new CreateCorrectionUseCase(config, clock, uow, rows, corrections, audit, refresher, lock),
+    decisions: new CorrectionDecisions(config, clock, uow, rows, corrections, audit, refresher, lock),
   };
 }
 
@@ -107,12 +106,11 @@ describe('CreateCorrectionUseCase takes the sync lock of the row\'s log first (A
     expect(w.steps).toContain(`lock-within:${PROJECT}:MS`);
   });
 
-  it('a sync that keeps the lock past the wait: SYNC_IN_PROGRESS, nothing written, nothing announced', async () => {
+  it('a sync that keeps the lock past the wait: SYNC_IN_PROGRESS, nothing written', async () => {
     const w = world({ busy: true });
     await expect(w.create.execute(createInput)).rejects.toBeInstanceOf(SyncRunningError);
     await expect(world({ busy: true }).create.execute(createInput)).rejects.toMatchObject({ code: 'SYNC_IN_PROGRESS' });
     expect(writes(w.steps)).toEqual([]);
-    expect(w.published).toEqual([]);
   });
 });
 
@@ -136,7 +134,6 @@ describe('CorrectionDecisions take the sync lock of the correction\'s log first 
     const deciding = w.decisions.resolve({ projectId: PROJECT, correctionId: id, userId: TM }, { decision: 'ACCEPT_EXCEL' });
     await expect(deciding).rejects.toBeInstanceOf(SyncRunningError);
     expect(writes(w.steps)).toEqual([]);
-    expect(w.published).toEqual([]);
   });
 });
 
@@ -154,7 +151,7 @@ describe('ApplySync takes the same lock as its first statement', () => {
       softRemove: () => Promise.resolve(),
     } as unknown as LogRowWriter;
     const reconciler = { reconcile: () => Promise.resolve({ resolved: 0, inConflict: 0, raised: [] }) } as unknown as CorrectionReconciler;
-    const apply = new ApplySync(w.clock, w.uow, writer, reconciler, w.refresher, w.bus, w.lock, { record: () => Promise.resolve(), listOf: () => Promise.resolve([]), listSince: () => Promise.resolve([]), listSinceOf: () => Promise.resolve(new Map()), newest: () => Promise.resolve(null) });
+    const apply = new ApplySync(w.clock, w.uow, writer, reconciler, w.refresher, w.lock, { record: () => Promise.resolve(), listOf: () => Promise.resolve([]), listSince: () => Promise.resolve([]), listSinceOf: () => Promise.resolve(new Map()), newest: () => Promise.resolve(null) });
     await apply.execute({ projectId: PROJECT, logType: 'MS', source: 'UNIFIED', sourceFileId: 'file-1', syncRunId: 'run-1', records: [] });
     expect(w.steps.slice(0, 2)).toEqual([`lock:${PROJECT}:MS`, 'rows.load']);
   });

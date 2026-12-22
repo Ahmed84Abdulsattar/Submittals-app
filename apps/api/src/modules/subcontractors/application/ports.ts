@@ -17,23 +17,3 @@ export interface SubcontractorMergeRepository {
   remove(mergeId: string): Promise<void>;
 }
 export const SUBCONTRACTOR_MERGES = Symbol('SUBCONTRACTOR_MERGES');
-
-export interface SubcontractorMergeAuditEntry {
-  readonly actorId: string;
-  readonly action: 'subcontractor.merged' | 'subcontractor.merge_undone';
-  readonly mergeId: string;
-  readonly reason: string;
-  readonly before: Readonly<Record<string, string>> | null;
-  readonly after: Readonly<Record<string, string>> | null;
-}
-
-export interface SubcontractorMergeAudit {
-  record(entry: SubcontractorMergeAuditEntry): Promise<void>;
-}
-export const SUBCONTRACTOR_MERGE_AUDIT = Symbol('SUBCONTRACTOR_MERGE_AUDIT');
-
-/** Runs a change and its audit entry in one transaction. */
-export interface SubcontractorUnitOfWork {
-  run<T>(work: () => Promise<T>): Promise<T>;
-}
-export const SUBCONTRACTOR_UNIT_OF_WORK = Symbol('SUBCONTRACTOR_UNIT_OF_WORK');

@@ -145,6 +145,17 @@ describe('CommandPalette', () => {
     act(() => vi.advanceTimersByTime(30));
     expect(onSearch).toHaveBeenLastCalledWith('ARC', []);
   });
+
+  it('waits the given searchDelayMs instead', () => {
+    vi.useFakeTimers();
+    const onSearch = vi.fn();
+    render(<CommandPalette open onOpenChange={() => undefined} groups={groups} items={items} onSelect={() => undefined} onSearch={onSearch} searchDelayMs={250} />);
+    fireEvent.change(screen.getByRole('combobox'), { target: { value: 'ARC' } });
+    act(() => vi.advanceTimersByTime(200));
+    expect(onSearch).not.toHaveBeenCalledWith('ARC', []);
+    act(() => vi.advanceTimersByTime(60));
+    expect(onSearch).toHaveBeenLastCalledWith('ARC', []);
+  });
 });
 
 function ShortcutHarness({ onGo, onSlash }: { onGo: () => void; onSlash: () => void }) {

@@ -12,10 +12,12 @@ describe('Lessons learned', () => {
     expect(within(list).getAllByRole('listitem')).toHaveLength(2);
     expect(within(list).getByRole('heading', { name: '2026' })).toBeTruthy();
     expect(within(list).getAllByText('Next time')).toHaveLength(2);
-    // The date once per lesson, in the gutter (full date as its tooltip); the meta line is the author only.
+    // The date once per lesson, in the gutter under its year heading (no hover-only tooltip); the meta is the author only.
     expect(within(list).getAllByText('by Sara Admin')).toHaveLength(2);
     expect(within(list).queryByText(/14 Sep\w* 2026/)).toBeNull();
-    expect(list.querySelector('time[datetime="2026-09-14"]')?.getAttribute('title')).toMatch(/^14 Sep\w* 2026$/);
+    expect(list.querySelector('time[datetime="2026-09-14"]')?.hasAttribute('title')).toBe(false);
+    // The rows use the page width; only the open lesson's text keeps a reading measure.
+    expect(list.className).not.toContain('max-w');
     // Closed rows hide the full text from assistive technology; nothing opens as a dialog.
     expect(screen.queryByRole('region', { name: 'Order glazing early' })).toBeNull();
     const toggle = within(list).getByRole('button', { name: /^Order glazing early Next time / });
@@ -23,6 +25,7 @@ describe('Lessons learned', () => {
     expect(toggle.getAttribute('aria-expanded')).toBe('true');
     const row = await screen.findByRole('region', { name: 'Order glazing early' });
     expect(within(row).getByText('Glazing arrived six weeks late.')).toBeTruthy();
+    expect(row.firstElementChild?.className).toContain('max-w-[45rem]');
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(screen.queryByRole('button', { name: 'New lesson' })).toBeNull();
     expect(within(row).queryByRole('button', { name: 'Edit' })).toBeNull();
@@ -56,7 +59,8 @@ describe('Lessons learned', () => {
     expect(screen.queryByLabelText('Project')).toBeNull();
     expect(screen.queryByRole('navigation', { name: /project/i })).toBeNull();
     expect(within(list).queryByText('Project i128')).toBeNull();
-    expect(screen.getByText('What we learned, and what to do next time.')).toBeTruthy();
+    // No tagline under the title.
+    expect(screen.queryByText('What we learned, and what to do next time.')).toBeNull();
     fireEvent.change(screen.getByLabelText('Search lessons'), { target: { value: 'glazing' } });
     await waitFor(() =>
       expect(listLessons).toHaveBeenLastCalledWith(expect.objectContaining({ q: 'glazing', sort: { field: 'date', direction: 'desc' } })),

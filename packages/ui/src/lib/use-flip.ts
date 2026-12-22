@@ -45,7 +45,7 @@ function play(el: HTMLElement, dx: number, dy: number, options: FlipOptions): vo
  * FLIP for things already on screen (section 14.4: re-sort, re-rank, toast stack, rows collapsing or expanding).
  * After every commit, each `[data-flip-key]` child that moved animates from its old place with transform only (a
  * commit that moves nothing animates nothing). Positions are layout offsets, so page scroll between
- * renders and transforms in flight do not count as movement. Off without rich motion (reduced motion, data-perf=low).
+ * renders and transforms in flight do not count as movement. Off with reduced motion.
  */
 export function useFlip(root: RefObject<HTMLElement | null>, options: FlipOptions = {}): void {
   const previous = useRef<Spots | null>(null);

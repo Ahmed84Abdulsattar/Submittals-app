@@ -5,7 +5,7 @@ import { useState } from 'react';
 import type { MonthReport } from '@innovo/contracts';
 import { hasReportText } from '@innovo/domain';
 import { Button, Card, formatDateTime, inlineLinkClass } from '@innovo/ui';
-import { monthEndHref } from '@/shared/filters';
+import { monthEndHref } from '@/shared/navigation';
 import { useCan } from '@/shared/session';
 import { EditNotes } from './edit-notes';
 import { monthEndMessages } from './messages';
@@ -19,7 +19,7 @@ function LastVersion({ version }: { version: MonthReport['versions'][number] | u
   if (version === undefined) return null;
   const line = version.trigger === 'RECLOSE' ? m.changedBy : m.by;
   return (
-    <p className="text-caption text-fg-muted">
+    <p className="text-xs text-fg-muted">
       {line(version.frozenBy?.name ?? m.system, formatDateTime(version.frozenAt))}
       {version.reason !== null && `. ${m.reason(version.reason)}`}
     </p>

@@ -4,7 +4,7 @@ import { useState } from 'react';
 import type { Issue, IssueStatus } from '@innovo/contracts';
 import { canChangeIssueStatus, nextIssueStatus, type IssueStatusAction } from '@innovo/domain';
 import { useToast } from '@innovo/ui';
-import { ApiError } from '@/shared/api';
+import { serverSentenceOf } from '@/shared/api';
 import { issuesMessages as m } from '../messages';
 import { useUpdateIssue } from './use-issues';
 
@@ -14,9 +14,7 @@ export function statusActionOf(status: IssueStatus): IssueStatusAction {
 }
 
 /** The server's own sentence when it refuses (e.g. 422 ISSUE_STATUS_TRANSITION_NOT_ALLOWED), else a generic one. */
-function refusalOf(error: unknown): string {
-  return error instanceof ApiError ? error.reason.message : m.status.failed;
-}
+const refusalOf = (error: unknown): string => serverSentenceOf(error, { fallback: m.status.failed });
 
 /**
  * Status of the issue open in the drawer and its Close / Reopen action (D57). The action is its own PATCH with only

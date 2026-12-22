@@ -1,10 +1,11 @@
 import type { HolderStage, Submittal, SubmittalChange } from '@innovo/contracts';
-import { ErrorState, Spinner, Tag, formatDate, formatDateTime } from '@innovo/ui';
+import { ErrorState, Tag, formatDate, formatDateTime } from '@innovo/ui';
 import { useId, type ReactNode } from 'react';
 import { busyMessageOf } from '@/shared/api';
 import { useSubmittalHistory } from '../hooks/use-submittals';
 import { describeField, displayField } from '../lib/fields';
 import { registerMessages } from '../messages';
+import { PanelSkeleton } from './panel-skeleton';
 
 const text = registerMessages.timeline;
 
@@ -59,7 +60,7 @@ interface SectionProps {
   items: ReactNode[];
 }
 
-function Section({ heading, hint, empty, items }: SectionProps) {
+function TimelineSection({ heading, hint, empty, items }: SectionProps) {
   const id = useId();
   return (
     <section className="flex flex-col gap-2">
@@ -81,20 +82,20 @@ function Section({ heading, hint, empty, items }: SectionProps) {
 /** The submittal's history over every revision of its Ref.: who had it and for how long, then what later files changed. */
 export function SubmittalTimeline({ submittal }: { submittal: Submittal }) {
   const { data, isPending, isError, error, refetch } = useSubmittalHistory(submittal.projectId, submittal.id);
-  if (isPending) return <Spinner label={text.loading} />;
+  if (isPending) return <PanelSkeleton label={text.loading} />;
   if (isError) {
     return <ErrorState title={text.loadFailedTitle} message={busyMessageOf(error) ?? text.loadFailedMessage} onRetry={() => void refetch()} />;
   }
   const longest = Math.max(1, ...data.stages.map((s) => s.days));
   return (
     <div className="flex flex-col gap-6">
-      <Section
+      <TimelineSection
         heading={text.stagesHeading}
         hint={text.stagesHint}
         empty={text.noStages}
         items={data.stages.map((s) => <Stage key={`${s.rev}-${s.holder}-${s.from}`} stage={s} longest={longest} />)}
       />
-      <Section
+      <TimelineSection
         heading={text.changesHeading}
         hint={text.changesHint}
         empty={text.noChanges}

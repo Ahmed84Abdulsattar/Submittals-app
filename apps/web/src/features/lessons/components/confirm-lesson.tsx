@@ -36,6 +36,7 @@ export function ConfirmLesson({ kind, lesson, onClose, onDone }: ConfirmLessonPr
     <Modal
       open
       size="sm"
+      busy={saving}
       onClose={onClose}
       title={text.title(lesson.title)}
       description={text.description}

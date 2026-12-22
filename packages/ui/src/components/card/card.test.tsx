@@ -21,14 +21,24 @@ describe('Card', () => {
 });
 
 describe('Card hover', () => {
-  it('stays still by default and lifts only when asked (clickable cards)', () => {
-    const { rerender } = render(<Card title="A">x</Card>);
-    expect(screen.getByRole('region', { name: 'A' })).not.toHaveClass('ui-lift');
-    rerender(
+  it('a plain card does not react to the pointer: no lift, no glare, even with the old lift prop', () => {
+    render(
       <Card title="A" lift>
         x
       </Card>,
     );
-    expect(screen.getByRole('region', { name: 'A' })).toHaveClass('ui-lift');
+    const card = screen.getByRole('region', { name: 'A' });
+    expect(card.className).not.toMatch(/ui-lift|ui-glare|ui-clickable/);
+  });
+
+  it('a clickable card shows the hover shadow affordance and its arrow', () => {
+    render(
+      <Card title="Open" interactive href="/x">
+        x
+      </Card>,
+    );
+    const link = screen.getByRole('link', { name: 'Open' });
+    expect(link).toHaveClass('ui-clickable');
+    expect(link.querySelector('svg')).not.toBeNull();
   });
 });

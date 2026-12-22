@@ -97,17 +97,20 @@ Series and slices carry letters-only metadata: `ChartSeries { key, label, color,
 | Formats | `formatPercent` "56.3%" · `formatAxisPercent` "25%" · `formatCount` "1,240" · `formatDelta` "+440 / −3" · `formatDays` "12 d" · `formatDate` "19 Oct 2026" · `formatShortDate` "25 May" · `formatDateTime` "19 Oct 2026 · 09:00" · `formatRelative` "31 d ago" · `formatTimeZone` | no thin spaces (not in the font subset); U+2212 minus, U+00B7 dot, U+00A0 before units. Values come from `packages/domain` |
 | `Figure` | `value format="percent\|count\|days\|delta" precision animate="roll\|tween\|none" unitClassName mutedZero` | fixed 0.62em digit slots; DOM text is always one copy of the final value |
 | `CountOf` | `value base` | "71 of 126", numbers 500, "of" muted |
-| `PageEntrance` / `entranceStep` | `routeKey mode?` / `entranceStep(step, { index, row, col })` | shell conductor + block markers (motion.md v4) |
 | `useViewTransition` / `runViewTransition` | `run(update, { from, to })` | shared names `ref status kpi-value kpi-chip file-name file-status project-code project-name review-count file-card`; `main.ui-vt-page` |
 | `StatusLensProvider` / `useStatusLens` / `useLensTrigger` / `inLens` | `pinned? onPinChange?` | every chart dims other statuses to 24 % |
-| `useFlip` | `useFlip(ref, { staggerPerPx })` + `data-flip-key` on children | transform-only FLIP, layout offsets |
 | `Toast` | `show({ title, action: { label, onClick }, onClose(reason) })` | stack of 3, timer hairline, swipe; undo 8 s |
 | `Modal` / `Drawer` | unchanged API | trigger-origin scale, opacity in 120 ms, exit, clip FLIP on height change, bottom sheet + drag under 768 px |
-| `Button magnetic` | primary only | pointer follow 3 / 2 px, directional sheen, spring snap-back |
-| `DataTable` | `layout="fixed" minTableWidth flip reRank renderExpansion expandedRowIds onExpandedChange groupBy`; Column `width truncate clamp cellTitle hideBelow muteZero` | header shadow once rows are under it; never cuts the last column |
+| `Button loading` | any variant | spinner, aria-busy; blocks its form's submit (click and Enter) |
+| `Modal` / `Drawer` `busy` | boolean | no Esc / scrim / X / swipe close while an action runs; aria-busy |
+| `Select` / `Combobox` / `MultiPick` `loading` | boolean | spinner in the field, aria-busy, no empty state |
+| `MenuItem.loading` | boolean | aria-disabled + aria-busy, spinner at the row end |
+| `Notice` | `tone title icon action role` | one inline message: card, 1 px edge, 3 px tone bar at the start |
+| `PageHeader` | `title subtitle meta actions breadcrumbs linkComponent` | no outer margin (the page spaces it); breadcrumb nav above the H1 |
+| `countColumn<Row>()` | `{ id header value width sortable wrapHeader emphasis }` | count column as in Excel: end-aligned, zeros muted |
+| `DataTable` | `layout="fixed" minTableWidth flip reRank renderExpansion expandedRowIds onExpandedChange groupBy`; Column `width truncate clamp hideBelow muteZero` | header shadow once rows are under it; never cuts the last column |
 | `ChartContainer` | `legendPlacement="header"` (default) `skeleton` | legend once in the header end; ghost-mark skeleton |
-| `TitleBlock` | `overline code title cells actions` | ruled strip; one row from 1100 px |
-| `RevisionRibbon` | `revisions label orientation` | `R0 ● C 21 d ── R1 ● B 9 d`, latest ringed |
+| `TitleBlock` | `overline code title cells actions leading` | ruled strip; `leading` holds a 56 px thumbnail |
 | `LifecycleTrack` | `nodes current label compact` | lit node, light travels 420 ms |
 | `EmptyState` v4 | `title description action secondaryAction children graphic align` | start-aligned, rings cropped top-end |
 | Skeletons | `useLoadingGate(loading)`, `LedgerSkeleton`, `ChartSkeleton kind` | after 200 ms, at least 300 ms |

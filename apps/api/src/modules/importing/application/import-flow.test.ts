@@ -224,7 +224,7 @@ describe('UndoImport and DeleteFile (D31)', () => {
     expect(w.rows.live(p.id, 'UNIFIED')).toBe(40);
     expect(w.files.files.get(run1.fileId)?.status).toBe('ACTIVE');
     expect(w.files.files.get(run2.fileId)?.status).not.toBe('ACTIVE');
-    expect(w.audit.entries.at(-1)).toMatchObject({ action: 'import.undone', detail: { restoredFileId: run1.fileId } });
+    expect(w.audit.entries.at(-1)).toMatchObject({ action: 'import.undone', after: { restoredFileId: run1.fileId } });
     await expect(w.undo.execute(ADMIN, p.id, run2.id)).rejects.toMatchObject({ code: 'IMPORT_UNDO_NOT_POSSIBLE' });
   });
 
@@ -255,7 +255,7 @@ describe('UndoImport and DeleteFile (D31)', () => {
     await w.deleteFile.execute(ADMIN, run1.fileId);
     expect(w.files.files.has(run1.fileId)).toBe(false);
     expect(w.runs.runs.has(run1.id)).toBe(false);
-    expect(w.audit.entries.at(-1)).toMatchObject({ action: 'source-file.deleted', runId: run1.fileId });
+    expect(w.audit.entries.at(-1)).toMatchObject({ action: 'source-file.deleted', entityId: run1.fileId });
     await expect(w.deleteFile.execute(ADMIN, run1.fileId)).rejects.toMatchObject({ code: 'SOURCE_FILE_NOT_FOUND' });
   });
 });

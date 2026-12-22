@@ -8,7 +8,6 @@ import { ExportRegister } from './application/export-register';
 import { ExportCorrections, ListCorrections, ListRowCorrections } from './application/list-corrections';
 import { LOG_FILE_READER } from './application/log-file.port';
 import {
-  AUDIT_TRAIL,
   COMMENT_REPOSITORY,
   CORRECTION_REPOSITORY,
   LOG_LOCK,
@@ -16,17 +15,15 @@ import {
   LOG_VERSION_READER,
   PROJECT_SETTINGS_READER,
   ROW_REPOSITORY,
-  UNIT_OF_WORK,
 } from './application/ports';
 import { GetDataChecks, GetPortfolioUpdates, GetProjectUpdates } from './application/project-updates';
 import { SubmittalLookup } from './application/submittal-lookup';
 import { SubmittalsProjectPurge } from './application/project-purge';
 import { ReadModelRefresher } from './application/read-model-refresher';
 import { FindLogsToReclassify, RECLASSIFY_STORE, ReclassifyLog } from './application/reclassify';
-import { ReclassifyJobsRegistration } from './application/reclassify-jobs.registration';
 import { RebuildRegisterIndex, RebuildRegisterIndexService } from './application/rebuild-register-index';
 import { RegisterFreshness } from './application/register-freshness';
-import { RegisterIndexJobsRegistration } from './application/register-index-jobs.registration';
+import { SubmittalsJobsRegistration } from './application/jobs.registration';
 import { REGISTER_INDEX_READER, REGISTER_INDEX_STORE } from './application/register-index.port';
 import { RegisterIndexer } from './application/register-indexer';
 import { RegisterPages } from './application/register-pages';
@@ -44,7 +41,6 @@ import { CorrectionListsController } from './http/correction-lists.controller';
 import { CorrectionsController } from './http/corrections.controller';
 import { PortfolioController } from './http/portfolio.controller';
 import { ExportsController } from './http/exports.controller';
-import { SubmittalsErrorInterceptor } from './http/submittals-error.interceptor';
 import { UpdatesController } from './http/updates.controller';
 import { SubmittalsController } from './http/submittals.controller';
 import { PgLogLock } from './infrastructure/pg-log-lock';
@@ -56,14 +52,11 @@ import { PrismaCorrectionRepository } from './infrastructure/prisma-correction.r
 import { PrismaSubmittalsProjectPurge } from './infrastructure/prisma-project-purge';
 import { PrismaReclassifyStore } from './infrastructure/prisma-reclassify.store';
 import { PrismaRowRepository } from './infrastructure/prisma-row.repository';
-import {
-  PrismaAuditTrail,
-  PrismaCommentRepository,
-  PrismaUnitOfWork,
-} from './infrastructure/prisma-support.repositories';
+import { PrismaCommentRepository } from './infrastructure/prisma-support.repositories';
 import { PrismaSubmittalChangeStore } from './infrastructure/prisma-submittal-change.store';
 import { PrismaSubmittalLookup } from './infrastructure/prisma-submittal-lookup';
 import { ProjectSettingsAdapter } from './infrastructure/project-settings.adapter';
+import { ExportAudit } from './application/export-audit';
 
 /**
  * Bounded context `submittals` (docs/02 §3). Owner: backend-engineer (be-submittals).
@@ -74,7 +67,7 @@ import { ProjectSettingsAdapter } from './infrastructure/project-settings.adapte
   imports: [ProjectsModule, FilesModule],
   controllers: [UpdatesController, SubmittalsController, CorrectionsController, CorrectionListsController, ExportsController, PortfolioController],
   providers: [
-    SubmittalsErrorInterceptor,
+    ExportAudit,
     RowViewLoader,
     EvaluatedLogs,
     { provide: LogCache, useFactory: () => new LogCache() },
@@ -89,12 +82,11 @@ import { ProjectSettingsAdapter } from './infrastructure/project-settings.adapte
     RegisterPages,
     // The KPI digest per log (ADR-0030): written by RegisterIndexer, read by `reporting` through SubmittalReports.
     KpiDigests,
-    RegisterIndexJobsRegistration,
+    SubmittalsJobsRegistration,
     RebuildRegisterIndexService,
     { provide: RebuildRegisterIndex, useExisting: RebuildRegisterIndexService },
     ReclassifyLog,
     FindLogsToReclassify,
-    ReclassifyJobsRegistration,
     { provide: RECLASSIFY_STORE, useClass: PrismaReclassifyStore },
     CorrectionReconciler,
     ListSubmittals,
@@ -132,12 +124,10 @@ import { ProjectSettingsAdapter } from './infrastructure/project-settings.adapte
     { provide: SUBMITTAL_CHANGE_STORE, useClass: PrismaSubmittalChangeStore },
     { provide: CORRECTION_REPOSITORY, useClass: PrismaCorrectionRepository },
     { provide: COMMENT_REPOSITORY, useClass: PrismaCommentRepository },
-    { provide: AUDIT_TRAIL, useClass: PrismaAuditTrail },
-    { provide: UNIT_OF_WORK, useClass: PrismaUnitOfWork },
     { provide: PROJECT_SETTINGS_READER, useClass: ProjectSettingsAdapter },
     { provide: SubmittalLookup, useClass: PrismaSubmittalLookup },
     { provide: SubmittalsProjectPurge, useClass: PrismaSubmittalsProjectPurge },
   ],
-  exports: [SubmittalLog, SubmittalReports, SubmittalLookup, SubmittalsProjectPurge],
+  exports: [SubmittalLog, SubmittalReports, SubmittalLookup, SubmittalsProjectPurge, ExportAudit],
 })
 export class SubmittalsModule {}

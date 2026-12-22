@@ -6,8 +6,9 @@ import type { KpiFilter } from '../evaluate/types';
 import type { ProjectSettings } from '../project';
 import { classificationOf, listKey } from '../rules/classification';
 import type { SubmittalRowData } from '../submittal';
-import { computeKpis, computePortfolioKpis, type KpiOptions } from './compute-kpis';
+import { computeKpis, computePortfolioKpis } from './compute-kpis';
 import { computeMonthlyProgress } from './progress';
+import type { KpiOptions } from './select';
 import { computeSubcontractorKpis, computeSubcontractorProfile, subcontractorDirectory } from './subcontractors';
 
 /**

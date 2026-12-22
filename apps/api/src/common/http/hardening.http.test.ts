@@ -1,3 +1,4 @@
+import type { Server } from 'node:http';
 import type { ProblemDetails } from '@innovo/contracts';
 import { Body, Controller, HttpCode, Inject, Module, Post, Res, type INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
@@ -11,7 +12,7 @@ import { SessionCookies, cookieNames } from '../auth/session-cookie';
 import { CommonModule } from '../common.module';
 import { createLogger } from '../logging/logger';
 import type { CommonOptions } from '../options';
-import { configureApp } from './configure-app';
+import { REQUEST_TIMEOUT_MS, configureApp } from './configure-app';
 
 /** D58 hardening of the shared HTTP layer: headers, body limits, errors without internals, sign-in rate limit, cookies. */
 const options: CommonOptions = {
@@ -143,6 +144,37 @@ describe('HTTP hardening (D58)', () => {
     expect((refused.body as ProblemDetails).code).toBe('TOO_MANY_REQUESTS');
     // Other routes are not limited.
     expect((await request(app.getHttpServer()).post('/api/auth/echo').send({ a: 1 })).status).toBe(200);
+  });
+
+  it('cuts off a request whose body has not arrived after 120 s, so a slow body cannot hold an upload slot for long', () => {
+    expect(REQUEST_TIMEOUT_MS).toBe(120_000);
+    expect((app.getHttpServer() as Server).requestTimeout).toBe(REQUEST_TIMEOUT_MS);
+  });
+});
+
+describe('the sign-in rate limit and the routes ignore no path spelling', () => {
+  let app: INestApplication;
+
+  beforeAll(async () => {
+    const moduleRef = await Test.createTestingModule({ imports: [HardeningModule] }).compile();
+    app = moduleRef.createNestApplication({ bodyParser: false });
+    configureApp(app, options, createLogger(options), '0.0.0-test');
+    await app.init();
+  });
+  afterAll(async () => {
+    await app.close();
+  });
+
+  it('routes are case-sensitive and every spelling of the sign-in path counts against the address', async () => {
+    const post = (path: string) => request(app.getHttpServer()).post(path).send({});
+    // Another spelling no longer reaches the sign-in handler ...
+    expect((await post('/api/auth/LOGIN')).status).toBe(404);
+    expect((await post('/api/auth/Login/')).status).toBe(404);
+    expect((await post('/API/AUTH/CHANGE-PASSWORD')).status).toBe(404);
+    // ... and is still counted: the limit of 3 is reached, the next attempt is refused whatever its case.
+    const refused = await post('/api/auth/login');
+    expect(refused.status).toBe(429);
+    expect((await post('/api/auth/lOgIn')).status).toBe(429);
   });
 });
 

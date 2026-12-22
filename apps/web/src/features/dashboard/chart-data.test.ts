@@ -50,11 +50,13 @@ describe('chart data', () => {
   it('colours every donut slice by its own status letter, with no project and no fallback colour', () => {
     const slices = donutSlices(kpis);
     expect(slices.map((s) => [s.code, s.color])).toEqual([
+      ['A', 'A'],
       ['B', 'B'],
       ['C', 'C'],
+      ['D', 'D'],
       ['UR', 'UR'],
     ]);
-    expect(slices[0]).toMatchObject({ description: 'Approved as Noted', value: 1614, share: 0.9522 });
+    expect(slices[1]).toMatchObject({ description: 'Approved as Noted', value: 1614, share: 0.9522 });
   });
 
   it('uses letters-only bucket series that cover every bucket, in their status colours', () => {

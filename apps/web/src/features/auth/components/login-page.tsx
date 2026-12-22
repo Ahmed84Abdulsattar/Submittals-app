@@ -1,6 +1,6 @@
 'use client';
 
-import { Button, Icon, Input, PasswordInput } from '@innovo/ui';
+import { Button, Input, Notice, PasswordInput } from '@innovo/ui';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type FormEvent, type RefObject } from 'react';
 import { CHANGE_PASSWORD_PATH, safeNextPath, useMe } from '@/shared/session';
@@ -37,10 +37,9 @@ function ErrorSlot({ message }: { message: string | null }) {
   return (
     <div className="min-h-0">
       {message && (
-        <p role="alert" className="flex items-start gap-2 rounded-md border border-rejected bg-rejected-tint p-3 text-sm">
-          <Icon name="alert" size={18} className="mt-0.5 shrink-0" />
-          <span>{message}</span>
-        </p>
+        <Notice tone="danger" role="alert">
+          {message}
+        </Notice>
       )}
     </div>
   );
@@ -69,7 +68,7 @@ function useLoginForm() {
 
 /**
  * Sign in (v4 §14.3, amended 27 Nov): while the request runs the button stays full width, is unavailable (aria-disabled,
- * no clicks, Enter ignored by the form) and shows a turning arc with "Signing in…"; the background rings pulse; on
+ * no clicks, Enter ignored by the form) and shows a turning arc with "Signing in…"; on
  * success the app opens from the button; on error the button comes back and the message appears in the reserved slot.
  * The arc keeps turning under reduced motion (a progress indicator is essential motion).
  */
@@ -80,7 +79,6 @@ function SubmitButton({ busy, buttonRef }: { busy: boolean; buttonRef: RefObject
         ref={buttonRef}
         type="submit"
         fullWidth
-        magnetic={!busy}
         aria-busy={busy || undefined}
         aria-disabled={busy || undefined}
         className={busy ? 'pointer-events-none opacity-80' : undefined}
@@ -108,7 +106,7 @@ export function LoginPage() {
   useLeaveWhenSignedIn(button, login.isSuccess);
   const busy = login.isPending || login.isSuccess;
   return (
-    <AuthFrame title={m.login.title} description={m.login.intro} layout="split" tagline={m.login.tagline} busy={busy}>
+    <AuthFrame title={m.login.title} description={m.login.intro} layout="split" tagline={m.login.tagline}>
       <form onSubmit={submit} noValidate className="flex flex-col gap-4">
         <ErrorSlot message={login.isError ? loginFailure(login.error) : null} />
         <Input

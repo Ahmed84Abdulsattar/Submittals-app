@@ -1,9 +1,9 @@
 'use client';
 
 import { useCallback, useState } from 'react';
-import { Button, EmptyState, Pagination, Reveal, Skeleton } from '@innovo/ui';
+import { Button, EmptyState, PageHeader, Pagination, Skeleton } from '@innovo/ui';
 import type { Lesson } from '@innovo/contracts';
-import { ReportBoundary, ScreenHeader } from '@/shared/project';
+import { ReportBoundary } from '@/shared/project';
 import { can, useMe } from '@/shared/session';
 import { LessonDialogs } from './components/lesson-dialogs';
 import { LessonList } from './components/lesson-list';
@@ -18,7 +18,7 @@ import { lessonsMessages as m } from './messages';
 /** The list's own shape: a date column and three lines per row. */
 function ListSkeleton() {
   return (
-    <div aria-hidden="true" className="max-w-[45rem] space-y-6">
+    <div aria-hidden="true" className="space-y-6">
       {[0, 1, 2].map((i) => (
         <div key={i} className="grid grid-cols-[4rem_1fr] gap-x-4">
           <Skeleton className="h-4 w-10" />
@@ -58,7 +58,7 @@ function LessonsBody({ search, ...list }: BodyProps) {
   const items = lessons.data?.items ?? [];
   if (items.length === 0) return <NoLessons filters={filters} />;
   return (
-    <Reveal className="space-y-4">
+    <div className="space-y-4">
       <LessonList lessons={items} query={filters.q} {...list} />
       {(lessons.data?.total ?? 0) > Math.min(...PAGE_SIZES) && (
         <Pagination
@@ -71,17 +71,16 @@ function LessonsBody({ search, ...list }: BodyProps) {
           className="border-fg/6!"
         />
       )}
-    </Reveal>
+    </div>
   );
 }
 
 /** Title row; everyone but a viewer writes lessons (`lessons:write`). */
 function Header({ canWrite, onNew }: { canWrite: boolean; onNew: () => void }) {
   return (
-    <ScreenHeader
+    <PageHeader
       title={m.title}
-      projectName={m.subtitle}
-      aside={
+      actions={
         canWrite && (
           <Button icon="plus" onClick={onNew}>
             {m.newLesson}
@@ -114,27 +113,25 @@ export function LessonsPage() {
   const { lessons } = search;
   const controls: LessonControls = { ...steps, viewer, onOpen: (kind, lesson) => setDialog({ kind, lesson }) };
   return (
-    <div className="space-y-5">
+    <div className="flex flex-col gap-4">
       <Header canWrite={viewer.canWrite} onNew={() => setDialog({ kind: 'create' })} />
       <LessonsToolbar
         {...{ filters: search.filters, canApprove: viewer.canApprove, waitingCount }}
         onChange={search.change}
         onClear={search.clear}
       />
-      <div className="max-w-[45rem]">
-        <ReportBoundary
-          isLoading={lessons.isPending}
-          error={lessons.error}
-          onRetry={() => void lessons.refetch()}
-          skeleton={<ListSkeleton />}
-        >
-          <LessonsBody
-            {...{ search, openId, controls }}
-            onToggle={(l) => setOpenId((id) => (id === l.id ? null : l.id))}
-            onCollapse={collapse}
-          />
-        </ReportBoundary>
-      </div>
+      <ReportBoundary
+        isLoading={lessons.isPending}
+        error={lessons.error}
+        onRetry={() => void lessons.refetch()}
+        skeleton={<ListSkeleton />}
+      >
+        <LessonsBody
+          {...{ search, openId, controls }}
+          onToggle={(l) => setOpenId((id) => (id === l.id ? null : l.id))}
+          onCollapse={collapse}
+        />
+      </ReportBoundary>
       <LessonDialogs dialog={dialog} onClose={() => setDialog(null)} onDeleted={collapse} />
     </div>
   );

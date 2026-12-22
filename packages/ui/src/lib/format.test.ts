@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import {
   NO_RATE,
   formatAxisPercent,
@@ -17,6 +17,8 @@ import {
   formatRelative,
   formatShortDate,
   formatTimeZone,
+  defaultTimeZone,
+  setDefaultTimeZone,
 } from './format';
 
 const NBSP = ' ';
@@ -69,6 +71,44 @@ describe('format.ts (section 14.2)', () => {
       '19 Oct 2026 · 13:00',
     );
     expect(formatTimeZone()).toBe('Times in UTC');
+  });
+  describe('with a default zone set (the app sets its business zone)', () => {
+    afterEach(() => setDefaultTimeZone('UTC'));
+
+    it('shows every moment in that zone and names it by its place', () => {
+      setDefaultTimeZone('Asia/Dubai');
+      expect(defaultTimeZone()).toBe('Asia/Dubai');
+      expect(formatDateTime('2026-10-19T09:00:00Z')).toBe('19 Oct 2026 · 13:00');
+      expect(formatDate('2026-10-19T22:00:00Z')).toBe('20 Oct 2026');
+      expect(formatShortDate('2026-10-19T22:00:00Z')).toBe('20 Oct');
+      expect(formatTimeZone()).toBe('Times in Dubai');
+      expect(formatTimeZone('America/Argentina/Buenos_Aires')).toBe('Times in Buenos Aires');
+    });
+
+    it('keeps a zone named by the call', () => {
+      setDefaultTimeZone('Asia/Dubai');
+      expect(formatDateTime('2026-10-19T09:00:00Z', { timeZone: 'UTC' })).toBe('19 Oct 2026 · 09:00');
+    });
+
+    it('prints a date-only value as that same day in any zone', () => {
+      setDefaultTimeZone('Asia/Dubai');
+      expect(formatDate('2026-10-19')).toBe('19 Oct 2026');
+      setDefaultTimeZone('America/Los_Angeles');
+      expect(formatDate('2026-10-19')).toBe('19 Oct 2026');
+      expect(formatShortDate('2026-10-19')).toBe('19 Oct');
+    });
+
+    it('ignores a zone the runtime does not know, so the label stays true', () => {
+      setDefaultTimeZone('Mars/Olympus');
+      expect(defaultTimeZone()).toBe('UTC');
+      expect(formatTimeZone()).toBe('Times in UTC');
+    });
+
+    it('leaves calendar months alone', () => {
+      setDefaultTimeZone('America/Los_Angeles');
+      expect(formatMonth('2026-10')).toBe('October 2026');
+      expect(formatMonthShort('2026-10')).toBe('Oct 26');
+    });
   });
   it('writes September with three letters, midnight as 00 and a date-only value as that day', () => {
     expect(formatDate('2026-09-08')).toBe('8 Sep 2026');

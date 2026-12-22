@@ -3,8 +3,8 @@ import { generateTemporaryPassword } from '@innovo/contracts';
 import { Inject, Injectable } from '@nestjs/common';
 import { hash, verify } from '@node-rs/argon2';
 import { SessionCookies } from '../../../common';
-import { ARGON2_OPTIONS, TransactionRunner } from '../../../database';
-import type { PasswordGenerator, PasswordHasher, TokenIssuer, UnitOfWork } from '../application';
+import { ARGON2_OPTIONS } from '../../../database';
+import type { PasswordGenerator, PasswordHasher, TokenIssuer } from '../application';
 
 @Injectable()
 export class Argon2PasswordHasher implements PasswordHasher {
@@ -47,14 +47,5 @@ export class CookieTokenIssuer implements TokenIssuer {
 
   newToken(): { token: string; tokenHash: string } {
     return this.cookies.newToken();
-  }
-}
-
-@Injectable()
-export class PrismaUnitOfWork implements UnitOfWork {
-  constructor(@Inject(TransactionRunner) private readonly runner: TransactionRunner) {}
-
-  run<T>(work: () => Promise<T>): Promise<T> {
-    return this.runner.run(() => work());
   }
 }

@@ -25,9 +25,9 @@ function Nodes({ submittal }: { submittal: Submittal }) {
         <li key={key} className="relative flex flex-col items-center gap-1.5 text-center">
           <span
             aria-hidden="true"
-            className={`size-[11px] rounded-full border-2 ${date ? 'border-fg bg-fg' : 'border-line bg-card'}`}
+            className={`size-3 rounded-full border-2 ${date ? 'border-fg bg-fg' : 'border-line bg-card'}`}
           />
-          <span className="text-[11px] font-semibold uppercase tracking-[0.08em] text-fg-muted">{text.nodes[key]}</span>
+          <span className="text-xs font-medium text-fg-muted">{text.nodes[key]}</span>
           <span className={date ? 'text-sm font-medium' : 'text-sm text-fg-muted'}>{date ? formatDate(date) : text.notSet}</span>
         </li>
       ))}

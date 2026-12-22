@@ -32,7 +32,8 @@ truth for templates, codes and KPI rules). The ones every developer must know:
 - **Legacy logs** of projects that have not switched to the unified templates are imported by a transitional legacy
   importer (ADR-0011).
 - **Issues** (Area of Concern, Impact Log) and lessons learned are managed in the app, company-wide (ADR-0017).
-- **Month-end reports are frozen snapshots**, closed manually by an admin (ADR-0010).
+- **Month-end reports are frozen snapshots**: drafted automatically on the 1st, confirmed by an admin with one click, frozen
+  automatically after five days if nobody confirms; re-close by an admin with a reason keeps every version (ADR-0010 A4).
 - **Percentages only in summaries:** dashboards and summary tiles show % first with the count as secondary text;
   detailed tabs show counts and raw values as in Excel. Every rate comes from `packages/domain`.
 - No MEP logs.
@@ -77,21 +78,38 @@ Production runs on Azure; a single Linux VM with Docker remains a supported fall
 ## 3. Repository layout
 ```
 apps/
-  api/src/modules/<module>/        # one folder per bounded context (external systems: modules/integrations/<system>/)
+  api/src/
+    main.ts worker.ts  # entry points (HTTP API, pg-boss worker); CLIs beside them: register-index-cli.ts, sharepoint-check.ts
+    app.module.ts      # composition root for both processes; feature-modules.ts lists the modules
+    platform/          # shared kernel: config, clock, events, jobs, actor context, persistence (UNIT_OF_WORK,
+                       #   AUDIT_TRAIL), paging, month-text, file-name (import via <part>/index.ts)
+    common/            # HTTP layer: auth guard, rate limits, capacity guards, problem+json filter, OpenAPI, health
+    database/          # Prisma client, transaction runner (RLS), advisory locks, queries/ (raw SQL), seed
+    modules/<module>/  # one folder per bounded context (external systems: modules/integrations/<system>/)
       domain/          # entities, value objects, rules: pure TypeScript, no Nest, no Prisma
-      application/     # use cases (one class per use case), ports (interfaces)
+      application/     # use cases (one class per use case*), ports (interfaces)
       infrastructure/  # Prisma repositories, storage adapters: implements ports
       http/            # controllers + DTO mapping only, no business logic
       <module>.module.ts
       index.ts         # the ONLY file other modules may import
+  api/test/            # integration tests (real PostgreSQL), support/, architecture/ (unit checks of the source tree)
   web/src/
       app/             # routes only, thin
-      features/<feature>/  # components, hooks and API calls of one feature
+      features/<feature>/  # components and the query / mutation hooks of one feature (they call ApiClient methods)
       shared/          # cross-feature helpers (no feature imports here)
-      shared/api/      # ApiClient interface + hooks base: the ONLY place that talks to an API
+      shared/api/      # ApiClient interface + its one HTTP implementation (every endpoint, Zod-validated), query
+                       #   keys, hooks base: the ONLY place that calls fetch
 packages/contracts | ui | domain | importer | config
 docs/  infra/  scripts/  e2e/
 ```
+\* The older `identity/application/auth-use-cases.ts`, `issues/application/issue-use-cases.ts` and
+`lessons/application/lesson-use-cases.ts` hold several use cases each; they are split when next changed.
+
+**Where an API call lives (web).** The `ApiClient` interface and its implementation in `shared/api/client/` hold **every**
+endpoint method (about a hundred): one place that knows URLs, sends requests and validates responses with the contracts
+(rule 6b), and one interface the tests fake (`Partial<ApiClient>`). A feature owns the **hooks** that call those methods
+(query keys, caching, invalidation, mapping to what its screens need). So "API calls of one feature" means the feature's
+hooks; the HTTP call itself is always in `shared/api` (ADR-0028).
 
 ## 4. Architecture rules (enforced by dependency-cruiser and ESLint in CI)
 1. Dependency direction inside a module: `http → application → domain`; `infrastructure → application/domain`.
@@ -110,6 +128,25 @@ docs/  infra/  scripts/  e2e/
    and never a branch on the project code.
 8. Size limits: files ≤ 300 lines, functions ≤ 40 lines. Split before exceeding them.
 9. No `any`, no `// @ts-ignore`, and no disabled lint rule without an ADR reference in a comment.
+10. **Calling another module** (backend). A use case in `application/` imports what it needs from the other module's
+    `index.ts` and injects it directly (for example `importing` injects the `submittals` services it calls). Declare an
+    **own port** in your `application/` with an adapter in your `infrastructure/` only when the other module's shape must
+    be **translated** (different names, a subset combined from several modules, a value your rules need in another form),
+    or when the dependency is optional or replaced in some deployments. A pass-through adapter that only forwards every
+    call is not added any more; existing ones (for example `reporting/infrastructure/submittal-reader.adapter.ts`) are
+    removed when that code is next changed. Events stay for reactions the publisher must not know about (docs/02 §4b).
+11. **DI tokens** (backend). A port that a module declares and implements for itself is a `Symbol` token next to the
+    interface (`export const ROW_REPOSITORY = Symbol('ROW_REPOSITORY')` in `application/ports.ts`). A service that
+    **another module injects** is an `abstract class` exported from the module's `index.ts` and used as its own token
+    (`@Inject(SubmittalReports)`), so the importing module gets the type and the token from one name. A concrete class
+    is injected directly only inside its own module (a use case injected by its controller). No string tokens.
+12. **Table ownership** (ADR-0032). Every table has one owner module (`apps/api/test/architecture/table-ownership.ts`);
+    only the owner reads or writes it. Another module's data comes through its `index.ts`. A direct read of another
+    module's table needs an entry with its reason in `CROSS_MODULE_ACCESS` and the architect's approval; the unit test
+    fails otherwise. Module names: `files` is the **attachments** module (app-only files on a submittal, and the
+    `StoragePort` every module stores bytes through); the Excel **log files** are "source files", owned by `importing`
+    (its `http/files.controller.ts` is the Files page of the Import area) and fetched through
+    `integrations/sharepoint` (`SourceFilesPort`, also the manual upload store).
 
 ## 5. Code quality
 - Names follow the business language of `docs/05-unified-template-brief.md` (Submittal, Revision, RevisionState,
@@ -119,7 +156,24 @@ docs/  infra/  scripts/  e2e/
   `throw new Error("...")` for a business case.
 - Database: migrations only through Prisma migrate; never edit an applied migration. Migrations are forward-only and
   backward compatible with the previous release (expand / contract), because a rollback only swaps images. A new table
-  needs row-level security and grants (ADR-0019; the schema test fails without them).
+  needs row-level security and grants (ADR-0019; the schema test fails without them) and an owner module (ADR-0032).
+- **Migration folder names** are numbered by hand: `<YYYYMMDDHHMMSS UTC>_<snake_case>`, sorting **after** the newest
+  folder in `apps/api/prisma/migrations` (the folders up to `20261225100000_register_index` were numbered ahead of the
+  calendar). Until the calendar passes the newest folder, take the next step by hand (`20261225110000_…`); never date a
+  folder more than a day ahead of today or of the folder before it, and never rename an applied one. Prisma applies the
+  folders in name order, so a folder that sorts before an applied one builds new databases in a different order.
+  `apps/api/test/architecture/migration-names.test.ts` checks it (docs/data/database.md §1, "Migration rules").
+- **Test support code** (fakes, fixtures, builders) is named so the tools can tell it from production code, and is
+  never imported by production code:
+  - beside the code it supports when it fakes that code's ports: `*.fixture.ts` (for example
+    `importing/application/importing.fixture.ts`) and `src/platform/jobs/testing.ts` (the in-memory job queue);
+    `apps/api/arch-rules.cjs` (`api-test-helpers-only-in-tests`) refuses an import of either from non-test code;
+  - shared by integration tests of several modules: `apps/api/test/support/` and the harnesses in `apps/api/test/**`;
+  - reference workbooks and expected figures used by more than one package: `packages/importer/src/fixtures`
+    (exported as `@innovo/importer/fixtures`, for tests and the web contract suite only) and
+    `packages/importer/src/acceptance` (the acceptance tests against `docs/data/fixtures`);
+  - architecture checks that read the source tree: `apps/api/test/architecture/`.
+  A new kind of helper follows one of these; anything else goes under `test/`.
 - Tests are required for every change: domain rules (unit), each endpoint (integration), each user-facing flow
   (end-to-end happy path).
 - Accessibility: WCAG 2.1 AA; every screen works at 360 px width. The UI is **English only** (ADR-0004); still prefer
@@ -141,7 +195,8 @@ docs/  infra/  scripts/  e2e/
 - [ ] Tests added or updated (unit for rules, integration for endpoints, e2e for user flows).
 - [ ] Contract changes (`packages/contracts`) and schema changes (`apps/api/prisma`) were designed and reviewed
       **before** the implementation, and are approved by the architects (enforced by CODEOWNERS).
-- [ ] Migrations are expand / contract compatible with the previous release; new tables have RLS and grants.
+- [ ] Migrations are expand / contract compatible with the previous release; new tables have RLS, grants and an owner
+      module (ADR-0032); the folder name sorts after the newest one (§5).
 - [ ] No hard-coded project values, no cross-module or cross-feature imports, no logic in controllers or components.
 - [ ] `docs/02-architecture.md` and the diagrams are updated if a module, queue or external dependency was added.
 - [ ] An ADR is added (`docs/adr/`, template `0000-template.md`) for a decision other developers need to know.

@@ -3,10 +3,13 @@ import { Icon } from '../../icons/icon';
 import { cx } from '../../lib/cx';
 import { Tooltip } from '../tooltip/tooltip';
 
-/** Class string shared by Input, Select and DatePicker so every control looks and focuses alike. */
+/**
+ * Class string shared by Input, Select and DatePicker so every control looks and focuses alike: white field, 8 px
+ * radius, 1 px steel edge (slate on hover), a 1 px soft drop; focus is the 2 px slate ring only, no halo.
+ */
 export const controlClass = cx(
   'ui-focus ui-field block min-h-11 w-full min-w-0 text-ellipsis rounded-control border border-field-edge bg-field px-3 text-base text-fg shadow-[var(--field-inset)]',
-  'ui-tint placeholder:text-fg-muted hover:border-field-edge-hover hover:bg-field-hover',
+  'ui-tint placeholder:text-fg-muted hover:border-field-edge-hover',
   'aria-[invalid=true]:border-2 aria-[invalid=true]:border-fg',
   'disabled:cursor-not-allowed disabled:border-line disabled:bg-subtle disabled:text-fg-disabled',
 );
@@ -123,7 +126,7 @@ export function InfoButton({ text, id }: { text: string; id: string }) {
 }
 
 /**
- * Label + control + messages wiring (ids, aria-describedby, aria-invalid). Geometry: a 20 px label line (13 px, 500)
+ * Label + control + messages wiring (ids, aria-describedby, aria-invalid). Geometry: a 20 px label line (14 px, 500)
  * with an optional info icon, a 6 px gap, then a 44 px control. In an items-end row control bottoms line up.
  */
 export function Field(props: FieldProps) {
@@ -142,7 +145,7 @@ export function Field(props: FieldProps) {
   return (
     <div className={cx('relative flex min-w-0 flex-col gap-1.5', className)}>
       <div className={hideLabel ? 'sr-only' : 'flex h-5 items-center gap-1.5'}>
-        <label htmlFor={controlId} className="text-caption font-medium leading-5 text-fg">
+        <label htmlFor={controlId} className="text-sm font-medium leading-5 text-fg">
           {label}
           {required && <span aria-hidden="true"> *</span>}
         </label>

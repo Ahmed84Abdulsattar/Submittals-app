@@ -1,6 +1,8 @@
 name: Nightly
 
-# The browser checks of ci.yml on the real app, with every page opened in Firefox and WebKit (Safari's engine) too.
+# 1. The browser checks of ci.yml on the real app, with every page opened in Firefox and WebKit (Safari's engine) too.
+# 2. The response-time budgets of ADR-0029 / ADR-0030 on a volume that fits a hosted runner, and the API contract suite.
+# A failed night opens an issue, so it is not seen only by whoever last edited the schedule.
 # Run on demand from the Actions tab with "Run workflow".
 on:
   schedule:
@@ -21,6 +23,8 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
       - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
@@ -43,3 +47,85 @@ jobs:
             playwright-report/
             test-results/
           retention-days: 7
+      - name: Upload accessibility results
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: nightly-a11y-results
+          path: test-results/a11y/
+          if-no-files-found: ignore
+          retention-days: 14
+
+  budgets:
+    name: Response-time budgets and API contract
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - name: Install
+        id: install
+        run: pnpm install --frozen-lockfile
+      # 20 projects instead of the 100 of the laptop measurement (docs/testing/performance): the same budgets, a volume
+      # a hosted runner loads in minutes. The tests are skipped without KPI_BUDGET / REGISTER_BUDGET.
+      - name: KPI digest and register budgets (PostgreSQL via Testcontainers)
+        run: >-
+          pnpm --filter @innovo/api exec vitest run --config vitest.int.config.ts
+          test/perf/kpi-digest.budget.int.test.ts test/perf/register.budget.int.test.ts
+        env:
+          KPI_BUDGET: '1'
+          KPI_PROJECTS: '20'
+          REGISTER_BUDGET: '1'
+          REGISTER_PROJECTS: '20'
+      - name: Contract suite (the web app's API client against the API)
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: pnpm --filter @innovo/web test:contract:live
+
+  coverage:
+    name: Unit test coverage (domain rules and importer)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - name: Install
+        run: pnpm install --frozen-lockfile
+      # Fails when a package falls below its floor (thresholds in packages/domain and packages/importer vitest.config.mjs).
+      - name: Coverage with thresholds
+        run: pnpm test:coverage
+      - name: Upload the coverage reports
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: nightly-coverage
+          path: packages/*/coverage/
+          retention-days: 14
+
+  report:
+    name: Open an issue when the night failed
+    needs: [browsers, budgets, coverage]
+    if: ${{ failure() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    steps:
+      - name: Open an issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >-
+          gh issue create --repo "$GITHUB_REPOSITORY"
+          --title "Nightly failed $(date -u +%F)"
+          --body "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"

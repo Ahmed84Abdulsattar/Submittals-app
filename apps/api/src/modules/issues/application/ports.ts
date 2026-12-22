@@ -37,27 +37,7 @@ export interface IssueRepository {
   statusOf(issueId: string): Promise<IssueStatus | null>;
 }
 
-/** One `audit_log` entry of an issue status change (issue.closed, issue.reopened). */
-export interface IssueAuditEntry {
-  readonly actorId: string;
-  readonly action: 'issue.closed' | 'issue.reopened';
-  readonly issueId: string;
-  readonly from: IssueStatus;
-  readonly to: IssueStatus;
-}
-
-export interface IssueAuditTrail {
-  record(entry: IssueAuditEntry): Promise<void>;
-}
-
-/** Runs an edit with a status change and its audit entry in one transaction. */
-export interface IssueUnitOfWork {
-  run<T>(work: () => Promise<T>): Promise<T>;
-}
-
 export const ISSUE_REPOSITORY = Symbol('ISSUE_REPOSITORY');
-export const ISSUE_AUDIT_TRAIL = Symbol('ISSUE_AUDIT_TRAIL');
-export const ISSUE_UNIT_OF_WORK = Symbol('ISSUE_UNIT_OF_WORK');
 
 /** The submittals issues affect (ADR-0017 A2). Row-level security: only links to projects the user can open are seen or written. */
 export interface IssueLinkStore {

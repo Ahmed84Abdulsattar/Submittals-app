@@ -8,7 +8,7 @@ export const DEFAULT_LOGIN_RATE_LIMIT = 100;
 /** Bounded memory: past this many addresses the expired windows are swept, then the oldest dropped. */
 const MAX_TRACKED_KEYS = 10_000;
 
-/** Routes that check a password: each call counts against the caller's address. */
+/** Routes that check a password: each call counts against the caller's address. Compared in lower case, whatever the path's case. */
 const LIMITED_ROUTES: readonly string[] = ['/api/auth/login', '/api/auth/change-password'];
 
 interface Window {
@@ -70,7 +70,7 @@ function tooManyRequests(retryAfterSeconds: number): ProblemDetails {
  */
 export function loginRateLimit(limit: number, logger: Logger, limiter = new FixedWindowLimiter(limit, LOGIN_RATE_WINDOW_MS)) {
   return (request: Request, response: Response, next: NextFunction): void => {
-    if (request.method !== 'POST' || !LIMITED_ROUTES.includes(request.path.replace(/\/+$/, ''))) {
+    if (request.method !== 'POST' || !LIMITED_ROUTES.includes(request.path.toLowerCase().replace(/\/+$/, ''))) {
       next();
       return;
     }

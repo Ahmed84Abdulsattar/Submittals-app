@@ -5,7 +5,7 @@ import type { ContractTarget } from './target';
 
 /** Impact log per category (ADR-0023). Other tests and the seed add issues too, so only differences are checked. */
 export function describeIssueCategories(clients: Clients, target: ContractTarget): void {
-  const { engineer, viewer } = clients;
+  const { admin, engineer, viewer } = clients;
   const NAME = 'Contract category';
   const groups = async (): Promise<IssueCategoryGroup[]> => (await viewer.listIssueCategories('IMPACT')).items;
   const none = (items: readonly IssueCategoryGroup[]): number => items.find((g) => g.category === null)?.total ?? 0;
@@ -17,9 +17,9 @@ export function describeIssueCategories(clients: Clients, target: ContractTarget
       await add(NAME);
       const closed = await add(NAME);
       const reopened = await add('contract  CATEGORY ');
-      await engineer.updateIssue(closed.id, { status: 'CLOSED' });
-      await engineer.updateIssue(reopened.id, { status: 'CLOSED' });
-      await engineer.updateIssue(reopened.id, { status: 'REOPENED' });
+      await admin.updateIssue(closed.id, { status: 'CLOSED' });
+      await admin.updateIssue(reopened.id, { status: 'CLOSED' });
+      await admin.updateIssue(reopened.id, { status: 'REOPENED' });
       await add(null);
       const after = await groups();
       expect(after.find((g) => g.category === NAME)).toEqual({ category: NAME, open: 2, closed: 1, total: 3 });

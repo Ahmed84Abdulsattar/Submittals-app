@@ -1,7 +1,9 @@
 import { GraphRequestError } from '../../domain/errors';
-import type { FetchLike } from './graph-http';
+import { isTimeout, type FetchLike } from './graph-http';
 
 const LOGIN_ROOT = 'https://login.microsoftonline.com';
+/** Longest wait for one token request, its answer included: a stalled connection must not hold a job for ever. */
+export const ENTRA_TIMEOUT_MS = 30_000;
 export const DELEGATED_SCOPE = 'Files.Read.All Sites.Read.All offline_access';
 export const APP_SCOPE = 'https://graph.microsoft.com/.default';
 
@@ -54,6 +56,7 @@ export class EntraClient {
     private readonly tenantId: string,
     private readonly clientId: string,
     private readonly clientSecret: string | null,
+    private readonly timeoutMs: number = ENTRA_TIMEOUT_MS,
   ) {}
 
   clientCredentials(): Promise<TokenGrant> {
@@ -108,13 +111,22 @@ export class EntraClient {
     return toGrant(body, response.status);
   }
 
-  private post(path: string, fields: Record<string, string | null>): Promise<Response> {
+  /** The answer is read whole under the request's timeout and handed back buffered (token answers are small). */
+  private async post(path: string, fields: Record<string, string | null>): Promise<Response> {
     const url = `${LOGIN_ROOT}/${encodeURIComponent(this.tenantId)}/oauth2/v2.0/${path}`;
-    return this.fetcher(url, {
-      method: 'POST',
-      headers: { 'content-type': 'application/x-www-form-urlencoded' },
-      body: form(fields),
-    });
+    try {
+      const response = await this.fetcher(url, {
+        method: 'POST',
+        headers: { 'content-type': 'application/x-www-form-urlencoded' },
+        body: form(fields),
+        signal: AbortSignal.timeout(this.timeoutMs),
+      });
+      const text = await response.text();
+      return new Response(text === '' ? null : text, { status: response.status, headers: response.headers });
+    } catch (error) {
+      if (isTimeout(error)) throw new GraphRequestError(0, `${path} request timed out`, 'TIMEOUT');
+      throw error;
+    }
   }
 }
 

@@ -59,8 +59,11 @@ const confirmButton = () => screen.findByRole('button', { name: 'Confirm and clo
 describe('Month-end page', () => {
   it('says why the running month is not here and from when it can be closed; the figures name their day', async () => {
     renderScreen(<MonthEndPage />, server());
-    expect(await screen.findByText(/October 2026 is still running\. It can be closed from 1 Nov 2026/)).toBeTruthy();
+    const running = await screen.findByText(/October 2026 is still running\. It can be closed from 1 Nov 2026/);
+    // Said in a note, with the automatic closing; the title row carries only the count.
+    expect(running.closest('[role="note"]')?.textContent).toContain('closed automatically');
     expect(await screen.findByText(/As they stood on 30 Sep 2026/)).toBeTruthy();
+    expect(screen.getByText('2 months waiting to be closed')).toBeTruthy();
   });
 
   it('opens the first waiting month: figures, what needs a look, issues and when it closes by itself', async () => {
@@ -173,7 +176,9 @@ describe('Month-end page', () => {
     cleanup();
     const listMonthsAwaitingClose = vi.fn(() => Promise.resolve({ items: [] }));
     renderScreen(<MonthEndPage />, { listMonthsAwaitingClose }, VIEWER);
-    expect(await screen.findByText('Only administrators close months')).toBeTruthy();
+    const state = await screen.findByTestId('no-access');
+    expect(within(state).getByRole('heading', { name: 'Only administrators close months' })).toBeTruthy();
+    expect(screen.queryByText(/waiting to be closed$/)).toBeNull();
     expect(listMonthsAwaitingClose).not.toHaveBeenCalled();
   });
 });

@@ -12,19 +12,28 @@ const OTHER_RETRIES = 1;
 const retry = (failures: number, error: unknown): boolean => failures < (isServiceBusy(error) ? BUSY_RETRIES : OTHER_RETRIES);
 
 /**
+/** The filter lists and whether they are on their way (the selects say "loading", not "nothing to choose"). */
+export interface FilterOptionsState {
+  /** Undefined until the projects are known and the lists have loaded. */
+  data: FilterOptions | undefined;
+  /** True only while a request runs for lists not loaded yet (false with no project to ask about). */
+  isLoading: boolean;
+}
+
+/**
  * The distinct values present in one log, for the filter lists: of the one project given, or (several given) of every
- * active project in a single request. Undefined until the projects are known and the lists have loaded. A failure that
- * outlasts the retries is shown by the filter bar (`FilterOptionsNotice`), with its own Retry.
+ * active project in a single request. A failure that outlasts the retries is shown by the filter bar
+ * (`FilterOptionsNotice`), with its own Retry.
  */
-export function useFilterOptions(projectIds: readonly string[], logType: LogType): FilterOptions | undefined {
+export function useFilterOptions(projectIds: readonly string[], logType: LogType): FilterOptionsState {
   const client = useApiClient();
   const [first, ...more] = projectIds;
   const one = more.length === 0 ? first : undefined;
-  const { data } = useQuery({
+  const { data, isLoading } = useQuery({
     queryKey: one === undefined ? queryKeys.portfolioFilterOptions(logType) : queryKeys.filterOptions(one, logType),
     queryFn: () => (one === undefined ? client.getPortfolioFilterOptions(logType) : client.getFilterOptions(one, logType)),
     enabled: first !== undefined,
     retry,
   });
-  return data;
+  return { data, isLoading };
 }

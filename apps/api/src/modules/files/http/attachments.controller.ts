@@ -14,14 +14,13 @@ import {
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import type { Response } from 'express';
-import { Auth, RequirePermission, type RequestAuth } from '../../../common';
+import { Auth, RequirePermission, UploadGate, callerOf, type RequestAuth } from '../../../common';
 import { DeleteAttachment } from '../application/delete-attachment';
 import { DownloadAttachment } from '../application/download-attachment';
 import { ListAttachments } from '../application/list-attachments';
 import type { Actor } from '../application/ports';
 import { UploadAttachment, type UploadedFile as Upload } from '../application/upload-attachment';
 import { contentDisposition } from '../../../platform/file-name';
-import { FilesErrorInterceptor } from './files-error.interceptor';
 
 /** The part of a multer file the controller reads (multer keeps uploads in memory when no destination is set). */
 interface MulterFile {
@@ -31,7 +30,7 @@ interface MulterFile {
 }
 
 /**
- * Multipart limits (security review L6): one `file` part and no text fields beyond a couple of tiny ones. Too many
+ * Multipart limits: one `file` part and no text fields beyond a couple of tiny ones. Too many
  * parts / fields / files or a long field is a 400 (VALIDATION_FAILED naming the multer limit), a big file a 413.
  */
 const UPLOAD_LIMITS = {
@@ -48,15 +47,13 @@ const toUpload = (file: MulterFile | undefined): Upload | undefined =>
     ? undefined
     : { originalName: file.originalname, declaredType: file.mimetype, bytes: file.buffer };
 
-const actorOf = (auth: RequestAuth): Actor => ({
-  userId: auth.user.id,
-  isAdmin: auth.user.role === 'ADMIN',
-  canCorrect: auth.permissions.includes('submittal:correct'),
-});
+const actorOf = (auth: RequestAuth): Actor => {
+  const { userId, isAdmin, permissions } = callerOf(auth);
+  return { userId, isAdmin, canCorrect: permissions.has('submittal:correct') };
+};
 
 /** `/api/projects/:projectId/submittals/:submittalId/attachments`: thin; the rules live in the use cases. */
 @Controller('projects/:projectId/submittals/:submittalId/attachments')
-@UseInterceptors(FilesErrorInterceptor)
 export class AttachmentsController {
   constructor(
     @Inject(ListAttachments) private readonly list: ListAttachments,
@@ -77,6 +74,8 @@ export class AttachmentsController {
   @Post()
   @RequirePermission('attachments:write')
   @UseInterceptors(
+    // First: a slot of the process upload gate before multer buffers the file (503 SERVICE_BUSY when all are taken).
+    UploadGate(),
     // defParamCharset: browsers send the file name as raw UTF-8, multer's default is latin1 (penetration test F4).
     FileInterceptor('file', { limits: UPLOAD_LIMITS, defParamCharset: 'utf8' }),
   )
@@ -97,12 +96,13 @@ export class AttachmentsController {
   @Get(':attachmentId')
   @RequirePermission('attachments:read')
   async downloadAttachment(
+    @Auth() auth: RequestAuth,
     @Param('projectId') projectId: string,
     @Param('submittalId') submittalId: string,
     @Param('attachmentId') attachmentId: string,
     @Res({ passthrough: true }) response: Response,
   ): Promise<StreamableFile> {
-    const file = await this.download.execute(projectId, submittalId, attachmentId);
+    const file = await this.download.execute(auth.user.id, projectId, submittalId, attachmentId);
     response.set({
       'Content-Type': file.contentType,
       'Content-Disposition': contentDisposition(file.fileName),

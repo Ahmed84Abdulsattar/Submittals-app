@@ -8,7 +8,7 @@ export function SubmittalRef({ submittalRef, rev }: { submittalRef: string; rev:
   return (
     <span className="block min-w-0">
       <span className="block font-semibold wrap-anywhere">{submittalRef}</span>
-      <span className="block text-caption font-normal text-fg-muted">{projectMessages.rev(rev)}</span>
+      <span className="block text-xs font-normal text-fg-muted">{projectMessages.rev(rev)}</span>
     </span>
   );
 }

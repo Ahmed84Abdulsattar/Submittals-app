@@ -9,5 +9,7 @@ export default defineConfig({
     testTimeout: 60_000,
     hookTimeout: 120_000,
     fileParallelism: false,
+    // Many files run ordered tests on one database: keep the written order.
+    sequence: { shuffle: false },
   },
 });

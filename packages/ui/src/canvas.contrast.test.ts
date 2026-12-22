@@ -31,10 +31,10 @@ function stack(base: string, ...over: string[]): string {
 
 const AA = 4.5;
 
-describe.each(Object.entries(themes))('v3 canvas, composited AA, %s theme', (name, v) => {
+describe.each(Object.entries(themes))('canvas, composited AA, %s theme', (name, v) => {
   const baseStops = (v['canvas-base'] ?? '').match(/#[0-9a-f]{6}/gi) ?? [];
-  const peaks = ['aura-aqua', 'aura-ocean', 'aura-periwinkle', 'aura-teal'].map((k) => v[k] ?? '');
-  // Every canvas colour a card can sit on: each base stop alone and with each mesh blob at its strongest.
+  const peaks = ['aura-aqua'].map((k) => v[k] ?? '');
+  // Every canvas colour a card can sit on: each base stop alone and with the aqua light at its strongest.
   const backdrops = baseStops.flatMap((b) => [b, ...peaks.map((p) => stack(b, p))]);
   const card = (backdrop: string) => stack(backdrop, v['glass-card'] ?? '');
   const fg = v['fg'] ?? '';
@@ -78,13 +78,12 @@ describe.each(Object.entries(themes))('v3 canvas, composited AA, %s theme', (nam
   });
 });
 
-describe('v3 surfaces stay simple', () => {
-  it('frosts the side panel, KPI band and cards (Option A) but never the raised tile', () => {
+describe('surfaces stay simple', () => {
+  it('never frosts cards, the KPI strip or the raised tile; the canvas has one light only', () => {
     const glass = read('glass.css');
-    expect(glass).toMatch(/\.glass-card\s*\{[^}]*backdrop-filter: var\(--glass-filter-card\)/);
-    expect(glass).toMatch(/\.glass-kpi\s*\{[^}]*backdrop-filter: var\(--glass-filter-card\)/);
-    expect(glass).toMatch(/--glass-filter-card: blur\(22px\) saturate\(160%\)/);
-    expect(glass).not.toMatch(/\.glass-raised\s*\{[^}]*backdrop-filter/);
+    for (const solid of ['glass-card', 'glass-kpi', 'glass-raised'])
+      expect(glass).not.toMatch(new RegExp(`\\.${solid}\\s*\\{[^}]*backdrop-filter`));
+    expect([...read('canvas.css').matchAll(/radial-gradient/g)]).toHaveLength(1);
   });
   it('has the dark elevation ladder', () => {
     const dark = block("[data-theme='dark']");

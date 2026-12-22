@@ -21,15 +21,14 @@ import {
   Res,
   StreamableFile,
   UploadedFile,
-  UseFilters,
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import type { Response } from 'express';
-import { Auth, RequirePermission, ZodBody, ZodQuery, type RequestAuth } from '../../../common';
+import { Auth, RequirePermission, UploadGate, UploadTooLarge, ZodBody, ZodQuery, type RequestAuth } from '../../../common';
 import { GetProjectImage } from '../application/get-project-image';
 import { RemoveProjectImage, SetProjectImage, SetProjectImageFocus } from '../application/project-image-use-cases';
-import { ProjectImageErrorFilter } from './project-image-error.filter';
+import { ProjectImageTooLargeError } from '../domain';
 
 /** The part of a multer file the controller reads (in memory: no destination is set). */
 interface MulterFile {
@@ -45,7 +44,8 @@ const singlePhoto = FileInterceptor('file', { limits: { fileSize: MAX_PROJECT_IM
 
 /** `/api/projects/:projectId/image` (D43). Thin: validate, call the use case, map to HTTP. */
 @Controller('projects/:projectId/image')
-@UseFilters(ProjectImageErrorFilter)
+// Multer stops a body far above the limit itself: the same answer as the use case's own size check.
+@UploadTooLarge(() => new ProjectImageTooLargeError(MAX_PROJECT_IMAGE_BYTES))
 export class ProjectImageController {
   constructor(
     @Inject(GetProjectImage) private readonly getImage: GetProjectImage,
@@ -78,7 +78,7 @@ export class ProjectImageController {
 
   @Put()
   @RequirePermission('projects:image')
-  @UseInterceptors(singlePhoto)
+  @UseInterceptors(UploadGate(), singlePhoto)
   upload(
     @Auth() auth: RequestAuth,
     @Param('projectId') projectId: string,

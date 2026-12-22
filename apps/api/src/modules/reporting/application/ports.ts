@@ -106,7 +106,9 @@ export interface SnapshotStore {
   find(key: SnapshotKey): Promise<StoredSnapshot | null>;
   /** Versions of a project (oldest first); filtered by month and log type when given. */
   versions(projectId: string, filter: { month?: IsoMonth; logType?: LogType }): Promise<readonly StoredVersion[]>;
-  /** The versions of one month of many projects, in one read (the portfolio close, M4). */
+  /** The newest version of one month and log type of each of many projects that closed it (the portfolio snapshot). */
+  newestOfMonth(projectIds: readonly string[], logType: LogType, month: IsoMonth): Promise<readonly StoredSnapshot[]>;
+  /** The versions of one month of many projects, in one read (the portfolio close). */
   versionsOfMonth(projectIds: readonly string[], month: IsoMonth): Promise<readonly StoredVersion[]>;
   rows(key: SnapshotKey, window: RowWindow): Promise<{ readonly items: readonly Submittal[]; readonly total: number } | null>;
 }

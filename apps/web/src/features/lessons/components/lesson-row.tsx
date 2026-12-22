@@ -1,5 +1,5 @@
 import { useId } from 'react';
-import { cx, formatDate, formatShortDate } from '@innovo/ui';
+import { cx, formatShortDate } from '@innovo/ui';
 import type { Lesson } from '@innovo/contracts';
 import type { LessonControls } from '../lib/controls';
 import { highlight } from '../lib/highlight';
@@ -19,18 +19,18 @@ export interface LessonRowProps {
   onToggle: () => void;
 }
 
-/** Title 17 / 600, then the takeaway ("Next time", the recommendation) in 15 / 400. No project tag (D46). */
-function Summary({ lesson, open, query }: Pick<LessonRowProps, 'lesson' | 'open' | 'query'>) {
+/** Title 16 / 600, then the takeaway ("Next time", the recommendation) in 14 / 400. No project tag (D46). */
+function LessonSummary({ lesson, open, query }: Pick<LessonRowProps, 'lesson' | 'open' | 'query'>) {
   return (
     <>
-      <span className="text-[1.0625rem] font-semibold leading-6 tracking-[-0.01em]">
+      <span className="text-base font-semibold">
         {highlight(lesson.title, query)}
       </span>{' '}
       <span className="block">
-        <span className="me-2 text-[0.6875rem] font-semibold uppercase tracking-[0.08em] text-fg-muted">
+        <span className="me-2 text-xs font-medium text-fg-muted">
           {m.list.nextTime}
         </span>{' '}
-        <span className={cx('text-[0.9375rem] leading-6', !open && 'line-clamp-2')}>
+        <span className={cx('text-sm', !open && 'line-clamp-2')}>
           {highlight(lesson.recommendation, query)}
         </span>
       </span>
@@ -38,7 +38,10 @@ function Summary({ lesson, open, query }: Pick<LessonRowProps, 'lesson' | 'open'
   );
 }
 
-/** The full lesson inside the row: grid rows 0fr to 1fr (360 ms `--ease-move`), inert and hidden while closed. */
+/**
+ * The full lesson inside the row, inert and hidden while closed. It opens at once (nothing slides) and keeps a reading
+ * measure of 45rem while the row itself uses the page width.
+ */
 function ReadInPlace({ id, ...props }: LessonRowProps & { id: string }) {
   const { lesson, open } = props;
   return (
@@ -48,12 +51,9 @@ function ReadInPlace({ id, ...props }: LessonRowProps & { id: string }) {
       aria-label={lesson.title}
       aria-hidden={!open}
       inert={!open}
-      className={cx(
-        'grid transition-[grid-template-rows] duration-[360ms] ease-(--ease-move) motion-reduce:transition-none',
-        open ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]',
-      )}
+      className={cx('col-[2/-1] grid', open ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]')}
     >
-      <div className="min-h-0 overflow-hidden" style={{ contain: 'layout paint' }}>
+      <div className="min-h-0 max-w-[45rem] overflow-hidden" style={{ contain: 'layout paint' }}>
         <LessonDetail lesson={lesson} query={props.query} controls={props.controls} />
       </div>
     </div>
@@ -61,17 +61,17 @@ function ReadInPlace({ id, ...props }: LessonRowProps & { id: string }) {
 }
 
 /**
- * One lesson of the editorial list (v4 14.3): a date column, then the summary as the button that reads it in place.
- * The full lesson opens inside the row; reduced motion opens it at once.
+ * One lesson of the list: date · title (with its takeaway) · author and state, across the page width; the summary is the
+ * button that reads the lesson in place. On phones the author and state go under the title.
  */
 export function LessonRow(props: LessonRowProps) {
   const { lesson, year, open, dimmed, query } = props;
   const regionId = useId();
   return (
     <li className={cx('transition-opacity duration-(--motion-hover)', dimmed && 'opacity-72')}>
-      {year && <h2 className="mb-1 mt-6 text-[0.8125rem] font-semibold uppercase tracking-[0.08em] text-fg-muted">{year}</h2>}
-      <article className="grid grid-cols-[3rem_minmax(0,1fr)] gap-x-3 border-b border-hair py-4 sm:grid-cols-[4rem_minmax(0,1fr)] sm:gap-x-4">
-        <time dateTime={lesson.date} title={formatDate(lesson.date)} className="pt-0.5 text-[0.8125rem] font-medium text-fg-muted">
+      {year && <h2 className="mb-1 mt-6 text-sm font-semibold text-fg-muted">{year}</h2>}
+      <article className="grid grid-cols-[3rem_minmax(0,1fr)] gap-x-3 border-b border-hair py-3 sm:grid-cols-[4rem_minmax(0,1fr)_minmax(10rem,auto)] sm:gap-x-4">
+        <time dateTime={lesson.date} className="pt-0.5 text-xs font-medium text-fg-muted">
           {formatShortDate(lesson.date)}
         </time>
         <div className="min-w-0">
@@ -82,18 +82,18 @@ export function LessonRow(props: LessonRowProps) {
             aria-controls={regionId}
             data-lesson-toggle={lesson.id}
             onClick={props.onToggle}
-            className="ui-focus -m-2 flex w-[calc(100%+1rem)] cursor-pointer flex-col items-start gap-1.5 rounded-xl p-2 text-start transition-colors duration-(--motion-hover) hover:bg-hover"
+            className="ui-focus -m-2 flex w-[calc(100%+1rem)] cursor-pointer flex-col items-start gap-1 rounded-md p-2 text-start transition-colors duration-(--motion-hover) hover:bg-hover"
           >
-            <Summary {...{ lesson, open, query }} />
+            <LessonSummary {...{ lesson, open, query }} />
           </button>
-          {/* The date is said once, in the gutter (the year heading above gives the year; audit 2026-11-23). */}
-          <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
-            <p className="text-caption text-fg-muted">{m.list.by(lesson.author.name)}</p>
-            <LessonStatusTag status={lesson.status} />
-            {lesson.changePending && <ChangePendingTag />}
-          </div>
-          <ReadInPlace {...props} id={regionId} />
         </div>
+        {/* The date is said once, in the gutter (the year heading above gives the year). */}
+        <div className="col-start-2 mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 sm:col-start-3 sm:mt-0 sm:justify-end sm:self-start sm:pt-0.5">
+          <p className="text-xs text-fg-muted">{m.list.by(lesson.author.name)}</p>
+          <LessonStatusTag status={lesson.status} />
+          {lesson.changePending && <ChangePendingTag />}
+        </div>
+        <ReadInPlace {...props} id={regionId} />
       </article>
     </li>
   );

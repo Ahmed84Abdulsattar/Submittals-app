@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { expectProblem, MS, type Clients, type Shared } from './helpers';
 import type { ContractTarget } from './target';
 
+/** Counted by hand in packages/importer/src/fixtures/ms-sample-data.ts: MS-ID-0030 rev 1, MS-VT-0033 rev 1 and MS-LAN-0035 rev 0. */
+const SEPTEMBER_LATEST_ROWS = 3;
+
 /** KPIs of the Material sample must equal the fixture, with the rates the summaries show (docs/05 section 5 and 10.9). */
 export function describeKpis(clients: Clients, target: ContractTarget, shared: Shared): void {
   const { admin, viewer } = clients;
@@ -46,7 +49,8 @@ export function describeKpis(clients: Clients, target: ContractTarget, shared: S
       const { rejection } = await viewer.getKpis(shared.projectId, MS);
       expect(rejection.rate).toBeCloseTo(expected.reviseOrRejected / expected.total, 9);
       expect(rejection.target).toBe(0.1);
-      expect(rejection.met).toBe(rejection.rate !== null && rejection.rate < 0.1);
+      // 3 of 40 = 7.5 % against the 10 % target.
+      expect(rejection.met).toBe(true);
     });
 
     it('reports 12 months of progress with the cumulative approval rate (all revisions)', async () => {
@@ -99,7 +103,8 @@ export function describeKpis(clients: Clients, target: ContractTarget, shared: S
         from: '2026-09-01',
         to: '2026-09-30',
       });
-      expect(ranged.tiles.total).toBeLessThan(expected.total);
+      // Latest rows whose Date Submitted (Planned Submission Date when not submitted) is in September 2026 (D5).
+      expect(ranged.tiles.total).toBe(SEPTEMBER_LATEST_ROWS);
       await expectProblem(
         viewer.getKpis(shared.projectId, { logType: 'MS', location1: ['P01'] }),
         400,

@@ -67,6 +67,12 @@ describe('FilterChips', () => {
     expect(container).toBeEmptyDOMElement();
   });
 
+  it('marks each chip for the shared FLIP hook, so the chips that stay slide when one is removed', () => {
+    render(<FilterChips chips={chips} onRemove={() => undefined} onClearAll={() => undefined} />);
+    const items = within(screen.getByRole('list', { name: 'Active filters' })).getAllByRole('listitem');
+    expect(items.map((li) => li.getAttribute('data-flip-key'))).toEqual(['discipline', 'status', null]);
+  });
+
   it('removes one filter or clears all, each with a descriptive accessible name', async () => {
     const onRemove = vi.fn();
     const onClearAll = vi.fn();

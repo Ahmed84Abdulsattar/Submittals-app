@@ -1,10 +1,11 @@
 import type { PackageCounts, PackageKpis } from '@innovo/contracts';
 import { listParam, type LogType, type PackageBreakdown } from '@innovo/contracts';
+import { locationKey } from '@innovo/domain';
 import type { SortState } from '@innovo/ui';
-import { PROJECT_PARAM, buildReportParams } from '@/shared/filters';
+import { registerHref } from '@/shared/navigation';
 
-/** Key of the rows without a Location 1 (packages/domain `LOCATION_NOT_SET`); the register filters on it too. */
-export const NOT_SET_KEY = '(not set)';
+/** Key of the rows without a Location 1; the register filters on it too. */
+export const NOT_SET_KEY = locationKey(null);
 
 /** A table row: a package, or the whole log (always the last row). Every figure is the API's. */
 export type PackageRow =
@@ -41,13 +42,12 @@ export function packageRows(data: PackageBreakdown, sort: SortState | null): Pac
 }
 
 /** The register on this project and log, narrowed to one package when given. */
-export function registerHref(projectId: string, logType: LogType, item?: PackageKpis): string {
-  const params = buildReportParams(new URLSearchParams({ [PROJECT_PARAM]: projectId }), { logType });
-  if (item !== undefined) params.set('location1', listParam([item.key === NOT_SET_KEY ? NOT_SET_KEY : item.name]));
-  return `/submittals?${params.toString()}`;
+export function packageRegisterHref(projectId: string, logType: LogType, item?: PackageKpis): string {
+  const more: Record<string, string> = item === undefined ? {} : { location1: listParam([item.key === NOT_SET_KEY ? NOT_SET_KEY : item.name]) };
+  return registerHref({ projectId, logType, more });
 }
 
 /** Where a row opens: the register on its submittals. */
 export function rowHrefOf(row: PackageRow, { projectId, logType }: PackageBreakdown): string {
-  return registerHref(projectId, logType, row.kind === 'all' ? undefined : row.item);
+  return packageRegisterHref(projectId, logType, row.kind === 'all' ? undefined : row.item);
 }

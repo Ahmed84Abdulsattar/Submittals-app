@@ -1,11 +1,11 @@
 /**
- * Action link (D36, the default): a tertiary pill, 36 px tall, tinted fill with a 1 px tint edge, label 14 / 600 and a
- * trailing chevron drawn by `ui-action` (so a router Link with only `className={linkClass}` gets it too). Hover lifts
- * 1 px with the glow and nudges the chevron 2 px; press scales to 0.97 (interaction.css). Use it for "Show all",
+ * Action link (the default): a tertiary button look, 36 px tall, 8 px radius, tinted fill with a 1 px tint edge, label
+ * 14 / 600 and a trailing chevron drawn by `ui-action` (so a router Link with only `className={linkClass}` gets it too).
+ * Hover darkens the fill; press scales to 0.98 (interaction.css); nothing lifts. Use it for "Show all",
  * "All files", "Details", "Review rows", "Change" and every other link or button that is an action.
  */
 export const linkClass =
-  'ui-focus ui-press ui-raise ui-action inline-flex min-h-9 max-w-full cursor-pointer items-center gap-1.5 rounded-full border border-edge-tint bg-tint px-3 text-sm font-semibold text-fg no-underline hover:bg-tint-hover active:bg-tint-press aria-disabled:cursor-not-allowed aria-disabled:opacity-(--opacity-disabled)';
+  'ui-focus ui-press ui-action inline-flex min-h-9 max-w-full cursor-pointer items-center gap-1.5 rounded-md border border-edge-tint bg-tint px-3 text-sm font-semibold text-fg no-underline hover:bg-tint-hover active:bg-tint-press aria-disabled:cursor-not-allowed aria-disabled:opacity-(--opacity-disabled)';
 
 /**
  * Inline link, ONLY for a link inside running text or a name that is the link (a file name in a sentence): slate,

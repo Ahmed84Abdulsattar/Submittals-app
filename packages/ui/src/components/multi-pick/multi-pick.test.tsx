@@ -97,4 +97,12 @@ describe('MultiPick', () => {
     expect(field()).toHaveAccessibleDescription('Everyone still sees it. Choose a project');
     expect(field()).toHaveAttribute('aria-invalid', 'true');
   });
+
+  it('while its options load, is off with a spinner and its chips cannot be removed', () => {
+    const { container } = render(<Harness start={['p1']} loading />);
+    expect(field()).toBeDisabled();
+    expect(field()).toHaveAttribute('aria-busy', 'true');
+    expect(container.querySelector('.ui-spinner')).not.toBeNull();
+    expect(screen.queryByRole('button', { name: /Remove/ })).toBeNull();
+  });
 });

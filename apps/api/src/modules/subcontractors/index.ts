@@ -4,3 +4,5 @@
  */
 export { SubcontractorsModule } from './subcontractors.module';
 export { ListSubcontractors } from './application/list-subcontractors';
+/** How this module's domain errors are answered over HTTP (registered with the problem filter by the composition root). */
+export { SUBCONTRACTORS_PROBLEMS } from './http/subcontractors-problems';

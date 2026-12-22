@@ -1,10 +1,10 @@
 import { NO_SUBCONTRACTOR } from '../codes';
-import type { EvaluatedRow } from '../evaluate/types';
 import { ratio } from '../ratio';
-import { refKeyOf } from '../rules/revision';
 import { subcontractorKey } from '../rules/subcontractor-key';
-import { selectRows, type KpiOptions, type ProjectRows } from './compute-kpis';
-import { addRow, countWithRate, emptyTally, isCounted, rejectionOf, type Tally } from './tally';
+import { sumTallies, type ProjectDigest } from './digest';
+import { digestsOfProjects } from './digest-build';
+import type { KpiOptions, ProjectRows } from './select';
+import { countWithRate, emptyTally, rejectionOf, type Tally } from './tally';
 import type { CountWithRate, Rate, RejectionVsTarget } from './types';
 
 /**
@@ -55,7 +55,9 @@ export interface SubcontractorPerformance {
   readonly wholeLog: WholeLogFigures;
 }
 
-interface Figures {
+const NONE_KEY = subcontractorKey(NO_SUBCONTRACTOR);
+
+interface Totals {
   tally: Tally;
   reviewedRev0: number;
   approvedRev0: number;
@@ -63,87 +65,41 @@ interface Figures {
   rounds: number;
 }
 
-const emptyFigures = (): Figures => ({
-  tally: emptyTally(),
-  reviewedRev0: 0,
-  approvedRev0: 0,
-  submitted: 0,
-  rounds: 0,
-});
-
-const NONE_KEY = subcontractorKey(NO_SUBCONTRACTOR);
-
-const keyOf = (e: EvaluatedRow): string => e.subcontractor.key;
-
-/** One submittal of one subcontractor on a project. */
-const submittalOf = (e: EvaluatedRow): string =>
-  `${e.row.logType}|${keyOf(e)}|${refKeyOf(e.row.submittalRef)}`;
-
-const isSubmitted = (e: EvaluatedRow): boolean =>
-  e.row.dateSubmitted !== null || e.row.consultantCode !== null;
-
-function figuresFor(byKey: Map<string, Figures>, key: string): Figures {
-  const found = byKey.get(key);
-  if (found !== undefined) return found;
-  const created = emptyFigures();
-  byKey.set(key, created);
-  return created;
-}
-
-function addRev0(figures: Figures, e: EvaluatedRow): void {
-  if (e.row.rev !== 0 || (e.kpiCategory !== 'APPROVED' && e.kpiCategory !== 'REJECTED')) return;
-  figures.reviewedRev0 += 1;
-  if (e.kpiCategory === 'APPROVED') figures.approvedRev0 += 1;
-}
-
-/**
- * Adds one project: the latest rows of the selection give the KPIs; the earlier revisions of these same submittals
- * (whatever their dates) give the Rev 0 answer and the number of rounds. Terminated revisions (X) never count.
- */
-function addProject(
-  byKey: Map<string, Figures>,
-  latest: readonly EvaluatedRow[],
-  revisions: readonly EvaluatedRow[],
-): void {
-  const selected = new Set(latest.map(submittalOf));
-  for (const e of latest) addRow(figuresFor(byKey, keyOf(e)).tally, e);
-  const highest = new Map<string, { readonly key: string; readonly rev: number }>();
-  for (const e of revisions) {
-    const id = submittalOf(e);
-    if (e.revisionState === 'X' || !selected.has(id)) continue;
-    addRev0(figuresFor(byKey, keyOf(e)), e);
-    if (isSubmitted(e) && e.row.rev >= (highest.get(id)?.rev ?? 0))
-      highest.set(id, { key: keyOf(e), rev: e.row.rev });
+/** Everyone's figures by key, summed over the projects. */
+function totalsByKey(projects: readonly ProjectDigest[]): Map<string, Totals> {
+  const byKey = new Map<string, Totals>();
+  for (const f of projects.flatMap((p) => p.digest.subcontractorFigures)) {
+    const sum = byKey.get(f.key) ?? { tally: emptyTally(), reviewedRev0: 0, approvedRev0: 0, submitted: 0, rounds: 0 };
+    sum.tally = sumTallies([sum.tally, f.tally]);
+    sum.reviewedRev0 += f.reviewedRev0;
+    sum.approvedRev0 += f.approvedRev0;
+    sum.submitted += f.submitted;
+    sum.rounds += f.rounds;
+    byKey.set(f.key, sum);
   }
-  for (const { key, rev } of highest.values()) {
-    const figures = figuresFor(byKey, key);
-    figures.submitted += 1;
-    figures.rounds += rev + 1;
-  }
+  return byKey;
 }
 
-function wholeLogOf(all: readonly Figures[]): WholeLogFigures {
-  const sum = (read: (f: Figures) => number): number => all.reduce((n, f) => n + read(f), 0);
-  const total = sum((f) => f.tally.total);
-  const submitted = sum((f) => f.submitted);
+function wholeLogOf(all: readonly Totals[]): WholeLogFigures {
+  const sum = (read: (t: Totals) => number): number => all.reduce((n, t) => n + read(t), 0);
+  const total = sum((t) => t.tally.total);
+  const submitted = sum((t) => t.submitted);
   return {
-    approvalRate: ratio(sum((f) => f.tally.categories.APPROVED), total),
-    firstTimeApprovalRate: ratio(sum((f) => f.approvedRev0), sum((f) => f.reviewedRev0)),
-    rejectionRate: ratio(sum((f) => f.tally.categories.REJECTED), total),
-    averageReviewRounds: submitted === 0 ? null : sum((f) => f.rounds) / submitted,
+    approvalRate: ratio(sum((t) => t.tally.categories.APPROVED), total),
+    firstTimeApprovalRate: ratio(sum((t) => t.approvedRev0), sum((t) => t.reviewedRev0)),
+    rejectionRate: ratio(sum((t) => t.tally.categories.REJECTED), total),
+    averageReviewRounds: submitted === 0 ? null : sum((t) => t.rounds) / submitted,
   };
 }
 
-const approvalRateOf = (f: Figures): number => ratio(f.tally.categories.APPROVED, f.tally.total) ?? 0;
+const approvalRateOf = (t: Totals): number => ratio(t.tally.categories.APPROVED, t.tally.total) ?? 0;
 
-function rankingOf(byKey: ReadonlyMap<string, Figures>, key: string): SubcontractorRanking {
-  const ranked = [...byKey].filter(([k, f]) => k !== NONE_KEY && f.tally.total >= MIN_RANKED_SUBMITTALS);
+function rankingOf(byKey: ReadonlyMap<string, Totals>, key: string): SubcontractorRanking {
+  const ranked = [...byKey].filter(([k, t]) => k !== NONE_KEY && t.tally.total >= MIN_RANKED_SUBMITTALS);
   const mine = byKey.get(key);
   const isRanked = mine !== undefined && ranked.some(([k]) => k === key);
   return {
-    rank: isRanked
-      ? 1 + ranked.filter(([, f]) => approvalRateOf(f) > approvalRateOf(mine)).length
-      : null,
+    rank: isRanked ? 1 + ranked.filter(([, t]) => approvalRateOf(t) > approvalRateOf(mine)).length : null,
     ranked: ranked.length,
     sample: mine?.tally.total ?? 0,
     minimum: MIN_RANKED_SUBMITTALS,
@@ -151,32 +107,30 @@ function rankingOf(byKey: ReadonlyMap<string, Figures>, key: string): Subcontrac
 }
 
 /**
- * Performance of the subcontractor `key` (merged names resolved) in one log (`options.filter.logTypes`), compared with everyone else in the same
- * selection. Null when none of their latest rows is in it.
+ * Performance of the subcontractor `key` (merged names resolved) in the log these digests were built from, compared with
+ * everyone else in the same selection. Null when none of their latest rows is in it.
  */
+export function subcontractorPerformanceOfDigests(projects: readonly ProjectDigest[], key: string): SubcontractorPerformance | null {
+  const byKey = totalsByKey(projects);
+  const mine = byKey.get(key);
+  if (mine === undefined || mine.tally.total === 0) return null;
+  const targets = projects
+    .filter((p) => p.digest.subcontractorFigures.some((f) => f.key === key && f.tally.total > 0))
+    .map((p) => p.settings.rejectionTarget);
+  return {
+    firstTimeApproval: { ...countWithRate(mine.approvedRev0, mine.reviewedRev0), reviewed: mine.reviewedRev0 },
+    rejection: rejectionOf(mine.tally, targets),
+    reviewRounds: { submitted: mine.submitted, average: mine.submitted === 0 ? null : mine.rounds / mine.submitted },
+    ranking: rankingOf(byKey, key),
+    wholeLog: wholeLogOf([...byKey.values()]),
+  };
+}
+
+/** `subcontractorPerformanceOfDigests` of these projects' rows, in one log (`options.filter.logTypes`). */
 export function computeSubcontractorPerformance(
   projects: readonly ProjectRows[],
   key: string,
   options: KpiOptions,
 ): SubcontractorPerformance | null {
-  const everyone: KpiOptions = { ...options, filter: { ...options.filter, subcontractors: undefined } };
-  const byKey = new Map<string, Figures>();
-  const targets: number[] = [];
-  for (const project of projects) {
-    const latest = selectRows([project], everyone).filter(isCounted);
-    addProject(byKey, latest, selectRows([project], everyone, false));
-    if (latest.some((e) => keyOf(e) === key)) targets.push(project.settings.rejectionTarget);
-  }
-  const mine = byKey.get(key);
-  if (mine === undefined || mine.tally.total === 0) return null;
-  return {
-    firstTimeApproval: { ...countWithRate(mine.approvedRev0, mine.reviewedRev0), reviewed: mine.reviewedRev0 },
-    rejection: rejectionOf(mine.tally, targets),
-    reviewRounds: {
-      submitted: mine.submitted,
-      average: mine.submitted === 0 ? null : mine.rounds / mine.submitted,
-    },
-    ranking: rankingOf(byKey, key),
-    wholeLog: wholeLogOf([...byKey.values()]),
-  };
+  return subcontractorPerformanceOfDigests(digestsOfProjects(projects, options), key);
 }

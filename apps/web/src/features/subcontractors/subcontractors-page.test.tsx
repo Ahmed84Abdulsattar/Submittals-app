@@ -5,6 +5,7 @@ import type { ApiClient } from '@/shared/api';
 import { currentPath, currentSearch, navigationMock, resetUrl } from '@/shared/filters/test-navigation';
 import { renderScreen } from '@/shared/filters/test-utils';
 import { emptyKpis, kpis } from '@/shared/project/test-utils';
+import { withScopeBar } from '@/shared/layout/test-scope';
 import { SubcontractorsPage } from './subcontractors-page';
 import { pickProject, chosenProject } from '@/shared/filters/test-pick-project';
 
@@ -31,12 +32,12 @@ function names(table: HTMLElement): string[] {
 }
 
 
-/** One project chosen (`projectIds=p1`): the project's KPI summary carries the rows. */
+/** One project chosen (`project=p1`): the project's KPI summary carries the rows. */
 function renderProject(getKpis: () => Promise<KpiSummary>, extra: Partial<ApiClient> = {}) {
   const params = currentSearch();
-  params.set('projectIds', 'p1');
+  params.set('project', 'p1');
   resetUrl(params.toString());
-  return renderScreen(<SubcontractorsPage />, { getKpis, ...extra });
+  return renderScreen(withScopeBar(<SubcontractorsPage />), { getKpis, ...extra });
 }
 
 const withSubs = (subcontractors: SubcontractorKpis[]) => () => Promise.resolve({ ...kpis, subcontractors });
@@ -45,7 +46,7 @@ const withSubs = (subcontractors: SubcontractorKpis[]) => () => Promise.resolve(
 function renderPortfolio(items: SubcontractorDirectoryEntry[], extra: Partial<ApiClient> = {}) {
   const listSubcontractors = vi.fn(() => Promise.resolve({ items }));
   const getPortfolioKpis = vi.fn(() => Promise.resolve(kpis));
-  renderScreen(<SubcontractorsPage />, { listSubcontractors, getPortfolioKpis, ...extra });
+  renderScreen(withScopeBar(<SubcontractorsPage />), { listSubcontractors, getPortfolioKpis, ...extra });
   return { listSubcontractors, getPortfolioKpis };
 }
 
@@ -79,12 +80,12 @@ describe('Subcontractors across projects (D42)', () => {
     expect(Object.fromEntries(currentSearch())).toEqual({ logType: 'AB', discipline: 'ARC', subcontractor: '(none)' });
   });
 
-  it('switches to one project with the project picker', async () => {
+  it('switches to one project with the scope bar\'s project picker, written as `project`', async () => {
     const getKpis = vi.fn(withSubs([sub('a', 'Alpha', 10, 0.5)]));
     renderPortfolio([], { getKpis });
     await screen.findByText('No subcontractors yet');
     await pickProject('p1');
-    await waitFor(() => expect(currentSearch().get('projectIds')).toBe('p1'));
+    await waitFor(() => expect(currentSearch().get('project')).toBe('p1'));
   });
 
   it('keeps the directory on screen, dimmed and busy, until the chosen project’s figures arrive (D55)', async () => {
@@ -115,7 +116,8 @@ describe('Subcontractors of one project', () => {
     expect(within(table).queryByRole('columnheader', { name: /Projects/ })).toBeNull();
     expect(screen.getByTestId('kpi-approved-value').textContent).toBe('95.2%');
     expect(screen.queryByTestId('kpi-total-value')).toBeNull();
-    expect(screen.getByText('1,695 latest submittals', { exact: false })).toBeTruthy();
+    // The header names the count only: the project is shown in the scope bar, not repeated under the title.
+    expect(screen.getByText('1,695 latest submittals')).toBeTruthy();
   });
 
   it('draws each row as a distribution bar of the API counts, named for screen readers', async () => {
@@ -186,9 +188,11 @@ describe('Subcontractors of one project', () => {
     expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
   });
 
-  it('sizes the Log control to its labels, as every control row does (the row stays one line on a laptop)', async () => {
+  it('has no Project picker nor Log switch of its own: one of each, in the scope bar (ADR-0026)', async () => {
     renderProject(withSubs([sub('a', 'Alpha', 10, 0.5)]));
     await screen.findByText('Alpha');
-    expect(screen.getByRole('radiogroup', { name: 'Log' }).getAttribute('data-fit')).toBe('content');
+    expect(screen.getAllByRole('combobox', { name: 'Project' })).toHaveLength(1);
+    expect(screen.getAllByRole('radiogroup', { name: 'Log' })).toHaveLength(1);
+    expect(screen.getByRole('group', { name: 'Filters' }).contains(screen.getByRole('radiogroup', { name: 'Log' }))).toBe(false);
   });
 });

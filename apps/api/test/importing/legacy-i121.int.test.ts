@@ -4,6 +4,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createProject } from '../db/factories';
 import { startTestDatabase, type TestDatabase } from '../db/test-database';
 import { adminClient, type TestApp } from '../http/test-app';
+import { seedTemplate } from '../support/seed-template';
 import { startImportingApp } from './app';
 import { UploadClient, type UploadReply } from './uploads';
 
@@ -12,14 +13,6 @@ const LEGACY = resolve(__dirname, '../../../../source-data/legacy');
 const MS_FILE = resolve(LEGACY, 'materials/i121-Log - Material Submittal Log.xlsx');
 const SD_FILE = resolve(LEGACY, 'shop-drawings/121-Log - Shop Drawings - Architectural (1).xlsx');
 const present = existsSync(MS_FILE) && existsSync(SD_FILE);
-
-async function seedTemplate(prisma: TestDatabase['prisma']): Promise<string> {
-  const template = await prisma.templateVersion.create({ data: { code: 'unified-v1', name: 'T' } });
-  const set = await prisma.referenceSet.create({ data: { templateVersionId: template.id, scopeKey: 'TEMPLATE' } });
-  const codes = [['A', 'APPROVED'], ['B', 'APPROVED'], ['C', 'REJECTED'], ['D', 'REJECTED'], ['E', 'OTHER'], ['TR', 'OTHER'], ['UR', 'UNDER_REVIEW'], ['NS', 'NOT_SUBMITTED']] as const;
-  await prisma.statusCode.createMany({ data: codes.map(([code, category], seq) => ({ referenceSetId: set.id, code, description: code, category, seq })) });
-  return template.id;
-}
 
 /** Analyse, then commit with what analyse proposed (the one-step import, D30). */
 async function importFile(admin: UploadClient, path: string, logType: 'SD' | 'MS'): Promise<{ analysed: UploadReply; committed: UploadReply }> {

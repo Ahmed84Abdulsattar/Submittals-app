@@ -1,5 +1,7 @@
 import type { ExportPeriod, LogType, LookAhead, SubmittalExportQuery } from '@innovo/contracts';
+import { LOG_TYPE_NAMES } from '@innovo/domain';
 import type { MetaLine } from '@innovo/importer';
+import { shortMonthText } from '../../../platform/month-text';
 
 /**
  * The lines above an exported table (title and meta): which project, log, period and filters the sheet holds, when it was
@@ -7,16 +9,11 @@ import type { MetaLine } from '@innovo/importer';
  * ("19 Oct 2026 · 09:00", business time zone) as real Excel date-times.
  */
 
-/** "Shop Drawings", "Materials", "As Built": the name of a log wherever a screen shows it. */
-export const LOG_NAMES: Readonly<Record<LogType, string>> = { SD: 'Shop Drawings', MS: 'Materials', AB: 'As Built' };
-
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'] as const;
+/** "Shop Drawings", "Materials", "As Built": the domain's name of a log, the same on every screen and export. */
+export const LOG_NAMES: Readonly<Record<LogType, string>> = LOG_TYPE_NAMES;
 
 /** "Jan 2026" of "2026-01". */
-export function monthName(month: string): string {
-  const [year, at = 0] = month.split('-').map(Number);
-  return `${MONTHS[at - 1] ?? ''} ${year}`;
-}
+export const monthName = shortMonthText;
 
 /** "Whole project", "Jan 2026" or "Jan 2026 – Mar 2026". */
 export function periodText({ fromMonth, toMonth }: ExportPeriod): string {

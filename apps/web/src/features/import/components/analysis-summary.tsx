@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import type { AnalysisReady } from '@innovo/contracts';
-import { Button, Figure, Icon } from '@innovo/ui';
+import { Button, Figure, Icon, Notice } from '@innovo/ui';
 import { flowMessages } from '../flow-messages';
 import { fileWarningLabels } from '../lib/code-labels';
 import { scanMessages } from '../scan-messages';
@@ -15,7 +15,7 @@ import { ReviewList, SkippedList } from './skipped-list';
 const m = flowMessages.summary;
 const sm = scanMessages.manifest;
 
-/** To add · To change · To remove at 28 / 600, rolling from 0 (zeros muted), then one muted line of what else was read. */
+/** To add · To change · To remove at 24 / 600 (zeros muted), then one muted line of what else was read. */
 function Numbers({ analysis }: { analysis: AnalysisReady }) {
   const c = analysis.counts;
   const items: [string, number][] = [
@@ -34,8 +34,8 @@ function Numbers({ analysis }: { analysis: AnalysisReady }) {
         {items.map(([label, n]) => (
           <div key={label} className="flex min-w-0 flex-col-reverse gap-0.5">
             <dt className="text-xs text-fg-muted">{label}</dt>
-            <dd className="text-[28px] font-semibold leading-none">
-              <Figure value={n} format="count" animate="roll" mutedZero />
+            <dd className="text-2xl font-semibold leading-none">
+              <Figure value={n} format="count" mutedZero />
             </dd>
           </div>
         ))}
@@ -51,7 +51,7 @@ function FileWarnings({ analysis }: { analysis: AnalysisReady }) {
   if (seen.size === 0) return null;
   return (
     <section aria-label={sm.fileWarnings} className="space-y-1">
-      <h3 className="text-[11px] font-semibold uppercase tracking-[0.06em] text-fg-muted">{sm.fileWarnings}</h3>
+      <h3 className="text-xs font-medium text-fg-muted">{sm.fileWarnings}</h3>
       <ul className="space-y-1 text-sm">
         {[...seen].map(([key, w]) => (
           <li key={key} className="flex items-start gap-2">
@@ -69,17 +69,9 @@ function FileWarnings({ analysis }: { analysis: AnalysisReady }) {
 /** The server's block (archived project, log switched to the unified file): the sentence and what to do, before Import. */
 function BlockWarning({ text }: { text: string }) {
   return (
-    <section
-      role="alert"
-      aria-label={flowMessages.blockedTitle}
-      className="space-y-1 rounded-lg border border-review bg-review-tint p-3 text-sm"
-    >
-      <p className="flex items-center gap-2 font-semibold">
-        <Icon name="alert" size={16} />
-        {flowMessages.blockedTitle}
-      </p>
-      <p className="[overflow-wrap:anywhere]">{text}</p>
-    </section>
+    <Notice tone="warning" role="alert" title={flowMessages.blockedTitle}>
+      <span className="[overflow-wrap:anywhere]">{text}</span>
+    </Notice>
   );
 }
 

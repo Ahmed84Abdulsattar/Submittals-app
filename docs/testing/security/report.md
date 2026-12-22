@@ -7,12 +7,19 @@ Scope: the owner's own app, tested on localhost only (authorised testing). The A
 ## 1. How to run
 ```
 pnpm --filter @innovo/api exec vitest run --config vitest.int.config.ts test/security/<file>   # one file at a time
-pnpm exec playwright test -c e2e/security/playwright.security.config.ts                       # needs a demo build in apps/web/.next
 pnpm audit --prod
 ```
 The cases are generated from `packages/contracts/openapi.json` (98 operations, `apps/api/test/security/operations.ts`), so a new endpoint is attacked on the next run. `csp.spec.ts` and `devtools.spec.ts` skip under the main e2e config (dev server, development CSP) and run only with the security config (`SECURITY_E2E=1`).
 
-## 2. Suite inventory (57 tests)
+**Status 21 Dec 2026.** The browser part of this suite (`e2e/security/`: `csp.spec.ts`, `devtools.spec.ts`,
+`xss-render.spec.ts`, 9 tests, and its config) was removed with the demo build (ADR-0028, commit 65fc3e8). The seven API
+files below still run in the CI job `API integration (PostgreSQL via Testcontainers)`. What is left of the browser checks:
+the CSP rules are unit-tested in `apps/web/src/shared/security/security.test.ts`, every page fails `e2e/pages.spec.ts` on a
+CSP console line, and the production smoke (`e2e/smoke/`) checks the deployed headers and the nonce per response. Not
+covered any more: injected script in rendered pages (XSS render) and the bundle / source-map scan (devtools); both are open
+(risk register R-SEC3, to be repeated by the external pen test). The rows of `e2e/security` below are the 26 Nov history.
+
+## 2. Suite inventory (57 tests on 26 Nov; 48 API tests today)
 | File | Tests | What it attacks |
 |---|---:|---|
 | `apps/api/test/security/access-control.int.test.ts` | 8 | Every operation × role × other project. 401 for anonymous, forged and ended sessions; 403 for a missing permission; 404 for another project, a PENDING project or an unknown id; IDOR via another project's object for every role incl. admin; list and filter scoping; import by another project's Project Code (C4); committing another user's upload; privilege escalation and mass assignment |
@@ -86,7 +93,7 @@ Observations (not findings):
 ## 7. Summary by test type
 | Test | Applicable | Evidence | Result | Run on Azure |
 |---|---|---|---|---|
-| Security Testing | Yes | §2–3: 10 files, 57 tests | Pass 57/57 | Re-run misconfig, csp and devtools against the deployed URL (headers, TLS, ingress) |
+| Security Testing | Yes | §2–3: 10 files, 57 tests on 26 Nov; 7 API files (48 tests) since the browser files were removed on 17 Dec | Pass 57/57 (26 Nov) | Re-run misconfig and the production smoke against the deployed URL (headers, TLS, ingress) |
 | Penetration Testing | Yes, automated grey-box | access-control, sql-injection, xss, session, uploads, database-direct, e2e/security | Pass; F1, F3, F4 found and fixed | An external manual pen test before go-live is recommended |
 | Vulnerability Assessment | Yes | §5 | Pass: 0 critical / high; 1 moderate build-time | ACR / Defender for Containers scans |
 | VAPT | Yes | §5 + §6 | Pass | As above |

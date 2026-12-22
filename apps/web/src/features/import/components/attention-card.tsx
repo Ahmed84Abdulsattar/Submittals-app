@@ -4,6 +4,7 @@ import Link from 'next/link';
 import type { FileSummary, ImportAttention, MonthAwaitingClose, SharePointStatus } from '@innovo/contracts';
 import { Card, ErrorState, Skeleton, inlineLinkClass, linkClass } from '@innovo/ui';
 import { WaitingDecision, useDecideWaitingFile, waitingLine } from '@/shared/import';
+import { fileHref } from '@/shared/navigation';
 import { useCan } from '@/shared/session';
 import { useImportAttention, useMonthsAwaitingClose } from '../hooks/use-attention';
 import { AllFilesLink, FailedSyncs, MonthsToClose } from './attention-notices';
@@ -20,7 +21,7 @@ function WaitingFile({ file }: { file: FileSummary }) {
   return (
     <li className="space-y-2 rounded-md border border-review bg-review-tint p-3">
       <p className="text-sm font-medium">
-        <Link href={`/import/files/${encodeURIComponent(file.id)}`} className={inlineLinkClass}>
+        <Link href={fileHref(file.id)} className={inlineLinkClass}>
           {file.fileName}
         </Link>{' '}
         <span className="font-normal text-fg-muted">
@@ -46,7 +47,7 @@ interface MonthsState {
   retry: () => void;
 }
 
-function AllClear() {
+function NothingNeedsAttention() {
   return (
     <div role="status">
       <p className="text-base font-semibold">{m.allClear}</p>
@@ -85,11 +86,11 @@ function RowsToReview({ count }: { count: number }) {
   );
 }
 
-function Content({ data, months, sync }: { data: ImportAttention; months: MonthsState; sync: SharePointStatus | undefined }) {
+function AttentionContent({ data, months, sync }: { data: ImportAttention; months: MonthsState; sync: SharePointStatus | undefined }) {
   const monthCount = months.items?.length ?? 0;
   const clear = data.waitingSyncs === 0 && data.failedSyncs === 0 && data.rowsToReview === 0 && monthCount === 0;
   const synced = data.missingLogs === 0 && (data.unmatchedCount ?? 0) === 0 && !syncNeedsAttention(sync);
-  if (clear && synced && !months.failed) return <AllClear />;
+  if (clear && synced && !months.failed) return <NothingNeedsAttention />;
   return (
     <div className="space-y-4">
       <SyncHealthNotice status={sync} />
@@ -117,7 +118,7 @@ export function AttentionCard() {
     <Card title={m.title} description={m.description}>
       {(attention.isPending || awaiting.isLoading) && <Skeleton className="h-16 w-full" />}
       {attention.isError && <ErrorState title={m.error} message={busyMessageOf(attention.error)} onRetry={() => void attention.refetch()} />}
-      {attention.data && !awaiting.isLoading && <Content data={attention.data} months={months} sync={sync.data} />}
+      {attention.data && !awaiting.isLoading && <AttentionContent data={attention.data} months={months} sync={sync.data} />}
     </Card>
   );
 }

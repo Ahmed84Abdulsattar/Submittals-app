@@ -51,7 +51,7 @@ function FieldSelects({ detected, sheet, choices, onChange }: FieldSelectsProps)
 type PreviewRow = { n: number; cells: Record<string, string> };
 
 /** The first rows of the sheet read the way the current mapping would read them. */
-function Preview({ detected, sheet, choices }: Omit<FieldSelectsProps, 'onChange'>) {
+function MappingPreview({ detected, sheet, choices }: Omit<FieldSelectsProps, 'onChange'>) {
   const fields = detected.fields.filter((f) => choices[f.field]);
   const columnOf = (field: string) => sheet.headers.find((h) => h.header === choices[field])?.column ?? 0;
   const rows: PreviewRow[] = sheet.sampleRows.map((row, i) => ({
@@ -135,7 +135,7 @@ export function LegacyMapping({ detected, submitLabel, busy, failed, blockedReas
           onChange={(field, header) => s.setChoices((c) => ({ ...c, [field]: header }))}
         />
         <h3 className="text-base font-semibold">{m.previewTitle}</h3>
-        <Preview detected={detected} sheet={s.sheet} choices={s.choices} />
+        <MappingPreview detected={detected} sheet={s.sheet} choices={s.choices} />
         {(failed || blockedReason) && (
           <p role="alert" className="text-sm font-medium">
             {blockedReason ?? m.failed}

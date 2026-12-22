@@ -1,7 +1,9 @@
+import { readFile } from 'node:fs/promises';
+import { settle } from './axe';
 import {
-  CHOSEN_PASSWORD, createUser, expect, expectRegisterTotal, firstAdmin, firstSignIn, kpiTile, openFirstRow, projectIdOf, signIn, signOut, submitLogin, test, uploadLog,
+  CHOSEN_PASSWORD, admin, createUser, expect, expectRegisterTotal, firstAdmin, firstSignIn, kpiTile, openFirstRow, projectIdOf, signIn, signOut, submitLogin, test, uploadLog, viewer, manager,
 } from './helpers';
-import { MATERIALS, SHOP_DRAWINGS, countOfPattern, percentPattern } from './workbooks';
+import { MATERIALS, SHOP_DRAWINGS, countOfPattern, percentPattern, readExportSheets } from './workbooks';
 
 /**
  * The main path through the real app, in order: each step builds on the one before (one empty database per run,
@@ -11,9 +13,6 @@ test.describe.configure({ mode: 'serial' });
 test.setTimeout(120_000);
 test.use({ reducedMotion: 'reduce', viewport: { width: 1440, height: 1200 } });
 
-const admin = () => ({ email: firstAdmin().email, password: CHOSEN_PASSWORD });
-const manager = { email: 'tariq@innovogroup.com', password: 'Silver-Bridge-2026#' };
-const viewer = { email: 'vera@innovogroup.com', password: 'Quiet-Harbour-2026#' };
 
 test('without a session every page leads to sign-in, and a wrong password is refused', async ({ page }) => {
   await page.goto('/submittals');
@@ -35,22 +34,32 @@ for (const [title, log] of [['Material', MATERIALS], ['Shop Drawing', SHOP_DRAWI
     await signIn(page, admin());
     await uploadLog(page, log.file());
     await page.goto(`/projects/${log.code}/settings`);
-    await expect(page.getByText(new RegExp(`^${log.code} · `))).toBeVisible({ timeout: 30_000 });
+    // Headed by the name from the file, with the Project Code (C4) under it.
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(log.name, { timeout: 30_000 });
+    await expect(page.getByRole('main').getByText(log.code, { exact: true }).first()).toBeVisible();
     // An administrator's upload creates the project live at once (D70).
-    await expect(page.getByRole('main').getByRole('button', { name: 'Active', exact: true })).toBeVisible();
+    await expect(page.getByRole('main').getByText('Active', { exact: true }).first()).toBeVisible();
   });
 }
 
-test('the dashboard shows the figures of the Excel template', async ({ page }) => {
-  const { kpis } = MATERIALS.expected;
-  await signIn(page, admin());
-  await page.goto(`/projects/${MATERIALS.code}?logType=MS`);
-  await expect(kpiTile(page, 'total')).toContainText(String(kpis.total), { timeout: 30_000 });
-  await expect(kpiTile(page, 'approved')).toContainText(percentPattern(kpis.approvalRate));
-  for (const [tile, count] of [['approved', kpis.approved], ['under-review', kpis.underReview], ['revise-rejected', kpis.reviseOrRejected]] as const) {
-    await expect(kpiTile(page, tile)).toContainText(countOfPattern(count, kpis.total));
-  }
-});
+for (const log of [MATERIALS, SHOP_DRAWINGS]) {
+  test(`the ${log.logType} dashboard shows every figure of the fixture`, async ({ page }) => {
+    const { kpis, rateBases } = log.expected;
+    await signIn(page, admin());
+    await page.goto(`/projects/${log.code}?logType=${log.logType}`);
+    await expect(kpiTile(page, 'total')).toContainText(String(kpis.total), { timeout: 30_000 });
+    await expect(kpiTile(page, 'approved')).toContainText(percentPattern(kpis.approvalRate));
+    const counts = [
+      ['approved', kpis.approved, rateBases.total],
+      ['under-review', kpis.underReview, rateBases.total],
+      ['revise-rejected', kpis.reviseOrRejected, rateBases.total],
+      // Overdue counts against the rows with the consultant, late vs plan against the rows not submitted (docs/05 10.9).
+      ['overdue', kpis.overdue, rateBases.withConsultant],
+      ['late-vs-plan', kpis.lateVsPlan, rateBases.notSubmitted],
+    ] as const;
+    for (const [tile, count, base] of counts) await expect(kpiTile(page, tile), tile).toContainText(countOfPattern(count, base));
+  });
+}
 
 test('a figure opens its rows in the register; a row opens its details; the register exports', async ({ page }) => {
   const { kpis } = MATERIALS.expected;
@@ -63,6 +72,11 @@ test('a figure opens its rows in the register; a row opens its details; the regi
   const exportDialog = page.getByRole('dialog', { name: 'Export to Excel' });
   const [file] = await Promise.all([page.waitForEvent('download'), exportDialog.getByRole('button', { name: 'Export', exact: true }).click()]);
   expect(file.suggestedFilename()).toBe(`${MATERIALS.code}-MS-all.xlsx`);
+  // The file is a real workbook with the rows of the register in view: the Approved figure's rows.
+  const bytes = await readFile(await file.path());
+  expect(bytes.subarray(0, 2).toString('latin1'), 'xlsx (zip) signature').toBe('PK');
+  const sheets = (await readExportSheets(new Uint8Array(bytes))).filter((sheet) => sheet.header.length > 0);
+  expect(sheets.map((sheet) => sheet.rows.length)).toEqual([kpis.approved]);
   await openFirstRow(page);
 });
 
@@ -103,8 +117,15 @@ test('a viewer sees only the projects given to them and cannot import or manage'
   expect(me).toMatchObject({ role: 'VIEWER' });
   expect(me.projectIds).toHaveLength(1);
   await page.goto('/import');
+  // A count of 0 passes on a page still loading: wait until it has settled and shows what a viewer may see.
+  await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible({ timeout: 30_000 });
+  await settle(page);
+  await expect(page.locator('#status-title')).toHaveCount(0);
+  await expect(page.getByTestId('no-access')).toContainText('Nothing to do here for you');
+  const nav = page.getByRole('navigation', { name: 'Main' });
+  await expect(nav.getByRole('link').first()).toBeVisible();
   await expect(page.getByRole('button', { name: 'Upload Excel' })).toHaveCount(0);
-  await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Users', exact: true })).toHaveCount(0);
+  await expect(nav.getByRole('link', { name: 'Users', exact: true })).toHaveCount(0);
   await page.goto('/submittals?logType=MS');
   await expectRegisterTotal(page, MATERIALS.expected.kpis.total);
   await page.goto(`/projects/${SHOP_DRAWINGS.code}`);

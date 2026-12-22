@@ -1,8 +1,8 @@
 import { DomainError } from '@innovo/domain';
 
 /**
- * Typed business failures of `importing` (CONTRIBUTING.md section 5). The exception filter maps each `code` to a problem
- * (DOMAIN_ERROR_PROBLEM in packages/contracts); unlisted codes are a 400.
+ * Typed business failures of `importing` (CONTRIBUTING.md section 5). The exception filter answers each `code` from
+ * IMPORTING_PROBLEMS (http/importing-problems.ts); unlisted codes are a 400.
  */
 
 /** NOT_FOUND. */
@@ -227,12 +227,25 @@ export class ImportFileRejectedError extends DomainError {
   }
 }
 
-/** TOO_MANY_REQUESTS (429, Retry-After): every workbook reader is busy and the wait queue is full (security review L7). */
+/** TOO_MANY_REQUESTS (429, Retry-After): every workbook reader is busy and the wait queue is full. */
 export class WorkbookReaderBusyError extends DomainError {
   readonly code = 'WORKBOOK_READER_BUSY';
 
   constructor(readonly retryAfterSeconds: number) {
     super(`The server is reading other workbooks. Try again in ${retryAfterSeconds} seconds.`);
     this.name = 'WorkbookReaderBusyError';
+  }
+}
+
+/**
+ * SERVICE_BUSY (503, Retry-After): the process is shutting down (a deploy or a restart) and its workbook readers have
+ * stopped. Not a fault: the same request succeeds on the next instance.
+ */
+export class WorkbookReaderStoppedError extends DomainError {
+  readonly code = 'WORKBOOK_READER_STOPPED';
+
+  constructor() {
+    super('The server is restarting. Try again in a few seconds.');
+    this.name = 'WorkbookReaderStoppedError';
   }
 }

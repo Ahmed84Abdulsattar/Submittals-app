@@ -29,20 +29,20 @@ export const fontWeights = { light: 300, regular: 400, medium: 500, semibold: 60
 
 /** Type scale in px (brand-notes) plus the v2 roles: chip 11, caption 13, KPI 28 on phones, 40 on desktop. */
 export const fontSizes = {
-  chip: 11,
+  chip: 12,
   xs: 12,
-  caption: 13,
+  caption: 12,
   sm: 14,
   base: 16,
   xl: 20,
   '2xl': 24,
-  kpiSm: 28,
+  kpiSm: 32,
   '3xl': 32,
   '4xl': 40,
 } as const;
 
-/** Radius in px: tags 4, controls 8, overlays 12, cards and tiles 16, hero tray 24. */
-export const radii = { sm: 4, md: 8, lg: 12, xl: 16, '2xl': 24 } as const;
+/** Radius in px: tags 4, controls 8, cards and tables 12, dialogs, drawers and popovers 16. */
+export const radii = { sm: 4, md: 8, lg: 12, xl: 16, '2xl': 16 } as const;
 
 /** Motion durations in ms and easings (docs/design/motion.md). */
 export const motion = {
@@ -51,18 +51,18 @@ export const motion = {
   base: 220,
   slow: 400,
   // D36 hover and press motion (interaction.css).
-  hover: 180,
+  hover: 120,
   entrance: 600,
   countUp: 700,
   sweep: 1200,
   easeOut: 'cubic-bezier(0.25, 1, 0.5, 1)',
   easeOutExpo: 'cubic-bezier(0.16, 1, 0.3, 1)',
   easeIn: 'cubic-bezier(0.5, 0, 0.75, 0)',
-  easeSpring: 'cubic-bezier(0.32, 0.72, 0, 1)',
+  easeSpring: 'cubic-bezier(0.25, 1, 0.5, 1)',
 } as const;
 
-/** Motion v4 (section 14.4.1), mirrored from tokens-motion-v4.css. Durations in ms. */
-export const motionV4 = {
+/** Motion durations and curves, mirrored from tokens-motion-curves.css. Durations in ms. */
+export const motionTimings = {
   easeOutQuart: 'cubic-bezier(0.25, 1, 0.5, 1)',
   easeOutExpo: 'cubic-bezier(0.16, 1, 0.3, 1)',
   easeMove: 'cubic-bezier(0.65, 0, 0.35, 1)',
@@ -71,12 +71,12 @@ export const motionV4 = {
   springSettle:
     'linear(0, 0.054, 0.1752, 0.3201, 0.4636, 0.5923, 0.7005, 0.7872, 0.8541, 0.9039, 0.9397, 0.9647, 0.9814, 0.9921, 0.9985, 1.0021, 1.0038, 1.0043, 1.0042, 1.0037, 1.0031, 1.0024, 1.0019, 1.0014, 1)',
   settle: 500,
-  press: 90,
+  press: 80,
   release: 160,
-  hoverIn: 140,
-  hoverOut: 220,
-  state: 200,
-  move: 320,
+  hoverIn: 120,
+  hoverOut: 160,
+  state: 160,
+  move: 200,
   enter: 420,
   count: 800,
   tween: 500,

@@ -7,6 +7,7 @@ import { kpis, project, projectMethods } from '@/shared/project/test-utils';
 import { ProgressPage } from './progress-page';
 import { api, months } from './test-utils';
 import { pickProject } from '@/shared/filters/test-pick-project';
+import { withScopeBar } from '@/shared/layout/test-scope';
 
 vi.mock('next/navigation', () => navigationMock('/progress'));
 
@@ -34,7 +35,7 @@ describe('Progress: project switch that also changes the log (D55)', () => {
     const listMonths = vi.fn((id: string) =>
       id === 'p1' ? Promise.resolve({ items: months }) : new Promise<{ items: MonthStatus[] }>((resolve) => (answerMonths = resolve)),
     );
-    renderScreen(<ProgressPage />, { ...api(), ...projectMethods([project, materialOnly]), getKpis, listMonths });
+    renderScreen(withScopeBar(<ProgressPage />), { ...api(), ...projectMethods([project, materialOnly]), getKpis, listMonths });
     await screen.findByRole('table', { name: 'Monthly progress, last 12 months' });
 
     await pickProject('p2');

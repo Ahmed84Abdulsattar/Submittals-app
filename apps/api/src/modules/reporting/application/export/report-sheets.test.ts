@@ -1,3 +1,5 @@
+import { writeWorkbook } from '@innovo/importer';
+import { readExportSheets } from '@innovo/importer/fixtures';
 import { describe, expect, it } from 'vitest';
 import type { StoredReportVersion } from '../month-report.ports';
 import { changeSheet, reportSheets } from './report-sheets';
@@ -51,5 +53,18 @@ describe('written report export', () => {
       'Approved as Rev C.', null,
     ]);
     expect(issues?.columns?.map((c) => c.kind)).toEqual(['longText', 'text', 'text', 'date', 'date', 'longText', 'longText']);
+  });
+
+  it('keeps a formula-looking issue text as text in the file (apostrophe), the written notes unchanged', async () => {
+    const formula = '=HYPERLINK("http://x","Open")';
+    const [first] = report.issues;
+    if (first === undefined) throw new Error('the sample report has an issue');
+    const issue = { ...first, title: formula, resolution: '+1 day' };
+    const sheets = reportSheets({ ...report, text: { ...report.text, actionsTaken: '- chased the consultant' }, issues: [issue] });
+    const read = await readExportSheets(await writeWorkbook(sheets, { createdAt: new Date('2026-10-02T08:00:00Z'), timeZone: 'Asia/Dubai' }));
+    const cells = (name: string) => read.find((s) => s.name === name)?.rows.flat() ?? [];
+    expect(cells('Issues of the month')).toEqual(expect.arrayContaining([`'${formula}`, "'+1 day"]));
+    expect(cells('Issues of the month')).not.toContain(formula);
+    expect(cells('Written report')).toContain('- chased the consultant');
   });
 });

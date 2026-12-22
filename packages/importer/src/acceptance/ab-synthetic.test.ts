@@ -138,7 +138,7 @@ describe('AB sheet names and detection', () => {
   it('an old-format log is never proposed as AB, even when its file name says As Built (no legacy AB importer)', () => {
     const old = writePlainWorkbook([{ name: 'Log', header: ['Submittal Reference No', 'Rev', 'Description', 'Date Submitted', 'Reply Date', 'Status'], rows: [['AB-1', 0, 'Pump room', null, null, 'A']] }]);
     const found = detectFile(old, 'i200 As Built Log old.xlsx');
-    expect(found.kind).toBe('LEGACY');
-    if (found.kind === 'LEGACY') expect(['SD', 'MS']).toContain(found.logType);
+    if (found.kind !== 'LEGACY') throw new TypeError(`expected an old-format log, got ${found.kind}`);
+    expect(['SD', 'MS']).toContain(found.logType);
   });
 });

@@ -68,8 +68,8 @@ describe('proposed change to an approved lesson (ADR-0022)', () => {
     const done = await app.decide(id, { decision: 'approve' }, admin);
     expect(done).toMatchObject({ ...newText, status: 'APPROVED', changePending: false, pendingChange: null });
     expect(app.audit.entries.slice(-2)).toEqual([
-      { actorId: 'other', action: 'lesson.change_proposed', lessonId: id, before: text, after: newText },
-      { actorId: 'admin', action: 'lesson.change_approved', lessonId: id, before: text, after: newText },
+      { actorId: 'other', action: 'lesson.change_proposed', entityType: 'lesson', entityId: id, projectId: null, before: text, after: newText },
+      { actorId: 'admin', action: 'lesson.change_approved', entityType: 'lesson', entityId: id, projectId: null, before: text, after: newText },
     ]);
   });
 

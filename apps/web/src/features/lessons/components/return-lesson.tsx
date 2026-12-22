@@ -45,6 +45,7 @@ export function ReturnLesson(props: ReturnLessonProps) {
   return (
     <Modal
       open
+      busy={form.saving}
       onClose={onClose}
       title={m.returnForm.title(lesson.title)}
       description={lesson.status === 'APPROVED' ? m.returnForm.changeDescription : m.returnForm.description}

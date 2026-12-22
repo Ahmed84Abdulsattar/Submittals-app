@@ -19,6 +19,9 @@ export const feedbackMessages = {
     message: 'It may be restarting, or your connection may have dropped. Try again in a minute.',
     retry: 'Try again',
   },
+  noAccess: {
+    home: 'Go to the dashboard',
+  },
   reference: 'Reference',
   copy: 'Copy reference',
   copied: 'Reference copied',

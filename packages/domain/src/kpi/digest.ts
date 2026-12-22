@@ -115,6 +115,15 @@ export function isUnfiltered(filter: KpiFilter | undefined): boolean {
 export const emptyStates = (): Record<RevisionState, number> =>
   Object.fromEntries(REVISION_STATES.map((s) => [s, 0])) as Record<RevisionState, number>;
 
+type StateCounts = Readonly<Record<RevisionState, number>>;
+
+/** Rows by L / S / X of several selections, added up. */
+export function sumStates(lists: readonly StateCounts[]): Record<RevisionState, number> {
+  const states = emptyStates();
+  for (const counts of lists) for (const s of REVISION_STATES) states[s] += counts[s];
+  return states;
+}
+
 /** Adds the counts of `t` to `sum`. */
 export function addTally(sum: Tally, t: Tally): void {
   sum.total += t.total;

@@ -7,6 +7,7 @@ import { Button, Input, Modal, Select, formatMonth, useToast } from '@innovo/ui'
 import { logTypeLabel } from '@/shared/filters';
 import { monthEndMessages } from './messages';
 import { useCloseOlder } from './use-month-report';
+import { useToday } from '@/shared/session';
 
 const m = monthEndMessages.older;
 
@@ -14,11 +15,11 @@ const m = monthEndMessages.older;
 export const olderMonths = (items: readonly MonthAwaitingClose[]): MonthAwaitingClose[] => items.filter((i) => i.autoFreezeOn === null);
 
 /** The months the button will close, so nobody is surprised; oldest first, as they are closed. */
-function Preview({ months }: { months: readonly MonthAwaitingClose[] }) {
+function OlderMonthsPreview({ months }: { months: readonly MonthAwaitingClose[] }) {
   return (
     <section aria-label={m.preview} className="space-y-2">
       <p className="text-sm font-medium">{m.count(months.length)}</p>
-      <ul className="m-0 list-none space-y-1 rounded-lg border border-hair p-3 text-sm">
+      <ul className="m-0 list-none space-y-1 rounded-md border border-hair p-3 text-sm">
         {months.map(({ month, logTypes }) => (
           <li key={month} className="flex flex-wrap justify-between gap-x-4">
             <span>{formatMonth(month)}</span>
@@ -31,8 +32,8 @@ function Preview({ months }: { months: readonly MonthAwaitingClose[] }) {
 }
 
 /** The newest old month; not the month that ended last, which can still get a proper report of its own. */
-function suggestedMonth(own: readonly MonthAwaitingClose[]): string {
-  const lastMonth = addMonths(monthOf(new Date().toISOString().slice(0, 10)), -1);
+function suggestedMonth(own: readonly MonthAwaitingClose[], today: string): string {
+  const lastMonth = addMonths(monthOf(today), -1);
   return (own.find((i) => i.month < lastMonth) ?? own[0])?.month ?? '';
 }
 
@@ -45,7 +46,8 @@ function useOlderForm(items: readonly MonthAwaitingClose[], startWith: string, o
   const [touched, setTouched] = useState(false);
   const close = useCloseOlder(projectId);
   const own = items.filter((i) => i.project.id === projectId);
-  const upTo = chosen ?? suggestedMonth(own);
+  const today = useToday();
+  const upTo = chosen ?? suggestedMonth(own, today);
   const problem = CloseBaselineSchema.shape.reason.safeParse(reason).error?.issues[0]?.message;
   const submit = () => {
     setTouched(true);
@@ -70,24 +72,37 @@ interface DialogProps {
   onDone: () => void;
 }
 
-function CloseOlderDialog({ items, startWith, onDone }: DialogProps) {
-  const form = useOlderForm(items, startWith, onDone);
-  const projects = [...new Map(items.map((i) => [i.project.id, i.project])).values()].sort((a, b) => a.code.localeCompare(b.code));
-  const footer = (
+interface FooterProps {
+  busy: boolean;
+  count: number;
+  onCancel: () => void;
+  onConfirm: () => void;
+}
+
+function DialogFooter({ busy, count, onCancel, onConfirm }: FooterProps) {
+  return (
     <>
-      <Button variant="secondary" onClick={onDone}>
+      <Button variant="secondary" disabled={busy} onClick={onCancel}>
         {m.cancel}
       </Button>
-      <Button icon="lock" loading={form.close.isPending} onClick={form.submit}>
-        {m.confirm(form.months.length)}
+      <Button icon="lock" loading={busy} onClick={onConfirm}>
+        {m.confirm(count)}
       </Button>
     </>
   );
+}
+
+function CloseOlderDialog({ items, startWith, onDone }: DialogProps) {
+  const form = useOlderForm(items, startWith, onDone);
+  const busy = form.close.isPending;
+  const projects = [...new Map(items.map((i) => [i.project.id, i.project])).values()].sort((a, b) => a.code.localeCompare(b.code));
+  const footer = <DialogFooter busy={busy} count={form.months.length} onCancel={onDone} onConfirm={form.submit} />;
   return (
-    <Modal open onClose={onDone} title={m.title} description={m.description} footer={footer}>
+    <Modal open busy={busy} onClose={onDone} title={m.title} description={m.description} footer={footer}>
       <div className="space-y-4">
         <Select
           label={m.project}
+          disabled={busy}
           options={projects.map((p) => ({ value: p.id, label: `${p.code} · ${p.name}` }))}
           value={form.projectId}
           onValueChange={form.pickProject}
@@ -95,12 +110,13 @@ function CloseOlderDialog({ items, startWith, onDone }: DialogProps) {
         <Select
           label={m.upTo}
           hint={m.upToHint}
+          disabled={busy}
           options={form.own.map(({ month }) => ({ value: month, label: formatMonth(month) }))}
           value={form.upTo}
           onValueChange={form.setChosen}
         />
-        <Preview months={form.months} />
-        <Input label={m.reason} hint={m.reasonHint} required value={form.reason} error={form.problem} onChange={(e) => form.setReason(e.target.value)} />
+        <OlderMonthsPreview months={form.months} />
+        <Input label={m.reason} hint={m.reasonHint} required disabled={busy} value={form.reason} error={form.problem} onChange={(e) => form.setReason(e.target.value)} />
         {form.close.error && (
           <p role="alert" className="text-sm">
             {m.failed} {form.close.error.message}

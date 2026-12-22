@@ -4,33 +4,28 @@ import { FILTERS, REPORT_DATE, generatedPortfolio } from '../__tests__/portfolio
 import { LOG_TYPES } from '../codes';
 import { evaluateRows } from '../evaluate/evaluate-rows';
 import type { KpiFilter } from '../evaluate/types';
-import { computeKpis, computePortfolioKpis, type KpiOptions } from './compute-kpis';
+import { computeKpis, computePortfolioKpis } from './compute-kpis';
 import { KPI_DIGEST_REVISION, isUnfiltered, type ProjectDigest } from './digest';
 import { digestOf, digestOfEvaluated } from './digest-build';
-import { reviewTimesOfDigests } from './digest-reviews';
 import {
   subcontractorDirectoryOfDigests,
+  subcontractorKeyIn,
   subcontractorLogPartOfDigests,
-  subcontractorPerformanceOfDigests,
   subcontractorProfileOfDigests,
 } from './digest-subcontractors';
 import { kpiSummaryOfDigests, monthlyProgressOfDigests, subcontractorKpisOfDigests } from './digest-summary';
 import { computeMonthlyProgress } from './progress';
-import { computeReviewTimes } from './review-times';
+import { computeReviewTimes, reviewTimesOfDigests } from './review-times';
+import type { KpiOptions } from './select';
 import { subcontractorLogPart } from './subcontractor-logs';
-import { computeSubcontractorPerformance } from './subcontractor-performance';
-import {
-  computeSubcontractorKpis,
-  computeSubcontractorProfile,
-  subcontractorDirectory,
-  subcontractorKeyIn,
-  type IdentifiedProjectRows,
-} from './subcontractors';
+import { computeSubcontractorPerformance, subcontractorPerformanceOfDigests } from './subcontractor-performance';
+import type { IdentifiedProjectRows } from './subcontractor-types';
+import { computeSubcontractorKpis, computeSubcontractorProfile, subcontractorDirectory } from './subcontractors';
 import { tilesOf } from './tally';
 
 /**
- * ADR-0030, proof 1: every result from digests equals the row function's result. Part of the normal unit suite (a
- * condition of the lead for two KPI paths in 1.2.1): a rule changed in one path and not in the other fails here.
+ * ADR-0030, proof 1: every result from digests equals the row function's result. Part of the normal unit suite: the row
+ * functions count through the same helpers or read the digests themselves, and a rule that drifts apart fails here.
  */
 const SEEDS = Array.from({ length: 30 }, (_, i) => i + 1);
 

@@ -3,7 +3,8 @@ import { defineConfig, devices, type Project } from '@playwright/test';
 /**
  * Browser checks on the real app (`pnpm test:e2e`, scripts/dev/e2e-live.mjs, which starts the app on an empty database and
  * sets E2E_BASE_URL and the first administrator). `flow` runs first and once: it signs in, imports, corrects and closes a
- * month; `pages` then opens every page on that data. E2E_ALL_BROWSERS=1 (nightly) opens them in Firefox and Safari's
+ * month; `flows` (revisions, conflicts, the old-format switch, re-close, refusals, issues, roles, keyboard) and
+ * `pages` (every page) then run on that data. E2E_ALL_BROWSERS=1 (nightly) opens them in Firefox and Safari's
  * engine too. The check of a deployed instance has its own config (e2e/smoke).
  */
 const isCI = Boolean(process.env.CI);
@@ -21,6 +22,7 @@ export default defineConfig({
   use: { baseURL: process.env.E2E_BASE_URL, trace: 'retain-on-failure' },
   projects: [
     { name: 'flow', testMatch: /app\.spec\.ts$/, use: { ...devices['Desktop Chrome'] } },
+    { name: 'flows', testMatch: /flows\.spec\.ts$/, use: { ...devices['Desktop Chrome'] }, dependencies: ['flow'] },
     pages('pages-chromium', devices['Desktop Chrome']),
     ...(process.env.E2E_ALL_BROWSERS === '1' ? [pages('pages-firefox', devices['Desktop Firefox']), pages('pages-webkit', devices['Desktop Safari'])] : []),
   ],

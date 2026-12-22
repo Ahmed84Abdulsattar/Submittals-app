@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 
 /**
  * D45 guard: a component class (`.ui-*`) is styled in ONE stylesheet. The Log switch showed a black square because
- * `.ui-thumb` was both the segmented-control thumb (glass.css) and the D43 ProjectThumb tile (project-mosaic.css).
+ * `.ui-thumb` was both the segmented-control thumb (glass.css) and the D43 ProjectThumb tile (project-thumb-field.css).
  * Allowed: theme scopes that several token files extend on purpose.
  */
 const SHARED_ON_PURPOSE = new Set(['ui-on-dark', 'ui-thead']);
@@ -36,6 +36,6 @@ describe('stylesheet class ownership (D45)', () => {
   it('keeps the segmented thumb and the project thumbnail apart', () => {
     expect(classesDefinedIn('glass.css').has('ui-segment-thumb')).toBe(true);
     expect(classesDefinedIn('glass.css').has('ui-thumb')).toBe(false);
-    expect(classesDefinedIn('project-mosaic.css').has('ui-thumb')).toBe(true);
+    expect(classesDefinedIn('project-thumb-field.css').has('ui-thumb')).toBe(true);
   });
 });

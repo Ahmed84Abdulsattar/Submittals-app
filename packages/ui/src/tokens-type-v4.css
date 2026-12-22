@@ -1,8 +1,0 @@
-/*
- * Type sizes added by v4 (docs/design/v2-direction.md section 14.2-14.3):
- *   overline  11 / 600 caps: title-block labels, field-group overlines, "Danger zone".
- *   lead      17 / 600: the empty-state sentence, the lesson title.
- *   ledger    64 / 600: the hero ledger's leading value (the other columns use text-4xl, 40).
- * The variables are declared in tokens.css, inside its @theme block after `--text-*: initial` (a @theme here is wiped by
- * that reset). Kept as the documented home of the v4 type roles.
- */

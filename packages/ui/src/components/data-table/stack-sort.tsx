@@ -7,7 +7,7 @@ interface StackSortProps<Row> {
   onSort: (next: SortState | null) => void;
 }
 
-const CONTROL = 'ui-focus min-h-11 rounded-xl border border-field-edge bg-field text-sm text-fg';
+const CONTROL = 'ui-focus min-h-11 rounded-md border border-field-edge bg-field text-sm text-fg';
 
 /**
  * Sorting of a stacked table (phones): ONE line above the rows, a select with the sortable columns and a button for

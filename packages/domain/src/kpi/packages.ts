@@ -1,10 +1,8 @@
 import type { LogType } from '../codes';
-import { locationKey } from '../evaluate/filter';
-import type { EvaluatedRow } from '../evaluate/types';
 import { hasLocations } from '../project';
-import { byLocation1 } from './breakdowns';
-import { selectRows, type KpiOptions, type ProjectRows } from './compute-kpis';
-import { isCounted, tallyOf, tilesOf } from './tally';
+import { barsOf, layoutsOf, locationBuckets } from './buckets';
+import { selectRows, type KpiOptions, type ProjectRows } from './select';
+import { emptyTally, isCounted, tallyOf, tilesOf, type Tally } from './tally';
 import type { Rate } from './types';
 
 /** Detailed figures of a package: counts as in Excel plus the approval rate. Latest (L) rows only. */
@@ -36,8 +34,8 @@ export interface PackageBreakdown {
 }
 
 /** The summary tiles of the dashboards, kept as counts (detailed tab rule): no second KPI calculation. */
-function countsOf(rows: readonly EvaluatedRow[]): PackageCounts {
-  const tiles = tilesOf(tallyOf(rows));
+function countsOf(tally: Tally): PackageCounts {
+  const tiles = tilesOf(tally);
   return {
     total: tiles.total,
     approved: tiles.approved.count,
@@ -47,17 +45,6 @@ function countsOf(rows: readonly EvaluatedRow[]): PackageCounts {
     lateVsPlan: tiles.lateVsPlan.count,
     approvalRate: tiles.approved.rate,
   };
-}
-
-function rowsByPackage(rows: readonly EvaluatedRow[]): Map<string, EvaluatedRow[]> {
-  const groups = new Map<string, EvaluatedRow[]>();
-  for (const e of rows) {
-    const key = locationKey(e.row.location1);
-    const group = groups.get(key);
-    if (group === undefined) groups.set(key, [e]);
-    else group.push(e);
-  }
-  return groups;
 }
 
 /**
@@ -71,14 +58,15 @@ export function computePackageKpis(
 ): PackageBreakdown {
   const scoped: KpiOptions = { ...options, filter: { ...options.filter, logTypes: [logType] } };
   const counted = selectRows([project], scoped).filter(isCounted);
-  const groups = rowsByPackage(counted);
+  const buckets = locationBuckets(counted, (e) => e.row.location1);
+  const tallies = new Map(buckets.map((b) => [b.key, b.tally] as const));
   return {
     hasPackages: hasLocations(logType),
-    packages: byLocation1(counted, project.settings).map((bar) => ({
+    packages: barsOf(buckets, layoutsOf(project.settings).location1).map((bar) => ({
       key: bar.key,
       name: bar.label,
-      ...countsOf(groups.get(bar.key) ?? []),
+      ...countsOf(tallies.get(bar.key) ?? emptyTally()),
     })),
-    totals: countsOf(counted),
+    totals: countsOf(tallyOf(counted)),
   };
 }

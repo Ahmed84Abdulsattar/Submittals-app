@@ -5,22 +5,18 @@ import { Inject, Injectable } from '@nestjs/common';
 import {
   AttachmentContentRefusedError,
   AttachmentFileMissingError,
+  AttachmentInfectedError,
   AttachmentTargetNotFoundError,
   AttachmentTooLargeError,
   AttachmentTypeNotAllowedError,
 } from '../domain/errors';
 import { safeFileName } from '../../../platform/file-name';
 import { contentTypeOf, isAllowedClientType } from '../domain/file-names';
-import {
-  ATTACHMENT_AUDIT,
-  ATTACHMENT_REPOSITORY,
-  ATTACHMENT_UNIT_OF_WORK,
-  type AttachmentAuditTrail,
-  type AttachmentRecord,
-  type AttachmentRepository,
-  type AttachmentUnitOfWork,
-  type NewAttachment,
-} from './ports';
+import type { ScanStatus } from '../domain/malware';
+import { AUDIT_TRAIL, UNIT_OF_WORK, type AuditTrail, type UnitOfWork } from '../../../platform/persistence';
+import { attachmentAudit } from './attachment-audit';
+import { ATTACHMENT_REPOSITORY, type AttachmentRecord, type AttachmentRepository, type NewAttachment } from './ports';
+import { MALWARE_SCAN_PORT, type MalwareScanPort } from './malware-scan-port';
 import { toAttachment } from './presenter';
 import { STORAGE_PORT, type StoragePort } from './storage-port';
 
@@ -40,7 +36,7 @@ export interface UploadAttachmentInput {
 
 /**
  * The stored content type comes from the extension allow-list, never from the client, and the bytes must really be
- * that type (magic bytes; no macros in .docx / .xlsx; .txt is plain UTF-8), security review M3.
+ * that type (magic bytes; no macros in .docx / .xlsx; .txt is plain UTF-8).
  */
 function checkedContentType(file: UploadedFile): string {
   if (file.bytes.byteLength > MAX_ATTACHMENT_BYTES)
@@ -59,8 +55,9 @@ export class UploadAttachment {
   constructor(
     @Inject(ATTACHMENT_REPOSITORY) private readonly attachments: AttachmentRepository,
     @Inject(STORAGE_PORT) private readonly storage: StoragePort,
-    @Inject(ATTACHMENT_AUDIT) private readonly audit: AttachmentAuditTrail,
-    @Inject(ATTACHMENT_UNIT_OF_WORK) private readonly unitOfWork: AttachmentUnitOfWork,
+    @Inject(AUDIT_TRAIL) private readonly audit: AuditTrail,
+    @Inject(UNIT_OF_WORK) private readonly unitOfWork: UnitOfWork,
+    @Inject(MALWARE_SCAN_PORT) private readonly scanner: MalwareScanPort,
   ) {}
 
   async execute(input: UploadAttachmentInput): Promise<Attachment> {
@@ -70,6 +67,7 @@ export class UploadAttachment {
     if (file === undefined) throw new AttachmentFileMissingError();
     const contentType = checkedContentType(file);
     const id = randomUUID();
+    const scanStatus = await this.scanned(input, file, { id, contentType });
     const storageKey = `attachments/${projectId}/${submittalId}/${id}`;
     await this.storage.put(storageKey, file.bytes, contentType);
     try {
@@ -81,6 +79,7 @@ export class UploadAttachment {
         contentType,
         sizeBytes: file.bytes.byteLength,
         storageKey,
+        scanStatus,
         sha256: createHash('sha256').update(file.bytes).digest('hex'),
         uploadedById: input.uploadedById,
       });
@@ -91,22 +90,32 @@ export class UploadAttachment {
     }
   }
 
+  /**
+   * What the optional malware scanner says, before anything is stored (owner decision 21 Dec 2026). An infected file is
+   * refused and the attempt audited (`attachment.infected`); a scanner that gives no verdict refuses the upload too.
+   */
+  private async scanned(
+    input: UploadAttachmentInput,
+    file: UploadedFile,
+    stored: { readonly id: string; readonly contentType: string },
+  ): Promise<ScanStatus> {
+    if (!this.scanner.scanning) return 'NOT_SCANNED';
+    const verdict = await this.scanner.scan(file.bytes);
+    if (verdict === 'CLEAN') return verdict;
+    const { projectId, submittalId, uploadedById } = input;
+    const fileName = safeFileName(file.originalName);
+    const detail = { submittalId, fileName, contentType: stored.contentType, sizeBytes: file.bytes.byteLength };
+    await this.audit.record(attachmentAudit('attachment.infected', uploadedById, projectId, stored.id, detail));
+    throw new AttachmentInfectedError(file.originalName);
+  }
+
   /** The record and its `attachment.uploaded` audit entry in one transaction. */
   private save(attachment: NewAttachment): Promise<AttachmentRecord> {
     return this.unitOfWork.run(async () => {
       const record = await this.attachments.insert(attachment);
-      await this.audit.record({
-        projectId: attachment.projectId,
-        actorId: attachment.uploadedById,
-        action: 'attachment.uploaded',
-        attachmentId: attachment.id,
-        detail: {
-          submittalId: attachment.submittalId,
-          fileName: attachment.fileName,
-          contentType: attachment.contentType,
-          sizeBytes: attachment.sizeBytes,
-        },
-      });
+      const { projectId, submittalId, fileName, contentType, sizeBytes } = attachment;
+      const detail = { submittalId, fileName, contentType, sizeBytes };
+      await this.audit.record(attachmentAudit('attachment.uploaded', attachment.uploadedById, projectId, attachment.id, detail));
       return record;
     });
   }

@@ -1,8 +1,10 @@
 # 02 — Architecture
 
 Style: **modular monolith** with **clean/hexagonal layering** inside each module.
-Why: one deployable is simple to run for a single company, but strict module boundaries mean any
-module (e.g. `reporting` or `importing`) can be extracted into its own service later without rewrites.
+Why: one deployable is simple to run for a single company, and strict module boundaries keep a later extraction of a
+module (e.g. `reporting` or `importing`) into its own service possible. The boundaries are enforced on imports
+(`pnpm arch:check`) and on tables (ADR-0032); the reads of another module's tables still listed there must move behind
+an `index.ts` before a module can be extracted (§10).
 See `adr/0001-stack-and-architecture.md`.
 
 Diagrams are Mermaid blocks (GitHub renders them); the same sources are kept as `.mmd` files in `diagrams/`.
@@ -50,12 +52,13 @@ flowchart TB
   subgraph RUN["Runtime (Azure Container Apps, or one VM with Docker Compose + Caddy)"]
     WEB["web — apps/web<br/>Next.js standalone server<br/>/api/* route handler forwards to the api"]
     API["api — apps/api (dist/main.js)<br/>NestJS modular monolith<br/>REST + OpenAPI, internal ingress only"]
-    WRK["worker — same image (dist/worker.js)<br/>pg-boss handlers: SharePoint poll, log sync,<br/>register index scan<br/>exactly one replica"]
+    WRK["worker — same image (dist/worker.js)<br/>pg-boss handlers: SharePoint poll, log sync,<br/>register index, month-end, nightly prunes<br/>1 replica, safe with more (ADR-0014 A4)"]
     MIG["migrate job — same image<br/>prisma migrate deploy, pg-boss migrate"]
   end
   PG[("PostgreSQL 16<br/>data + pg-boss queue (schema pgboss)<br/>RLS on every table")]
   ST[("File storage — StoragePort<br/>Azure Blob container or local disk")]
   GR["Microsoft Graph + login.microsoftonline.com<br/>outbound HTTPS, only when SHAREPOINT_ENABLED=true"]:::ext
+  AV["clamd (ClamAV daemon)<br/>optional: only when MALWARE_SCAN_DRIVER=clamav"]:::ext
   U -->|"HTTPS, same origin"| WEB
   WEB -->|"HTTP inside the environment"| API
   API -->|"login innovo_api"| PG
@@ -65,6 +68,7 @@ flowchart TB
   WRK --> ST
   WRK -->|SourceFilesPort| GR
   API -.->|"admin: SharePoint status, sign-in, poll now"| GR
+  API -.->|"MalwareScanPort: attachments, INSTREAM over TCP"| AV
   classDef ext fill:#EEF2FA,stroke:#8FA3BE,color:#0B1628
 ```
 
@@ -79,7 +83,7 @@ flowchart LR
   PR["projects<br/>header, review days, code lists,<br/>locations, photo"]
   SC["subcontractors<br/>names from the logs"]
   SU["submittals<br/>SD, MS, AB rows, revisions,<br/>corrections, comments"]
-  FI["files<br/>attachments, stored files,<br/>StoragePort"]
+  FI["files<br/>attachments,<br/>StoragePort"]
   IS["issues<br/>concerns, impact log<br/>(company-wide)"]
   LE["lessons<br/>lessons learned<br/>(company-wide)"]
   RE["reporting<br/>KPIs, progress,<br/>month-end snapshots, exports"]
@@ -133,23 +137,46 @@ A → B = A imports B's `index.ts`. A dashed event arrow A -.-> B = B subscribes
 
 | Module | Owns | Public API (index.ts) examples |
 |---|---|---|
-| identity | admin-managed local users (allowed e-mail domain, random first password, reset, disable), roles, permissions — no SSO (ADR-0013) | `CurrentUser`, `RequirePermission()` |
-| projects | project (code from cell C4, or admin-created active — ADR-0011 A3 review; name, client, consultant, main contractor), review days Rev 0 / resubmission, per-project code lists (disciplines, categories + groups, material items, status codes → KPI category, locations), the **project photo** (D43, ADR-0016: admins upload, re-encoded to WebP banner + thumb by `sharp`, bytes behind files' `StoragePort`, table `project_images`) | `getProjectConfig(projectId)`, `findProjectByCode(code)` |
-| subcontractors | subcontractor names as they appear in the logs' Subcontractor column (filter values); the names an **admin merged by hand** (`subcontractor_aliases`, company-wide, `subcontractors:merge`, ADR-0015 A2). `projects` reads that table into the rule settings (`ProjectSettings.subcontractorAliases`), so the rules apply a merge everywhere | `listSubcontractors(projectId)` |
-| submittals | submittal rows of both log types and both sources (unified, legacy; row-shaped revisions), **Technical Manager corrections** (field overrides, audit, conflict review list — ADR-0012), app-only comments; history of a submittal (who had it, what each file changed: `submittal_changes`, ADR-0024); the **register index** (`register_rows`, `register_logs`: the filter and sort keys of every row and the KPI digest of every log, all computed by `@innovo/domain` and written with the rows, so the register is filtered, sorted, counted and paged in SQL — ADR-0029, ADR-0030); no row or revision creation | `upsertLogRows`, `markRemoved`, `retireLegacyRows`, `reconcileCorrections`, `correctField`, `resolveConflict`, `addComment`, `SubmittalReports.kpiDigests` |
-| files | attachments (app-only), uploaded log files, signed upload/download URLs | `createUploadUrl()` |
-| issues | area-of-concern, impact log, **managed in the app** (no Excel import, Q10), **company-wide** (D46, ADR-0017); an issue may name one or more projects (ADR-0017 A1) and the submittals it affects (A2); open and closed issues per category of a sheet (ADR-0023) | `ProjectIssues.namingProject(projectId)` |
-| lessons | lessons learned (product owner D17), **company-wide** — no project link (D46, ADR-0017); title, date, description, recommendation, author; management review (ADR-0022): everyone except viewers writes (`lessons:write`), admins approve (`lessons:approve`), everyone with `projects:read` reads the approved ones | (HTTP only) |
-| reporting | KPI and monthly-progress read models (calculation delegated to `@innovo/domain`, the single source of truth; the portfolio dashboard and the subcontractor pages read the stored KPI digest of each log from `submittals` when no filter is set, and compute it one project at a time with a filter, ADR-0030), portfolio + project scope, frozen month-end snapshots and the written month-end report with its automatic draft and freeze (ADR-0010, A4), exports (Excel, and the branded PDF drawn in `infrastructure/pdf`, ADR-0025) | `getKpis(scope, filters, asOf)` |
-| importing | source files, sync runs (sync log), row warnings, rejected files, held runs, mapping profiles (unified + legacy); the two-step import (`/imports/analyse` + `/imports/{uploadId}/commit`, D30) for unified and old-format logs, the Files actions (D32); runs the pipeline of §6 and the transitional legacy path (§6, ADR-0011) | `syncFile(sourceFileRef)`, `importLegacyFile(...)`, `getSyncRun()` |
-| integrations/sharepoint | `SourceFilesPort` and its two adapters (Microsoft Graph, manual upload), watched folders, delta tokens, Graph credentials; polling job | `SourceFilesPort`, `registerUpload(file)` |
+| identity | admin-managed local users (allowed e-mail domain, random first password, reset, disable), roles, permissions — no SSO (ADR-0013); **project memberships** (`project_members`: who may see which project) | `ProjectMemberships`, `UserDirectory` (the guard and `@RequirePermission()` live in `src/common/auth`) |
+| projects | project (code from cell C4, or admin-created active — ADR-0011 A3 review; name, client, consultant, main contractor), review days Rev 0 / resubmission, per-project code lists (disciplines, categories + groups, material items, status codes → KPI category, locations), the **project photo** (D43, ADR-0016: admins upload, re-encoded to WebP banner + thumb by `sharp`, bytes behind files' `StoragePort`, table `project_images`) | `ProjectRemoval`, `SOURCE_FILE_WITH_PROFILE` / `sourceFileRefOf` (the project settings reader is injected by token) |
+| subcontractors | subcontractor names as they appear in the logs' Subcontractor column (filter values); the names an **admin merged by hand** (`subcontractor_aliases`, company-wide, `subcontractors:merge`, ADR-0015 A2). `projects` reads that table into the rule settings (`ProjectSettings.subcontractorAliases`), so the rules apply a merge everywhere | `ListSubcontractors` |
+| submittals | submittal rows of both log types and both sources (unified, legacy; row-shaped revisions), **Technical Manager corrections** (field overrides, audit, conflict review list — ADR-0012), app-only comments; history of a submittal (who had it, what each file changed: `submittal_changes`, ADR-0024); the **register index** (`register_rows`, `register_logs`: the filter and sort keys of every row and the KPI digest of every log, all computed by `@innovo/domain` and written with the rows, so the register is filtered, sorted, counted and paged in SQL — ADR-0029, ADR-0030); no row or revision creation | `SubmittalLog` (the sync's row writes, legacy retire, correction reconcile), `SubmittalReports` (rows, presented rows, `kpiDigests`), `SubmittalLookup`, `RebuildRegisterIndex`, `RegisterIndexScanJob`, `SubmittalsProjectPurge`, `ExportAudit` (the `export.created` audit entry, also used by `reporting`); export helpers `registerSheets`, `exportMeta`, `dayCell`, `LOG_NAMES` |
+| files | **attachments** (app-only files on a submittal, table `attachments`) and the **`StoragePort`** through which every module stores bytes (attachments, project photos, uploaded and synced log files; local disk or Azure Blob). The optional malware scan of attachments sits behind its `MalwareScanPort` (`none` or `clamav`). Not the Excel log files themselves: those are "source files", owned by `importing` | `STORAGE_PORT` / `StoragePort` |
+| issues | area-of-concern, impact log, **managed in the app** (no Excel import, Q10), **company-wide** (D46, ADR-0017); an issue may name one or more projects (ADR-0017 A1) and the submittals it affects (A2); open and closed issues per category of a sheet (ADR-0023) | `ProjectIssues`, `IssuesProjectPurge` |
+| lessons | lessons learned (product owner D17), **company-wide** — no project link (D46, ADR-0017); title, date, description, recommendation, author; management review (ADR-0022): everyone except viewers writes (`lessons:write`), admins approve (`lessons:approve`), everyone with `projects:read` reads the approved ones | `LessonsProjectPurge` (otherwise HTTP only) |
+| reporting | KPI and monthly-progress read models (calculation delegated to `@innovo/domain`, the single source of truth; the portfolio dashboard and the subcontractor pages read the stored KPI digest of each log from `submittals` when no filter is set, and compute it one project at a time with a filter, ADR-0030), portfolio + project scope, frozen month-end snapshots and the written month-end report with its automatic draft and freeze (ADR-0010, A4), exports (Excel, and the branded PDF drawn in `infrastructure/pdf`, ADR-0025) | `GetProjectKpis`, `GetPortfolioKpis`, `ReportingProjectPurge` |
+| importing | source files, sync runs (sync log), row warnings, rejected files, held runs, mapping profiles (unified + legacy); the two-step import (`/imports/analyse` + `/imports/{uploadId}/commit`, D30) for unified and old-format logs, the Files actions (D32); runs the pipeline of §6 and the transitional legacy path (§6, ADR-0011) | `ActiveSourceFiles`, `ProjectImportOverview`, `ImportingProjectPurge` |
+| integrations/sharepoint | `SourceFilesPort` and its two adapters (Microsoft Graph, manual upload), the manual-upload store (`RegisterUpload`, `storage-upload-store.ts`), watched folders, delta tokens, Graph credentials (`integration_state`); polling job | `SOURCE_FILES` / `SourceFilesPort`, `RegisterUpload`, `CheckSharePointConnection`, `commandLineSharePointCheck`, events `SourceFileChanged`, `SourceFilesGone` |
 | project-admin | admin project delete (2026-11-19): preview counts, then ONE purge transaction (`app.purge`; issues and lessons are company-wide: their parts only clear the hidden project link, ADR-0017) calling each owning module's purge port (`SubmittalsProjectPurge`, `ReportingProjectPurge`, `IssuesProjectPurge`, `LessonsProjectPurge`, `ImportingProjectPurge` incl. `isSyncRunning`, `ProjectRemoval`), the `project.deleted` audit entry; stored bytes removed after the commit (best effort). Owns no tables | (HTTP only; a leaf) |
 
 `integrations/sharepoint` (ADR-0009) follows the same four layers. The Microsoft Graph client is a cloud SDK, so it
-lives **only** in `integrations/sharepoint/infrastructure/graph-source-files.adapter.ts` (CONTRIBUTING.md §2b, ADR-0002); nothing
+lives **only** in `integrations/sharepoint/infrastructure/graph/` (`graph-source-files.adapter.ts`, `graph-http.ts`, `entra-client.ts`; CONTRIBUTING.md §2b, ADR-0002); nothing
 outside that folder imports it. `SourceFilesPort` is plain TypeScript (list changed files of a watched folder since a delta token,
 download one file, report its eTag and last-modified time), so `importing` never knows where a file came from. The manual-upload
 adapter implements the same port over files stored through `StoragePort`.
+
+### 3b. Data ownership, names and calls between modules
+- **Tables have owners** (ADR-0032). Every table, view and SQL function has one owner module
+  (`apps/api/test/architecture/table-ownership.ts`); `audit_log` belongs to `platform` and is written through the
+  `AUDIT_TRAIL` port (one listed exception: the nightly file-history prune). A unit test scans
+  each module's `infrastructure/` (Prisma delegates, raw SQL, and the `src/database/queries` functions it calls) and fails
+  on any access to another module's table that is not listed with its reason. Sixteen **direct** accesses are listed
+  today, mostly reads for the project list (`projects` reads `source_files`, `sync_runs`, `v_kpi_latest`,
+  `subcontractor_aliases`) and user names; the writes are the purge cascades of D32 / D34, `importing`'s upload notes in
+  `integration_state` and its prune entry in `audit_log`. Reads through Prisma relations are not counted (the scan does
+  not see them); the three known ones are `importing` → `projects` (`prisma-file-catalog.ts`, `prisma-review-rows.ts`:
+  the code and name of a file's project), `subcontractors` → `users` (`prisma-subcontractor-merge.repository.ts`: who
+  merged) and `identity` → `projects` (`prisma-project-memberships.ts`: the project codes of a membership). Every module's
+  `index.ts` also exports its `*_PROBLEMS` table (how its domain errors are answered over HTTP, §7 "Errors").
+- **Module names.** `files` is the **attachments** module (table `attachments`) and the owner of `StoragePort`.
+  The Excel logs are **source files**: owned by `importing` (`source_files`, its `http/files.controller.ts` serves the
+  Files page of the Import area) and fetched through `integrations/sharepoint`, which also holds the manual-upload store
+  (`RegisterUpload`), so an upload goes through the same `SourceFilesPort` as a SharePoint file (ADR-0009). Two
+  controllers are called `exports.controller.ts`: `submittals` (register and corrections exports) and `reporting`
+  (closed-month Excel and PDF). The names stay; this paragraph is the map.
+- **Calling another module** (CONTRIBUTING.md §4.10): a use case imports the other module's `index.ts` and injects its
+  service directly; an own port with an adapter only when the shape must be translated. **DI tokens** (§4.11): `Symbol`
+  for a port a module declares for itself, an exported `abstract class` for a service other modules inject.
 
 ## 4. Layering inside every module
 Source: `diagrams/4-layers.mmd`.
@@ -171,18 +198,20 @@ flowchart TB
   style X fill:#1B4FD8,color:#fff
 ```
 
-Example — `submittals` module:
+Example — part of the `submittals` module (file names as in the code):
 ```
 modules/submittals/
-  domain/submittal.ts            # aggregate root: revisions of one Ref. No., invariants
-  domain/errors.ts               # lifecycle and status rules come from @innovo/domain (diagram 9)
-  application/upsert-log-rows.use-case.ts
-  application/correct-field.use-case.ts               # TM only (submittal:correct); refused when ALLOW_LOG_EDITS=false
-  application/reconcile-corrections.use-case.ts       # called by importing inside the sync transaction
-  application/resolve-correction-conflict.use-case.ts
-  application/ports/submittal-repository.port.ts
-  infrastructure/prisma-submittal.repository.ts
+  domain/errors.ts                       # typed domain errors; the lifecycle and status rules come from @innovo/domain
+  domain/sync-plan.ts                    # what a sync adds, changes and removes (pure)
+  application/ports.ts                   # ports + Symbol tokens (ROW_REPOSITORY, LOG_ROW_WRITER, LOG_LOCK, UNIT_OF_WORK ...)
+  application/create-correction.ts       # TM only (submittal:correct); refused when ALLOW_LOG_EDITS=false
+  application/reconcile-corrections.ts   # called by importing inside the sync transaction
+  application/portfolio-queries.ts       # SubmittalReports: the abstract class other modules inject
+  application/jobs.ts                    # job definitions; jobs.registration.ts registers handlers and schedules
+  infrastructure/prisma-log-row.writer.ts
+  infrastructure/pg-log-lock.ts          # the per-log advisory lock
   http/submittals.controller.ts
+  http/submittals-problems.ts            # how the module's domain errors are answered over HTTP
   submittals.module.ts
   index.ts
 ```
@@ -193,7 +222,9 @@ apps/api/src/
   main.ts  worker.ts        # entry points: HTTP API and pg-boss worker, one tsdown build, one image
   app.module.ts             # composition root AppModule.forRoot(config, role): platform → database → common → modules
   feature-modules.ts        # the list of bounded contexts (both processes load all of them)
-  platform/                 # shared kernel: config/ clock/ events/ jobs/ actor-context/ json.ts — import via <part>/index.ts
+  platform/                 # shared kernel, import via <part>/index.ts: config/ clock/ events/ jobs/ actor-context/
+                            #   persistence/ (UNIT_OF_WORK, AUDIT_TRAIL; adapters in database/prisma-persistence.ts)
+                            #   paging/ (page windows) month-text/ (month names) file-name/ (safe download names) json.ts
   common/                   # HTTP layer: auth guard, rate limits, capacity guards, problem+json filter, Zod pipes, OpenAPI, health
   database/                 # Prisma client, transaction runner (RLS context), advisory locks, SQL queries, seed
   modules/<module>/         # domain/ application/ infrastructure/ http/ <module>.module.ts index.ts
@@ -202,17 +233,19 @@ apps/api/src/
   the process with the list of variable names. Inject `APP_CONFIG` (typed `AppConfig`); nothing else reads `process.env`.
 - **Time:** inject `CLOCK`; `clock.today()` is the business date in `BUSINESS_TIME_ZONE` (default Asia/Dubai) and is the
   report date passed to `@innovo/domain`.
-- **Domain events** (in-process, after commit, failures isolated; see ADR-0014 for the cross-process rule):
+- **Domain events** (in-process, after commit; see ADR-0014 §3 and A5). Two events exist, both published by
+  `integrations/sharepoint` and handled by `importing`, so the integration never imports `importing` (dependency
+  inversion, ADR-0009). Both are published with `publishOrFail`: if the handler fails, the poll keeps its position and
+  reads the same changes again. Everything else between modules is a call through `index.ts` or a job. The six events
+  that had no subscriber (`importing.LogSynced`, `SyncFailed`, `SyncHeld`, `submittals.CorrectionApplied`,
+  `CorrectionConflictRaised`, `reporting.MonthClosed`) were removed on 21 Dec 2026: the counts are written with the rows
+  (ADR-0020, ADR-0030), and failed or held syncs, conflicts and closed months are read from their tables. A new event is
+  added when a module must react to another without the publisher knowing it, with its subscriber in the same change.
 
-| Event | Publisher | Subscribers (planned) |
+| Event | Publisher | Subscriber |
 |---|---|---|
-| `integrations/sharepoint.SourceFileChanged` | integrations/sharepoint | importing (starts a sync job) |
-| `integrations/sharepoint.SourceFilesGone` | integrations/sharepoint | importing (notes that the files left their folder; their data stays live) |
-| `importing.LogSynced` | importing | none (the counts are written with the rows; ADR-0020) |
-| `importing.SyncFailed`, `importing.SyncHeld` | importing | none (D62: failed and held syncs are read from the sync runs by `GET /imports/attention`) |
-| `submittals.CorrectionApplied` | submittals | none (the counts of the log are written with the correction; ADR-0020) |
-| `submittals.CorrectionConflictRaised` | submittals | none (the conflict review list shows them) |
-| `reporting.MonthClosed` | reporting | none yet |
+| `integrations/sharepoint.SourceFileChanged` | integrations/sharepoint | importing (sends an `importing.sync-file` job) |
+| `integrations/sharepoint.SourceFilesGone` | integrations/sharepoint | importing (sends `importing.mark-gone-files`: the files left their folder; their data stays live) |
 
 - **Jobs:** `defineJob('<module>.<kebab-name>', { concurrency })`, handlers and cron schedules registered in `onModuleInit`
   through `JOB_REGISTRY`, sent through `JOB_QUEUE`. The API only sends; the worker consumes. One sync at a time per file =
@@ -222,7 +255,7 @@ apps/api/src/
 | Job (queue) | Owner | Trigger | Concurrency | Does |
 |---|---|---|---|---|
 | `integrations/sharepoint.poll` | integrations/sharepoint | cron every `SHAREPOINT_POLL_MINUTES` (only when `SHAREPOINT_ENABLED=true`), or admin "poll now"; no retry; once a day, and after an expired delta link (410), the folders are listed in full (ADR-0008 A4) | one waiting, one active | Graph delta of the SD, MS and AB folders, eTag compare → `SourceFileChanged` per new file version |
-| `importing.sync-file` | importing | sent by the `SourceFileChanged` handler (SharePoint only; a manual upload is applied in its request) | one active per source file (key) | the pipeline of §6: download → importer → domain → upsert → `LogSynced` / `SyncFailed` / `SyncHeld` |
+| `importing.sync-file` | importing | sent by the `SourceFileChanged` handler (SharePoint only; a manual upload is applied in its request) | one active per source file (key) | the pipeline of §6: download → importer → domain → upsert, and the sync run (succeeded, failed or held) |
 | `importing.mark-gone-files` | importing | sent by the `SourceFilesGone` handler | any | sets `source_files.missing_since`; a file seen again clears it (Import, "Needs your attention") |
 | `importing.sweep-uploads` | importing | cron every night (02:40) | one waiting, one active | reads the upload notes (`integration_state`, keys `legacy-upload.*`) last written more than 48 h ago, at most 2,000 a night; deletes the stored copy (`log-uploads/…`) a note names when no `source_files` row and no newer note names it, and forgets each note it checked. Notes are written when an upload is kept or analysed, and when a file with an uploaded copy is deleted (admin delete, `importing.prune-file-history`), so those copies go the third night; a SharePoint version has no copy |
 | `importing.prune-run-details` | importing | cron every night | one waiting, one active | deletes the row warnings and skipped rows of files replaced or refused more than 30 days ago; the sync, its counts and the review decisions stay |
@@ -231,7 +264,7 @@ apps/api/src/
 | `submittals.reclassify-scan`, `submittals.reclassify-log` | submittals | cron every night | one active per log | finds and rewrites rows whose stored discipline is not canonical (D48, ADR-0017 A7); normally none |
 | `submittals.register-index-scan`, `submittals.register-index-log` | submittals | scan: cron every 10 minutes and once when the worker starts; log: sent by the scan, one per stale log (key `projectId:logType`) | one waiting, one active (the log job per log) | finds the logs whose register index is not exact (day change, settings changed without a row write, new rules revision after a deploy, first fill) and rebuilds each under the log lock; a sync, a correction and a reclassify write the index in their own transaction, and a read that still finds a stale log rebuilds it within its time budget or answers 503 `SERVICE_BUSY` (ADR-0029 §2, A1) |
 | `reporting.month-end` | reporting | cron every six hours (idempotent) | one waiting, one active | drafts the month that ended for every active project; freezes drafts nobody confirmed within five days (ADR-0010 A4) |
-| `reporting.close-month` | reporting | sent by `POST /portfolio/snapshots/{month}/close` (202), one per visible active project with an open log of the month (M4) | one active per project + month (key `projectId:month`) | `MonthCloser.closeOpen` as the admin who asked: freezes the logs still open, in one transaction, then `MonthClosed` per log; a business refusal (archived, deleted, already closed) ends the job, anything else is retried |
+| `reporting.close-month` | reporting | sent by `POST /portfolio/snapshots/{month}/close` (202), one per visible active project with an open log of the month (M4) | one active per project + month (key `projectId:month`) | `MonthCloser.closeOpen` as the admin who asked: freezes the logs still open, in one transaction; a business refusal (archived, deleted, already closed) ends the job, anything else is retried |
 
 - **SharePoint admin endpoints** (integrations/sharepoint, ADR-0008; permission `users:manage` = admin role; not in the web
   app's contract set yet, no screen; never return a token or secret):
@@ -555,7 +588,7 @@ derives this from the log rows and never runs its own workflow: no row or revisi
   projects not yet switched are included, retired rows are not (ADR-0010 A3). The closed-month detail shows counts as in Excel;
   percentages only in its summary tiles (R7).
 - **Closing** (ADR-0010 A4): the month-end job drafts the month that ended; an admin (`snapshot:close`) confirms it, or it is
-  frozen automatically after five days → `MonthClosed` event per log. The written report (notes, the month's issues, checklist)
+  frozen automatically after five days. The written report (notes, the month's issues, checklist)
   is frozen in the same transaction. Closing one project's month answers when it is done; closing it for every project
   (`POST /portfolio/snapshots/{month}/close`) answers 202 with the projects queued, one `reporting.close-month` job each
   (M4: 100 projects no longer run inside one request). Re-close `snapshot:reclose` (admin, reason required). No update or delete path. Admins see every ended month that is still open under "Needs your attention"
@@ -569,8 +602,8 @@ derives this from the log rows and never runs its own workflow: no row or revisi
 | Auth | Local accounts only (ADR-0013): admin creates users (e-mail must end with `ALLOWED_EMAIL_DOMAIN`, default innovogroup.com), server-generated random password shown once, argon2 hash, change at first login, admin reset, lockout after 5 failures → session in httpOnly cookie; RBAC guard per route. No SSO adapter |
 | Database security | Least-privilege logins (`innovo_migrator` DDL; `innovo_api` / `innovo_worker` DML only through the group `innovo_app`; no BYPASSRLS) and ENABLE + FORCE row-level security on every table; the actor (`app.user_id`, `app.user_role`) is set on every transaction; admin rights come from `app_private.principals`; SYSTEM only for the worker and the migrator (ADR-0019, `architecture/data-model.md` §6) |
 | Validation | Zod contracts at the edge (web forms + API) — same schema both sides |
-| Errors | Typed domain errors → the problem filter (`common/problem`, plus one for the identity module's sign-in errors) → RFC 7807 problem+json |
-| Logging/tracing | pino structured JSON logs (secrets and, in production, e-mail addresses redacted); `x-request-id` propagated web → API and shown as the reference on the error page; Azure Log Analytics + Container Apps metrics and alert rules (no OpenTelemetry SDK) |
+| Errors | Typed `DomainError`s with a `code` → the one `ProblemFilter` (`common/problem`) → RFC 7807 problem+json. Each module exports a `*_PROBLEMS` table (code → problem code, field, rule, `Retry-After`); a code in two tables stops the start; an unlisted code is 400 `VALIDATION_FAILED`; anything else 500 `INTERNAL` with the request id; a test checks every raised code is in exactly one table (ADR-0014 A5) |
+| Logging/tracing | pino structured JSON logs (secrets and, in production, e-mail addresses redacted); `x-request-id` propagated web → API and shown as the reference on the error page; every line inside a request carries its request id and every line inside a job its job name and id (`actorContext`), one line per job attempt with its duration (ADR-0014 A5); Azure Log Analytics + Container Apps metrics and alert rules (no OpenTelemetry SDK) |
 | Config | 12-factor env vars validated with Zod at startup (table below; `.env.example` documents each one) |
 | Log corrections | Excel is master (Q9). Only the Technical Manager (`submittal:correct`, not admin) corrects Input fields as audited overrides with a reason (ADR-0012); no row or revision creation. `ALLOW_LOG_EDITS` (default `true`) is a deployment kill switch: when `false` the API refuses correction writes with 403 `LOG_EDITS_DISABLED`; it is returned in `/app-config`, so the UI hides the controls. App-only comments and attachments are always allowed |
 | Excel files | Two libraries, both only in `packages/importer`, bundled, no network at runtime. **SheetJS CE** (`xlsx`, installed from the pinned SheetJS tarball) reads the uploaded and synced logs and writes the input files of the tests. **`exceljs`** `^4.4.0` only writes the styled .xlsx exports (`src/workbook-writer`, behind `writeWorkbook`; it never reads a user's file). `pnpm-workspace.yaml` overrides two of its dependencies for security (`exceljs>unzipper` `^0.12.5`, `exceljs>uuid` `^11.1.1`). Every export is ONE project, by whole months (ADR-0031): the workbook is built in memory and is bounded by one project's rows; there is no portfolio export and no streaming writer |
@@ -613,9 +646,15 @@ and a test keeps both in sync, ADR-0014). Required: `DATABASE_URL`, `SESSION_SEC
 
 ## 8. Scalability path
 1. Today: Azure Container Apps (web, api, worker) + PostgreSQL + Blob storage; one Linux VM as the fallback.
-2. Scale horizontally: API is stateless; add worker replicas for syncs/exports. Add Redis behind the existing cache/queue ports only if load requires it.
+2. Scale horizontally: the API keeps no session state (sessions are in PostgreSQL), so api replicas can be added (1–2 today);
+   the per-replica limits of §10 then multiply. The worker is safe with more replicas (ADR-0014 A4) and runs one; a second
+   needs memory and a higher `innovo_worker` connection limit. The job queue is the `JobQueue` / `JobRegistry` port
+   (pg-boss today). There is no cache port: `LogCache` (ADR-0020) is a concrete in-process class; a shared cache would
+   first need a port in `submittals/application`.
 3. Move on-prem → Azure later: change env vars, run the storage copy script; no code changes.
-4. If needed: extract `reporting` (read-heavy) or `importing` (CPU-heavy) into separate services — boundaries already exist, events become a message bus.
+4. If needed: extract `reporting` (read-heavy) or `importing` (CPU-heavy) into separate services. The import boundaries
+   exist; the data boundaries are listed in ADR-0032 and must be cut first (§10); in-process events would need a relay
+   or an outbox (§10).
 
 ## 9. Frontend (apps/web)
 The web app has one API: the real one (ADR-0028). The browser calls its own origin, and the web server forwards `/api/*`.
@@ -641,17 +680,35 @@ apps/web/
   src/
     app/                  # routes only: layout.tsx (fonts, providers, shell) + one page.tsx per screen
     features/<name>/      # auth, dashboard (portfolio + project), register, progress, packages, subcontractors, import, files,
-                          #   issues, lessons, projects-admin, users
+                          #   issues, lessons, look-ahead, updates, projects-admin, users
       index.ts            #   the feature's public entry; routes import only this
+    proxy.ts              # per-request CSP nonce and security headers
     shared/
-      api/                # ApiClient, HttpApiClient, createApiClient, ApiProvider, errors, hooks — ONLY fetch site
+      api/                # ApiClient (every endpoint), HttpApiClient, createApiClient, ApiProvider, query keys, errors,
+                          #   hooks base — ONLY fetch site; api/contract/ = the live contract suite (ADR-0006)
       i18n/               # UI strings (English, ADR-0004)
-      layout/             # AppShell, navigation, SkipLink
-      project/            # the project choice (kept in the URL), number formatting, status labels/colours, ScreenHeader,
-                          #   ReportBoundary
+      layout/             # AppShell, navigation panel, the scope bar (project + log, the only place they are chosen;
+                          #   nav-scope.ts: SCOPED_PAGES, ADR-0026 amendment of 21 Dec), command palette, preferences, SkipLink
+      navigation/         # routes.ts (the one builder of internal links), URL view state written in the browser, what
+                          #   stays on screen while a view loads
+      project/            # the project choice (kept in the URL), number formatting, status labels/colours,
+                          #   ReportBoundary, the visible-project list (useProjects)
+      session/            # the signed-in user, permissions, AuthGate
+      filters/            # filter controls, chips, log switch, date range
+      kpi/                # KPI tiles, breakdown charts, figure links (formatting only; figures come from the API)
+      import/             # the "file waits for an administrator" line and its decision, used by more than one screen
+      users/, search/, lists/, media/, brand/, feedback/   # account lists, submittal search, page sizes, media queries,
+                          #   logos, status screens (404, error with reference, server unavailable)
+      security/           # CSP and header builders used by proxy.ts
       providers/          # AppProviders (all React providers)
+      test/               # helpers for component tests only
+      download.ts         # saves a Blob as a file
       errors.ts           # MissingProviderError
 ```
+
+Data is fetched in the browser only (ADR-0028 A1): the server side renders the shell and forwards `/api/*`, and never
+calls the API itself. The `ApiClient` in `shared/api` holds every endpoint method; features own the hooks that call them
+(CONTRIBUTING.md §3, "Where an API call lives").
 
 `shared/project` is what several report screens need about "the project being viewed"; it may import `shared/api` and
 `packages/ui`, never a feature. Per-feature UI strings live in `features/<x>/messages.ts`, shared wording in `shared/i18n` (ADR-0004).
@@ -665,3 +722,23 @@ Rules specific to the web app:
 - Styling uses only brand tokens from `@innovo/ui/tokens.css`: Tailwind's default palette and weights are removed, so off-brand
   classes do not compile. Fonts are self-hosted (`@fontsource/poppins`, weights 300–600).
 - Workspace packages ship as TypeScript source; Next compiles them (`transpilePackages`), no package build step.
+
+## 10. Known limits and why
+Each limit below is a decision, not an oversight: the reason and the record are linked. A change to one needs a new ADR
+or an amendment.
+
+| Limit | Why it is accepted | Record |
+|---|---|---|
+| **Domain events stay in one process, and there is no outbox.** An event published in the worker is not seen by the API; an event can be lost if the process dies between commit and publish | The two events left are SharePoint → importing hand-overs whose handler only enqueues a job, published with `publishOrFail`, so the poll re-reads the change on failure. Anything that must not be lost is a pg-boss job sent by the use case (durable once `send` returns) | ADR-0014 §3 and its consequences |
+| **A read may write the register index.** A GET that finds a log's index stale rebuilds it within a time budget (or answers 503 `SERVICE_BUSY`) | Exact figures without waiting for the 10-minute scan; bounded by row-level security and the per-log lock | ADR-0029 R3, A1 |
+| **Every log is evaluated again after the day changes** (about 300 logs each night at 100 projects) | Days under review, due dates and delays depend on today; the index stamp includes the business day, so a figure is never a day old | ADR-0029 R2 |
+| **Some limits are per api replica:** the sign-in rate limit per address, the heavy-portfolio gate, the export gate, `LogCache`; the delegated SharePoint sign-in flow lives in one API process | One or two replicas (D66: at most 50 users); N replicas allow N × the limit. The account lockout is in the database and is the shared limit. Delegated SharePoint is for development only | ADR-0014 A2, ADR-0020, ADR-0008 A5, `architecture/security.md` §8 |
+| **Every standalone query is a short transaction** (set the actor, then the statement) | Row-level security needs the actor on the same connection; transaction-local settings cannot leak to the next request on a pooled connection. Cost: a few extra round trips per standalone call | ADR-0019 (option c) |
+| **Three stores of KPI counts with their own freshness:** `kpi_latest_counts` (project list), the KPI digest in `register_logs` (dashboards), `LogCache` (project KPIs, reports, month close) | Each is exact by construction (written in the transaction that changes the rows, or keyed by the log version + settings + day); a miss costs a rebuild, never a wrong figure. The project list is to read the digest later, then `kpi_latest_counts` goes | ADR-0020, ADR-0030 |
+| **Modules still read some of each other's tables** (sixteen listed direct accesses, plus three known reads through Prisma relations the scan does not see) | Moving them is work with no user-visible gain before release; they are listed, reasoned and tested so the list cannot grow silently | ADR-0032 |
+| **Frozen month-end rows grow with every close** (estimated 3–10 GB a year at 100 projects × 5,000 rows) | Kept in one append-only table up to a stated limit (10 GB or 60 active projects); beyond it each snapshot's rows move to one compressed document behind `StoragePort` | ADR-0010 A7 |
+| **`GET /portfolio/updates` evaluates every visible project's rows** (one project at a time since 21 Dec 2026: loaded, counted, dropped) | Memory is bounded by one project; time grows with the portfolio and is bounded by the heavy-route gate (2 at once per replica). Not read from the per-log digest because it counts changes in a period, not latest-row KPIs | ADR-0030 A1 |
+| **One job at a time per queue in a worker** (`boss.work` without local concurrency), so a deploy's index rebuild of every log runs one after another | Predictable memory in a 2 GiB worker; a second worker replica is the lever | ADR-0014 A4 |
+| **The web app fetches data in the browser only** | One API client with the session, CSRF, validation and error rules; no session state on the web server | ADR-0028 A1 |
+| **No metrics for the job queue** (depth, oldest waiting job) and none for `LogCache` hits | The job log lines (name, duration, outcome) and the Azure alerts cover today's load; metrics come with a measured need | ADR-0014 A5 |
+| **The worker runs one replica** | Memory per import and the `innovo_worker` connection limit, not correctness: the code is safe with more | ADR-0014 A4 |

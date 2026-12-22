@@ -1,7 +1,5 @@
-import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react';
-import { Icon } from '../../icons/icon';
+import { useEffect, useId, useMemo, useRef, type CSSProperties, type ReactNode } from 'react';
 import { cx } from '../../lib/cx';
-import { RingsMark } from '../canvas/rings-mark';
 import { Drawer } from '../drawer/drawer';
 import { ActivePill } from './active-pill';
 import { SidebarContext, type SidebarState } from './sidebar-context';
@@ -29,8 +27,6 @@ export interface SidebarProps {
   /** Theme toggle, user menu: use `SidebarButton` or anything; read `useSidebar()` to adapt to the rail. */
   footer?: ReactNode;
   toggleLabels?: SidebarToggleProps;
-  /** Name of the button shown while the list holds entries below the fold (default "More pages below"). */
-  moreLabel?: string;
   /** `SidebarSection`s. */
   children: ReactNode;
   className?: string;
@@ -67,64 +63,13 @@ interface PanelProps {
   footer?: ReactNode;
   showToggle: boolean;
   toggleLabels?: SidebarToggleProps;
-  moreLabel?: string;
   collapsed: boolean;
   children: ReactNode;
 }
 
-/** True while the list holds entries below what is shown (a short window): it re-checks on scroll and on resize. */
-function useMoreBelow(nav: RefObject<HTMLElement | null>): boolean {
-  const [more, setMore] = useState(false);
-  useEffect(() => {
-    const el = nav.current;
-    if (!el) return undefined;
-    const check = () => setMore(el.scrollHeight - el.scrollTop - el.clientHeight > 8);
-    check();
-    el.addEventListener('scroll', check, { passive: true });
-    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(check);
-    observer?.observe(el);
-    return () => {
-      el.removeEventListener('scroll', check);
-      observer?.disconnect();
-    };
-  }, [nav]);
-  return more;
-}
-
-/**
- * The list has no scrollbar (D56), so entries under the fold of a short window were invisible (Projects at 768 px).
- * While there are more, the list fades out at its lower edge and a button scrolls on: nothing can hide unnoticed.
- */
-function MoreBelow({ nav, label }: { nav: RefObject<HTMLElement | null>; label: string }) {
-  const scrollOn = () => {
-    const el = nav.current;
-    if (!el) return;
-    const reduced = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    el.scrollTo?.({ top: el.scrollHeight, behavior: reduced ? 'auto' : 'smooth' });
-  };
-  return (
-    <div className="pointer-events-none relative h-0 shrink-0">
-      <button
-        type="button"
-        aria-label={label}
-        title={label}
-        onClick={scrollOn}
-        data-testid="nav-more"
-        className="ui-focus pointer-events-auto absolute bottom-1 start-1/2 inline-flex size-7 -translate-x-1/2 cursor-pointer items-center justify-center rounded-full border border-hero-line bg-[var(--color-slate)] text-hero-fg shadow-overlay outline-none hover:text-aqua"
-      >
-        <Icon name="chevron-down" size={16} />
-      </button>
-    </div>
-  );
-}
-
-/** Fades the last 40 px of the list while more entries follow. */
-const FADE_OUT = '[mask-image:linear-gradient(to_bottom,black_calc(100%-2.5rem),transparent)]';
-
 /** Logo, navigation and footer: the same content in the rail and in the drawer. */
 function Panel(p: PanelProps) {
   const nav = useRef<HTMLElement>(null);
-  const more = useMoreBelow(nav);
   // The drawer has its own title bar and no toggle: without a logo an empty head only pushed the last pages off a phone.
   const head = p.showToggle || Boolean(p.logo);
   return (
@@ -145,16 +90,12 @@ function Panel(p: PanelProps) {
         ref={nav}
         id={p.navId}
         aria-label={p.label}
-        data-more={more}
-        className={cx(
-          'relative min-h-0 flex-1 overflow-y-auto px-3 py-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden',
-          more && FADE_OUT,
-        )}
+        // A thin native scrollbar shows that a short window holds more pages below.
+        className="relative min-h-0 flex-1 overflow-y-auto px-3 py-2 [scrollbar-width:thin]"
       >
         <ActivePill navRef={nav} />
         {p.children}
       </nav>
-      {more && <MoreBelow nav={nav} label={p.moreLabel ?? 'More pages below'} />}
       <div className="flex shrink-0 flex-col gap-0.5 border-t border-hero-line px-3 py-[var(--nav-foot-pad,0.75rem)]">
         {p.footer}
       </div>
@@ -181,7 +122,7 @@ function Rail({ props, panel }: { props: SidebarProps; panel: ReactNode }) {
       data-collapsed={collapsed}
       style={{ '--nav-w': width, inlineSize: width } as CSSProperties}
       className={cx(
-        'glass-chrome-frame ui-on-dark relative isolate m-3 flex h-[calc(100%-1.5rem)] flex-col rounded-2xl text-hero-fg',
+        'glass-chrome-frame ui-on-dark relative isolate flex h-full flex-col text-hero-fg',
         RAIL_DENSITY,
         overlay && !collapsed && 'z-40 shadow-overlay',
         className,
@@ -190,9 +131,7 @@ function Rail({ props, panel }: { props: SidebarProps; panel: ReactNode }) {
       <div
         aria-hidden="true"
         className="ui-rail-bg glass-chrome-fill absolute inset-y-0 start-0 -z-10 w-(--nav-w-expanded) overflow-hidden"
-      >
-        <RingsMark size={320} className="absolute -bottom-32 -start-24 text-aqua opacity-[0.08]" />
-      </div>
+      />
       {panel}
     </div>
   );
@@ -214,11 +153,11 @@ function DrawerNav({ props, panel }: { props: SidebarProps; panel: ReactNode }) 
 }
 
 /**
- * Side navigation (docs/design/v2-direction.md sections 5 and 9.9). No visible scrollbar (D56): the items fit the usual
- * windows; on a short one the list scrolls with the wheel, touch or keyboard, fades at its lower edge and shows a
- * "more below" button while entries are hidden. An inset floating glass panel, 12 px from the viewport edges, 24 px radius, smoked slate in both themes, 248 px expanded / 72 px rail (the app offsets its content by width + 24).
- * Active item = aqua pill (no side stripe). The rail background opens with clip-path (220 ms), labels fade and
- * slide. A nav landmark with aria-current links, a toggle with aria-expanded / aria-controls and the "[" shortcut.
+ * Side navigation. A full-height panel flush to the window edge, solid slate in both themes, no radius or outer
+ * shadow; 248 px expanded / 72 px rail (the app offsets its content by the same width). The items fit the usual
+ * windows; on a short one the list scrolls and shows a thin native scrollbar. Active item = a light row with a 3 px
+ * aqua bar at the inline start. The rail background opens with clip-path, labels fade. A nav landmark with
+ * aria-current links, a toggle with aria-expanded / aria-controls and the "[" shortcut.
  */
 export function Sidebar(props: SidebarProps) {
   const { variant = 'rail', collapsed, onCollapsedChange, overlay } = props;
@@ -234,7 +173,7 @@ export function Sidebar(props: SidebarProps) {
   const panel = (
     <Panel
       {...{ navId, label: props.label ?? 'Main', logo: props.logo, footer: props.footer }}
-      {...{ showToggle: !drawer, toggleLabels: props.toggleLabels, moreLabel: props.moreLabel, collapsed: rail }}
+      {...{ showToggle: !drawer, toggleLabels: props.toggleLabels, collapsed: rail }}
     >
       {props.children}
     </Panel>

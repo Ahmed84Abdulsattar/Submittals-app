@@ -48,7 +48,7 @@ describe('Files page', () => {
     expect(within(table).getByText('In use')).toBeTruthy();
     expect(within(table).getByText('Replaced')).toBeTruthy();
     expect(screen.getAllByText((_, el) => el?.textContent === '3 added · 2 changed · 1 removed' && el.tagName === 'SPAN' && el.className === 'text-sm').length).toBe(2);
-    expect(screen.getAllByText(/Excel saved 15 Nov 2026 · 08:00/).length).toBe(2);
+    expect(screen.getAllByText(/Excel saved 15 Nov 2026 · 12:00/).length).toBe(2);
     expect(screen.getByRole('link', { name: '3 rows to review' }).getAttribute('href')).toBe('/import/files/f1#review');
   });
 
@@ -76,9 +76,13 @@ describe('Files page', () => {
     expect(cells[2]?.textContent).toBe('3 added · 2 changed · 1 removed');
     expect(cells[3]?.textContent).toBe('');
     const time = cells[4]?.querySelector('time');
-    expect(time?.getAttribute('title')).toBe('16 Nov 2026 · 09:15 · Excel saved 15 Nov 2026 · 08:00');
+    // The absolute times are read out; no hover-only tooltip.
+    expect(time?.hasAttribute('title')).toBe(false);
+    expect(time?.textContent).toContain('16 Nov 2026 · 13:15 · Excel saved 15 Nov 2026 · 12:00');
     expect(cells[4]?.textContent).toContain('Amira Admin');
-    expect(screen.getByText('1 file · Times in UTC')).toBeTruthy();
+    // The subtitle is the count only; the time zone is not repeated on the page.
+    expect(screen.getByText('1 file')).toBeTruthy();
+    expect(screen.queryByText(/UTC/)).toBeNull();
   });
 
   it('says the counts in words with the zero parts muted (D54)', async () => {
@@ -225,14 +229,18 @@ describe('Files page', () => {
     expect(await screen.findByText('The files could not be loaded')).toBeTruthy();
   });
 
-  it('leads back to Import, the page it is opened from (ADR-0026)', async () => {
+  it('leads back to Import and sync, the page it is opened from, with the trail Import and sync > Files (ADR-0026)', async () => {
     renderFiles(<FilesPage />, { listFiles: () => Promise.resolve(page([fileSummary()])) });
-    expect((await screen.findByRole('link', { name: 'Import' })).getAttribute('href')).toBe('/import');
+    const trail = await screen.findByRole('navigation', { name: 'Breadcrumb' });
+    expect(within(trail).getByRole('link', { name: 'Import and sync' }).getAttribute('href')).toBe('/import');
+    expect(within(trail).getByText('Files').getAttribute('aria-current')).toBe('page');
   });
 
   it('is for administrators only', async () => {
     renderFiles(<FilesPage />, {}, 'ENGINEER');
-    expect(await screen.findByText('Only administrators can see the uploaded files.')).toBeTruthy();
+    const state = await screen.findByTestId('no-access');
+    expect(within(state).getByRole('heading', { name: 'Only administrators see the uploaded files' })).toBeTruthy();
+    expect(within(state).getByRole('link', { name: 'Go to the dashboard' })).toBeTruthy();
     expect(screen.queryByText('i128 SD Log.xlsx')).toBeNull();
   });
 });

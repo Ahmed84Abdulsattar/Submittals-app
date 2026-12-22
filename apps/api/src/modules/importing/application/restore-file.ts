@@ -62,6 +62,7 @@ export class FileRestorer {
       project,
       replacesFileId: input.replacesFileId,
       now: at,
+      today: this.clock.today(),
       confirmed: true,
       // An undone switch left the old-format log in use: a current-template file puts it aside again (ADR-0011 A4).
       retireLegacy: file.source === 'UNIFIED',

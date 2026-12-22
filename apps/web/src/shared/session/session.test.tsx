@@ -1,4 +1,6 @@
-import { cleanup, screen, waitFor } from '@testing-library/react';
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { ApiProvider } from '../api';
+import { apiOf } from '../api/test-api';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { decideAccess } from './access';
 import { AuthGate } from './auth-gate';
@@ -78,6 +80,28 @@ describe('route helpers', () => {
 });
 
 describe('AuthGate', () => {
+  it('asks for the project list together with the user on a page, and for nothing on the sign-in page', async () => {
+    const methods = () => ({ getMe: vi.fn(() => new Promise<never>(() => undefined)), listProjects: vi.fn(() => Promise.resolve({ items: [] })) });
+    const onPage = methods();
+    const { unmount } = render(
+      <ApiProvider client={apiOf(onPage)} prefetch>
+        <AuthGate>Register</AuthGate>
+      </ApiProvider>,
+    );
+    await waitFor(() => expect(onPage.listProjects).toHaveBeenCalledTimes(1));
+    unmount();
+    pathname = '/login';
+    const onLogin = methods();
+    render(
+      <ApiProvider client={apiOf(onLogin)} prefetch>
+        <AuthGate>Sign in</AuthGate>
+      </ApiProvider>,
+    );
+    await screen.findByText('Sign in');
+    expect(onLogin.listProjects).not.toHaveBeenCalled();
+    pathname = '/submittals';
+  });
+
   it('shows the screen to a signed-in user', async () => {
     renderWithSession(<AuthGate>Register</AuthGate>, { getMe: () => Promise.resolve(meOf('VIEWER')) });
     expect(await screen.findByText('Register')).toBeTruthy();

@@ -2,7 +2,8 @@
 
 import { useId } from 'react';
 import type { Issue } from '@innovo/contracts';
-import { Button, Icon } from '@innovo/ui';
+import { Button, Notice } from '@innovo/ui';
+import { useIssueSaving } from '../hooks/use-issues';
 import { useIssueStatus } from '../hooks/use-issue-status';
 import { issuesMessages as m } from '../messages';
 import { IssueStatusTag } from './issue-status-tag';
@@ -19,6 +20,8 @@ interface IssueStatusPanelProps {
 export function IssueStatusPanel({ issue, canEdit }: IssueStatusPanelProps) {
   const labelId = useId();
   const state = useIssueStatus(issue);
+  // The form's Save and this action are two requests on one issue: one at a time.
+  const busy = useIssueSaving();
   return (
     <div className="mb-4 flex flex-col gap-2">
       <div role="group" aria-labelledby={labelId} className="flex flex-wrap items-center gap-3">
@@ -34,6 +37,7 @@ export function IssueStatusPanel({ issue, canEdit }: IssueStatusPanelProps) {
             size="sm"
             icon={state.action === 'close' ? 'check' : 'history'}
             loading={state.pending}
+            disabled={busy && !state.pending}
             onClick={state.run}
             className="ms-auto"
           >
@@ -42,10 +46,9 @@ export function IssueStatusPanel({ issue, canEdit }: IssueStatusPanelProps) {
         )}
       </div>
       {state.error && (
-        <p role="alert" className="flex items-start gap-2 rounded-md border border-rejected bg-rejected-tint p-3 text-sm">
-          <Icon name="alert" size={20} className="shrink-0" />
-          <span>{state.error}</span>
-        </p>
+        <Notice tone="danger" role="alert">
+          {state.error}
+        </Notice>
       )}
     </div>
   );

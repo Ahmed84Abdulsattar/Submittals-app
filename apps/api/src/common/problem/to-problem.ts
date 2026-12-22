@@ -1,5 +1,4 @@
 import {
-  DOMAIN_ERROR_PROBLEM,
   PROBLEM_STATUS,
   PROBLEM_TITLES,
   type FieldProblem,
@@ -11,6 +10,7 @@ import { ImportLimitError } from '@innovo/importer';
 import { HttpException } from '@nestjs/common';
 import { ZodError } from 'zod';
 import { BUSY_RETRY_AFTER_SECONDS, busyProblem } from '../http/heavy-route';
+import { DomainProblems, valueOf } from './domain-problems';
 import { ProblemException } from './problem.exception';
 
 export function fieldProblems(error: ZodError): FieldProblem[] {
@@ -74,7 +74,7 @@ function expressStatus(error: unknown): number | null {
 }
 
 /**
- * A multipart limit multer refused (security review L6: too many files / fields / parts, a long field, a big file):
+ * A multipart limit multer refused (too many files / fields / parts, a long field, a big file):
  * the problem names the limit (`LIMIT_FIELD_COUNT`...) and the field, so the 400 / 413 says what to fix.
  */
 function withMultipartLimit(body: ProblemDetails, error: unknown): ProblemDetails {
@@ -84,11 +84,28 @@ function withMultipartLimit(body: ProblemDetails, error: unknown): ProblemDetail
   return { ...body, errors: [{ path, message: body.detail ?? body.title, code: cause.code }] };
 }
 
+/** Only the errors of packages/domain: callers without the module tables (unit tests). */
+const DOMAIN_PACKAGE_ONLY = new DomainProblems();
+
+/**
+ * A typed business error as its problem: the table names the problem code, the field and the rule, and whether the
+ * client is told to come back later. The rule is always named (errors[0].code): the UI branches on it.
+ */
+function fromDomainError(error: DomainError, problems: DomainProblems): Translated {
+  const rule = problems.ruleFor(error.code);
+  if (rule.problem === 'INTERNAL') return { body: build('INTERNAL'), serverFault: true };
+  const path = valueOf(rule.field, error) ?? '';
+  const code = valueOf(rule.rule, error) ?? error.code;
+  const body = { ...build(rule.problem, error.message, [{ path, message: error.message, code }]), ...rule.extend?.(error) };
+  const retryAfterSeconds = valueOf(rule.retryAfterSeconds, error);
+  return { body, serverFault: false, ...(retryAfterSeconds === undefined ? {} : { retryAfterSeconds }) };
+}
+
 /**
  * The one place errors become problem+json. A server fault never leaks its message: the client gets the generic
  * INTERNAL problem and the request id; the cause goes to the log.
  */
-export function toProblem(error: unknown): Translated {
+export function toProblem(error: unknown, problems: DomainProblems = DOMAIN_PACKAGE_ONLY): Translated {
   if (isPoolTimeout(error)) {
     const busy = busyProblem('The server is busy. Try again in a few seconds.');
     return { body: build(busy.code, busy.detail, busy.errors), serverFault: false, retryAfterSeconds: BUSY_RETRY_AFTER_SECONDS };
@@ -98,14 +115,7 @@ export function toProblem(error: unknown): Translated {
       body: build(error.code, error.detail, error.errors),
       serverFault: error.code === 'INTERNAL',
     };
-  if (error instanceof DomainError) {
-    const code = DOMAIN_ERROR_PROBLEM[error.code] ?? 'VALIDATION_FAILED';
-    if (code === 'INTERNAL') return { body: build('INTERNAL'), serverFault: true };
-    return {
-      body: build(code, error.message, [{ path: '', message: error.message, code: error.code }]),
-      serverFault: false,
-    };
-  }
+  if (error instanceof DomainError) return fromDomainError(error, problems);
   if (error instanceof ImportLimitError)
     return {
       body: build('IMPORT_FILE_INVALID', error.message, [

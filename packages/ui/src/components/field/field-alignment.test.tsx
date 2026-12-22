@@ -37,12 +37,12 @@ describe('toolbar control geometry (D51)', () => {
     }
   });
 
-  it('SegmentedControl showLabel: the same label line, and a 44 px track (34 px segments + 4 px padding + 1 px edge)', () => {
+  it('SegmentedControl showLabel: the same label line, and a 44 px track (36 px segments + 4 px padding, no edge)', () => {
     render(<SegmentedControl label="Log" showLabel options={[{ value: 'sd', label: 'SD' }, { value: 'ms', label: 'MS' }]} value="sd" onValueChange={() => undefined} />);
     const track = screen.getByRole('radiogroup', { name: 'Log' });
     expectRowGeometry(track.parentElement as HTMLElement);
-    expect(has(track, 'p-1') && has(track, 'border')).toBe(true);
-    for (const segment of screen.getAllByRole('radio')) expect(has(segment, 'min-h-[2.125rem]')).toBe(true);
+    expect(has(track, 'p-1') && !has(track, 'border')).toBe(true);
+    for (const segment of screen.getAllByRole('radio')) expect(has(segment, 'min-h-9')).toBe(true);
   });
 
   it('still shows hints, errors and a reserved message slot when asked', () => {

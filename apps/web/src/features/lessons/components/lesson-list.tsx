@@ -42,8 +42,8 @@ function yearsOf(lessons: readonly Lesson[]): (string | undefined)[] {
 }
 
 /**
- * Lessons as an editorial list (v4 14.3): one 720 px column, year headings, a date column, the takeaway in the row and
- * the full lesson read in place. One list of lessons (the year headings sit inside the first row of their year).
+ * Lessons as a list at the page width: year headings, then rows of date · title and takeaway · author and state, the full
+ * lesson read in place. One list of lessons (the year headings sit inside the first row of their year).
  */
 export function LessonList({
   lessons,
@@ -55,7 +55,7 @@ export function LessonList({
   useEscape(openId, onCollapse);
   const years = yearsOf(lessons);
   return (
-    <ul aria-label={m.list.label} className="max-w-[45rem]">
+    <ul aria-label={m.list.label}>
       {lessons.map((lesson, i) => (
         <LessonRow
           key={lesson.id}

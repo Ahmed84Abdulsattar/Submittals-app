@@ -13,6 +13,7 @@ import {
   ROW_REPOSITORY,
   type CorrectionRepository,
   type LoadScope,
+  type LogVersions,
   type ProjectContext,
   type ProjectSettingsReader,
   type RowRead,
@@ -39,10 +40,12 @@ export interface ReportData {
   readonly corrections: readonly Correction[];
 }
 
-const viewsOf = (logs: readonly EvaluatedLog[], scope: LoadScope): RowView[] =>
+/** The rows of the logs that are in `scope` (retired / removed ones only when asked). */
+export const viewsOf = (logs: readonly EvaluatedLog[], scope: LoadScope): RowView[] =>
   logs.flatMap((log) => log.views.filter((v) => isInScope(v.stored, scope)));
 
-const revisionsOf = (logs: readonly EvaluatedLog[]): RevisionCounter => (row) =>
+/** D39: the revision count of a row's Ref. in its own log. */
+export const revisionsOf = (logs: readonly EvaluatedLog[]): RevisionCounter => (row) =>
   logs.find((log) => log.logType === row.logType)?.revisions(row) ?? 1;
 
 /** Rows with their corrections in effect, evaluated for today (the report date of the business time zone). */
@@ -78,22 +81,30 @@ export class RowViewLoader {
   }
 
   /**
-   * `forProject` of many projects (P1): settings, versions and what is not cached in batched reads, not a few per
-   * project. In the order of `projectIds`; an unknown project answers ProjectNotFound, as `forProject` does.
+   * `forProject` of many projects, one project at a time: the settings and log versions in one batched read (an unknown
+   * project answers ProjectNotFound), then each project's logs are loaded (cache first), handed to `visit` and dropped
+   * before the next, so a portfolio answer never holds the rows of every project at once (the memory shape ADR-0029 /
+   * ADR-0030 removed). In the order of `projectIds`.
    */
-  async forProjects(projectIds: readonly string[], scope: LoadScope): Promise<LoadedViews[]> {
+  async eachProject<T>(projectIds: readonly string[], scope: LoadScope, visit: (loaded: LoadedViews) => T): Promise<T[]> {
+    const { versions, projects } = await this.contextsOf(projectIds);
+    const results: T[] = [];
+    for (const project of projects) {
+      const logs = (await this.logs.of([project], versions, scope.logType)).get(project.id) ?? [];
+      results.push(visit({ project, views: viewsOf(logs, scope), revisions: revisionsOf(logs) }));
+    }
+    return results;
+  }
+
+  /** The projects of `projectIds` in that order, with their log versions; an unknown project answers ProjectNotFound. */
+  private async contextsOf(projectIds: readonly string[]): Promise<{ versions: LogVersions; projects: ProjectContext[] }> {
     const ids = [...new Set(projectIds)];
-    if (ids.length === 0) return [];
-    const [versions, projects] = await Promise.all([this.logs.versionsOf(ids), this.projects.getMany(ids)]);
-    const byId = new Map(projects.map((p) => [p.id, p] as const));
+    if (ids.length === 0) return { versions: new Map(), projects: [] };
+    const [versions, found] = await Promise.all([this.logs.versionsOf(ids), this.projects.getMany(ids)]);
+    const byId = new Map(found.map((p) => [p.id, p] as const));
     const unknown = ids.find((id) => !byId.has(id));
     if (unknown !== undefined) throw new ProjectNotFoundError(unknown);
-    const logsOf = await this.logs.of(projects, versions, scope.logType);
-    return ids.flatMap((id) => {
-      const project = byId.get(id);
-      const logs = logsOf.get(id) ?? [];
-      return project === undefined ? [] : [{ project, views: viewsOf(logs, scope), revisions: revisionsOf(logs) }];
-    });
+    return { versions, projects: ids.flatMap((id) => byId.get(id) ?? []) };
   }
 
   /** The rows and corrections of projects as `reporting` reads them; a project that does not exist has none. */

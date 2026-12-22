@@ -36,7 +36,7 @@ interface FactProps extends SubmittalFactsProps {
 }
 
 /** Value first (14 / 500) with the Excel value and the Correct action, its label under it (12 / 400 muted). */
-function Fact({ field, submittal, project, correctable, onCorrect }: FactProps) {
+function SubmittalFact({ field, submittal, project, correctable, onCorrect }: FactProps) {
   const excel = excelValueOf(submittal, field.key);
   return (
     <div className="flex min-w-0 flex-col gap-0.5">
@@ -61,12 +61,12 @@ function Group({ group, isCorrectable, ...props }: SubmittalFactsProps & { group
   const id = `facts-${group.id}`;
   return (
     <section aria-labelledby={id} className="flex flex-col gap-3 border-t border-hair pt-3">
-      <h3 id={id} className="text-[11px] font-semibold uppercase tracking-[0.08em] text-fg-muted">
+      <h3 id={id} className="text-xs font-semibold text-fg-muted">
         {text.groups[group.id]}
       </h3>
       <dl className="m-0 grid grid-cols-1 gap-x-6 gap-y-3 min-[420px]:grid-cols-2">
         {group.fields.map((field) => (
-          <Fact key={field.key} {...props} field={field} correctable={isCorrectable(field)} />
+          <SubmittalFact key={field.key} {...props} field={field} correctable={isCorrectable(field)} />
         ))}
       </dl>
     </section>

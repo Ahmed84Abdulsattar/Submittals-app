@@ -1,5 +1,8 @@
 # v2.2: delight and affordance (builder reference for section 10 of `v2-direction.md`)
 
+> **Superseded in part (21 Dec 2026):** the current look is the quiet-gloss direction in `design-system.md`
+> ("Current direction"). Where this file differs on radius, motion, glare, lift, canvas layers or type sizes, that section wins.
+
 ## Motion (tokens in `tokens-motion.css`, rules in `motion.md`)
 | Piece | Behaviour |
 |---|---|

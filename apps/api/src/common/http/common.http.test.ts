@@ -21,23 +21,15 @@ import {
   PROJECT_ACCESS,
   SESSION_STORE,
   type ProjectAccess,
-  type SessionStore,
-  type SessionUser,
 } from '../auth/ports';
 import type { RequestAuth } from '../auth/request-auth';
-import {
-  CSRF_COOKIE,
-  CSRF_HEADER,
-  SESSION_COOKIE,
-  SessionCookies,
-  sha256,
-} from '../auth/session-cookie';
 import { CommonModule } from '../common.module';
 import { createLogger } from '../logging/logger';
 import type { CommonOptions } from '../options';
 import { ZodBody, ZodQuery } from '../validation/zod-pipes';
 import { configureApp } from './configure-app';
 import { DomainErrorProbe } from './common.http.fixture';
+import { sessionHeaders, stubSessions, stubUser } from '../../../test/support/session-stub';
 
 const options: CommonOptions = {
   nodeEnv: 'test',
@@ -49,35 +41,12 @@ const options: CommonOptions = {
   logLevel: 'silent',
 };
 
-const user = (role: SessionUser['role']): SessionUser => ({
-  id: `u-${role}`,
-  email: `${role}@innovogroup.com`,
-  name: role,
-  role,
-  status: 'ACTIVE',
-  mustChangePassword: false,
-});
 const SESSIONS = new Map([
-  ['admin-token', user('ADMIN')],
-  ['viewer-token', user('VIEWER')],
-  ['engineer-token', user('ENGINEER')],
+  ['admin-token', stubUser('ADMIN', 'u-ADMIN')],
+  ['viewer-token', stubUser('VIEWER', 'u-VIEWER')],
+  ['engineer-token', stubUser('ENGINEER', 'u-ENGINEER')],
 ]);
-
-const sessionStore: SessionStore = {
-  findByTokenHash: (hash) => {
-    for (const [token, u] of SESSIONS)
-      if (sha256(token) === hash)
-        return Promise.resolve({
-          id: token,
-          user: u,
-          expiresAt: new Date(Date.now() + 600_000),
-          createdAt: new Date(),
-          lastSeenAt: new Date(),
-        });
-    return Promise.resolve(null);
-  },
-  extend: () => Promise.resolve(),
-};
+const sessionStore = stubSessions(SESSIONS);
 const projectAccess: ProjectAccess = {
   statusOf: (id) => Promise.resolve(id === 'p1' ? 'ACTIVE' : id === 'pending' ? 'PENDING' : null),
   isMember: (userId) => Promise.resolve(userId !== 'u-VIEWER'),
@@ -144,14 +113,7 @@ class PortsModule {}
 })
 class TestAppModule {}
 
-function auth(token: string, write = false): Record<string, string> {
-  const csrf = new SessionCookies(options).csrfTokenFor(sha256(token));
-  const headers: Record<string, string> = {
-    cookie: `${SESSION_COOKIE}=${token}; ${CSRF_COOKIE}=${csrf}`,
-  };
-  if (write) headers[CSRF_HEADER] = csrf;
-  return headers;
-}
+const auth = (token: string, write = false): Record<string, string> => sessionHeaders(options, token, write);
 
 describe('shared HTTP layer', () => {
   let app: INestApplication;

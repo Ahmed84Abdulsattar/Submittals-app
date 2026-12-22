@@ -1,17 +1,15 @@
-import type { FilterOptions, Project, SubmittalListQuery } from '@innovo/contracts';
+import type { Project, SubmittalListQuery } from '@innovo/contracts';
 import { CheckboxGroup, Select, type SelectOption } from '@innovo/ui';
 import { registerChips, removeRegisterChip } from '../lib/chips';
 import {
   ReportFilterBar,
   SearchField,
-  filterMessages,
   isMaterialOnly,
   noValues,
   valueOptions,
   useFilterOptions,
-  useProjectLogTypes,
-  useProjectOptions,
-  type ProjectPicker,
+  type FilterField,
+  type FilterOptionsState,
 } from '@/shared/filters';
 import type { RegisterScope } from '../hooks/use-register-scope';
 import { ALL_REVISIONS, type FilterPatch, activeToggles, pick, revisionFilter, revisionSelectValue, single, togglePatch } from '../lib/filters';
@@ -29,9 +27,10 @@ interface RegisterToolbarProps {
   /** The projects in view: their status lists name the Status options. */
   projects: ReadonlyMap<string, Project>;
   onFilters: (patch: FilterPatch) => void;
-  /** A project id, or "" for All projects. */
-  onProject: (projectId: string) => void;
 }
+
+/** The bar's shared filters: the project and the log are chosen in the scope bar (ADR-0026). */
+const FIELDS: readonly FilterField[] = REGISTER_FIELDS.filter((field) => field !== 'project' && field !== 'logType');
 
 const revisionOptions: readonly SelectOption[] = [
   { value: 'S', label: labels.revisionSuperseded },
@@ -51,14 +50,16 @@ function LocationSelect(props: {
   name: 'location1' | 'location3';
   label: string;
   values: readonly string[] | undefined;
+  loading: boolean;
   query: SubmittalListQuery;
   onFilters: (patch: FilterPatch) => void;
 }) {
-  const { name, label, values, query, onFilters } = props;
+  const { name, label, values, loading, query, onFilters } = props;
   return (
     <Select
       label={label}
       placeholder={labels.allLocations}
+      loading={loading}
       options={valueOptions(values)}
       value={single(query[name])}
       emptyText={noValues(values)}
@@ -68,7 +69,7 @@ function LocationSelect(props: {
 }
 
 /** The filters only the register has: search, status, revision state and the show toggles. */
-function RegisterOnlyFilters({ query, projects, onFilters, options }: RegisterToolbarProps & { options: FilterOptions | undefined }) {
+function RegisterOnlyFilters({ query, projects, onFilters, options }: RegisterToolbarProps & { options: FilterOptionsState }) {
   const shopDrawings = !isMaterialOnly(query);
   return (
     <>
@@ -88,8 +89,8 @@ function RegisterOnlyFilters({ query, projects, onFilters, options }: RegisterTo
       />
       {shopDrawings && (
         <>
-          <LocationSelect name="location1" label={labels.location1} values={options?.location1} query={query} onFilters={onFilters} />
-          <LocationSelect name="location3" label={labels.location3} values={options?.location3} query={query} onFilters={onFilters} />
+          <LocationSelect name="location1" label={labels.location1} values={options.data?.location1} loading={options.isLoading} query={query} onFilters={onFilters} />
+          <LocationSelect name="location3" label={labels.location3} values={options.data?.location3} loading={options.isLoading} query={query} onFilters={onFilters} />
         </>
       )}
       <div className="sm:col-span-2 lg:col-span-3">
@@ -105,40 +106,24 @@ function RegisterOnlyFilters({ query, projects, onFilters, options }: RegisterTo
   );
 }
 
-/** The Project select: "All projects" (value "") first and the default, then every project the caller can see. */
-function useProjectPicker(scope: RegisterScope, onProject: (projectId: string) => void): ProjectPicker {
-  const list = useProjectOptions(false);
-  return {
-    value: scope.projectId ?? '',
-    options: list.options,
-    allLabel: filterMessages.allProjects,
-    isLoading: list.isLoading,
-    onChange: onProject,
-  };
-}
-
 /**
- * One row (docs/design/v2-direction.md 14.3): Project ("All projects" first, the default, D49), Log, Date submitted, the
- * search (flex 1, `/` focuses it), Filters and Export; the other filters sit behind "Filters (n)" with removable chips.
- * With All projects every log is offered and the filter lists merge the values of every project.
+ * One row (docs/design/v2-direction.md 14.3): Date submitted, the search (flex 1, `/` focuses it), Filters and Export;
+ * the other filters sit behind "Filters (n)" with removable chips. The project (All projects by default, D49) and the
+ * log are in the scope bar; with All projects the filter lists merge the values of every project.
  */
 export function RegisterToolbar(props: RegisterToolbarProps) {
   const { query, scope, onFilters } = props;
-  const picker = useProjectPicker(scope, props.onProject);
   const options = useFilterOptions(scope.projectIds, query.logType);
-  const logTypes = useProjectLogTypes(scope.projectId, query.logType, (logType) => onFilters({ logType }));
   const extra = registerChips(query, [...props.projects.values()]);
   return (
     <div className="flex w-full flex-col gap-3" role="search" aria-label={labels.label}>
       <ReportFilterBar
         filters={sharedFilters(query)}
-        options={options}
+        options={options.data}
+        optionsLoading={options.isLoading}
         onChange={onFilters}
         onClear={() => onFilters(NO_FILTERS)}
-        project={picker}
-        logFit="content"
-        logTypes={logTypes}
-        fields={REGISTER_FIELDS}
+        fields={FIELDS}
         search={
           <SearchField
             value={query.q ?? ''}

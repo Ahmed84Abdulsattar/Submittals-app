@@ -4,82 +4,12 @@
 /* Let Tailwind see classes used inside the design-system package. */
 @source '../../../../packages/ui/src';
 
-/* Route entrance fallback (v4 §14.4.2) for pages that carry no `data-entrance-step` markers yet: PageEntrance sets
-   data-entrance="full" on `.page-enter`; its blocks fade and rise, 40 ms apart (first 8, <= 600 ms). Pages with
-   markers get the design system's choreography (entrance.css) instead; the fast path, reduced motion and the route
-   fade (view-transitions.css) are the design system's too. Fill is `backwards`: every block ends at transform: none. */
-@keyframes page-rise {
-  from {
-    opacity: 0;
-    transform: translateY(10px);
-  }
-}
-@keyframes page-fade {
-  from {
-    opacity: 0;
-  }
-}
-@media (prefers-reduced-motion: no-preference) {
-  .page-enter[data-entrance='full']:not(:has([data-entrance-step])) > *,
-  .page-enter[data-entrance='full']:not(:has([data-entrance-step])) > :only-child > * {
-    animation: page-rise var(--dur-enter, 420ms) var(--ease-out-expo, cubic-bezier(0.16, 1, 0.3, 1)) backwards;
-    animation-delay: calc(var(--page-i, 0) * 40ms);
-  }
-  .page-enter[data-entrance='full'] > :only-child {
-    animation: none;
-  }
-  .page-enter > :nth-child(2),
-  .page-enter > :only-child > :nth-child(2) { --page-i: 1; }
-  .page-enter > :nth-child(3),
-  .page-enter > :only-child > :nth-child(3) { --page-i: 2; }
-  .page-enter > :nth-child(4),
-  .page-enter > :only-child > :nth-child(4) { --page-i: 3; }
-  .page-enter > :nth-child(5),
-  .page-enter > :only-child > :nth-child(5) { --page-i: 4; }
-  .page-enter > :nth-child(6),
-  .page-enter > :only-child > :nth-child(6) { --page-i: 5; }
-  .page-enter > :nth-child(7),
-  .page-enter > :only-child > :nth-child(7) { --page-i: 6; }
-  .page-enter > :nth-child(n + 8),
-  .page-enter > :only-child > :nth-child(n + 8) { --page-i: 7; }
-}
-
-/* Compact sticky header (v4 §14.4.8): the title copy fades and rises 4 px in 200 ms; the shell's own bar gains the
-   sticky glass and its shadow at the same time. Hidden = transparent and out of the way of the pointer. */
-.compact-title {
-  opacity: 0;
-  transform: translateY(4px);
-  transition:
-    opacity var(--dur-state, 200ms) var(--ease-out-quart, ease-out),
-    transform var(--dur-state, 200ms) var(--ease-out-quart, ease-out);
-}
-.compact-title[data-shown='true'] {
-  opacity: 1;
-  transform: none;
-}
-.compact-bar {
-  transition:
-    background-color var(--dur-state, 200ms) var(--ease-out-quart, ease-out),
-    box-shadow var(--dur-state, 200ms) var(--ease-out-quart, ease-out);
-}
-.compact-bar[data-shown='true'] {
-  background: var(--glass-sticky);
-  -webkit-backdrop-filter: var(--glass-filter-sticky);
-  backdrop-filter: var(--glass-filter-sticky);
-  border-block-end: 1px solid var(--line-row);
-  box-shadow: var(--shadow-1);
-  border-end-start-radius: 16px;
-  border-end-end-radius: 16px;
-}
-@media (prefers-reduced-motion: reduce) {
-  .compact-title {
-    transform: none;
-  }
-}
+/* No page-entrance animation: nothing moves when a page loads. Only the 120 ms route cross-fade of the design
+   system (view-transitions.css) runs between pages. */
 
 /* Upload panel live scan (v4 §14.3): rows rise 4 px, 60 ms apart; a 1 px line travels down the list (one pass per
    900 ms, linear) until the importer answers; values flip in (placeholder up and out, value up from below, 220 ms,
-   80 ms apart). Reduced motion: opacity only, no scan line. Low performance: no scan line. */
+   80 ms apart). Reduced motion: opacity only, no scan line. */
 @keyframes scan-row-in {
   from {
     opacity: 0;
@@ -141,9 +71,6 @@
     display: none;
   }
 }
-[data-perf='low'] .scan-line {
-  display: none;
-}
 
 /* Upload result (v4 §14.3): the check draws (stroke 280 ms); the cross-fade and height change are the Modal's own. */
 @keyframes check-draw {
@@ -173,4 +100,34 @@
   [data-surface='dark'] nav :focus-visible {
     outline-offset: -2px;
   }
+}
+
+/* Route progress bar (shared/layout/route-transition.tsx): fades in after 100 ms, then a segment slides across. It keeps
+   moving under reduced motion, like the button spinners: a still bar would look like a frozen page. */
+@keyframes route-progress-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes route-progress-slide {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(300%);
+  }
+}
+.route-progress {
+  animation: route-progress-in 150ms ease-out 100ms backwards;
+}
+.route-progress-bar {
+  animation: route-progress-slide 1.1s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+/* The side panel link that was clicked lights at once while its page is on its way (shared/layout/panel-link.tsx). */
+a[data-route-pending],
+a:has(> [data-link-pending]) {
+  background-color: var(--nav-hover, #ffffff1a);
+  box-shadow: inset 0 0 0 1px var(--side-edge, currentColor);
+  cursor: progress;
 }

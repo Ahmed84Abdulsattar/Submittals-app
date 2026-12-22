@@ -21,8 +21,10 @@ export interface CommandPaletteProps {
   vocabulary?: readonly TokenVocabulary[];
   /** Enter or click on a row (or one of its Tab actions). The palette closes itself afterwards. */
   onSelect: (selection: CommandSelection) => void;
-  /** Debounced (120 ms) text + chips for server search (submittal refs); results come back through `items`. */
+  /** Debounced text + chips for server search (submittal refs); results come back through `items`. */
   onSearch?: (query: string, tokens: readonly CommandToken[]) => void;
+  /** Pause in the typing before onSearch runs (default 120 ms). */
+  searchDelayMs?: number;
   /** A server search is running: the listbox is busy and a quiet line says so. */
   loading?: boolean;
   /** Global toggle shortcut. Default "mod+k"; false = the caller registers its own. */
@@ -38,7 +40,7 @@ const EXIT_MS = 120;
 
 function TokenChip({ token, kindLabel, onRemove }: { token: CommandToken; kindLabel: string; onRemove: () => void }) {
   return (
-    <span className="inline-flex h-7 shrink-0 items-center gap-1 rounded-full border border-line bg-subtle ps-2.5 pe-1 text-caption font-semibold">
+    <span className="inline-flex h-7 shrink-0 items-center gap-1 rounded-sm border border-line bg-subtle ps-2.5 pe-1 text-caption font-semibold">
       {token.label ?? token.value}
       <button
         type="button"
@@ -46,7 +48,7 @@ function TokenChip({ token, kindLabel, onRemove }: { token: CommandToken; kindLa
         aria-label={`Remove ${kindLabel} ${token.label ?? token.value}`}
         onMouseDown={(e) => e.preventDefault()}
         onClick={onRemove}
-        className="ui-focus ui-pop inline-grid size-5 cursor-pointer place-items-center rounded-full hover:bg-hover"
+        className="ui-focus ui-pop inline-grid size-5 cursor-pointer place-items-center rounded-sm hover:bg-hover"
       >
         <Icon name="x" size={12} />
       </button>
@@ -73,7 +75,7 @@ function PaletteInput({ base, state, props }: { base: string; state: ReturnType<
     <div className="ui-palette-input flex flex-wrap items-center gap-2 border-b border-hair px-4 py-2">
       <Icon name="search" size={20} className="shrink-0 text-fg-muted" />
       {state.drill && (
-        <span className="inline-flex h-7 shrink-0 items-center rounded-full bg-selected px-2.5 text-caption font-semibold">{state.drill.label}</span>
+        <span className="inline-flex h-7 shrink-0 items-center rounded-sm bg-selected px-2.5 text-caption font-semibold">{state.drill.label}</span>
       )}
       {state.tokens.map((t) => (
         <TokenChip key={`${t.kind}:${t.value}`} token={t} kindLabel={kinds.get(t.kind) ?? t.kind} onRemove={() => state.removeToken(t)} />

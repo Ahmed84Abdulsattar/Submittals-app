@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import type { FileStatus, FileSummary, MonthAwaitingClose } from '@innovo/contracts';
 import { ErrorState, formatDateTime, formatMonth, inlineLinkClass, linkClass } from '@innovo/ui';
-import { monthEndHref } from '@/shared/filters';
+import { fileHref, filesHref, monthEndHref } from '@/shared/navigation';
 import { hubLogNames, hubMessages } from '../hub-messages';
 
 const m = hubMessages.attention;
@@ -13,7 +13,7 @@ function FailedFile({ file }: { file: FileSummary }) {
   return (
     <li className="space-y-1 rounded-md border border-rejected bg-rejected-tint p-3">
       <p className="text-sm font-medium">
-        <Link href={`/import/files/${encodeURIComponent(file.id)}`} className={inlineLinkClass}>
+        <Link href={fileHref(file.id)} className={inlineLinkClass}>
           {file.fileName}
         </Link>{' '}
         <span className="font-normal text-fg-muted">
@@ -28,7 +28,7 @@ function FailedFile({ file }: { file: FileSummary }) {
 /** The files with this status on the Files page: the rest of a list that shows only the newest five. */
 export function AllFilesLink({ status, children }: { status: FileStatus; children: string }) {
   return (
-    <Link href={`/import/files?status=${status}`} className={linkClass}>
+    <Link href={filesHref(status)} className={linkClass}>
       {children}
     </Link>
   );

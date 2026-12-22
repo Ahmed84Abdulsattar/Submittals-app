@@ -5,6 +5,7 @@ import {
   type LogType,
   type PortfolioFilters,
 } from '@innovo/contracts';
+import { PROJECT_PARAM } from './project-choice-store';
 import { readParams } from './read-params';
 
 /**
@@ -22,7 +23,14 @@ export type ReportFilterPatch = Partial<ReportFilters>;
 /** The log shown when none is chosen (D40). */
 export const DEFAULT_LOG_TYPE: LogType = 'SD';
 
-/** Query parameters this module owns; every other one (e.g. `project`) is left untouched. */
+/** The parameter old links named the project with; it is still read, and written as `project` (ADR-0026). */
+export const LEGACY_PROJECTS_PARAM = 'projectIds';
+
+/**
+ * Query parameters this module owns; every other one (e.g. `page`) is left untouched. The project is read from
+ * `project` (or an old link's `projectIds`) and written as `project`, only when the filters name one: the scope bar
+ * chooses the project, so a filter change never takes it out of the URL.
+ */
 const OWNED_KEYS = [
   'projectIds',
   'logType',
@@ -73,9 +81,11 @@ export function parseReportFilters(params: URLSearchParams): ReportFilters {
   const logType = logTypeFromParams(params);
   const own = new URLSearchParams();
   for (const key of OWNED_KEYS) {
-    if (key === 'logType') continue;
+    if (key === 'logType' || key === 'projectIds') continue;
     for (const value of params.getAll(key)) own.append(key, value);
   }
+  const project = params.get(PROJECT_PARAM) || params.getAll(LEGACY_PROJECTS_PARAM).join(',');
+  if (project) own.set('projectIds', project);
   own.set('logType', logType);
   // The contract refuses location filters with the Material log; drop them here so the rest of the URL still counts.
   if (logType === 'MS') own.delete('location2');
@@ -89,6 +99,9 @@ export function buildReportParams(current: URLSearchParams, filters: ReportFilte
   for (const key of OWNED_KEYS) next.delete(key);
   submittalQueryToParams(normaliseFilters(filters)).forEach((value, key) => next.append(key, value));
   if (filters.logType === DEFAULT_LOG_TYPE) next.delete('logType');
+  const projects = next.getAll(LEGACY_PROJECTS_PARAM).join(',');
+  next.delete(LEGACY_PROJECTS_PARAM);
+  if (projects) next.set(PROJECT_PARAM, projects);
   return next;
 }
 

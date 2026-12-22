@@ -18,15 +18,15 @@ describe('Import hub', () => {
     expect(window.location.search).toBe('');
   });
 
-  it('shows two cards for an admin, SharePoint as one line when off, and none of the old sections (D54)', async () => {
+  it('shows an admin its sections in a fixed order, SharePoint last as one status row when off (D54)', async () => {
     renderImport(ADMIN);
-    expect(await screen.findByText('Needs your attention')).toBeTruthy();
-    expect(screen.getByText('Recent files')).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 1, name: 'Import and sync' })).toBeTruthy();
     expect(await screen.findByText('SharePoint sync is off. Manual upload is the fallback.')).toBeTruthy();
-    expect(screen.queryByText('SharePoint connection')).toBeNull();
-    // A15: the zone once in the subtitle, never per row.
-    expect(screen.getByText(/found from the file itself\. Times in UTC\.$/)).toBeTruthy();
-    expect(screen.queryAllByText(/\d{2}:\d{2} UTC/)).toHaveLength(0);
+    const sections = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
+    expect(sections).toEqual(['Needs your attention', 'Recent files', 'SharePoint connection']);
+    // The time zone is not repeated on the page (subtitle or rows).
+    expect(screen.getByText('Upload an Excel log. The project and the log are found from the file itself.')).toBeTruthy();
+    expect(screen.queryAllByText(/UTC/)).toHaveLength(0);
     expect(await screen.findByText('All clear')).toBeTruthy();
     expect(screen.queryByText('Sync runs')).toBeNull();
     expect(screen.queryByText('Source files')).toBeNull();
@@ -35,14 +35,15 @@ describe('Import hub', () => {
 
   it('tells who can do nothing here what the page is for, with the way to the dashboard', async () => {
     renderImport(VIEWER);
-    expect(await screen.findByText('Nothing to do here for you')).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'Open the dashboard' }).getAttribute('href')).toBe('/');
+    const state = await screen.findByTestId('no-access');
+    expect(within(state).getByRole('heading', { name: 'Nothing to do here for you' })).toBeTruthy();
+    expect(within(state).getByRole('link', { name: 'Go to the dashboard' }).getAttribute('href')).toBe('/');
     expect(screen.queryByText('Needs your attention')).toBeNull();
   });
 
   it('tells an engineer what uploading is for, naming SharePoint only when its sync is on', async () => {
     const config = (sharepointConfigured: boolean) => ({
-      getAppConfig: () => Promise.resolve({ allowLogEdits: true, sharepointConfigured, allowedEmailDomain: 'innovogroup.com', correctableFields: { SD: [], MS: [], AB: [] } }),
+      getAppConfig: () => Promise.resolve({ allowLogEdits: true, sharepointConfigured, allowedEmailDomain: 'innovogroup.com', correctableFields: { SD: [], MS: [], AB: [] }, today: '2026-12-21', businessTimeZone: 'Asia/Dubai' }),
     });
     renderImport(ENGINEER, config(true));
     expect(await screen.findByText('Logs normally arrive from SharePoint by themselves. Upload an Excel log by hand only when it is needed.')).toBeTruthy();

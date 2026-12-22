@@ -5,7 +5,8 @@ import { meOf, renderWithSession } from '../../session/test-utils';
 import { AppShell } from '../app-shell';
 import { goToBindings } from './go-to';
 import { NAV_ITEMS } from '../nav-items';
-import { interleave, submittalSearch } from './use-palette-entries';
+import { interleave } from '../../search';
+import { submittalSearch } from './use-palette-entries';
 import { vocabulary } from './palette-items';
 import { groupShortcuts } from './shortcut-sheet';
 
@@ -125,15 +126,21 @@ describe('command palette', () => {
     expect(await within(palette()).findByText('Nothing matches')).toBeTruthy();
   });
 
-  it('has no Search item in the side panel (D56); the phone bar search button opens it and signs out from Actions', async () => {
+  it('has no Search item in the side panel (D56); the phone bar and the scope bar search buttons open it, and Actions signs out', async () => {
     const { logout } = renderShell();
     await screen.findByText('page');
     for (const nav of screen.getAllByRole('navigation', { name: 'Main' })) {
       expect(within(nav.parentElement as HTMLElement).queryByRole('button', { name: /^Search/ })).toBeNull();
     }
     const search = screen.getAllByRole('button', { name: /^Search/ });
-    expect(search).toHaveLength(1);
-    expect(search[0]?.closest('header')).not.toBeNull();
+    // The phone bar's (a header) and, on a scoped page, the scope bar's (shown from 1024 px).
+    expect(search.map((b) => (b.closest('header') ? 'top bar' : b.closest('[data-testid="scope-bar"]') ? 'scope bar' : 'other'))).toEqual([
+      'top bar',
+      'scope bar',
+    ]);
+    fireEvent.click(search[1] as HTMLElement);
+    expect(palette()).toBeTruthy();
+    fireEvent.keyDown(document, { key: 'Escape' });
     fireEvent.click(search[0] as HTMLElement);
     fireEvent.change(within(palette()).getByRole('combobox'), { target: { value: 'Sign out' } });
     fireEvent.click(await within(palette()).findByRole('option', { name: /Sign out/ }));
@@ -142,6 +149,17 @@ describe('command palette', () => {
 });
 
 describe('shortcuts', () => {
+  it('says it is signing out when the palette closes, and says so when the sign-out fails', async () => {
+    const { logout } = renderShell();
+    logout.mockImplementationOnce(() => Promise.reject(new Error('offline')));
+    await screen.findByText('page');
+    key('k', { ctrlKey: true });
+    fireEvent.change(within(palette()).getByRole('combobox'), { target: { value: 'Sign out' } });
+    fireEvent.click(await within(palette()).findByRole('option', { name: /Sign out/ }));
+    expect(await screen.findByText('Signing out…')).toBeTruthy();
+    expect(await screen.findByText('You could not be signed out. Try again.')).toBeTruthy();
+  });
+
   it('g then r goes to the register; ? lists the shortcuts', async () => {
     renderShell();
     await screen.findByText('page');

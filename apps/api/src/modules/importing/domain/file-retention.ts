@@ -3,10 +3,10 @@
  * own with its sync runs, row warnings, skipped rows and review rows, so the history of replaced and refused versions is
  * forgotten after a while. Pure rule; the facts are read in the database.
  */
+import { MS_PER_DAY } from '@innovo/domain';
 
 /** How long a replaced or refused file stays after its last use. */
 export const FILE_HISTORY_KEEP_DAYS = 90;
-const DAY_MS = 86_400_000;
 
 /** The statuses a file may be forgotten in; never ACTIVE, MISSING or PENDING (waiting). */
 export const PRUNABLE_FILE_STATUSES = ['SUPERSEDED', 'REJECTED'] as const;
@@ -35,7 +35,7 @@ export interface FileRetentionFacts {
 }
 
 /** Start of the window that is kept: files last used before it may go. */
-export const fileHistoryCutoff = (now: Date): Date => new Date(now.getTime() - FILE_HISTORY_KEEP_DAYS * DAY_MS);
+export const fileHistoryCutoff = (now: Date): Date => new Date(now.getTime() - FILE_HISTORY_KEEP_DAYS * MS_PER_DAY);
 
 const prunableStatus = (status: string): boolean => (PRUNABLE_FILE_STATUSES as readonly string[]).includes(status);
 const isLegacy = (facts: FileRetentionFacts): boolean => facts.source === 'LEGACY' || facts.origin === 'LEGACY_UPLOAD';

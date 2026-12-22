@@ -12,8 +12,17 @@ const value = (name: string): string | null => {
   return raw === undefined || raw === '' ? null : raw;
 };
 
-/** Null when the suite should be skipped (no target or no smoke user: a read-only VIEWER of one smoke project). */
+const REQUIRED = ['SMOKE_BASE_URL', 'SMOKE_USER_EMAIL', 'SMOKE_USER_PASSWORD'] as const;
+
+/**
+ * Null when the suite should be skipped: none of the three settings is given (a plain `pnpm test:e2e`). When some are
+ * given and others are empty it throws, so a deploy whose smoke step runs with half its settings fails instead of
+ * reporting green with every test skipped.
+ */
 export function smokeEnv(): SmokeEnv | null {
+  const missing = REQUIRED.filter((name) => value(name) === null);
+  if (missing.length === REQUIRED.length) return null;
+  if (missing.length > 0) throw new Error(`The production smoke is configured partly: ${missing.join(', ')} is empty.`);
   const baseUrl = value('SMOKE_BASE_URL');
   const email = value('SMOKE_USER_EMAIL');
   const password = value('SMOKE_USER_PASSWORD');

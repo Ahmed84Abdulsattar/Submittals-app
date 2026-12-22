@@ -1,5 +1,6 @@
 import {
   correctionExportFileName,
+  exportPeriodLabel,
   type CorrectionExportQuery,
   type CorrectionPage,
   type PortfolioCorrectionQuery,
@@ -9,6 +10,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { CLOCK, type Clock } from '../../../platform/clock';
 import { APP_CONFIG, type AppConfig } from '../../../platform/config';
 import { SubmittalNotFoundError } from '../domain/errors';
+import { ExportAudit } from './export-audit';
 import { LOG_NAMES, exportMeta, periodText, type ExportedProject } from './export-meta';
 import { inPeriod } from './export-period';
 import { XLSX_CONTENT_TYPE, type RegisterExport } from './export-register';
@@ -47,7 +49,7 @@ export class ListCorrections {
 /**
  * GET /projects/{id}/exports/corrections (ADR-0031): one project's matching corrections, every one, one sheet with the
  * project code first; the whole project or the corrections made in whole months (business time zone). Named
- * `<code>[-<log>]-corrections-<period>.xlsx`.
+ * `<code>[-<log>]-corrections-<period>.xlsx`. Every export is audited.
  */
 @Injectable()
 export class ExportCorrections {
@@ -56,6 +58,7 @@ export class ExportCorrections {
     @Inject(PROJECT_SETTINGS_READER) private readonly projects: ProjectSettingsReader,
     @Inject(CLOCK) private readonly clock: Clock,
     @Inject(APP_CONFIG) private readonly config: Pick<AppConfig, 'businessTimeZone'>,
+    @Inject(ExportAudit) private readonly exports: ExportAudit,
   ) {}
 
   async execute(projectId: string, query: CorrectionExportQuery): Promise<RegisterExport> {
@@ -65,7 +68,10 @@ export class ExportCorrections {
     const now = this.clock.now();
     const sheet = { ...correctionsSheet(made, () => project.code), ...correctionsHeading(project, query, now) };
     const fileName = correctionExportFileName(project.code, query.logType, query);
-    return { bytes: await writeWorkbook([sheet], { createdAt: now, timeZone: this.config.businessTimeZone }), contentType: XLSX_CONTENT_TYPE, fileName };
+    const bytes = await writeWorkbook([{ ...sheet, quoteFormulaText: true }], { createdAt: now, timeZone: this.config.businessTimeZone });
+    const period = exportPeriodLabel(query);
+    await this.exports.record({ kind: 'corrections', format: 'xlsx', projectId, logType: query.logType ?? null, period, fileName });
+    return { bytes, contentType: XLSX_CONTENT_TYPE, fileName };
   }
 }
 

@@ -4,7 +4,7 @@ import { currentSearch } from '../test/navigation-mock';
 import { projectMethods } from '@/shared/project/test-utils';
 import { LOG_TYPES, listParam } from '@innovo/contracts';
 import { logTypeLabel } from '@/shared/filters';
-import { approvedRow, filterOptions, msRow, pageOf, project, renderRegister, row } from '../test/harness';
+import { filterOptions, pageOf, project, renderRegister, row } from '../test/harness';
 import { chosenProject, pickProject } from '@/shared/filters/test-pick-project';
 import { chooseOption, chosenValue } from '@/shared/test/choose-option';
 
@@ -156,8 +156,8 @@ describe('filters', () => {
     expect(currentSearch().get('project')).toBe('p2');
     expect(currentSearch().get('logType')).toBe('MS');
     expect(window.sessionStorage.getItem('innovo.project')).toBe('p2');
-    await waitFor(() => expect(screen.getAllByText('Project two').length).toBeGreaterThan(0));
-    expect(chosenProject()).toBe('p2');
+    // The scope bar holds the choice (the page header names no project).
+    await waitFor(() => expect(chosenProject()).toBe('p2'));
   });
 
   it('keeps the rows of the previous project on screen, busy and not openable, until the new project loads (D55)', async () => {
@@ -216,72 +216,6 @@ describe('compact filter bar', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Remove filter Show: Overdue only' }));
     await waitFor(() => expect(lastQuery(listSubmittals)).toEqual({ logType: 'SD', status: ['UR'] }));
-  });
-});
-
-describe('register columns', () => {
-  it('shows the same v4 columns for either log; template and custom columns stay in the drawer', async () => {
-    const custom = row({ customFields: { 'Zone code': 'Z-4' }, location1: 'Tower A', drawingNo: 'A-101' });
-    renderRegister({ listSubmittals: () => Promise.resolve(pageOf([custom])) }, 'logType=SD');
-    const table = await screen.findByRole('table', { name: 'Submittal register' });
-    await within(table).findByText('SD-ARC-001');
-    const headers = within(table).getAllByRole('columnheader').map((h) => h.textContent?.trim());
-    expect(headers).toEqual(['Submittal Ref. No.', 'Status', 'Title / description', 'Disc.', 'Submitted · Returned', 'Overdue', 'Open']);
-    expect(within(table).queryByText('Z-4')).toBeNull();
-    expect(within(table).queryByText('Tower A')).toBeNull();
-    expect(within(table).queryByText(/%/)).toBeNull();
-  });
-
-  it('leads with Category and Subcontractor when a row has no title, instead of a dash over small text', async () => {
-    const untitled = row({ title: null, category: '3.04 Tiling', subcontractor: 'Gulf Interiors Co.' });
-    renderRegister({ listSubmittals: () => Promise.resolve(pageOf([untitled])) }, 'logType=SD');
-    const table = await screen.findByRole('table', { name: 'Submittal register' });
-    const lead = await within(table).findByText('3.04 Tiling · Gulf Interiors Co.');
-    expect(lead.hasAttribute('data-no-title')).toBe(true);
-    expect(lead.className).not.toContain('text-xs');
-  });
-
-  it('puts Category and Subcontractor under the title while the table is narrow', async () => {
-    const material = msRow({ category: 'Doors', subcontractor: 'Acme Joinery' });
-    renderRegister({ listSubmittals: () => Promise.resolve(pageOf([material])) }, 'logType=MS');
-    const table = await screen.findByRole('table', { name: 'Submittal register' });
-    expect(await within(table).findByText('Doors · Acme Joinery')).toBeTruthy();
-    expect(within(table).queryByRole('columnheader', { name: /Category/ })).toBeNull();
-  });
-
-  it('attaches the Rev to the Ref, and shows a revisions tag that does not open the drawer', async () => {
-    const resubmitted = row({ rev: 2 });
-    const listRevisions = vi.fn().mockResolvedValue({ items: [row({ id: 's0', rev: 0, revisionState: 'S' }), resubmitted] });
-    renderRegister({ listSubmittals: () => Promise.resolve(pageOf([resubmitted, approvedRow])), listRevisions });
-    const table = await screen.findByRole('table', { name: 'Submittal register' });
-    expect(await within(table).findByText('R0')).toBeTruthy();
-    const tag = within(table).getByRole('button', { name: /show revisions of SD-ARC-001$/ });
-    expect(tag.getAttribute('aria-expanded')).toBe('false');
-    fireEvent.click(tag);
-    expect(tag.getAttribute('aria-expanded')).toBe('true');
-    expect(currentSearch().get('open')).toBeNull();
-  });
-
-  it('lists one log at a time, without a log column or a log tag by the Ref (D40)', async () => {
-    const listSubmittals = vi.fn().mockResolvedValue(pageOf([row()]));
-    renderRegister({ listSubmittals });
-    const table = await screen.findByRole('table', { name: 'Submittal register' });
-    await within(table).findByText('SD-ARC-001');
-    expect(listSubmittals).toHaveBeenCalledWith('p1', { logType: 'SD' });
-    expect(within(table).queryByRole('columnheader', { name: /^Log/ })).toBeNull();
-    expect(within(table).queryByText('SD')).toBeNull();
-    expect(within(table).queryByRole('columnheader', { name: /Manufacturer/ })).toBeNull();
-  });
-
-  it('marks superseded, legacy and corrected rows in the reference cell', async () => {
-    const rows = [row({ revisionState: 'S', source: 'LEGACY', correctedInApp: true, removedFromSource: true })];
-    renderRegister({ listSubmittals: () => Promise.resolve(pageOf(rows)) });
-    const table = await screen.findByRole('table', { name: 'Submittal register' });
-    await within(table).findByText('SD-ARC-001');
-    expect(within(table).getByText('S Superseded')).toBeTruthy();
-    expect(within(table).getByText('Legacy')).toBeTruthy();
-    expect(within(table).getByText('Corrected in app')).toBeTruthy();
-    expect(within(table).getByText('Removed from file')).toBeTruthy();
   });
 });
 

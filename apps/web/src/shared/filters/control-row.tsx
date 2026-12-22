@@ -13,7 +13,9 @@ export const CONTROL_ROW_BOX = 'min-h-14 rounded-2xl px-3 py-2';
 export interface ControlRowProps {
   /** Accessible name of the row. */
   label: string;
+  /** Only on pages outside the scope bar (e.g. Rows to review); scoped pages choose the project there (ADR-0026). */
   project?: ProjectSelectProps;
+  /** Only on pages outside the scope bar. */
   log?: { value: LogType; options: readonly LogType[]; onChange: (logType: LogType) => void };
   /** The page's own controls after the log, in this order: the date or period, then the search. */
   children?: ReactNode;
@@ -22,7 +24,7 @@ export interface ControlRowProps {
 }
 
 /**
- * The one control row of a page that is not a filtered report (Progress, Packages, Updates): Project, Log, the page's
+ * The one control row of a page that is not a filtered report (Progress, Packages, Log changes): the page's
  * period or search, then filters and actions at the end. The same parts, order, heights, labels and wrapping as
  * `ReportFilterBar`, which is this row plus the shared filters, their panel and chips.
  */

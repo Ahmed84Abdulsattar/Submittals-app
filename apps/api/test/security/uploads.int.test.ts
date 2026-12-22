@@ -36,7 +36,7 @@ function refusalOf(hit: Hit): string | null {
   return null;
 }
 
-function refusedQuickly(hit: Hit, what: string, rules?: readonly string[]): void {
+function expectRefusedQuickly(hit: Hit, what: string, rules?: readonly string[]): void {
   const rule = refusalOf(hit);
   expect(rule, `${what}: ${hit.status} ${hit.text.slice(0, 200)}`).not.toBeNull();
   if (rules !== undefined) expect(rules, `${what}: ${hit.text.slice(0, 200)}`).toContain(rule);
@@ -67,7 +67,7 @@ describe('hostile uploads (A04, A05, A08)', () => {
       for (const [label, bytes] of [['real', real], ['lying', lying], ['declared', declared]] as const) {
         // The scan checks the DECLARED sizes (zip-scan.ts): a real or declared bomb is TOO_LARGE before inflating; a lying
         // header passes the scan and is inflated in the bounded worker (heap limit + timeout), then refused on its content.
-        refusedQuickly(await sendLog(route, `${label}.xlsx`, bytes), `${label} bomb ${route}`, label === 'lying' ? undefined : ['TOO_LARGE']);
+        expectRefusedQuickly(await sendLog(route, `${label}.xlsx`, bytes), `${label} bomb ${route}`, label === 'lying' ? undefined : ['TOO_LARGE']);
       }
     }
     expect(process.memoryUsage().rss).toBeLessThan(3 * 1024 * MB);
@@ -83,7 +83,7 @@ describe('hostile uploads (A04, A05, A08)', () => {
       ['empty.xlsx', Buffer.alloc(0)],
     ];
     for (const route of LOG_ROUTES())
-      for (const [name, bytes] of disguised) refusedQuickly(await sendLog(route, name, bytes), `${name} ${route}`);
+      for (const [name, bytes] of disguised) expectRefusedQuickly(await sendLog(route, name, bytes), `${name} ${route}`);
   });
 
   // F3 (penetration test, 26 Nov; fixed the same day in packages/importer/src/macros.ts): macro workbooks were imported, against
@@ -97,7 +97,7 @@ describe('hostile uploads (A04, A05, A08)', () => {
     const before = await world.db.prisma.sourceFile.count({ where: { status: 'ACTIVE' } });
     for (const route of LOG_ROUTES()) {
       for (const name of ['book.xlsm', 'book.xlsx']) {
-        refusedQuickly(await sendLog(route, name, macro), `${name} ${route}`);
+        expectRefusedQuickly(await sendLog(route, name, macro), `${name} ${route}`);
       }
     }
     expect(await world.db.prisma.sourceFile.count({ where: { status: 'ACTIVE' } })).toBe(before);
@@ -107,7 +107,7 @@ describe('hostile uploads (A04, A05, A08)', () => {
     const big = Buffer.alloc(3 * MB, 0x41);
     for (const route of LOG_ROUTES()) {
       const hit = await sendLog(route, 'big.xlsx', big);
-      // importing-error.interceptor.ts maps multer's limit to 422 IMPORT_FILE_INVALID / TOO_LARGE (security review L6).
+      // The upload route answers multer's limit as 422 IMPORT_FILE_INVALID / TOO_LARGE, like a file the importer refuses.
       expect(`${hit.status} ${String(refusalOf(hit))}`, route).toBe('422 TOO_LARGE');
       expect(leaksInternals(hit)).toBeNull();
     }
@@ -165,6 +165,6 @@ describe('hostile uploads (A04, A05, A08)', () => {
       ['script.js', Buffer.from('alert(1)')],
       ['page.html', Buffer.from('<script>alert(1)</script>')],
     ];
-    for (const [name, bytes] of cases) refusedQuickly(await world.as.engineer.upload(attach, [{ name, bytes }]), name);
+    for (const [name, bytes] of cases) expectRefusedQuickly(await world.as.engineer.upload(attach, [{ name, bytes }]), name);
   });
 });

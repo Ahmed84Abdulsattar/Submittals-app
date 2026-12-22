@@ -161,9 +161,9 @@ describe('overdue days from the file', () => {
     renderRegister(projectMethods([saved]));
     const dialog = await openFirstRow();
 
-    // The zone is said once for the panel (audit A15), not after every time.
-    const caption = within(dialog).getByText('File last saved 19 Oct 2026 · 09:00');
-    expect(within(dialog).getAllByText('Times in UTC')).toHaveLength(1);
+    // No time zone after the times, nor in the panel head: the user menu says it.
+    const caption = within(dialog).getByText('File last saved 19 Oct 2026 · 13:00');
+    expect(within(dialog).queryByText(/^Times in /)).toBeNull();
     expect(caption.tagName).toBe('DD');
     expect(caption.parentElement?.querySelector('dt')?.textContent).toBe('Overdue days');
     expect(within(dialog).getByText('5').closest('dd')).not.toBe(caption);

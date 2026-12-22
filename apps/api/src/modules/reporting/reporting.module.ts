@@ -6,7 +6,6 @@ import { ProjectsModule } from '../projects';
 import { SubmittalsModule } from '../submittals';
 import { CloseBaseline } from './application/close-baseline';
 import { CloseMonth, ClosePortfolioMonth, RecloseMonth } from './application/close-month';
-import { CloseMonthJobRegistration } from './application/close-month-job';
 import { ExportMonthReport } from './application/export-month-report';
 import { ExportSnapshot } from './application/export-snapshot';
 import { MonthDocuments } from './application/month-documents';
@@ -17,14 +16,13 @@ import { GetProjectPackages } from './application/get-packages';
 import { GetPortfolioSnapshot } from './application/get-portfolio-snapshot';
 import { ListMonths } from './application/list-months';
 import { MonthCloser } from './application/month-closer';
-import { MonthEndJobRegistration } from './application/month-end-job.registration';
+import { ReportingJobsRegistration } from './application/jobs.registration';
 import { GetMonthReport, SaveMonthReport } from './application/month-report';
 import { MonthReportFreezer } from './application/month-report-freezer';
 import {
   BUSINESS_DAY,
   IMPORT_STATE,
   MONTH_REPORT_STORE,
-  REPORTING_UNIT_OF_WORK,
   REPORT_ISSUES,
 } from './application/month-report.ports';
 import { ListMonthsAwaitingClose } from './application/months-awaiting-close';
@@ -53,7 +51,7 @@ import { PortfolioSnapshotsController } from './http/portfolio-snapshots.control
 import { SnapshotsController } from './http/snapshots.controller';
 import { SubcontractorsController } from './http/subcontractors.controller';
 import { ConfiguredBusinessDay, ImportStateAdapter, ReportIssuesAdapter } from './infrastructure/month-report.adapters';
-import { PrismaMonthReportStore, PrismaReportingUnitOfWork } from './infrastructure/prisma-month-report.store';
+import { PrismaMonthReportStore } from './infrastructure/prisma-month-report.store';
 import { ProjectDirectoryAdapter } from './infrastructure/project-directory.adapter';
 import { PrismaReportingProjectPurge } from './infrastructure/prisma-project-purge';
 import { PrismaSnapshotStore } from './infrastructure/prisma-snapshot.store';
@@ -86,7 +84,6 @@ import { SubmittalReaderAdapter } from './infrastructure/submittal-reader.adapte
     { provide: USER_DIRECTORY, useClass: UserNamesAdapter },
     { provide: SNAPSHOT_STORE, useClass: PrismaSnapshotStore },
     { provide: MONTH_REPORT_STORE, useClass: PrismaMonthReportStore },
-    { provide: REPORTING_UNIT_OF_WORK, useClass: PrismaReportingUnitOfWork },
     { provide: BUSINESS_DAY, useClass: ConfiguredBusinessDay },
     { provide: REPORT_ISSUES, useClass: ReportIssuesAdapter },
     { provide: IMPORT_STATE, useClass: ImportStateAdapter },
@@ -96,8 +93,7 @@ import { SubmittalReaderAdapter } from './infrastructure/submittal-reader.adapte
     GetMonthReport,
     SaveMonthReport,
     RunMonthEnd,
-    MonthEndJobRegistration,
-    CloseMonthJobRegistration,
+    ReportingJobsRegistration,
     GetProjectKpis,
     GetPortfolioKpis,
     GetProjectPackages,

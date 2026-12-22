@@ -36,12 +36,17 @@ const ALL_FIELDS: readonly FilterField[] = [
   'dateRange',
 ];
 
-/** The project picker; the screen decides what choosing a project does (filter, `?project=`, or a route). */
+/**
+ * The project picker of a page outside the scope bar (a subcontractor's page). The dashboards and report pages leave
+ * `project` and `logType` out of `fields`: the scope bar holds them (ADR-0026).
+ */
 export type ProjectPicker = ProjectSelectProps;
 
 export interface ReportFilterBarProps {
   filters: ReportFilters;
   options: FilterOptions | undefined;
+  /** The lists are on their way (`useFilterOptions().isLoading`): the selects show a loading state. */
+  optionsLoading?: boolean;
   onChange: (patch: ReportFilterPatch) => void;
   onClear: () => void;
   project?: ProjectPicker;
@@ -86,12 +91,13 @@ function listSelect(
   label: string,
   all: string,
   values: readonly string[] | undefined,
-  { filters, onChange }: Pick<ReportFilterBarProps, 'filters' | 'onChange'>,
+  { filters, onChange, optionsLoading }: Pick<ReportFilterBarProps, 'filters' | 'onChange' | 'optionsLoading'>,
 ) {
   return (
     <Select
       label={label}
       placeholder={all}
+      loading={optionsLoading}
       options={valueOptions(values)}
       value={filters[key]?.[0] ?? ''}
       emptyText={noValues(values)}
@@ -190,7 +196,7 @@ function RowEnd({ search, primaryExtra, actions, count, open, onToggle, panelId 
 
 /**
  * Filters shared by the dashboards, the subcontractors table and the register (docs/design/v2-direction.md 4.4, 14.3):
- * one row of Project, Log, the date range, the page search (flex 1), "Filters (n)" and the page actions; discipline,
+ * one row of the date range, the page search (flex 1), "Filters (n)" and the page actions; discipline,
  * group, category, subcontractor and Location 2 (plus the screen's own, as `children`) sit behind "Filters (n)"; every active filter is a removable chip. It only edits the
  * filter values; the API applies them. The panel starts open when a link arrives with panel filters already set.
  */
@@ -203,16 +209,16 @@ export function ReportFilterBar(props: ReportFilterBarProps) {
   const [open, setOpen] = useState(count > 0);
   const remove = (id: string) => (isSharedChip(id) ? onChange({ [id]: undefined }) : props.onRemoveExtra?.(id));
   const panelId = useId();
-  const { sentinel, stuck } = useStuck<HTMLDivElement>();
+  const { bar, stuck } = useStuck<HTMLDivElement>();
   return (
-    <>
-    <div ref={sentinel} aria-hidden="true" className="h-px" />
     <div
+      ref={bar}
       role="group"
       aria-label={text.label}
-      // The shell's compact title keeps off the top edge this bar sticks to (compact-header.tsx).
-      data-sticky-toolbar
-      className={`sticky top-0 z-20 mt-4 ${CONTROL_ROW_BOX} transition-colors ${stuck ? 'glass-sticky' : 'bg-transparent'}`}
+      // Sticky from 1024 px only: on a phone a stuck row under the top bar would take a third of the screen. On a page
+      // with the scope bar (the shell marks the column `data-scoped`) only that bar sticks: two stuck bars over a
+      // table's stuck header took a quarter of a laptop screen.
+      className={`z-20 lg:sticky lg:top-0 lg:in-data-scoped:static ${CONTROL_ROW_BOX} transition-colors ${stuck ? 'glass-sticky' : 'bg-transparent'}`}
     >
       <FilterRow
         trailingAt={props.search ? 'grow' : 'after'}
@@ -229,7 +235,6 @@ export function ReportFilterBar(props: ReportFilterBarProps) {
       <FilterChips chips={chips} onRemove={remove} onClearAll={onClear} clearAllLabel={text.clear} />
       <FilterOptionsNotice />
     </div>
-    </>
   );
 }
 

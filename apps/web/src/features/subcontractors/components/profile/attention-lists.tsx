@@ -57,7 +57,7 @@ interface RowProps {
   code: string | null;
 }
 
-function Row({ row, spec, href, code }: RowProps) {
+function AttentionRow({ row, spec, href, code }: RowProps) {
   const days = spec.days(row);
   return (
     <li className="border-t border-hair first:border-t-0">
@@ -69,7 +69,7 @@ function Row({ row, spec, href, code }: RowProps) {
           <span className="text-sm font-semibold">
             {row.submittalRef} <span className="font-normal text-fg-muted">Rev {row.rev}</span>
           </span>
-          <span className="truncate text-caption text-fg-muted">
+          <span className="truncate text-xs text-fg-muted">
             {[code, titleOf(row)].filter(Boolean).join(' · ') || '–'}
           </span>
         </span>
@@ -102,7 +102,7 @@ function ListRows({ rows, spec, ...props }: PanelProps & { rows: readonly Submit
     <div className="flex flex-col items-start gap-3">
       <ul aria-label={words.label} className="m-0 w-full list-none p-0">
         {rows.map((row) => (
-          <Row
+          <AttentionRow
             key={row.id}
             row={row}
             spec={spec}
@@ -111,7 +111,7 @@ function ListRows({ rows, spec, ...props }: PanelProps & { rows: readonly Submit
           />
         ))}
       </ul>
-      {spec.id === 'overdue' && savedAt !== null && <p className="m-0 text-caption text-fg-muted">{text.overdue.note(formatDateTime(savedAt))}</p>}
+      {spec.id === 'overdue' && savedAt !== null && <p className="m-0 text-xs text-fg-muted">{text.overdue.note(formatDateTime(savedAt))}</p>}
       {spec.count(tiles) > rows.length && (
         <Link href={figureHref(projectId, filters, spec.target)} className={linkClass}>
           {words.seeAll}

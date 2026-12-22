@@ -14,14 +14,18 @@ export interface RecordsColumnOptions {
   onToggleRevisions: (id: string) => void;
 }
 
-/** The project code (its name on hover): the Register's first column on All projects (D49). */
+/** The project code (its name for screen readers): the Register's first column on All projects (D49). */
 export function projectColumn(names: ProjectNames): Column<Submittal> {
   return {
     id: 'project',
     header: text.project,
     width: '6rem',
-    cellTitle: (r) => names.get(r.projectId)?.name,
-    cell: (r) => <span className="ui-code-tag">{names.get(r.projectId)?.code ?? '…'}</span>,
+    cell: (r) => (
+      <>
+        <span className="ui-code-tag">{names.get(r.projectId)?.code ?? '…'}</span>
+        <span className="sr-only">{names.get(r.projectId)?.name}</span>
+      </>
+    ),
   };
 }
 

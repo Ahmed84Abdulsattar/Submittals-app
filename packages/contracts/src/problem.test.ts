@@ -2,9 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { DOMAIN_ERROR_PROBLEM, PROBLEM_CODES, problemReason } from './problem';
 
 describe('DOMAIN_ERROR_PROBLEM', () => {
-  it('maps every missing-record domain error to NOT_FOUND', () => {
-    for (const code of ['ISSUE_NOT_FOUND', 'LESSON_NOT_FOUND', 'PROJECT_NOT_FOUND']) {
-      expect(DOMAIN_ERROR_PROBLEM[code]).toBe('NOT_FOUND');
+  it('answers a month that was never closed with NOT_FOUND and a rule a request breaks with VALIDATION_FAILED', () => {
+    expect(DOMAIN_ERROR_PROBLEM.MONTH_NOT_CLOSED).toBe('NOT_FOUND');
+    for (const code of ['INVALID_DATE', 'CORRECTION_REASON_REQUIRED', 'RETURNED_BEFORE_SUBMITTED', 'INVALID_CORRECTION_VALUE']) {
+      expect(DOMAIN_ERROR_PROBLEM[code]).toBe('VALIDATION_FAILED');
     }
   });
 

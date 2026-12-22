@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { loadProjectInputs } from './load-project';
+import { loadProjectInputs } from './reference-kpis.fixture';
 import type { ProjectRows, ReportProject, SourceFileDirectory, SourceFileStamp, SubmittalReader } from './ports';
 
-/** P1: the portfolio (KPIs, subcontractors) reads rows, corrections and files of ALL projects in batched reads. */
+/** The reference portfolio answer (KPIs, subcontractors) reads rows, corrections and files of ALL projects in batched reads. */
 
 const project = (id: string) => ({ id, code: id, name: id, status: 'ACTIVE', settings: {} }) as unknown as ReportProject;
 const stamp = (id: string): SourceFileStamp => ({ id: `file-${id}`, logType: 'SD', eTag: null, lastSavedAt: '2026-10-19T08:00:00.000Z' });

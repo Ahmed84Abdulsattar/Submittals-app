@@ -17,6 +17,8 @@ export interface SelectProps extends FieldOwnProps {
   /** Said in the field, which is then off, when there is nothing to choose from. */
   emptyText?: string;
   disabled?: boolean;
+  /** The options are still being fetched: the field is off, says "Loading" (not `emptyText`) and shows a spinner. */
+  loading?: boolean;
   title?: string;
   className?: string;
 }
@@ -30,8 +32,8 @@ const none = () => undefined;
  * and scrolls; a long one is searched by typing (product owner, 16 Dec 2026: the browser's own list opened over the
  * field and filled the window). Without any option the field is off and says why.
  */
-export function Select({ options, value = '', onValueChange = none, placeholder, emptyText = 'Nothing to choose', disabled, className, ...rest }: SelectProps) {
-  const empty = options.length === 0;
+export function Select({ options, value = '', onValueChange = none, placeholder, emptyText = 'Nothing to choose', disabled, loading, className, ...rest }: SelectProps) {
+  const empty = options.length === 0 && loading !== true;
   const choices = placeholder === undefined ? options : [{ value: '', label: placeholder }, ...options];
   return (
     <Combobox
@@ -43,6 +45,7 @@ export function Select({ options, value = '', onValueChange = none, placeholder,
       searchable={options.length >= SEARCH_FROM}
       icon="chevron-down"
       disabled={disabled === true || empty}
+      loading={loading}
       inputClassName={className}
     />
   );

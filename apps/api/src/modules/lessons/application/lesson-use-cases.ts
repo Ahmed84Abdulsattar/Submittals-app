@@ -1,25 +1,18 @@
-import {
-  DEFAULT_PAGE_SIZE,
-  MAX_PAGE_SIZE,
-  type CreateLesson,
-  type Lesson,
-  type LessonListQuery,
-  type LessonPage,
-  type UpdateLesson,
+import type {
+  CreateLesson,
+  Lesson,
+  LessonListQuery,
+  LessonPage,
+  UpdateLesson,
 } from '@innovo/contracts';
 import type { LessonActor } from '@innovo/domain';
 import { Inject, Injectable } from '@nestjs/common';
+import { pageOf, pageWindow } from '../../../platform/paging';
+import { AUDIT_TRAIL, UNIT_OF_WORK, type AuditTrail, type UnitOfWork } from '../../../platform/persistence';
 import { LessonNotFoundError } from '../domain/errors';
 import { textOf, viewLesson } from './lesson-view';
-import { LessonWriter } from './lesson-writer';
-import {
-  LESSON_AUDIT,
-  LESSON_REPOSITORY,
-  LESSON_UNIT_OF_WORK,
-  type LessonAuditTrail,
-  type LessonRepository,
-  type LessonUnitOfWork,
-} from './ports';
+import { LessonWriter, lessonAuditRecord } from './lesson-writer';
+import { LESSON_REPOSITORY, type LessonRepository } from './ports';
 
 /**
  * GET /lessons: the lessons the viewer may see, company-wide (D46, ADR-0022). Visibility, search, date range, sort
@@ -30,13 +23,10 @@ export class ListLessons {
   constructor(@Inject(LESSON_REPOSITORY) private readonly lessons: LessonRepository) {}
 
   async execute(input: LessonListQuery, viewer: LessonActor): Promise<LessonPage> {
-    const { page: p, pageSize: s, ...filters } = input;
-    const page = Math.max(1, p ?? 1);
-    const pageSize = Math.min(MAX_PAGE_SIZE, Math.max(1, s ?? DEFAULT_PAGE_SIZE));
-    const window = { skip: (page - 1) * pageSize, take: pageSize };
+    const { page, pageSize, ...filters } = input;
+    const window = pageWindow({ page, pageSize });
     const { items, total } = await this.lessons.list(filters, viewer, window);
-    const visible = items.map((lesson) => viewLesson(lesson, viewer));
-    return { items: visible, page, pageSize, total, totalPages: Math.ceil(total / pageSize) };
+    return pageOf(items.map((lesson) => viewLesson(lesson, viewer)), total, window);
   }
 }
 
@@ -57,20 +47,16 @@ export class GetLesson {
 export class AddLesson {
   constructor(
     @Inject(LESSON_REPOSITORY) private readonly lessons: LessonRepository,
-    @Inject(LESSON_AUDIT) private readonly audit: LessonAuditTrail,
-    @Inject(LESSON_UNIT_OF_WORK) private readonly unitOfWork: LessonUnitOfWork,
+    @Inject(AUDIT_TRAIL) private readonly audit: AuditTrail,
+    @Inject(UNIT_OF_WORK) private readonly unitOfWork: UnitOfWork,
   ) {}
 
   execute(input: CreateLesson, author: LessonActor): Promise<Lesson> {
     return this.unitOfWork.run(async () => {
       const lesson = await this.lessons.create(input, author.id);
-      await this.audit.record({
-        actorId: author.id,
-        action: 'lesson.created',
-        lessonId: lesson.id,
-        before: null,
-        after: textOf(lesson),
-      });
+      await this.audit.record(
+        lessonAuditRecord({ actorId: author.id, action: 'lesson.created', lessonId: lesson.id, before: null, after: textOf(lesson) }),
+      );
       return viewLesson(lesson, author);
     });
   }

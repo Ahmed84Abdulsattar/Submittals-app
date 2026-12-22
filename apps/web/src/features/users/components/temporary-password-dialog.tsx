@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { Button, Icon, Modal } from '@innovo/ui';
+import { Button, Modal, Notice } from '@innovo/ui';
 import { usersMessages as m } from '../messages';
 import { SealedPassword } from './sealed-password';
 
@@ -46,17 +46,16 @@ export function TemporaryPasswordDialog({ secret, onClose }: { secret: Temporary
       description={m.secret.account(secret.email)}
       footer={<Button onClick={onClose}>{m.secret.done}</Button>}
     >
-      <p role="alert" className="mb-4 flex items-start gap-2 rounded-md border border-review bg-review-tint p-3 text-sm font-medium">
-        <Icon name="alert" size={18} className="mt-0.5 shrink-0" />
-        <span>{m.secret.warning}</span>
-      </p>
+      <Notice tone="warning" role="status" className="mb-4">
+        {m.secret.warning}
+      </Notice>
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
         <SealedPassword password={secret.password} />
         <Button variant="secondary" icon={copied ? 'check' : undefined} onClick={() => void onCopy()}>
           {copied ? m.secret.copied : m.secret.copy}
         </Button>
       </div>
-      <p className="mt-2 border-t border-hair pt-2 text-caption text-fg-muted">{m.secret.shownOnce}</p>
+      <p className="mt-2 border-t border-hair pt-2 text-xs text-fg-muted">{m.secret.shownOnce}</p>
       <p aria-live="polite" className="mt-1 min-h-5 text-sm text-fg-muted">
         {copy === 'failed' ? m.secret.copyFailed : ''}
       </p>

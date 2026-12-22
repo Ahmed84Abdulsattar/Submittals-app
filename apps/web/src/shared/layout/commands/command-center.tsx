@@ -1,7 +1,7 @@
 'use client';
 
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
-import { CommandPalette, useShortcut, type CommandItem, type CommandSelection } from '@innovo/ui';
+import { CommandPalette, useShortcut, useToast, type CommandItem, type CommandSelection } from '@innovo/ui';
 import { useLogout } from '../../session';
 import { navLabel } from '../nav-items';
 import { useNavItems } from '../use-nav-items';
@@ -13,6 +13,7 @@ import { ShortcutSheet } from './shortcut-sheet';
 import { usePaletteEntries } from './use-palette-entries';
 
 const RECENT_LIMIT = 5;
+const SEARCH_DELAY_MS = 250;
 
 interface CommandCenterApi {
   openPalette: () => void;
@@ -40,15 +41,25 @@ interface SelectOptions {
   remember: (item: CommandItem) => void;
 }
 
+/** The palette closes on the choice, so the sign-out says itself what is happening, and what went wrong. */
+function useSignOut() {
+  const logout = useLogout();
+  const toast = useToast();
+  return () => {
+    toast.show({ tone: 'info', title: m.signingOut });
+    logout.mutate(undefined, { onError: () => toast.show({ tone: 'error', title: m.signOutFailed }) });
+  };
+}
+
 function usePaletteSelect(entries: ReturnType<typeof usePaletteEntries>, { close, openSheet, remember }: SelectOptions) {
   const navigate = useNavigate();
-  const logout = useLogout();
+  const signOut = useSignOut();
   return ({ item, action }: CommandSelection) => {
     close();
     const target = entries.targets.get(item.id);
     if (!target) return;
     if ('action' in target) {
-      if (target.action === 'sign-out') logout.mutate();
+      if (target.action === 'sign-out') signOut();
       else if (target.action === 'shortcuts') openSheet();
       else void navigate(UPLOAD_HREF);
       return;
@@ -85,6 +96,8 @@ function Palette({ open, setOpen, openSheet }: { open: boolean; setOpen: (open: 
       vocabulary={entries.vocabulary}
       onSelect={select}
       onSearch={entries.onSearch}
+      // The server search runs three list queries (one per log): it waits for a short pause in the typing.
+      searchDelayMs={SEARCH_DELAY_MS}
       loading={entries.loading}
       label={m.title}
       placeholder={m.placeholder}

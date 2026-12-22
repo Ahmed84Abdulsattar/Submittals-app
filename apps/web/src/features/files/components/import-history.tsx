@@ -42,7 +42,7 @@ export function ImportHistory({ history }: { history: readonly ImportHistoryEntr
   const { shown, toggle } = useFirstRows(entries);
   return (
     <section aria-labelledby="file-history" className="space-y-3">
-      <h2 id="file-history" className="text-[11px] font-semibold uppercase tracking-[0.06em] text-fg-muted">
+      <h2 id="file-history" className="text-base font-semibold">
         {detailMessages.historyTitle}
       </h2>
       {entries.length === 0 ? (

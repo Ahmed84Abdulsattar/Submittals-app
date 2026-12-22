@@ -40,12 +40,13 @@ export function ConflictDialog({ decision: d, onClose }: { decision: Decision; o
   return (
     <Modal
       open
+      busy={pending}
       onClose={onClose}
       title={keep ? text.keepTitle : text.acceptTitle}
       description={keep ? text.keepDescription : text.acceptDescription}
       footer={
         <div className="flex flex-wrap justify-end gap-2">
-          <Button variant="secondary" onClick={onClose}>{text.cancel}</Button>
+          <Button variant="secondary" disabled={pending} onClick={onClose}>{text.cancel}</Button>
           <Button type="submit" form="conflict-form" loading={pending}>{text.confirm}</Button>
         </div>
       }
@@ -59,7 +60,7 @@ export function ConflictDialog({ decision: d, onClose }: { decision: Decision; o
           decide(note);
         }}
       >
-        <Textarea label={text.note} hint={text.noteHint} maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} />
+        <Textarea label={text.note} hint={text.noteHint} maxLength={1000} disabled={pending} value={note} onChange={(e) => setNote(e.target.value)} />
         {failure !== null && <p role="alert" className="text-sm font-medium">{failure}</p>}
       </form>
     </Modal>

@@ -1,6 +1,6 @@
 import type { Submittal } from '@innovo/contracts';
 import { formatDate, formatShortDate, type Column } from '@innovo/ui';
-import { dateOrDash, formatValue, titleOf } from '../lib/labels';
+import { dateOrDash, formatValue } from '../lib/labels';
 import { registerMessages } from '../messages';
 import { OverdueCell } from './row-markers';
 
@@ -20,7 +20,7 @@ function TitleCell({ row, wide }: { row: Submittal; wide: boolean }) {
     if (parts.length === 0) return <span className="text-fg-muted">–</span>;
     const line = parts.join(' · ');
     return (
-      <span data-no-title="" title={line} className="line-clamp-2 min-w-0 break-words xl:line-clamp-1">
+      <span data-no-title="" className="line-clamp-2 min-w-0 break-words xl:line-clamp-1">
         {line}
       </span>
     );
@@ -35,7 +35,7 @@ function TitleCell({ row, wide }: { row: Submittal; wide: boolean }) {
 
 /**
  * Title (SD) or material description (MS): the one column without a width, so it takes what is left; two lines below
- * 1280 px and one from 1280 px, so about 15 rows fit (full text in the tooltip and the drawer); Category and
+ * 1280 px and one from 1280 px, so about 15 rows fit (full text in the drawer); Category and
  * Subcontractor beneath when the table is narrow.
  */
 export function titleColumn(wide: boolean): Column<Submittal> {
@@ -43,7 +43,6 @@ export function titleColumn(wide: boolean): Column<Submittal> {
     id: 'title',
     header: c.title,
     wrap: true,
-    cellTitle: (r) => titleOf(r),
     cell: (r) => <TitleCell row={r} wide={wide} />,
   };
 }
@@ -53,8 +52,8 @@ export const categoryColumn: Column<Submittal> = {
   header: c.category,
   sortable: true,
   width: '9rem',
-  truncate: true,
-  cellTitle: (r) => r.category ?? undefined,
+  wrap: true,
+  clamp: 2,
   cell: (r) => <span className="text-fg-muted">{formatValue(r.category)}</span>,
 };
 
@@ -63,7 +62,7 @@ export const disciplineColumn: Column<Submittal> = {
   header: c.disciplineShort,
   sortable: true,
   width: '4.25rem',
-  cell: (r) => <span title={c.discipline}>{formatValue(r.discipline)}</span>,
+  cell: (r) => formatValue(r.discipline),
 };
 
 export const subcontractorColumn: Column<Submittal> = {
@@ -71,27 +70,31 @@ export const subcontractorColumn: Column<Submittal> = {
   header: c.subcontractor,
   sortable: true,
   width: '9rem',
-  truncate: true,
-  cellTitle: (r) => r.subcontractor ?? undefined,
+  wrap: true,
+  clamp: 2,
   cell: (r) => formatValue(r.subcontractor),
 };
 
-/** "25 May · 15 Jun" in one cell (full dates in the tooltip); a row not submitted yet shows its planned date, muted. */
+/** "25 May · 15 Jun" in one cell (full dates for screen readers); a row not submitted yet shows its planned date, muted. */
 function ReviewDates({ row }: { row: Submittal }) {
   if (row.dateSubmitted === null) {
     if (row.plannedSubmissionDate === null) return <span className="text-fg-muted">-</span>;
     return (
-      <span className="text-fg-muted" title={c.plannedOn(formatDate(row.plannedSubmissionDate))}>
-        {c.plannedShort(formatShortDate(row.plannedSubmissionDate))}
+      <span className="text-fg-muted">
+        <span aria-hidden="true">{c.plannedShort(formatShortDate(row.plannedSubmissionDate))}</span>
+        <span className="sr-only">{c.plannedOn(formatDate(row.plannedSubmissionDate))}</span>
       </span>
     );
   }
   const returned = row.dateReturned === null ? null : formatShortDate(row.dateReturned);
   return (
-    <span title={c.reviewDatesFull(formatDate(row.dateSubmitted), dateOrDash(row.dateReturned))} className="whitespace-nowrap">
-      {formatShortDate(row.dateSubmitted)}
-      <span className="text-fg-muted">{' · '}</span>
-      {returned ?? <span className="text-fg-muted">{c.notReturned}</span>}
+    <span className="whitespace-nowrap">
+      <span aria-hidden="true">
+        {formatShortDate(row.dateSubmitted)}
+        <span className="text-fg-muted">{' · '}</span>
+        {returned ?? <span className="text-fg-muted">{c.notReturned}</span>}
+      </span>
+      <span className="sr-only">{c.reviewDatesFull(formatDate(row.dateSubmitted), dateOrDash(row.dateReturned))}</span>
     </span>
   );
 }

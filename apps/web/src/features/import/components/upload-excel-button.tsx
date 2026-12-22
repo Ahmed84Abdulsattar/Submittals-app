@@ -5,7 +5,7 @@ import { usePermissions } from '@/shared/session';
 import { useImportProject } from '../hooks/use-import-project';
 import { useUploadFlow } from '../hooks/use-upload-flow';
 import { importMessages } from '../messages';
-import { ImportDialog } from './import-dialog';
+import { ImportDialog, preloadImportDialog } from './lazy-import-dialog';
 
 interface Props {
   /** Button text; defaults to "Upload Excel". */
@@ -21,7 +21,13 @@ export function UploadExcelButton({ label = importMessages.dialog.open, variant 
   if (!(can('sync:run') || can('legacy:import'))) return null;
   return (
     <>
-      <Button icon="import" variant={variant} magnetic onClick={() => flow.setOpen(true)}>
+      <Button
+        icon="import"
+        variant={variant}
+        onPointerEnter={() => void preloadImportDialog()}
+        onFocus={() => void preloadImportDialog()}
+        onClick={() => flow.setOpen(true)}
+      >
         {label}
       </Button>
       {flow.open && (

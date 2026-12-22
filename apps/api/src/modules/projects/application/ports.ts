@@ -81,29 +81,10 @@ export interface ProjectFigures {
   oldFormatImportedAt(projectIds: readonly string[]): Promise<Map<string, Date>>;
 }
 
-export interface AuditEntry {
-  readonly actorId: string | null;
-  readonly action: string;
-  readonly entityType: string;
-  readonly entityId: string;
-  readonly projectId: string;
-  readonly after?: Record<string, unknown>;
-}
-
-export interface AuditTrail {
-  record(entry: AuditEntry): Promise<void>;
-}
-
-export interface UnitOfWork {
-  run<T>(work: () => Promise<T>): Promise<T>;
-}
-
 export const PROJECT_REPOSITORY = Symbol('PROJECT_REPOSITORY');
 export const PROJECT_FILES_READER = Symbol('PROJECT_FILES_READER');
 export const REFERENCE_READER = Symbol('REFERENCE_READER');
 export const PROJECT_FIGURES = Symbol('PROJECT_FIGURES');
-export const PROJECTS_AUDIT_TRAIL = Symbol('PROJECTS_AUDIT_TRAIL');
-export const PROJECTS_UNIT_OF_WORK = Symbol('PROJECTS_UNIT_OF_WORK');
 
 /** Identity of a project for the modules that sync files. */
 export interface ProjectRef {

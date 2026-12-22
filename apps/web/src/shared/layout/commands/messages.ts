@@ -1,3 +1,5 @@
+import { LOG_TYPE_NAMES } from '@innovo/contracts';
+
 /** Wording of the command palette and the shortcut sheet (v4 §14.5). */
 export const commandMessages = {
   title: 'Command palette',
@@ -19,7 +21,9 @@ export const commandMessages = {
     shortcuts: 'Keyboard shortcuts',
     signOut: 'Sign out',
   },
-  logTypes: { SD: 'Shop Drawings', MS: 'Materials', AB: 'As Built' },
+  signingOut: 'Signing out…',
+  signOutFailed: 'You could not be signed out. Try again.',
+  logTypes: LOG_TYPE_NAMES,
   projectActions: { register: 'Register', progress: 'Progress', settings: 'Settings' },
   tokens: { project: 'Project', status: 'Status', log: 'Log' },
   recent: 'Recent',

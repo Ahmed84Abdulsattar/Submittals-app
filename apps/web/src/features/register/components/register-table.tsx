@@ -2,6 +2,7 @@ import type { Project, Submittal, SubmittalPage } from '@innovo/contracts';
 import { Button, DataTable, EmptyState, ErrorState, type PaginationState, type SortState, cx, linkClass } from '@innovo/ui';
 import Link from 'next/link';
 import { useMemo, type ReactNode } from 'react';
+import { useStableHandler } from '@/shared/react';
 import { useExpanded } from '../hooks/use-expanded';
 import { useRegisterRows } from '../hooks/use-submittals';
 import type { RegisterScope } from '../hooks/use-register-scope';
@@ -10,6 +11,7 @@ import { useWide } from '../hooks/use-wide';
 import { hasActiveFilters, NO_FILTERS } from '../lib/url-state';
 import { registerMessages } from '../messages';
 import { registerColumns } from './register-columns';
+import { RegisterTotal } from './register-header-tools';
 import { RowRevisions } from './revision-history';
 import { useTableKeys } from './table-keys';
 import { busyMessageOf } from '@/shared/api';
@@ -26,10 +28,12 @@ interface RegisterTableProps {
   onOpenRow: (id: string, projectId?: string) => void;
 }
 
+/** Beside the toolbar of a table: no rings (they are for a first-run empty page). */
 function EmptyRegister({ filtered, onClear }: { filtered: boolean; onClear: () => void }) {
   if (filtered) {
     return (
       <EmptyState
+        graphic={false}
         title={text.filteredEmptyTitle}
         description={text.filteredEmptyDescription}
         action={
@@ -42,6 +46,7 @@ function EmptyRegister({ filtered, onClear }: { filtered: boolean; onClear: () =
   }
   return (
     <EmptyState
+      graphic={false}
       title={text.emptyTitle}
       description={text.emptyDescription}
       action={
@@ -63,6 +68,9 @@ function paginationOf(data: SubmittalPage | undefined, state: RegisterState): Pa
   };
 }
 
+/** Stable (module level): the table's rows are memoised, so they only re-render when their own props change. */
+const rowIdOf = (row: Submittal): string => row.id;
+
 /** Columns that fit the table's width, the open revision ribbons, and the row keys (all on the wrapper element). */
 function useRegisterColumns({ scope, projects, onOpenRow }: Pick<RegisterTableProps, 'scope' | 'projects' | 'onOpenRow'>) {
   const { ref, wide } = useWide<HTMLDivElement>();
@@ -74,20 +82,34 @@ function useRegisterColumns({ scope, projects, onOpenRow }: Pick<RegisterTablePr
     [names, allProjects, wide, revisions.expanded, revisions.toggle],
   );
   useTableKeys(ref);
-  const expansion = {
-    renderExpansion: (row: Submittal) => {
-      const project = projects.get(row.projectId);
-      if (!project) return null;
-      return <RowRevisions project={project} submittalId={row.id} submittalRef={row.submittalRef} onSelect={(id) => onOpenRow(id, row.projectId)} />;
-    },
-    expandedRowIds: [...revisions.expanded],
-    onExpandedChange: revisions.set,
-  };
+  const openRow = useStableHandler(onOpenRow);
+  const expansion = useMemo(
+    () => ({
+      renderExpansion: (row: Submittal) => {
+        const project = projects.get(row.projectId);
+        if (!project) return null;
+        return <RowRevisions project={project} submittalId={row.id} submittalRef={row.submittalRef} onSelect={(id) => openRow(id, row.projectId)} />;
+      },
+      expandedRowIds: [...revisions.expanded],
+      onExpandedChange: revisions.set,
+    }),
+    [projects, openRow, revisions.expanded, revisions.set],
+  );
   return { ref, columns, expansion };
 }
 
+/** Rows kept from another project while this project's rows load cannot be opened. */
+const fromOtherProject = (items: readonly Submittal[] | undefined, projectId: string | null): boolean =>
+  projectId !== null && (items ?? []).some((r) => r.projectId !== projectId);
+
+const sortStateOf = ({ sort }: RegisterTableProps['state']['query']): SortState | null =>
+  sort ? { columnId: sort.field, direction: sort.direction } : null;
+
 /** D55: the rows on screen stay while the next page, filter or project loads, dimmed and busy (no skeleton). */
 const DIM = 'transition-opacity duration-(--motion-base)';
+
+/** Fits the width it has (no sideways scroll at 1440), one card per row on a phone, the page scrolls. */
+const TABLE_LAYOUT = { layout: 'fixed', minTableWidth: '52rem', density: 'compact', scroll: 'page', stacked: true, showSummary: false } as const;
 
 /**
  * The register table: server-side sort, filter and pagination; loading, empty and error states. Its columns fit the
@@ -97,10 +119,10 @@ export function RegisterTable({ scope, projects, state, toolbar, onOpenRow }: Re
   const { query, openId } = state;
   const { data, isPending, isPlaceholderData, isError, error, refetch } = useRegisterRows(scope.projectId, query);
   const items = data?.items;
-  // Rows kept from another project while this project's rows load cannot be opened.
-  const stale = isPlaceholderData && scope.projectId !== null && (items ?? []).some((r) => r.projectId !== scope.projectId);
   const { ref, columns, expansion } = useRegisterColumns({ scope, projects, onOpenRow });
-  const sort: SortState | null = query.sort ? { columnId: query.sort.field, direction: query.sort.direction } : null;
+  const onRowClick = useStableHandler((row: Submittal) =>
+    isPlaceholderData && fromOtherProject(items, scope.projectId) ? undefined : onOpenRow(row.id),
+  );
   return (
     <div className="flex flex-col gap-3">
       {toolbar}
@@ -111,25 +133,21 @@ export function RegisterTable({ scope, projects, state, toolbar, onOpenRow }: Re
           <DataTable
             caption={text.caption}
             columns={columns}
-            layout="fixed"
-            minTableWidth="52rem"
-            density="compact"
+            {...TABLE_LAYOUT}
             {...expansion}
             rows={items ?? []}
-            getRowId={(row) => row.id}
+            getRowId={rowIdOf}
             loading={isPending}
             empty={<EmptyRegister filtered={hasActiveFilters(query)} onClear={() => state.setFilters(NO_FILTERS)} />}
-            scroll="page"
-            stacked
-            showSummary={false}
-            sort={sort}
+            sort={sortStateOf(query)}
             onSortChange={state.setSort}
-            onRowClick={(row) => (stale ? undefined : onOpenRow(row.id))}
+            onRowClick={onRowClick}
             selectedRowId={openId}
             pagination={paginationOf(data, state)}
           />
         )}
       </div>
+      <RegisterTotal projectId={scope.projectId} query={query} />
     </div>
   );
 }

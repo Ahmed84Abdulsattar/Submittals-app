@@ -65,3 +65,14 @@ longer activates a project left pending from before, an admin does in its settin
 - *Projects:* a file with an unknown Project Code creates an ACTIVE project at once; a known code updates that project. The example
   code or an empty cell creates nothing: the file is listed for the admins under "Needs your attention". The holds of A1 and A3 stay.
 - *Size:* a file above the import limit is refused without being downloaded.
+
+**A5 (2026-12-21) — the delegated sign-in is for one API process (development and demos only).**
+- In `SHAREPOINT_AUTH=delegated` the device-code sign-in (`integrations/sharepoint/infrastructure/graph/device-code-sign-in.ts`)
+  keeps the flow that is waiting for the user **in the memory of the API process** that started it; only the refresh token
+  it gets is stored (encrypted, `integration_state`). With two API replicas, the status request can reach the replica that
+  did not start the flow and report "not signed in" until the user starts again on the right one.
+- This is accepted because delegated mode is for **development and demos only** (one API process); production uses
+  `SHAREPOINT_AUTH=app` (Entra ID app registration, Sites.Selected), which has no sign-in flow and no per-process state.
+  The Azure configuration sets `app` (`infra/azure/main.bicep`); a single-VM deployment sets it in its environment file
+  (the default is `delegated`, for development). Before delegated mode were ever used with more than one API
+  replica, the waiting flow would move to `integration_state` (device code, expiry, interval) so every replica can poll it.

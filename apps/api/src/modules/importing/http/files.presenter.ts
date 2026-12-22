@@ -17,6 +17,10 @@ import type { ReviewRowView } from '../application/review-ports';
 
 /** Application views to contract shapes, in the plain words of docs/product/import-area.md. No rules here. */
 
+/**
+ * The log inside a sentence ("no Shop Drawing submittals", "used for i128 Shop Drawing"), so singular on purpose;
+ * the plural names of the logs as headings are the domain's LOG_TYPE_NAMES.
+ */
 const LOG_NAME: Readonly<Record<LogType, string>> = { SD: 'Shop Drawing', MS: 'Material', AB: 'As Built' };
 
 /** A file without a project has not been read yet (or is only an analysis): it is not listed. */

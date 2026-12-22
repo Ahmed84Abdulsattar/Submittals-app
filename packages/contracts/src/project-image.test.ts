@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { DOMAIN_ERROR_PROBLEM, PROBLEM_STATUS } from './problem';
 import {
   ProjectImageFocalSchema,
   ProjectImageQuerySchema,
@@ -39,15 +38,6 @@ describe('project photo contracts (D43)', () => {
     };
     expect(ProjectImageSchema.parse(image)).toEqual(image);
     expect(ProjectImageSchema.safeParse({ ...image, width: 0 }).success).toBe(false);
-  });
-
-  it('maps the upload refusals to 413, 415 and 422', () => {
-    const status = (code: string) => PROBLEM_STATUS[DOMAIN_ERROR_PROBLEM[code] ?? 'INTERNAL'];
-    expect(status('PROJECT_IMAGE_TOO_LARGE')).toBe(413);
-    expect(status('PROJECT_IMAGE_TYPE_NOT_ALLOWED')).toBe(415);
-    expect(status('PROJECT_IMAGE_UNREADABLE')).toBe(422);
-    expect(status('PROJECT_IMAGE_TOO_MANY_PIXELS')).toBe(422);
-    expect(status('PROJECT_IMAGE_NOT_FOUND')).toBe(404);
   });
 
   it('lets admins only change the photo', () => {

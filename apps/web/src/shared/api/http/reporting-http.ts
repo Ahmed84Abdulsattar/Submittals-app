@@ -49,12 +49,11 @@ import {
   type SubcontractorQuery,
 } from '@innovo/contracts';
 import type { ReportingApi } from '../api-client';
-import { enc, projectPath, snapshotPath } from './http-base';
+import { enc, logTypeParams, projectPath, snapshotPath } from './http-base';
 import { RegisterHttp } from './register-http';
 
 const monthReportPath = (projectId: string, month: string): string =>
   `${projectPath(projectId)}/month-reports/${enc(month)}`;
-const logTypeParams = (logType: LogType): URLSearchParams => new URLSearchParams({ logType });
 
 /** KPIs and month-end snapshots. */
 export abstract class ReportingHttp extends RegisterHttp implements ReportingApi {

@@ -1,7 +1,7 @@
 'use client';
 
 import { checkPassword } from '@innovo/contracts';
-import { Button, Icon, PasswordInput, useToast } from '@innovo/ui';
+import { Button, Notice, PasswordInput, useToast } from '@innovo/ui';
 import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
 import { sessionMessages, useLogout, useMe } from '@/shared/session';
@@ -17,10 +17,9 @@ type Errors = FieldErrors<keyof ChangeDraft | 'form'>;
 
 function ErrorNotice({ message }: { message: string }) {
   return (
-    <p role="alert" className="flex items-start gap-2 rounded-md border border-rejected bg-rejected-tint p-3 text-sm">
-      <Icon name="alert" size={18} className="mt-0.5 shrink-0" />
-      <span>{message}</span>
-    </p>
+    <Notice tone="danger" role="alert">
+      {message}
+    </Notice>
   );
 }
 

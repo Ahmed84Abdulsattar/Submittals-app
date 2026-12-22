@@ -1,26 +1,17 @@
-import { randomUUID } from 'node:crypto';
 import { LessonSchema, type Lesson } from '@innovo/contracts';
 import { Module, type INestApplication } from '@nestjs/common';
-import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, expect } from 'vitest';
 import {
-  CSRF_COOKIE,
-  CSRF_HEADER,
   CommonModule,
   PROJECT_ACCESS,
-  SESSION_COOKIE,
   SESSION_STORE,
-  SessionCookies,
-  configureApp,
-  createLogger,
-  sha256,
   type CommonOptions,
   type ProjectAccess,
-  type SessionStore,
-  type SessionUser,
 } from '../../src/common';
-import { PrismaService, TransactionRunner } from '../../src/database';
+import { bootModule } from '../support/boot-app';
+import { sessionStub } from '../support/session-stub';
+import { PrismaAuditTrail, PrismaService, PrismaUnitOfWork, TransactionRunner } from '../../src/database';
 import {
   DecideLesson,
   ProposeChange,
@@ -35,13 +26,14 @@ import {
   ListLessons,
 } from '../../src/modules/lessons/application/lesson-use-cases';
 import { LessonWriter } from '../../src/modules/lessons/application/lesson-writer';
-import { LESSON_AUDIT, LESSON_REPOSITORY, LESSON_UNIT_OF_WORK } from '../../src/modules/lessons/application/ports';
+import { LESSON_REPOSITORY } from '../../src/modules/lessons/application/ports';
+import { AUDIT_TRAIL, UNIT_OF_WORK } from '../../src/platform/persistence';
 import { LessonsController } from '../../src/modules/lessons/http/lessons.controller';
-import { PrismaLessonAuditTrail, PrismaLessonUnitOfWork } from '../../src/modules/lessons/infrastructure/prisma-lesson-audit';
 import { PrismaLessonRepository } from '../../src/modules/lessons/infrastructure/prisma-lesson.repository';
 import { CLOCK, SystemClock } from '../../src/platform/clock';
 import { createProject } from '../db/factories';
 import { startTestDatabase, type TestDatabase } from '../db/test-database';
+import { DOMAIN_PROBLEM_TABLES } from '../../src/domain-problems';
 
 const options: CommonOptions = {
   nodeEnv: 'test',
@@ -53,34 +45,10 @@ const options: CommonOptions = {
   logLevel: 'silent',
 };
 const ROLES = { admin: 'ADMIN', tm: 'TECHNICAL_MANAGER', engineer: 'ENGINEER', viewer: 'VIEWER' } as const;
-export const USERS = new Map<string, SessionUser>(
-  Object.values(ROLES).map((role) => [
-    role,
-    {
-      id: randomUUID(),
-      email: `${role.toLowerCase()}@innovogroup.com`,
-      name: role,
-      role,
-      status: 'ACTIVE',
-      mustChangePassword: false,
-    },
-  ]),
-);
-const sessions: SessionStore = {
-  findByTokenHash: (hash) => {
-    for (const [role, user] of USERS)
-      if (sha256(role) === hash)
-        return Promise.resolve({ id: role, user, expiresAt: new Date(Date.now() + 600_000), createdAt: new Date(), lastSeenAt: new Date() });
-    return Promise.resolve(null);
-  },
-  extend: () => Promise.resolve(),
-};
-export const as = (role: keyof typeof ROLES, write = false): Record<string, string> => {
-  const token = ROLES[role];
-  const csrf = new SessionCookies(options).csrfTokenFor(sha256(token));
-  return { cookie: `${SESSION_COOKIE}=${token}; ${CSRF_COOKIE}=${csrf}`, ...(write ? { [CSRF_HEADER]: csrf } : {}) };
-};
-
+const stub = sessionStub(ROLES, options);
+export const USERS = stub.users;
+const sessions = stub.sessions;
+export const as = stub.as;
 export type RoleKey = keyof typeof ROLES;
 
 export interface ListBody {
@@ -122,24 +90,21 @@ async function bootApp(db: TestDatabase, projectIds: () => string[]): Promise<IN
   class PortsModule {}
 
   @Module({
-    imports: [CommonModule.forRoot(options, [PortsModule])],
+    imports: [CommonModule.forRoot(options, [PortsModule], DOMAIN_PROBLEM_TABLES)],
     controllers: [LessonsController],
     providers: [
       { provide: PrismaService, useValue: { base: db.prisma, client: db.prisma } },
       TransactionRunner,
       { provide: CLOCK, useValue: new SystemClock('Asia/Dubai') },
       { provide: LESSON_REPOSITORY, useClass: PrismaLessonRepository },
-      { provide: LESSON_AUDIT, useClass: PrismaLessonAuditTrail },
-      { provide: LESSON_UNIT_OF_WORK, useClass: PrismaLessonUnitOfWork },
+      { provide: AUDIT_TRAIL, useClass: PrismaAuditTrail },
+      { provide: UNIT_OF_WORK, useClass: PrismaUnitOfWork },
       ...USE_CASES,
     ],
   })
   class TestAppModule {}
 
-  const app = (await Test.createTestingModule({ imports: [TestAppModule] }).compile()).createNestApplication();
-  configureApp(app, options, createLogger(options), '0.0.0-test');
-  await app.init();
-  return app;
+  return bootModule(TestAppModule, options);
 }
 
 /** The requests the tests share: publish a lesson, read it as a role, and an admin's decision on it. */

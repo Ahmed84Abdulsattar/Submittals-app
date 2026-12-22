@@ -1,5 +1,5 @@
 import type { CreateLesson, Lesson } from '@innovo/contracts';
-import { canSeeLessonChange, type LessonActor, type LessonReviewState } from '@innovo/domain';
+import { LESSON_TEXT_FIELDS, canSeeLessonChange, type LessonActor, type LessonReviewState } from '@innovo/domain';
 import type { StoredLesson } from './ports';
 
 /** What the review rules (packages/domain) need to know about a stored lesson. */
@@ -22,12 +22,10 @@ export function viewLesson(stored: StoredLesson, viewer: LessonActor): Lesson {
   };
 }
 
-const TEXT_FIELDS = ['title', 'date', 'description', 'recommendation'] as const;
-
 /** The text of a lesson or of a proposed change: every field, or only the ones a patch names. */
 export function textOf(source: CreateLesson): CreateLesson;
 export function textOf(source: CreateLesson, only: Partial<CreateLesson>): Partial<CreateLesson>;
 export function textOf(source: CreateLesson, only?: Partial<CreateLesson>): Partial<CreateLesson> {
-  const keys = TEXT_FIELDS.filter((key) => only === undefined || only[key] !== undefined);
+  const keys = LESSON_TEXT_FIELDS.filter((key) => only === undefined || only[key] !== undefined);
   return Object.fromEntries(keys.map((key) => [key, source[key]]));
 }

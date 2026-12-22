@@ -14,6 +14,12 @@ const FORMAT: Partial<Record<ColumnKind, string>> = {
   percent: '0.0%',
 };
 
+/** Text a spreadsheet would read as a formula once a copy of the export is saved as CSV and opened again. */
+const FORMULA_TRIGGER = /^[=+\-@\t\r]/;
+
+/** Such text with a leading apostrophe: the apostrophe is part of the value, so it stays text in a CSV copy too. */
+export const quotedFormulaText = (text: string): string => (FORMULA_TRIGGER.test(text) ? `'${text}` : text);
+
 const NUMERIC: ReadonlySet<ColumnKind> = new Set(['int', 'decimal', 'percent']);
 const CENTRED: ReadonlySet<ColumnKind> = new Set(['code', 'status', 'flag']);
 
@@ -70,8 +76,11 @@ export interface WrittenCell {
   readonly numFmt: string | undefined;
 }
 
-/** What a cell holds in the workbook. A string is always written as a string (never a formula, whatever it starts with). */
-export function writtenCellOf(value: PlainValue, column: ColumnSpec, timeZone: string): WrittenCell {
+/**
+ * What a cell holds in the workbook. A string is always written as a string (never a formula, whatever it starts with);
+ * with `quoteFormulaText`, text that starts like a formula also gets a leading apostrophe (see quotedFormulaText).
+ */
+export function writtenCellOf(value: PlainValue, column: ColumnSpec, timeZone: string, quoteFormulaText = false): WrittenCell {
   const format = column.format ?? FORMAT[column.kind];
   if ((column.kind === 'date' || column.kind === 'dateTime') && value !== null && typeof value !== 'number') {
     const date = dateCell(value, column.kind, timeZone);
@@ -82,6 +91,7 @@ export function writtenCellOf(value: PlainValue, column: ColumnSpec, timeZone: s
     return { value, numFmt: NUMERIC.has(column.kind) ? format : undefined };
   }
   if (value instanceof Date) return { value: Number.isNaN(value.getTime()) ? null : value.toISOString(), numFmt: undefined };
+  if (typeof value === 'string') return { value: quoteFormulaText ? quotedFormulaText(value) : value, numFmt: undefined };
   return { value: typeof value === 'number' ? null : value, numFmt: undefined };
 }
 

@@ -10,6 +10,9 @@
 export type LogType = 'SD' | 'MS' | 'AB';
 export const LOG_TYPES: readonly LogType[] = ['SD', 'MS', 'AB'];
 
+/** "Shop Drawings", "Materials", "As Built": the name of a log wherever a screen or an export shows it. */
+export const LOG_TYPE_NAMES: Readonly<Record<LogType, string>> = { SD: 'Shop Drawings', MS: 'Materials', AB: 'As Built' };
+
 /** Template family of a log type: As Built uses exactly the Shop Drawing template (columns and rules, D41). */
 export type TemplateKind = 'SD' | 'MS';
 

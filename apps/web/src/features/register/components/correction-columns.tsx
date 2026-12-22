@@ -1,6 +1,7 @@
 import type { Correction } from '@innovo/contracts';
 import { formatDateTime, inlineLinkClass, type Column } from '@innovo/ui';
 import Link from 'next/link';
+import { registerHref } from '@/shared/navigation';
 import { SubmittalRef } from '@/shared/project';
 import { describeField, displayField } from '../lib/fields';
 import { registerMessages } from '../messages';
@@ -17,8 +18,7 @@ export const fieldLabel = (c: Correction): string => describeField(c.rowIdentity
 
 /** The submittal opened in the register, in its own project and log. */
 function submittalHref(c: Correction): string {
-  const params = new URLSearchParams({ project: c.projectId, logType: c.rowIdentity.logType, open: c.submittalId });
-  return `/submittals?${params.toString()}`;
+  return registerHref({ projectId: c.projectId, logType: c.rowIdentity.logType, openId: c.submittalId });
 }
 
 /** The project code, only where the list spans projects. */

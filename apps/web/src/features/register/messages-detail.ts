@@ -1,3 +1,5 @@
+import { plural } from '@/shared/i18n';
+
 /** Wording of the submittal drawer: facts, revisions, drawings, comments and attachments. */
 export const detailMessages = {
   drawer: {
@@ -51,7 +53,7 @@ export const detailMessages = {
     label: 'Review track',
     nodes: { planned: 'Planned', submitted: 'Submitted', due: 'Due', returned: 'Returned' },
     notSet: 'Not set',
-    daysTaken: (days: number, open: boolean) => `${days} ${days === 1 ? 'day' : 'days'} ${open ? 'so far' : 'in review'}`,
+    daysTaken: (days: number, open: boolean) => `${plural(days, 'day')} ${open ? 'so far' : 'in review'}`,
     allowed: (days: number) => `${days} allowed`,
     over: (days: number) => `${days} over`,
     notSubmitted: (days: number) => `Not submitted yet · ${days} review days once submitted`,
@@ -79,7 +81,7 @@ export const detailMessages = {
      */
     node: (rev: number, code: string, status: string, days: number | null, latest: boolean) => {
       const shown = [`R${rev}`, code === '-' ? null : code, days === null ? null : `${days} d`].filter(Boolean).join(' ');
-      const inReview = days === null ? '' : `, ${days} ${days === 1 ? 'day' : 'days'} in review`;
+      const inReview = days === null ? '' : `, ${plural(days, 'day')} in review`;
       return `${shown}: revision ${rev}, ${status}${inReview}${latest ? ', latest' : ''}`;
     },
     dates: (submitted: string, returned: string, days: number | null) =>
@@ -115,7 +117,7 @@ export const detailMessages = {
     holders: { SUBCONTRACTOR: 'Subcontractor', CONTRACTOR: 'Innovo', CONSULTANT: 'Consultant' },
     hasItNow: 'Has it now',
     revision: (rev: number) => `Revision ${rev}`,
-    days: (days: number) => `${days} ${days === 1 ? 'day' : 'days'}`,
+    days: (days: number) => plural(days, 'day'),
     period: (from: string, to: string) => `${from} to ${to}`,
     since: (from: string) => `Since ${from}`,
     changesHeading: 'Changes in the Excel file',

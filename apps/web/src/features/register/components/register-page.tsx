@@ -1,8 +1,8 @@
 'use client';
 
-import { filterMessages } from '@/shared/filters';
+import { PageHeader } from '@innovo/ui';
 import { t } from '@/shared/i18n';
-import { NoProjectState, ReportBoundary, ScreenHeader } from '@/shared/project';
+import { NoProjectState, ReportBoundary } from '@/shared/project';
 import { useRegisterScope } from '../hooks/use-register-scope';
 import { useRegisterState } from '../hooks/use-register-state';
 import { registerMessages } from '../messages';
@@ -18,13 +18,11 @@ export function RegisterPage() {
   const state = useRegisterState();
   const scope = useRegisterScope(state.projectId);
   const ready = !scope.isLoading && scope.error === null && !scope.empty;
-  const subtitle = scope.projectId === null ? filterMessages.allProjects : scope.project?.name;
   return (
-    <>
-      <ScreenHeader
+    <div className="flex flex-col gap-4">
+      <PageHeader
         title={t('nav.register')}
-        projectName={ready ? subtitle : undefined}
-        aside={ready && <RegisterHeaderTools scope={scope} state={state} />}
+        actions={ready ? <RegisterHeaderTools scope={scope} /> : undefined}
       />
       <ReportBoundary isLoading={scope.isLoading} error={scope.error} onRetry={scope.retry}>
         {scope.empty ? (
@@ -33,6 +31,6 @@ export function RegisterPage() {
           <RegisterContent scope={scope} state={state} />
         )}
       </ReportBoundary>
-    </>
+    </div>
   );
 }

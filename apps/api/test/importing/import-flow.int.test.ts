@@ -3,6 +3,7 @@ import { UNIFIED_MS_V1 } from '@innovo/importer';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { startTestDatabase, type TestDatabase } from '../db/test-database';
 import { adminClient, type TestApp } from '../http/test-app';
+import { seedTemplate } from '../support/seed-template';
 import { startImportingApp } from './app';
 import { UploadClient } from './uploads';
 
@@ -28,18 +29,10 @@ describe('one-step import (HTTP, PostgreSQL)', () => {
     await testApp?.close();
     await db?.stop();
   });
-  /** The seeded template version (status codes) every admin-created project is attached to. */
-  async function seedTemplate(): Promise<void> {
-    const template = await db.prisma.templateVersion.create({ data: { code: 'unified-v1', name: 'T' } });
-    const set = await db.prisma.referenceSet.create({ data: { templateVersionId: template.id, scopeKey: 'TEMPLATE' } });
-    const codes = [['A', 'APPROVED'], ['B', 'APPROVED'], ['C', 'REJECTED'], ['D', 'REJECTED'], ['E', 'OTHER'], ['TR', 'OTHER'], ['UR', 'UNDER_REVIEW'], ['NS', 'NOT_SUBMITTED']] as const;
-    await db.prisma.statusCode.createMany({ data: codes.map(([code, category], seq) => ({ referenceSetId: set.id, code, description: code, category, seq })) });
-  }
-
   beforeEach(async () => {
     await db.reset();
     await adminClient(testApp, db.prisma);
-    await seedTemplate();
+    await seedTemplate(db.prisma);
     admin = await UploadClient.signIn(testApp, 'admin@innovogroup.com');
   });
 
@@ -77,6 +70,26 @@ describe('one-step import (HTTP, PostgreSQL)', () => {
     const wrong = await admin.importLog(withCode('i999', 5), { projectCode: 'i700' }, 'wrong.xlsx');
     expect(wrong.status).toBe(422);
     expect(await db.prisma.sourceFile.count({ where: { fileName: 'wrong.xlsx' } })).toBe(0);
+  });
+
+  it('commits a log of more than 1,500 rows in one go, every revision stored with its L / S state', async () => {
+    // The Material sample 32 times, each copy with its own Submittal Ref. Nos. (40 latest + 11 superseded per copy).
+    const copies = 32;
+    const rows = Array.from({ length: copies }, (_, copy) =>
+      msSampleRows().map((row) => ({ ...row, fields: { ...row.fields, submittalRef: `${String(row.fields.submittalRef)}-C${copy}` } }))).flat();
+    const bytes = buildUnifiedWorkbook({
+      profile: UNIFIED_MS_V1,
+      header: { name: 'Volume Tower', code: 'i702', client: 'C', consultant: 'K', mainContractor: 'M', reviewDaysRev0: 14, reviewDaysResubmission: 14 },
+      rows,
+    });
+    const started = Date.now();
+    const run = await admin.importLog(bytes, { logType: 'MS', projectCode: 'i702', projectName: 'Volume Tower' }, 'volume.xlsx');
+    expect(run.status, JSON.stringify(run.body)).toBe(202);
+    expect(String(run.body['status'])).toMatch(/SUCCEEDED/);
+    expect(Date.now() - started).toBeLessThan(60_000);
+    const project = await db.prisma.project.findFirstOrThrow({ where: { code: 'i702' } });
+    const states = await db.prisma.submittalRow.groupBy({ by: ['revisionState'], where: { projectId: project.id, removedAt: null }, _count: true });
+    expect(Object.fromEntries(states.map((g) => [g.revisionState, g._count]))).toEqual({ L: 40 * copies, S: 11 * copies });
   });
 
   it('keeps the Excel Dashboard beside the app figures and says whether they agree (ADR-0027)', async () => {

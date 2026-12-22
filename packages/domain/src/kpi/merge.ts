@@ -1,7 +1,8 @@
-import { REVISION_STATES, STATUSES, type RevisionState, type Status } from '../codes';
+import { STATUSES, type Status } from '../codes';
 import { subcontractorKey } from '../rules/subcontractor-key';
 import { ratio } from '../ratio';
 import { listKey } from '../rules/classification';
+import { sumStates, sumTallies } from './digest';
 import { emptyTally, overdueAgesOf, rejectionOf, tilesOf, toBar, type Tally } from './tally';
 import type {
   BreakdownBar,
@@ -40,23 +41,6 @@ export function summaryBar(key: string, label: string, summary: KpiSummary): Bre
   return toBar(key, label, summaryTally(summary));
 }
 
-function addTallies(tallies: readonly Tally[]): Tally {
-  const sum = emptyTally();
-  for (const t of tallies) {
-    sum.total += t.total;
-    for (const c of Object.keys(sum.categories) as (keyof Tally['categories'])[]) {
-      sum.categories[c] += t.categories[c];
-    }
-    for (const s of STATUSES) sum.statuses[s] = (sum.statuses[s] ?? 0) + (t.statuses[s] ?? 0);
-    sum.overdue += t.overdue;
-    sum.overdueAges = sum.overdueAges.map((n, i) => n + (t.overdueAges[i] ?? 0));
-    sum.withConsultant += t.withConsultant;
-    sum.lateVsPlan += t.lateVsPlan;
-    sum.clearCopyReminders += t.clearCopyReminders;
-  }
-  return sum;
-}
-
 function barTally(b: BreakdownBar): Tally {
   const t = emptyTally();
   t.total = b.total;
@@ -78,7 +62,7 @@ export function mergeBars(lists: readonly (readonly BreakdownBar[])[]): Breakdow
     entry.tallies.push(barTally(bar));
     merged.set(bar.key, entry);
   }
-  return [...merged].map(([key, e]) => toBar(key, e.label, addTallies(e.tallies)));
+  return [...merged].map(([key, e]) => toBar(key, e.label, sumTallies(e.tallies)));
 }
 
 function mergeShares(lists: readonly (readonly StatusShare[])[], total: number): StatusShare[] {
@@ -90,6 +74,18 @@ function mergeShares(lists: readonly (readonly StatusShare[])[], total: number):
   return [...merged.values()].map((s) => ({ ...s, rate: ratio(s.count, total) }));
 }
 
+/**
+ * A line's approved rows, read back from its own "% Approved": which codes count as approved is each project's data
+ * (its status codes), so the rate already holds the project's answer. Exact for whole counts. Null when a line with
+ * rows has no rate (months frozen before the rate was stored).
+ */
+const approvedOf = (line: StatusTableRow): number | null =>
+  line.total === 0 ? 0 : line.approvalRate === null ? null : Math.round(line.approvalRate * line.total);
+
+/** Adds a count of several lines up; null when one of them does not have it. */
+const sumKnown = (values: readonly (number | null)[]): number | null =>
+  values.some((v) => v === null) ? null : values.reduce<number>((n, v) => n + (v ?? 0), 0);
+
 /** Adds the same line of several projects up: counts are summed, rates come from the sums. */
 function mergeTables<T extends StatusTableRow>(lists: readonly (readonly T[])[], keyOf: (line: T) => string): T[] {
   const lines = new Map<string, T[]>();
@@ -98,16 +94,11 @@ function mergeTables<T extends StatusTableRow>(lists: readonly (readonly T[])[],
     const [first] = same;
     if (first === undefined) return [];
     const total = same.reduce((n, l) => n + l.total, 0);
-    const approved = same.reduce((n, l) => n + l.statuses.reduce((m, s) => m + (s.status === 'A' || s.status === 'B' ? s.count : 0), 0), 0);
-    const overdue = same.some((l) => l.overdue === null) ? null : same.reduce((n, l) => n + (l.overdue ?? 0), 0);
-    return [{ ...first, total, statuses: mergeShares(same.map((l) => l.statuses), total), overdue, approvalRate: ratio(approved, total) }];
+    const approved = sumKnown(same.map(approvedOf));
+    const overdue = sumKnown(same.map((l) => l.overdue));
+    const approvalRate = approved === null ? null : ratio(approved, total);
+    return [{ ...first, total, statuses: mergeShares(same.map((l) => l.statuses), total), overdue, approvalRate }];
   });
-}
-
-function sumStates(list: readonly KpiSummary[]): Record<RevisionState, number> {
-  const states = { L: 0, S: 0, X: 0 };
-  for (const k of list) for (const s of REVISION_STATES) states[s] += k.revisionStates[s];
-  return states;
 }
 
 /** Portfolio summary from per-project summaries; `targets` = the projects' rejection targets in force. */
@@ -115,7 +106,7 @@ export function mergeKpiSummaries(
   list: readonly KpiSummary[],
   targets: readonly number[],
 ): KpiSummary {
-  const t = addTallies(list.map(summaryTally));
+  const t = sumTallies(list.map(summaryTally));
   const tiles = tilesOf(t);
   const bars = (pick: (k: KpiSummary) => readonly BreakdownBar[]) => mergeBars(list.map(pick));
   return {
@@ -138,7 +129,7 @@ export function mergeKpiSummaries(
       Status,
       number
     >,
-    revisionStates: sumStates(list),
+    revisionStates: sumStates(list.map((k) => k.revisionStates)),
     byDiscipline: bars((k) => k.byDiscipline),
     byGroup: bars((k) => k.byGroup),
     byCategory: bars((k) => k.byCategory),

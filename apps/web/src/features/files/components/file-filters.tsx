@@ -63,7 +63,7 @@ function Primary({ filters, onChange, fixedProject }: Props) {
 }
 
 /** Uploaded by and the upload dates: behind "Filters (n)". */
-function Panel({ filters, onChange }: Pick<Props, 'filters' | 'onChange'>) {
+function FileFilterPanel({ filters, onChange }: Pick<Props, 'filters' | 'onChange'>) {
   const uploaders = useUploaders();
   return (
     <div className="flex flex-wrap items-end gap-3">
@@ -115,7 +115,7 @@ export function FileFiltersBar(props: Props) {
       }
       // As on every page: "Filters" first, the page's own action (the view) last.
       actions={<SegmentedControl label={m.view} fit="content" options={viewOptions} value={view} onValueChange={(v) => onViewChange(v === 'list' ? 'list' : 'grouped')} />}
-      panel={<Panel filters={filters} onChange={onChange} />}
+      panel={<FileFilterPanel filters={filters} onChange={onChange} />}
       count={chips.length}
       chips={chips}
       onRemoveChip={remove}

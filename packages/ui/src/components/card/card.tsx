@@ -1,8 +1,7 @@
-import { createElement, useId, useRef, type ElementType, type ReactNode } from 'react';
+import { createElement, useId, type ElementType, type ReactNode } from 'react';
 import { Icon } from '../../icons/icon';
 import { cx } from '../../lib/cx';
 import { OnSurfaceContext } from '../../lib/surface';
-import { useGlare } from '../../lib/use-glare';
 
 export interface CardProps {
   /** Heading text. Renders an h2 by default; the card is then labelled by it. */
@@ -14,11 +13,11 @@ export interface CardProps {
   actions?: ReactNode;
   /** Remove body padding (tables that go edge to edge). */
   flush?: boolean;
-  /** Lift 2px with the raised shadow on hover (old opt-in; prefer `interactive`). */
+  /** @deprecated Does nothing: a plain card does not react to hover. Remove it from callers. */
   lift?: boolean;
   /**
-   * Clickable card (v2.2): lifts 2 px on hover with the raised shadow cross-faded in, presses to 0.98, shows an
-   * arrow-up-right in its top-end corner at rest. Pass `href` (renders a link) or `onClick` (renders a button).
+   * Clickable card: the deeper shadow fades in on hover (nothing moves) and an arrow-up-right sits in its top-end
+   * corner. Pass `href` (renders a link) or `onClick` (renders a button).
    * Do not put other buttons or links inside an interactive card.
    */
   interactive?: boolean;
@@ -54,31 +53,24 @@ function CardHeader(
 }
 
 /**
- * Content glass (v2.1): translucent paper over the aura, 20 px radius, 24 px padding (16 at 360), edge + highlight +
- * shadow, no blur. Every card has the pointer glare (fine pointers, 150 ms). `interactive` adds the clickable
- * affordances. Never place a concentric-circle graphic behind it.
+ * Content card: solid white (slate in dark) with a 1 % sheen, 12 px radius, a 1 px hairline and the soft two-layer
+ * shadow, no blur; 24 px padding (16 at 360). A plain card does not react to the pointer; `interactive` adds the
+ * clickable affordances. Never place a concentric-circle graphic behind it.
  */
 export function Card(props: CardProps) {
-  const { flush, lift = false, interactive, href, onClick, className, children } = props;
+  const { flush, interactive, href, onClick, className, children } = props;
   const titleId = useId();
-  const ref = useRef<HTMLElement | null>(null);
-  useGlare(ref);
   const Tag: ElementType = interactive ? (href ? 'a' : onClick ? 'button' : 'section') : 'section';
   const clickable = Tag !== 'section';
-  const setRef = (el: HTMLElement | null) => {
-    ref.current = el;
-  };
   return (
     <Tag
-      ref={setRef}
       aria-label={props.label}
       aria-labelledby={props.label || !props.title ? undefined : titleId}
       href={Tag === 'a' ? href : undefined}
       type={Tag === 'button' ? 'button' : undefined}
       onClick={Tag === 'button' ? onClick : undefined}
       className={cx(
-        'glass-card ui-glare min-w-0 rounded-card text-fg',
-        lift && 'ui-lift',
+        'glass-card min-w-0 rounded-card text-fg',
         clickable && 'ui-clickable ui-focus relative block w-full cursor-pointer text-start',
         className,
       )}

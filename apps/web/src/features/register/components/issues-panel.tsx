@@ -1,9 +1,10 @@
 import Link from 'next/link';
 import { ISSUE_STATUS_LABELS, type Issue } from '@innovo/contracts';
-import { ErrorState, Spinner, Tag, formatDate } from '@innovo/ui';
+import { ErrorState, Tag, formatDate } from '@innovo/ui';
 import { busyMessageOf } from '@/shared/api';
 import { useSubmittalIssues } from '../hooks/use-submittals';
 import { registerMessages } from '../messages';
+import { PanelSkeleton } from './panel-skeleton';
 
 const text = registerMessages.issues;
 
@@ -27,7 +28,7 @@ function IssueItem({ issue }: { issue: Issue }) {
 /** The issues that name this submittal, whichever of its revisions is open (ADR-0017 A2). They are written on the Issues page. */
 export function IssuesPanel({ submittalId }: { submittalId: string }) {
   const { data, isPending, isError, error, refetch } = useSubmittalIssues(submittalId);
-  if (isPending) return <Spinner label={text.loading} />;
+  if (isPending) return <PanelSkeleton label={text.loading} />;
   if (isError) return <ErrorState title={text.loadFailedTitle} message={busyMessageOf(error) ?? text.loadFailedMessage} onRetry={() => void refetch()} />;
   return (
     <div className="flex flex-col gap-3">

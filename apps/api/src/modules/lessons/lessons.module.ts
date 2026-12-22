@@ -2,10 +2,9 @@ import { Module } from '@nestjs/common';
 import { DecideLesson, ProposeChange, SubmitLesson, WithdrawChange } from './application/lesson-review-use-cases';
 import { AddLesson, ChangeLesson, DeleteLesson, GetLesson, ListLessons } from './application/lesson-use-cases';
 import { LessonWriter } from './application/lesson-writer';
-import { LESSON_AUDIT, LESSON_REPOSITORY, LESSON_UNIT_OF_WORK } from './application/ports';
+import { LESSON_REPOSITORY } from './application/ports';
 import { LessonsProjectPurge } from './application/project-purge';
 import { LessonsController } from './http/lessons.controller';
-import { PrismaLessonAuditTrail, PrismaLessonUnitOfWork } from './infrastructure/prisma-lesson-audit';
 import { PrismaLessonRepository } from './infrastructure/prisma-lesson.repository';
 import { PrismaLessonsProjectPurge } from './infrastructure/prisma-project-purge';
 
@@ -19,8 +18,6 @@ import { PrismaLessonsProjectPurge } from './infrastructure/prisma-project-purge
   controllers: [LessonsController],
   providers: [
     { provide: LESSON_REPOSITORY, useClass: PrismaLessonRepository },
-    { provide: LESSON_AUDIT, useClass: PrismaLessonAuditTrail },
-    { provide: LESSON_UNIT_OF_WORK, useClass: PrismaLessonUnitOfWork },
     { provide: LessonsProjectPurge, useClass: PrismaLessonsProjectPurge },
     LessonWriter,
     ListLessons,

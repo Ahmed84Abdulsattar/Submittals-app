@@ -2,18 +2,12 @@ import type { LogType, SnapshotTrigger } from '@innovo/contracts';
 import { endOfMonth, planMonthClose, type IsoMonth, type PlannedClose } from '@innovo/domain';
 import { Inject, Injectable } from '@nestjs/common';
 import { CLOCK, type Clock } from '../../../platform/clock';
-import { EVENT_BUS, type EventBus } from '../../../platform/events';
-import { MonthClosed } from './events';
+import { UNIT_OF_WORK, type UnitOfWork, type UnitOfWorkOptions } from '../../../platform/persistence';
 import { freezeSnapshot } from './freeze-snapshot';
 import type { ProjectInput } from './kpi-summary';
 import { loadProjectInput, requireProject } from './load-project';
 import { MonthReportFreezer } from './month-report-freezer';
-import {
-  MONTH_REPORT_STORE,
-  REPORTING_UNIT_OF_WORK,
-  type MonthReportStore,
-  type ReportingUnitOfWork,
-} from './month-report.ports';
+import { MONTH_REPORT_STORE, type MonthReportStore } from './month-report.ports';
 import { closedVersionsOf, logTypesOf, reportLogsOf } from './months';
 import {
   PROJECT_DIRECTORY,
@@ -39,6 +33,12 @@ export interface CloseCommand {
   readonly logTypes?: readonly LogType[];
 }
 
+/**
+ * A close reads, calculates and stores every log of a project in one transaction, every read seeing the database as at
+ * the first one whatever others commit meanwhile; a project with many rows needs more than the default 60 s.
+ */
+export const CLOSE: UnitOfWorkOptions = { consistent: true, timeoutMs: 120_000 };
+
 /** What one project holds for a month, as one read of the database. */
 interface MonthState {
   readonly input: ProjectInput;
@@ -49,7 +49,7 @@ interface MonthState {
  * Closes (or re-closes) one project's month: the rules are `planMonthClose` (only ACTIVE projects, only ended months,
  * re-close needs a reason, one new version per log type); the figures are `buildMonthEndSnapshot`. Everything is read and
  * stored in one transaction that sees one state of the database, so the figures and the kept rows always agree, whatever a
- * sync commits meanwhile; then `MonthClosed` is published for each log type. Once no log of the month is open any more,
+ * sync commits meanwhile. Once no log of the month is open any more,
  * the written report is frozen in the same transaction (ADR-0010 A4).
  */
 @Injectable()
@@ -59,27 +59,26 @@ export class MonthCloser {
     @Inject(SUBMITTAL_READER) private readonly submittals: SubmittalReader,
     @Inject(SOURCE_FILE_DIRECTORY) private readonly files: SourceFileDirectory,
     @Inject(SNAPSHOT_STORE) private readonly store: SnapshotStore,
-    @Inject(EVENT_BUS) private readonly events: EventBus,
     @Inject(CLOCK) private readonly clock: Clock,
     @Inject(MonthReportFreezer) private readonly freezer: MonthReportFreezer,
     @Inject(MONTH_REPORT_STORE) private readonly reports: MonthReportStore,
-    @Inject(REPORTING_UNIT_OF_WORK) private readonly unitOfWork: ReportingUnitOfWork,
+    @Inject(UNIT_OF_WORK) private readonly unitOfWork: UnitOfWork,
   ) {}
 
   async close(projectId: string, command: CloseCommand): Promise<StoredSnapshot[]> {
-    const writes = await this.unitOfWork.runConsistent(async () => this.freeze(await this.read(projectId, command.month), command));
-    return this.announce(writes, command);
+    const writes = await this.unitOfWork.run(async () => this.freeze(await this.read(projectId, command.month), command), CLOSE);
+    return writes.map((w) => w.snapshot);
   }
 
   /** The same for a project that may have no log left to close: then nothing happens. */
   async closeOpen(projectId: string, command: Omit<CloseCommand, 'logTypes'>): Promise<StoredSnapshot[]> {
-    const writes = await this.unitOfWork.runConsistent(async () => {
+    const writes = await this.unitOfWork.run(async () => {
       const state = await this.read(projectId, command.month);
       const closed = closedVersionsOf(state.existing, command.month);
       const logTypes = logTypesOf(state.input).filter((logType) => closed[logType] === undefined);
       return logTypes.length === 0 ? [] : this.freeze(state, { ...command, logTypes });
-    });
-    return this.announce(writes, command);
+    }, CLOSE);
+    return writes.map((w) => w.snapshot);
   }
 
   /**
@@ -120,11 +119,6 @@ export class MonthCloser {
     return writes;
   }
 
-  private async announce(writes: readonly SnapshotWrite[], command: Pick<CloseCommand, 'trigger'>): Promise<StoredSnapshot[]> {
-    for (const { snapshot } of writes) await this.publish(snapshot, command.trigger === 'RECLOSE');
-    return writes.map((w) => w.snapshot);
-  }
-
   private async freezeAll(
     input: ProjectInput,
     planned: readonly PlannedClose[],
@@ -137,16 +131,5 @@ export class MonthCloser {
       writes.push(freezeSnapshot({ input, logType, month, today, version, rows, ...frozen }));
     }
     return writes;
-  }
-
-  private publish(snapshot: StoredSnapshot, reclose: boolean): Promise<void> {
-    return this.events.publish(MonthClosed, {
-      projectId: snapshot.projectId,
-      logType: snapshot.logType,
-      month: snapshot.month,
-      version: snapshot.version,
-      closedBy: snapshot.closedById,
-      reclose,
-    });
   }
 }

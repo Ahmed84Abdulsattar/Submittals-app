@@ -49,10 +49,12 @@ images from **GitHub Container Registry** built by `.github/workflows/release.ym
   scanned, capped by `malwareScanningCapGBPerMonth`. The app does not read the verdict yet (uploads stay available);
   the security contact acts on Defender alerts. Needs the `Microsoft.Security` provider and Security Admin (or Owner).
 - **Request size.** Container Apps ingress has no body limit setting; the API enforces its own (`UPLOAD_MAX_MB=50`, the
-  largest request body; the importer refuses > 15 MB, attachments 10 MB, photos 5 MB). Login attempts are rate limited in the API (no ingress
+  largest request body; the importer refuses > 15 MB, attachments 50 MB, photos 5 MB). Login attempts are rate limited in the API (no ingress
   rate limiting exists in Container Apps).
 - **Images** stay in GHCR (private). Container Apps pull with a GitHub token that has only `read:packages`.
-- **The worker** runs exactly one replica (schedule: SharePoint poll; jobs: log sync). It has no ingress.
+- **The worker** runs one replica (schedules: SharePoint poll, month-end draft and freeze, register-index scan, nightly
+  prunes; jobs: log sync, index rebuild, month close). It has no ingress. The code is safe with more replicas (a rollout
+  already overlaps two; ADR-0014 A4), but a second one needs the memory and the `innovo_worker` connection limit below.
 - **Backup and disaster recovery (D64).** PostgreSQL: point-in-time restore 30 days (`postgresBackupRetentionDays`)
   and a **geo-redundant backup** copy in the paired region UAE Central (`postgresGeoRedundantBackup = true`; it can
   only be chosen when the server is created, so it is on from run 1). No high-availability standby: Burstable does not
@@ -107,7 +109,7 @@ GitHub (repository settings):
    post-deploy production smoke, e2e/smoke). The smoke account is a **Viewer of one real project**, never an admin
    (security review I2), created after the first real import (uat-checklist H5).
 2. **Branch protection on `main`**: require a PR, require the CI checks (`Lint, typecheck, unit, architecture`,
-   `API integration ...`, `Real app in the browser (contract + e2e)`, `Docker images build + smoke test`, `Bicep, shell and workflow lint`).
+   `Dependency audit (production, high and critical)`, `API integration (PostgreSQL via Testcontainers)`, `Real app in the browser (contract + e2e)`, `Docker images build + smoke test`, `Bicep, shell and workflow lint`).
 3. **Tag protection** (rulesets): only maintainers may create `v*` tags. Enable Dependabot alerts and updates.
 4. **Registry pull token for Azure**: a classic personal access token of a service account with only `read:packages`
    (GHCR does not accept fine-grained tokens), kept in the company password vault, passed as `GHCR_READ_TOKEN` and
@@ -196,10 +198,14 @@ under one replica's scale threshold (api 50, web 100 concurrent requests).
 - api 1 vCPU / 2 GiB, **1-2 replicas** (photo re-encoding needs up to ~200 MB per decode, serialised, ADR-0016).
 - web 0.5 vCPU / 1 GiB, **1-2 replicas**. The second replica of each is headroom for bursts (a big Excel export, many
   dashboards at 9:00); a rollout starts the new revision next to the old one, so it does not need it.
-- worker 1 vCPU / 2 GiB, exactly 1 replica: SharePoint / upload imports run here (SheetJS reads the whole workbook in
+- worker 1 vCPU / 2 GiB, 1 replica (safe with more, ADR-0014 A4; a second one needs `innovo_worker`'s connection limit
+  raised from 40, see below): SharePoint / upload imports run here (SheetJS reads the whole workbook in
   memory; files up to 15 MB, up to 200 MB unpacked). Stay at 2 GiB until the workbook's memory chart shows the peak of
   the largest real import; move to 0.5 vCPU / 1 GiB only if that peak stays below ~60 % of 1 GiB (saves ~USD 35-40 / month).
-- jobs per run only. PostgreSQL B2s (2 vCores, 4 GiB, max_connections a few hundred) with 32 GiB auto-grow storage.
+- jobs per run only. PostgreSQL B2s (2 vCores, 4 GiB, max_connections a few hundred) with 32 GiB auto-grow storage
+  (`modules/postgres.bicep`: the disk grows before it is full and never shrinks; the `pg-storage` alert fires above
+  `pgStoragePercent`, 85 %). The largest grower is `month_snapshot_rows`, an estimated 3–10 GB a year at 100 projects ×
+  5,000 rows; its limit and the plan beyond it are in ADR-0010 A7.
   B1ms (2 GiB) is not recommended: too little memory for the RLS queries, the KPI views and the connection pools.
 - Database connections (D68), per process = `DATABASE_POOL_MAX` (Prisma) + `JOBS_POOL_MAX` (pg-boss) + 1 (pg-boss
   listener): **api** 20 + 3 + 1 = 24 x 2 replicas x 2 while a rollout overlaps the old and new revision = **96**,

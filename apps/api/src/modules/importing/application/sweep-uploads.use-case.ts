@@ -1,6 +1,5 @@
-import { Inject, Injectable, Logger, type OnModuleInit } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import { CLOCK, type Clock } from '../../../platform/clock';
-import { JOB_REGISTRY, defineJob, type JobRegistry } from '../../../platform/jobs';
 
 /** An analysed upload can be imported for 24 hours; twice that leaves no doubt that nobody will. */
 const KEEP_HOURS = 48;
@@ -64,28 +63,5 @@ export class SweepUploads {
       }
     }
     return { deleted, kept: notes.length - deleted - failed, failed };
-  }
-}
-
-export const SweepUploadsJob = defineJob<Record<string, never>>('importing.sweep-uploads', { concurrency: 'one-waiting-one-active' });
-
-/** At night; the hour is not a business rule, so the cron's time zone does not matter. */
-const SWEEP_CRON = '40 2 * * *';
-
-@Injectable()
-export class SweepUploadsRegistration implements OnModuleInit {
-  private readonly logger = new Logger('SweepUploads');
-
-  constructor(
-    @Inject(JOB_REGISTRY) private readonly registry: JobRegistry,
-    @Inject(SweepUploads) private readonly sweep: SweepUploads,
-  ) {}
-
-  onModuleInit(): void {
-    this.registry.handle(SweepUploadsJob, async () => {
-      const { deleted } = await this.sweep.execute();
-      if (deleted > 0) this.logger.log(`${deleted} unused file copies deleted`);
-    });
-    this.registry.schedule(SweepUploadsJob, SWEEP_CRON, {});
   }
 }

@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import type { ImportAttention, SharePointStatus } from '@innovo/contracts';
 import { formatDateTime, inlineLinkClass } from '@innovo/ui';
+import { fileHref } from '@/shared/navigation';
 import { hubLogNames } from '../hub-messages';
 import { sharePointMessages } from '../sharepoint-messages';
 
@@ -41,7 +42,7 @@ export function MissingLogs({ count, files }: { count: number; files: ImportAtte
           <li key={f.id} className="space-y-1 rounded-md border border-review bg-review-tint p-3 text-sm">
             <p className="font-medium">{m.missing(f.project.code, hubLogNames[f.logType])}</p>
             <p>
-              <Link href={`/import/files/${encodeURIComponent(f.id)}`} className={inlineLinkClass}>
+              <Link href={fileHref(f.id)} className={inlineLinkClass}>
                 {f.fileName}
               </Link>{' '}
               · {m.missingSince(formatDateTime(f.missingSince))}

@@ -2,7 +2,7 @@
   "name": "@innovo/importer",
   "version": "0.1.0",
   "private": true,
-  "description": "Excel (.xlsx) to validated domain records. Pure: no DB, no network; runs in the browser now and on the server later.",
+  "description": "Excel (.xlsx) to validated domain records, and the styled Excel exports. Pure: no database, no network; used by the API.",
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
@@ -11,7 +11,8 @@
   "scripts": {
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "test:coverage": "vitest run --coverage --testTimeout=30000"
   },
   "dependencies": {
     "@innovo/domain": "workspace:*",

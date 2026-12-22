@@ -3,7 +3,7 @@ import { MonthNotEndedError, canCloseMonth, type IsoMonth } from '@innovo/domain
 import { Inject, Injectable } from '@nestjs/common';
 import { CLOCK, type Clock } from '../../../platform/clock';
 import { JOB_QUEUE, type JobQueue } from '../../../platform/jobs';
-import { CloseMonthJob, closeMonthJobKey } from './close-month-job';
+import { CloseMonthJob, closeMonthJobKey } from './jobs';
 import { MonthCloser } from './month-closer';
 import { closedVersionsOf } from './months';
 import {
@@ -18,6 +18,7 @@ import {
   type UserDirectory,
 } from './ports';
 import { presentSnapshots } from './snapshot-view';
+import { inProjectScope } from './project-scope';
 
 export interface CloseProjectMonthInput {
   readonly projectId: string;
@@ -97,7 +98,7 @@ export class ClosePortfolioMonth {
 
   async execute({ month, closedById, visibleProjectIds }: ClosePortfolioMonthInput): Promise<PortfolioCloseQueued> {
     if (!canCloseMonth(month, this.clock.today())) throw new MonthNotEndedError(month);
-    const active = (await this.projects.listActive()).filter((p) => visibleProjectIds.includes(p.id));
+    const active = (await this.projects.listActive()).filter(inProjectScope(visibleProjectIds));
     const open = await this.withOpenLogs(active, month);
     for (const { id: projectId } of open) {
       await this.jobs.send(CloseMonthJob, { projectId, month, closedById }, { key: closeMonthJobKey({ projectId, month }) });

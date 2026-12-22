@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { NextFunction, Request, Response } from 'express';
 import pino, { type DestinationStream, type Logger } from 'pino';
+import { actorContext } from '../../platform/actor-context';
 import type { CommonOptions } from '../options';
 
 export const LOGGER = Symbol('LOGGER');
@@ -25,7 +26,10 @@ const REDACT = [
 /** Production also keeps personal data out of the logs (e-mail addresses of mail recipients and sign-ins). */
 const REDACT_PERSONAL = ['to', 'email', '*.email', '*.to'];
 
-/** JSON lines on stdout (Container Apps / Log Analytics, docker logs); secrets always and personal data in production redacted. */
+/**
+ * JSON lines on stdout (Container Apps / Log Analytics, docker logs); secrets always and personal data in production
+ * redacted. Every line written inside a request or a job carries its request id, or its job name and id.
+ */
 export function createLogger(
   options: Pick<CommonOptions, 'logLevel'> & Partial<Pick<CommonOptions, 'nodeEnv'>>,
   destination?: DestinationStream,
@@ -36,6 +40,7 @@ export function createLogger(
     redact: { paths, censor: '[redacted]' },
     timestamp: pino.stdTimeFunctions.isoTime,
     formatters: { level: (label: string) => ({ level: label }) },
+    mixin: () => ({ ...actorContext.trace() }),
   };
   return destination === undefined ? pino(settings) : pino(settings, destination);
 }

@@ -1,24 +1,25 @@
 import type { SubcontractorKpis, SubcontractorProject } from '@innovo/contracts';
-import { DataTable, EmptyState, Figure, type Column } from '@innovo/ui';
+import { DataTable, EmptyState, Figure, countColumn as uiCountColumn, type Column } from '@innovo/ui';
 import { profileMessages } from '../../messages-profile';
 
 const text = profileMessages.projects;
 const c = text.columns;
 
-const countColumn = (id: string, header: string, read: (k: SubcontractorKpis) => number): Column<SubcontractorProject> => ({
-  id,
-  header,
-  align: 'end',
-  width: id === 'reviseOrRejected' ? '9rem' : '7rem',
-  cell: (p) => <Figure value={read(p.kpis)} format="count" animate="tween" mutedZero />,
-});
+const countColumn = (id: string, header: string, read: (k: SubcontractorKpis) => number): Column<SubcontractorProject> =>
+  uiCountColumn<SubcontractorProject>({
+    id,
+    header,
+    width: id === 'reviseOrRejected' ? '9rem' : '7rem',
+    sortable: false,
+    value: (p) => read(p.kpis),
+  });
 
 const columns: readonly Column<SubcontractorProject>[] = [
   {
     id: 'project',
     header: c.project,
-    truncate: true,
-    cellTitle: (p) => p.name,
+    wrap: true,
+    clamp: 2,
     cell: (p) => (
       <span className="flex min-w-0 items-baseline gap-2">
         <span className="ui-code-tag shrink-0">{p.code}</span>
@@ -36,7 +37,7 @@ const columns: readonly Column<SubcontractorProject>[] = [
     header: c.approvalRate,
     align: 'end',
     width: '8rem',
-    cell: (p) => <Figure value={p.kpis.approvalRate} format="percent" animate="tween" />,
+    cell: (p) => <Figure value={p.kpis.approvalRate} format="percent" />,
   },
 ];
 
@@ -65,7 +66,7 @@ export function ProjectTable({ projects, focus, onFocus }: ProjectTableProps) {
       minTableWidth="52rem"
       scroll="page"
       showSummary={false}
-      empty={<EmptyState title={text.empty} />}
+      empty={<EmptyState graphic={false} title={text.empty} />}
     />
   );
 }

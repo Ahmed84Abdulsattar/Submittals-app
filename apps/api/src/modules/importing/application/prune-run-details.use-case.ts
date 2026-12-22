@@ -1,10 +1,8 @@
-import { Inject, Injectable, Logger, type OnModuleInit } from '@nestjs/common';
-import { CLOCK, type Clock } from '../../../platform/clock';
-import { JOB_REGISTRY, defineJob, type JobRegistry } from '../../../platform/jobs';
+import { Inject, Injectable } from '@nestjs/common';
+import { CLOCK, DAY_MS, type Clock } from '../../../platform/clock';
 
 /** How long the row warnings and skipped rows of a replaced or refused file stay. */
 const KEEP_DAYS = 30;
-const DAY_MS = 86_400_000;
 
 export interface RunDetails {
   /** Deletes the row warnings and skipped rows of runs finished before `before` whose file is not in use; returns how many. */
@@ -26,28 +24,5 @@ export class PruneRunDetails {
 
   execute(): Promise<number> {
     return this.details.deleteOfReplacedFiles(new Date(this.clock.now().getTime() - KEEP_DAYS * DAY_MS));
-  }
-}
-
-export const PruneRunDetailsJob = defineJob<Record<string, never>>('importing.prune-run-details', {
-  concurrency: 'one-waiting-one-active',
-});
-const PRUNE_CRON = '10 3 * * *';
-
-@Injectable()
-export class PruneRunDetailsRegistration implements OnModuleInit {
-  private readonly logger = new Logger('PruneRunDetails');
-
-  constructor(
-    @Inject(JOB_REGISTRY) private readonly registry: JobRegistry,
-    @Inject(PruneRunDetails) private readonly prune: PruneRunDetails,
-  ) {}
-
-  onModuleInit(): void {
-    this.registry.handle(PruneRunDetailsJob, async () => {
-      const deleted = await this.prune.execute();
-      if (deleted > 0) this.logger.log(`${deleted} row warnings of replaced files deleted`);
-    });
-    this.registry.schedule(PruneRunDetailsJob, PRUNE_CRON, {});
   }
 }

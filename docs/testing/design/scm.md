@@ -50,30 +50,17 @@ scoped `feat(web)`, `feat(api)` …). Breaking changes carry `!` / `BREAKING CHA
 - Dependabot PRs (weekly: Docker base-image digests, docker-compose, GitHub Actions — `.github/dependabot.yml`) follow
   the same rules.
 
-## 6. CODEOWNERS (`.github/CODEOWNERS`, added 26 Nov; devops owns `.github/**`)
-Replace the team names with the GitHub teams of the company organisation.
-```
-*                                   <org>/submittals-maintainers
-/docs/02-architecture.md            <org>/submittals-architects
-/docs/adr/                          <org>/submittals-architects
-/packages/domain/                   <org>/submittals-architects
-/apps/api/arch-rules.cjs            <org>/submittals-architects
-/.dependency-cruiser.cjs            <org>/submittals-architects
-/packages/contracts/                <org>/submittals-api <org>/submittals-architects
-/apps/api/prisma/                   <org>/submittals-database <org>/submittals-architects
-/apps/api/src/database/             <org>/submittals-database
-/infra/                             <org>/submittals-devops
-/.github/                           <org>/submittals-devops
-/docker/  /docker-compose.prod.yml  <org>/submittals-devops
-/apps/api/src/common/auth/          <org>/submittals-api <org>/submittals-security
-```
-(Write each team with a leading `@` in the real file.)
+## 6. CODEOWNERS (`.github/CODEOWNERS`)
+Owner decision of 21 Dec 2026: the owner's GitHub account `Ahmed84Abdulsattar` is the default owner (`*`) and the owner of
+the sensitive paths: authentication (`apps/api/src/common/auth/`), the database schema (`apps/api/prisma/`), CI/CD
+(`.github/`), the Docker files (`docker/`, both Dockerfiles, both compose files) and the infrastructure (`infra/`). The
+placeholder teams are gone; add a second reviewer per line when the team grows.
 
 ## 7. GitHub settings to apply (go-live checklist step 4)
 | Setting | Value |
 |---|---|
 | Repository | private, in the company organisation; default branch `main`; squash merge only; auto-delete head branches |
-| Branch ruleset `main` | require PR; 1 approval; dismiss stale approvals on new commits; require CODEOWNERS review; require conversation resolution; required status checks `Lint, typecheck, unit, architecture`, `API integration (PostgreSQL via Testcontainers)`, `Real app in the browser (contract + e2e)`, `Docker images build + smoke test`, `Bicep, shell and workflow lint`, strict (up to date); block force pushes and deletion; include administrators |
+| Branch ruleset `main` | require PR; 1 approval; dismiss stale approvals on new commits; require CODEOWNERS review; require conversation resolution; required status checks `Lint, typecheck, unit, architecture`, `Dependency audit (production, high and critical)`, `API integration (PostgreSQL via Testcontainers)`, `Real app in the browser (contract + e2e)`, `Docker images build + smoke test`, `Bicep, shell and workflow lint`, strict (up to date); block force pushes and deletion; include administrators |
 | Tag ruleset `v*` | only maintainers may create; block update and deletion (a release tag is immutable) |
 | Environment `production` | required reviewers (≥ 1, not the person who started the run); deployment branches/tags: `v*` only; variables `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID`, `AZURE_RESOURCE_GROUP`, `AZURE_NAME_PREFIX`, `HEALTH_URL`, `PUBLIC_URL`, optional `SMOKE_USER_EMAIL`, `SMOKE_PROJECT_CODE`; secret optional `SMOKE_USER_PASSWORD` (images are pulled with the built-in `GITHUB_TOKEN`; the Azure-side `read:packages` token is a Bicep parameter, not a GitHub secret) |
 | Actions | allow GitHub-owned + pinned SHAs only; default `GITHUB_TOKEN` read-only (workflows request `packages: write` / `id-token: write` explicitly) |
@@ -86,6 +73,6 @@ Ownership per path (CONTRIBUTING.md §6), ADRs for decisions, gates per phase: s
 ## 9. Findings
 | # | Severity | Finding | Action |
 |---|---|---|---|
-| S1 | Medium | Repository not yet on GitHub: branch protection, CODEOWNERS, environment approval and secret scanning do not exist yet. | `.github/CODEOWNERS` added 26 Nov (operations); apply §7 when the company repository is created (go-live checklist step 0 / 4). |
-| S2 | Low — **closed 26 Nov** | Dependabot covers Docker, compose and Actions but not npm packages. | **Closed 26 Nov:** `npm` ecosystem entry (weekly, grouped minor + patch) and `pnpm audit --prod --audit-level high` in the required CI check. |
+| S1 | Medium | 21 Dec 2026: the working copy has no GitHub remote yet, so branch protection, environment approval and secret scanning are not in force. CODEOWNERS and the four workflows are in the repository. | `.github/CODEOWNERS` added 26 Nov (operations); apply §7 when the company repository is created (go-live checklist step 0 / 4). The required check names in §7 match the job names of `.github/workflows/ci.yml` (21 Dec: the dependency audit is a job of its own). |
+| S2 | Low — **closed 26 Nov** | Dependabot covers Docker, compose and Actions but not npm packages. | **Closed 26 Nov:** `npm` ecosystem entry (weekly, grouped minor + patch) and `pnpm audit --prod --audit-level high` in the required CI check (21 Dec: its own job `Dependency audit (production, high and critical)`). |
 | S3 | Low | SheetJS is installed from `cdn.sheetjs.com` (`packages/importer/package.json`): outside the npm advisory feed. | Pinned by URL + lockfile integrity, ignored by Dependabot, reviewed by hand (26 Nov); vendor or mirror the tarball later; track SheetJS advisories manually (open finding S3 in the open review findings list). |

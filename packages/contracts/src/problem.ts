@@ -159,57 +159,32 @@ export const PROBLEM_STATUS: Readonly<Record<ProblemCode, number>> = {
 };
 
 /**
- * Domain error `code` (packages/domain errors.ts) to the problem it is shown as. A domain error not listed is a rule
- * violation: 400 VALIDATION_FAILED.
+ * The errors of packages/domain: their `code` to the problem it is shown as. The errors of an API module are in that
+ * module's own table (apps/api); every code is in exactly one table.
  */
 export const DOMAIN_ERROR_PROBLEM: Readonly<Record<string, ProblemCode>> = {
   FIELD_NOT_CORRECTABLE: 'FIELD_NOT_CORRECTABLE',
   CORRECTION_STATE: 'CONFLICT',
+  CORRECTION_REASON_REQUIRED: 'VALIDATION_FAILED',
+  INVALID_CORRECTION_VALUE: 'VALIDATION_FAILED',
+  RETURNED_BEFORE_SUBMITTED: 'VALIDATION_FAILED',
+  INVALID_DATE: 'VALIDATION_FAILED',
   MONTH_NOT_ENDED: 'CONFLICT',
-  // GET /portfolio/subcontractors/{key}: unknown key or "(none)" (ADR-0015 C).
-  SUBCONTRACTOR_NOT_FOUND: 'NOT_FOUND',
-  // ADR-0015 A2: two names that already count as one; a merge another merge is in the way of; an undone merge.
+  // ADR-0015 A2: two names that already count as one; a merge another merge is in the way of.
   SUBCONTRACTOR_MERGE_INVALID: 'VALIDATION_FAILED',
   SUBCONTRACTOR_MERGE_CONFLICT: 'CONFLICT',
-  SUBCONTRACTOR_MERGE_NOT_FOUND: 'NOT_FOUND',
   PROJECT_NOT_ACTIVE: 'CONFLICT',
-  // Importing into an archived (read-only) project.
-  PROJECT_ARCHIVED: 'CONFLICT',
   NOTHING_TO_CLOSE: 'CONFLICT',
   MONTH_ALREADY_CLOSED: 'CONFLICT',
   MONTH_NOT_CLOSED: 'NOT_FOUND',
-  ISSUE_NOT_FOUND: 'NOT_FOUND',
-  ISSUE_PROJECTS_UNKNOWN: 'VALIDATION_FAILED',
-  ISSUE_SUBMITTALS_UNKNOWN: 'VALIDATION_FAILED',
-  LESSON_NOT_FOUND: 'NOT_FOUND',
+  RECLOSE_REASON_REQUIRED: 'VALIDATION_FAILED',
   // ADR-0022: e.g. editing an approved (locked) lesson, or approving one that is not waiting for review.
   LESSON_REVIEW_STATE: 'CONFLICT',
   // ADR-0022: editing or submitting someone else's lesson, withdrawing someone else's proposed change.
   LESSON_NOT_YOURS: 'FORBIDDEN',
+  LESSON_REVIEW_NOTE_REQUIRED: 'VALIDATION_FAILED',
   // D57: e.g. Open -> Reopened (allowed: Open -> Closed, Closed -> Reopened, Reopened -> Closed).
   ISSUE_STATUS_TRANSITION_NOT_ALLOWED: 'ISSUE_STATUS_TRANSITION_NOT_ALLOWED',
-  // SharePoint connection (ADR-0008): state conflicts the admin resolves; faults of the remote side or the server's setup are 500.
-  INVALID_SOURCE_REF: 'VALIDATION_FAILED',
-  SOURCE_FILE_UNAVAILABLE: 'NOT_FOUND',
-  SHAREPOINT_DISABLED: 'CONFLICT',
-  SHAREPOINT_SIGN_IN_REQUIRED: 'CONFLICT',
-  SHAREPOINT_SIGN_IN_NOT_REQUIRED: 'CONFLICT',
-  SHAREPOINT_TOKEN_UNREADABLE: 'CONFLICT',
-  GRAPH_REQUEST_FAILED: 'INTERNAL',
-  WATCHED_FOLDER_NOT_FOUND: 'INTERNAL',
-  PROJECT_NOT_FOUND: 'NOT_FOUND',
-  // Deleting a project while one of its syncs runs (try again when it has finished).
-  PROJECT_BUSY: 'PROJECT_BUSY',
-  PROJECT_CODE_TAKEN: 'PROJECT_CODE_TAKEN',
-  FILE_ACTION_NOT_ALLOWED: 'FILE_ACTION_NOT_ALLOWED',
-  RECLOSE_REASON_REQUIRED: 'VALIDATION_FAILED',
-  // Project photo (D43, project-image.ts): the upload refusals keep their own HTTP status.
-  PROJECT_IMAGE_FILE_MISSING: 'VALIDATION_FAILED',
-  PROJECT_IMAGE_TOO_LARGE: 'PAYLOAD_TOO_LARGE',
-  PROJECT_IMAGE_TYPE_NOT_ALLOWED: 'UNSUPPORTED_MEDIA_TYPE',
-  PROJECT_IMAGE_UNREADABLE: 'IMAGE_INVALID',
-  PROJECT_IMAGE_TOO_MANY_PIXELS: 'IMAGE_INVALID',
-  PROJECT_IMAGE_NOT_FOUND: 'NOT_FOUND',
   // A status the project's settings lack is a configuration fault, not a bad request.
   UNKNOWN_STATUS_CODE: 'INTERNAL',
 };

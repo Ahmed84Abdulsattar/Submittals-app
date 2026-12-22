@@ -25,3 +25,5 @@ export {
 export { ProjectRemoval, type RemovableProject } from './application/project-removal';
 /** A `source_files` row as the contract's `SourceFileRef`, for `importing`'s file repository (one mapping, not two). */
 export { SOURCE_FILE_WITH_PROFILE, sourceFileRefOf, type SourceFileWithProfile } from './infrastructure/source-file-ref';
+/** How this module's domain errors are answered over HTTP (registered with the problem filter by the composition root). */
+export { PROJECTS_PROBLEMS } from './http/projects-problems';

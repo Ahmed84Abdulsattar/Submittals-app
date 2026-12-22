@@ -13,8 +13,8 @@ describe('brand tokens', () => {
     expect(Math.max(...Object.values(fontWeights))).toBe(600);
   });
 
-  it('uses the v2 radius scale: 4, 8, 12, 16 cards, 24 hero tray', () => {
-    expect(radii).toEqual({ sm: 4, md: 8, lg: 12, xl: 16, '2xl': 24 });
+  it('uses the three-step radius scale: 4 tags, 8 controls, 12 cards, 16 overlays (2xl is an alias)', () => {
+    expect(radii).toEqual({ sm: 4, md: 8, lg: 12, xl: 16, '2xl': 16 });
   });
 });
 
@@ -45,30 +45,22 @@ describe('motion tokens', () => {
     expect(motionCss).not.toMatch(/cubic-bezier\([^)]*-\d/);
   });
 
-  it('lifts on hover with both transform and a deeper shadow, and drops only the movement when reduced', () => {
-    expect(motionCss).toMatch(
-      /\.ui-lift:hover\s*{[^}]*translateY\(-2px\)[^}]*var\(--shadow-card-hover\)/,
-    );
-    const reduced = motionCss.slice(
-      motionCss.lastIndexOf('@media (prefers-reduced-motion: reduce)'),
-    );
-    expect(reduced).toMatch(/\.ui-lift:hover[^}]*transform: none/);
-    expect(reduced).not.toMatch(/\.ui-lift:hover[^}]*box-shadow: none/);
+  it('shows hover on a clickable surface with a deeper shadow only: nothing moves', () => {
+    expect(motionCss).toMatch(/\.ui-lift:hover\s*{[^}]*var\(--shadow-card-hover\)/);
+    expect(motionCss).not.toMatch(/\.ui-(lift|clickable):(hover|active)\s*\{[^}]*(transform|translate)/);
+    expect(motionCss).not.toMatch(/ui-glare/);
+    expect(tokensCss).toMatch(/--radius-card: 0\.75rem/);
   });
 
-  it('turns off the glare, the entrance wipes and the rail animation when reduced', () => {
+  it('turns off the entrance wipes and the rail animation when reduced', () => {
     const reduced = motionCss.slice(
       motionCss.lastIndexOf('@media (prefers-reduced-motion: reduce)'),
     );
     expect(reduced).toMatch(/\.ui-wipe/);
     expect(reduced).toMatch(/\.ui-donut-sweep/);
-    expect(reduced).toMatch(/\.ui-glare::after\s*{\s*display: none/);
     expect(reduced).toMatch(/\.ui-rail-bg\s*{\s*transition: none/);
   });
 
-  it('only animates the glare on fine pointers', () => {
-    expect(motionCss).toMatch(/@media \(hover: hover\) and \(pointer: fine\)/);
-  });
 });
 
 describe('nav tokens', () => {

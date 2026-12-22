@@ -1,32 +1,22 @@
 import { KPI_DIGEST_REVISION, type IsoDate, type LogType, type ProjectSettings } from '@innovo/domain';
 import { Inject, Injectable } from '@nestjs/common';
 import { CLOCK, type Clock } from '../../../platform/clock';
-import { JOB_QUEUE, defineJob, type JobQueue } from '../../../platform/jobs';
+import { JOB_QUEUE, type JobQueue } from '../../../platform/jobs';
 import { RegisterIndexBusyError } from '../domain/errors';
 import { REGISTER_INDEX_REVISION } from '../domain/register-index';
+import { UNIT_OF_WORK, type UnitOfWork } from '../../../platform/persistence';
 import {
   LOG_LOCK,
   PROJECT_SETTINGS_READER,
-  UNIT_OF_WORK,
   type LogLock,
   type ProjectContext,
   type ProjectSettingsReader,
-  type UnitOfWork,
 } from './ports';
 import { REGISTER_INDEX_STORE, type LogStampState, type RegisterIndexStore } from './register-index.port';
+import { RegisterIndexScanJob } from './jobs';
 import { RegisterIndexer } from './register-indexer';
 import { RowViewLoader } from './row-view-loader';
 import { settingsHashOf } from './settings-hash';
-
-/** Finds the stale logs and sends one `RegisterIndexLogJob` each (ADR-0029 section 2). */
-export const RegisterIndexScanJob = defineJob<Record<string, never>>('submittals.register-index-scan', {
-  concurrency: 'one-waiting-one-active',
-});
-
-/** Builds the register index of one log when it is stale; key `<projectId>:<logType>`, a duplicate waiting one dropped. */
-export const RegisterIndexLogJob = defineJob<{ projectId: string; logType: LogType }>('submittals.register-index-log', {
-  concurrency: 'one-waiting-one-active',
-});
 
 /** How long a register read may spend bringing stale logs up to date before it answers SERVICE_BUSY. */
 export const REGISTER_FRESHNESS_BUDGET_MS = 8_000;

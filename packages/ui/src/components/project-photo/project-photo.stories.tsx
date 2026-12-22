@@ -1,72 +1,15 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
-import { Button } from '../button/button';
 import { samplePhoto, sampleTiles } from '../../stories/photo-fixtures';
 import type { FocalPoint } from './focal';
 import { PhotoField, type PhotoFieldValue } from './photo-field';
-import { ProjectHero } from './project-hero';
-import { ProjectCarousel } from './project-carousel';
 import { ProjectThumb } from './project-thumb';
 
-/*
- * D43 project photo. Switch Theme in the toolbar for light and dark (the banner is dark in both; its frame shadow
- * follows the theme), the viewport to 360 px for the phone layout, and turn on "reduce motion" in the OS to see the
- * carousel stand still.
- */
-const meta = {
-  title: 'D43/Project photo',
-  component: ProjectHero,
-  args: {
-    photoUrl: samplePhoto('dusk'),
-    code: 'i128',
-    monthLabel: 'November 2026',
-    title: 'Dubai Police Academy',
-    accentLine: '2 Towers + Podium',
-    subtitle: 'Palm Developments · Shop Drawings register',
-  },
-} satisfies Meta<typeof ProjectHero>;
+/* D43 project photo: thumbnails, their preview and the settings photo field. Switch Theme for light and dark. */
+const meta = { title: 'Patterns/Project photo', parameters: { layout: 'padded' } } satisfies Meta;
 
 export default meta;
 type Story = StoryObj<typeof meta>;
-
-export const Hero: Story = {};
-
-export const HeroWithoutPhoto: Story = { args: { photoUrl: null } };
-
-/** Worst case for contrast: a near-white photo. Title, subtitle and pills stay AA on the fade. */
-export const HeroOnWhitePhoto: Story = { args: { photoUrl: samplePhoto('light') } };
-
-export const HeroWithActions: Story = {
-  args: {
-    actions: (
-      <Button variant="secondary" size="sm" icon="pencil">
-        Project settings
-      </Button>
-    ),
-  },
-};
-
-export const HeroAt360: Story = {
-  decorators: [
-    (S) => (
-      <div style={{ maxInlineSize: 360 }}>
-        <S />
-      </div>
-    ),
-  ],
-};
-
-export const Carousel: Story = {
-  render: () => <ProjectCarousel slides={sampleTiles} monthLabel="November 2026" title="Portfolio" subtitle="Shop Drawings · 62 latest submittals · Times in UTC" />,
-};
-
-export const CarouselAt360: Story = {
-  render: () => (
-    <div style={{ inlineSize: 360 }}>
-      <ProjectCarousel slides={sampleTiles} title="Portfolio" />
-    </div>
-  ),
-};
 
 export const Thumbnails: Story = {
   render: () => (
@@ -107,9 +50,6 @@ function PhotoFieldDemo({
         onFocalChange={save}
         onRemove={() => setValue(null)}
         code="i128"
-        title="Dubai Police Academy"
-        monthLabel="November 2026"
-        subtitle="Palm Developments · Shop Drawings register"
         busy={busy}
         error={error}
       />

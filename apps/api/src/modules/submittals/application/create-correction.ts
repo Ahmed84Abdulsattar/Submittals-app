@@ -4,7 +4,6 @@ import { isInEffect } from '@innovo/domain';
 import { Inject, Injectable } from '@nestjs/common';
 import { CLOCK, type Clock } from '../../../platform/clock';
 import { APP_CONFIG, type AppConfig } from '../../../platform/config';
-import { EVENT_BUS, type EventBus } from '../../../platform/events';
 import { overridesOf, planCorrection } from '../domain/correction-plan';
 import {
   CorrectionNotFoundError,
@@ -14,19 +13,15 @@ import {
 import type { StoredRow } from '../domain/row-model';
 import { auditOf } from './correction-audit';
 import { holdLogForCorrection } from './correction-lock';
-import { CorrectionApplied } from './events';
 import { ReadModelRefresher } from './read-model-refresher';
+import { AUDIT_TRAIL, UNIT_OF_WORK, type AuditTrail, type UnitOfWork } from '../../../platform/persistence';
 import {
-  AUDIT_TRAIL,
   CORRECTION_REPOSITORY,
   LOG_LOCK,
   ROW_REPOSITORY,
-  UNIT_OF_WORK,
-  type AuditTrail,
   type CorrectionRepository,
   type LogLock,
   type RowRepository,
-  type UnitOfWork,
 } from './ports';
 import { presentCorrection } from './present-correction';
 
@@ -52,21 +47,12 @@ export class CreateCorrectionUseCase {
     @Inject(CORRECTION_REPOSITORY) private readonly corrections: CorrectionRepository,
     @Inject(AUDIT_TRAIL) private readonly audit: AuditTrail,
     @Inject(ReadModelRefresher) private readonly refresher: ReadModelRefresher,
-    @Inject(EVENT_BUS) private readonly bus: EventBus,
     @Inject(LOG_LOCK) private readonly lock: LogLock,
   ) {}
 
   async execute(input: CreateCorrectionInput): Promise<Correction> {
     if (!this.config.allowLogEdits) throw new LogEditsDisabledError();
-    const created = await this.uow.run(() => this.write(input));
-    await this.bus.publish(CorrectionApplied, {
-      projectId: input.projectId,
-      submittalRowId: input.submittalId,
-      correctionId: created.id,
-      field: created.field,
-      change: 'APPLIED',
-    });
-    return created;
+    return this.uow.run(() => this.write(input));
   }
 
   /** The row as it is once this transaction holds the sync lock of its log (ADR-0012, risk R-DB1 (database testing C1/C2)): read, lock, read again. */

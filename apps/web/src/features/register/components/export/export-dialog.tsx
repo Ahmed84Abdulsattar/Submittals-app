@@ -44,7 +44,7 @@ function ProjectPart({ project, value, onChange }: { project: ExportProject; val
   return (
     <div className="flex flex-col gap-1">
       <ProjectSelect options={project.options} value={value} onChange={onChange} isLoading={project.isLoading} />
-      {value === '' && <p className="m-0 text-caption text-fg-muted">{m.chooseProject}</p>}
+      {value === '' && <p className="m-0 text-xs text-fg-muted">{m.chooseProject}</p>}
     </div>
   );
 }
@@ -52,7 +52,8 @@ function ProjectPart({ project, value, onChange }: { project: ExportProject; val
 function Footer({ onClose, ready, pending }: { onClose: () => void; ready: boolean; pending: boolean }) {
   return (
     <div className="flex flex-wrap justify-end gap-2">
-      <Button variant="secondary" onClick={onClose}>
+      {/* Not while the file is being built: the download would still arrive after the dialog had gone. */}
+      <Button variant="secondary" disabled={pending} onClick={onClose}>
         {m.cancel}
       </Button>
       <Button type="submit" form={FORM_ID} icon="download" disabled={!ready} loading={pending}>
@@ -74,7 +75,7 @@ export function ExportDialog(props: ExportDialogProps) {
   const ready = chosen !== '' && !props.pending;
   const footer = <Footer onClose={props.onClose} ready={ready} pending={props.pending} />;
   return (
-    <Modal open onClose={props.onClose} title={props.title} description={m.description} footer={footer}>
+    <Modal open busy={props.pending} onClose={props.onClose} title={props.title} description={m.description} footer={footer}>
       <form
         id={FORM_ID}
         noValidate

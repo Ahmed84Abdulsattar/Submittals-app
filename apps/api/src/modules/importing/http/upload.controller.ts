@@ -2,11 +2,11 @@ import { Body, Controller, HttpCode, Inject, Param, Post, Res, UploadedFile, Use
 import { FileInterceptor } from '@nestjs/platform-express';
 import { CommitImportSchema, type CommitImport as CommitImportBody, type SyncRun, type UploadAnalysis } from '@innovo/contracts';
 import type { Response } from 'express';
-import { Auth, ProblemException, RequirePermission, ZodBody, type RequestAuth } from '../../../common';
+import { Auth, ProblemException, RequirePermission, UPLOAD_SLOTS, UploadGate, UploadTooLarge, ZodBody, type RequestAuth } from '../../../common';
 import { AnalyseUpload } from '../application/analyse-upload.use-case';
 import { CommitImport } from '../application/commit-import.use-case';
 import type { SyncOutcome } from '../application/sync-request';
-import { ImportingErrorInterceptor } from './importing-error.interceptor';
+import { ImportFileRejectedError } from '../domain/errors';
 import { actorOf } from './request-actor';
 import { requireFile, type UploadedLogFile } from './upload-fields';
 
@@ -26,7 +26,7 @@ function answer(outcome: SyncOutcome, response: Response): SyncRun {
  * (an upload is applied before it answers, so the run is already final or held).
  */
 @Controller()
-@UseInterceptors(ImportingErrorInterceptor)
+@UploadTooLarge(() => new ImportFileRejectedError('TOO_LARGE', 'The file is larger than the upload limit.'))
 export class UploadController {
   constructor(
     @Inject(AnalyseUpload) private readonly analyseUpload: AnalyseUpload,
@@ -37,7 +37,8 @@ export class UploadController {
   @Post('imports/analyse')
   @HttpCode(200)
   @RequirePermission('sync:run')
-  @UseInterceptors(FileInterceptor('file'))
+  // Excel logs have their own upload slots: slow attachment uploads never hold up an import.
+  @UseInterceptors(UploadGate(UPLOAD_SLOTS.workbooks), FileInterceptor('file'))
   analyse(@Auth() auth: RequestAuth, @UploadedFile() file: UploadedLogFile | undefined): Promise<UploadAnalysis> {
     const upload = requireFile(file);
     return this.analyseUpload.execute(actorOf(auth), upload.originalname, new Uint8Array(upload.buffer));

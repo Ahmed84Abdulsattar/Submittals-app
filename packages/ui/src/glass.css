@@ -1,97 +1,85 @@
 /*
- * Glass materials, Option A "Deep ocean glass" (docs/design/v2-direction.md section 13, decision D27).
+ * Materials, "quiet gloss" (product owner, 21 Dec 2026: keep a glossy, modern feel with less gloss).
  *
- * Side panel, KPI band and cards are frosted glass (blur 22 px, saturate 160 %) over a vivid static mesh. Glass reads
- * from the fill gradient, a 1 px edge, an inset top highlight and a layered shadow. Chips and letters stay solid.
- * Popovers, drawers and dialogs use the same family with a higher fill so text over moving content stays AA.
+ * Depth comes from three things only: a near-white page with one faint aqua light at the top end; solid white cards
+ * with a 1 px slate hairline and a soft two-layer neutral shadow; and blur only where content scrolls underneath (the
+ * scope / filter bar, the table header, the phone top bar and overlays). Slate and aqua are the only colours outside
+ * charts and status marks.
  *
- * --glass-card / --glass-kpi are the WEAKEST fill stop for contrast (light: the lower stop, dark: the upper stop).
- * tokens.contrast.test.ts and canvas.contrast.test.ts check every row. Keep values as 6 or 8 digit hex (the opaque
- * fallbacks are in glass-fallback.css).
+ * --glass-card / --glass-kpi are the WEAKEST fill stop for contrast. tokens.contrast.test.ts and
+ * canvas.contrast.test.ts check every row. Keep values as 6 or 8 digit hex (the opaque fallbacks are in
+ * glass-fallback.css).
  */
 :root {
-  --glass-chrome: #0a3440f2;
-  --glass-overlay: #ffffffd9;
-  --glass-tooltip: #ffffffeb;
-  --glass-sticky: #eaf6f9e6;
-  /* Card fill (A light): 78 % white to 55 % ice. --glass-card is the weakest stop, used for contrast checks. */
-  --glass-card-top: #ffffffc7;
-  --glass-card-bottom: #e8f8fa8c;
-  --glass-card: #e8f8fa8c;
+  /* Translucent only where content scrolls underneath. */
+  --glass-chrome: #122023eb;
+  --glass-sticky: #f4f6f6d9;
+  --glass-head: #ffffffe6;
+  --glass-overlay: #fffffff2;
+  --glass-tooltip: #ffffff;
+  --glass-filter-chrome: blur(16px) saturate(140%);
+  --glass-filter-sticky: blur(12px) saturate(140%);
+  --glass-filter-head: blur(8px);
+  --glass-filter-overlay: blur(16px) saturate(140%);
+  --glass-filter-tooltip: none;
+  --glass-filter-card: none;
+  /* Cards and KPI strip: solid, a 1 % top-to-bottom sheen, hairline, soft neutral shadow. */
+  --glass-card-top: #ffffff;
+  --glass-card-bottom: #fcfdfd;
+  --glass-card: #fcfdfd;
   --glass-card-fill: linear-gradient(180deg, var(--glass-card-top) 0%, var(--glass-card-bottom) 100%);
-  --glass-card-edge: #fffffff2;
-  --glass-card-shadow: inset 0 1px 0 #ffffff, 0 16px 40px -18px #208aae66;
-  --glass-card-shadow-hover: inset 0 1px 0 #ffffff, 0 24px 54px -18px #208aae8c;
-  /* KPI band (A light): 72 % white to 50 % ice blue, ocean-tinted shadow. */
-  --glass-kpi-top: #ffffffb8;
-  --glass-kpi-bottom: #dcf4fa80;
-  --glass-kpi: #dcf4fa80;
+  --glass-card-edge: #1220231a;
+  --glass-card-shadow: 0 1px 2px #1220230f, 0 6px 20px -8px #1220231f;
+  --glass-card-shadow-hover: 0 1px 2px #1220230f, 0 10px 28px -8px #12202333;
+  --glass-kpi-top: #ffffff;
+  --glass-kpi-bottom: #fcfdfd;
+  --glass-kpi: #fcfdfd;
   --glass-kpi-fill: linear-gradient(180deg, var(--glass-kpi-top) 0%, var(--glass-kpi-bottom) 100%);
-  --glass-kpi-shadow: inset 0 1px 0 #ffffff, 0 18px 44px -18px #208aae73;
-  --kpi-rule: #0d2a3317;
-  /* Side panel (A light): deep ocean glass with an aqua edge. */
-  --side-fill: linear-gradient(180deg, #0a3440db 0%, #0a3440b8 100%);
-  --side-edge: #9ef3ee4d;
-  --side-shadow: inset 0 1px 0 #ffffff40, 0 20px 50px -20px #0a3440b3;
-  --nav-fg: #d6ecee;
-  --nav-hover: #ffffff1a;
-  --nav-on-fg: #082a33;
-  /* The glossy aqua pill (active nav item) and the sheen of the hover sweep. */
-  --aqua-pill: linear-gradient(180deg, #d0fcf9, #9ef3ee);
-  --aqua-pill-shadow: 0 6px 22px -6px #9ef3eeaa, inset 0 1px 0 #ffffff;
-  --sheen: #ffffff99;
-  /* Primary button: ocean-blue gloss (stops darkened from the reference so white text keeps 4.5:1). */
-  --btn-primary-bg: linear-gradient(180deg, #1b7a9c 0%, #17708e 55%, #115a73 100%);
-  --btn-primary-shadow: 0 10px 26px -8px #208aaebf, inset 0 1px 0 #ffffff73;
-  --glass-raised-fill: #ffffffd9;
+  --glass-kpi-shadow: var(--glass-card-shadow);
+  --kpi-rule: #12202314;
+  --glass-raised-fill: #ffffff;
   --glass-edge: #1220231a;
-  --glass-edge-chrome: #9ef3ee33;
-  --glass-rim: inset 0 1px 0 #fffffff2, inset 0 0 0 1px #ffffff73;
-  --glass-highlight: inset 0 1px 0 #fffffff2;
-  --glass-highlight-chrome: inset 0 1px 0 #9ef3ee33, inset 0 0 0 1px #ffffff14;
-  --shadow-1: 0 1px 1px #12202308, 0 3px 8px #1220230a;
-  --shadow-2: 0 1px 1px #12202308, 0 3px 8px #1220230a, 0 12px 32px #12202312;
-  --shadow-3: 0 1px 1px #12202308, 0 3px 8px #1220230a, 0 12px 32px #12202312, 0 28px 64px #1220231f;
+  --glass-edge-chrome: #ffffff14;
+  --glass-rim: inset 0 1px 0 #ffffff;
+  --glass-highlight: inset 0 1px 0 #ffffff;
+  --glass-highlight-chrome: inset 0 1px 0 #ffffff14;
+  /* One shadow ramp, slate-tinted, no colour. */
+  --shadow-1: 0 1px 2px #1220230f, 0 1px 1px #1220230a;
+  --shadow-2: 0 2px 4px #1220230f, 0 8px 24px -6px #1220231f;
+  --shadow-3: 0 4px 8px #12202314, 0 24px 48px -12px #1220233d;
   --glass-shadow: var(--shadow-1);
-  /* Opaque values the fallbacks switch to. */
-  --solid-chrome: #0a3440;
-  --solid-overlay: #ffffff;
-  --solid-tooltip: #ffffff;
-  --solid-sticky: #eaf6f9;
-  --solid-card: #f6fcfdf2;
-  --solid-kpi: #f6fcfdf2;
-  /* Blur and saturation per material; the fallbacks set these to none. */
-  --glass-filter-card: blur(22px) saturate(160%);
-  --glass-filter-chrome: blur(28px) saturate(160%);
-  --glass-filter-overlay: blur(24px) saturate(160%);
-  --glass-filter-tooltip: blur(20px) saturate(160%);
-  --glass-filter-sticky: blur(24px) saturate(160%);
-  --glass-filter-head: blur(12px);
-  /* Canvas (A light): base gradient plus four static glows. Alphas are the strongest stop of each glow. */
-  --canvas-base: linear-gradient(170deg, #f3fbfc 0%, #dceef3 100%);
-  --canvas-solid: #e6f4f7;
-  --aura-ocean: #208aae73;
-  --aura-aqua: #9ef3eeb3;
-  --aura-periwinkle: #91a6ff80;
-  --aura-teal: #157a6e40;
-  --canvas-top-light: none;
-  --canvas-rings: #12202312;
-  --canvas-grain-opacity: 0;
-  --canvas-grain-blend: multiply;
-  /* Lines and fills that go with the material. Hairlines: 8 % rows, 14 % header rule, 10 % dividers. */
-  --grid-line: #0d2a3314;
-  --line-row: #0d2a3314;
-  --line-head: #0d2a3326;
-  --line-divide: #0d2a331a;
-  --row-hover: linear-gradient(#9ef3ee59, #9ef3ee59);
-  --row-indicator: #157a6e;
-  /* Controls: recessed, filled, soft (12.5). */
-  --field-fill: #1220230f;
-  --field-fill-hover: #12202314;
+  /* Side panel: solid slate with an inner highlight. */
+  --side-fill: #122023;
+  --side-edge: #ffffff14;
+  --side-shadow: inset -1px 0 0 #ffffff0f, inset 0 1px 0 #ffffff14;
+  --nav-fg: #ffffffb8;
+  --nav-hover: #ffffff0f;
+  --nav-on-fg: #ffffff;
+  /* Active row fill; the aqua bar is the ::before of .ui-nav-pill. */
+  --aqua-pill: #ffffff14;
+  --aqua-pill-shadow: inset 0 1px 0 #ffffff0f;
+  /* Primary button: slate with a 4 % top light, no glow. */
+  --btn-primary-bg: linear-gradient(180deg, #1d3034 0%, #122023 100%);
+  --btn-primary-shadow: inset 0 1px 0 #ffffff1f, 0 1px 2px #1220233d;
+  /* Canvas: neutral, one aqua light. */
+  --canvas-base: linear-gradient(180deg, #fafbfb 0%, #f4f6f6 45%);
+  --canvas-solid: #f4f6f6;
+  --aura-aqua: #9ef3ee33;
+  /* Lines and rows: slate. Hairlines: 8 % rows, 15 % header rule, 10 % dividers. */
+  --grid-line: #12202314;
+  --line-row: #12202314;
+  --line-head: #12202326;
+  --line-divide: #1220231a;
+  --row-hover: linear-gradient(#1220230a, #1220230a);
+  --row-indicator: #122023;
+  /* Fields: white, steel edge, 1 px soft drop, no inset and no halo. */
+  --field-fill: #ffffff;
+  --field-fill-hover: #ffffff;
   --field-edge: #6f8695;
-  --field-edge-hover: #4d6270;
-  --field-inset: inset 0 1px 2px #1220230f;
-  --ring-glow: 0 0 0 6px #9ef3ee59;
+  --field-edge-hover: #122023;
+  --field-inset: 0 1px 2px #1220230a;
+  /* Not "none": it sits in a comma-separated list. */
+  --ring-glow: 0 0 0 0 #00000000;
   --thumb-fill: #ffffff;
   --thumb-edge: #1220231a;
   --thumb-shadow: 0 1px 2px #1220231f;
@@ -100,36 +88,45 @@
   --bg-tint-press: #12202329;
   --edge-tint: #12202326;
   --underline: #12202399;
+  /* Opaque values the fallbacks switch to. */
+  --solid-chrome: #122023;
+  --solid-overlay: #ffffff;
+  --solid-tooltip: #ffffff;
+  --solid-sticky: #f4f6f6;
+  --solid-card: #ffffff;
+  --solid-kpi: #ffffff;
 }
 
 [data-theme='dark'] {
-  --glass-chrome: #0e1a1cf2;
-  --glass-overlay: #172a2ee6;
-  --glass-tooltip: #172a2ef5;
-  --glass-sticky: #0d1f23f2; /* audit 2026-11-23 P1: was #0a1315e6, a near-black band on the slate glass cards */
-  /* Dark cards keep a slate underlay (60 % to 45 %) under a faint white gloss, so status marks hold 3:1 even on the full-strength aqua glow. */
-  --glass-card-top: #0b1d2299;
-  --glass-card-bottom: #0b1d2273;
-  --glass-card: #0b1d2273;
-  --glass-card-fill: linear-gradient(180deg, #ffffff0f 0%, #ffffff00 45%), linear-gradient(180deg, var(--glass-card-top) 0%, var(--glass-card-bottom) 100%);
-  --glass-card-edge: #ffffff29;
-  --glass-card-shadow: inset 0 1px 0 #ffffff47, 0 20px 50px -20px #000000b3;
-  --glass-card-shadow-hover: inset 0 1px 0 #ffffff4d, 0 26px 60px -20px #208aae8c;
-  --glass-kpi-top: #0b1d2299;
-  --glass-kpi-bottom: #0b1d2273;
-  --glass-kpi: #0b1d2273;
+  --glass-chrome: #0e1a1ceb;
+  --glass-sticky: #061113d9;
+  --glass-head: #111e21e6;
+  --glass-overlay: #172a2ef2;
+  --glass-tooltip: #172a2e;
+  --glass-filter-chrome: blur(16px) saturate(140%);
+  --glass-filter-sticky: blur(12px) saturate(140%);
+  --glass-filter-overlay: blur(16px) saturate(140%);
+  --glass-card-top: #15262a;
+  --glass-card-bottom: #111e21;
+  --glass-card: #111e21;
+  --glass-card-fill: linear-gradient(180deg, var(--glass-card-top) 0%, var(--glass-card-bottom) 100%);
+  --glass-card-edge: #ffffff14;
+  --glass-card-shadow: inset 0 1px 0 #ffffff0f, 0 1px 2px #00000052, 0 8px 24px -8px #00000073;
+  --glass-card-shadow-hover: inset 0 1px 0 #ffffff14, 0 1px 2px #00000052, 0 12px 32px -8px #00000099;
+  --glass-kpi-top: #15262a;
+  --glass-kpi-bottom: #111e21;
+  --glass-kpi: #111e21;
   --glass-kpi-fill: var(--glass-card-fill);
-  --glass-kpi-shadow: inset 0 1px 0 #ffffff47, 0 20px 50px -20px #000000b3;
+  --glass-kpi-shadow: var(--glass-card-shadow);
   --kpi-rule: #ffffff21;
-  --side-fill: linear-gradient(180deg, #12202399 0%, #12202359 100%);
-  --side-edge: #ffffff29;
-  --side-shadow: inset 0 1px 0 #ffffff47, 0 20px 50px -20px #000000b3;
-  --nav-fg: #cfe3e2;
-  --nav-hover: #ffffff12;
-  --nav-on-fg: #061113;
-  --sheen: #ffffff2e;
-  --btn-primary-bg: linear-gradient(180deg, #d4fffb 0%, #9ef3ee 55%, #6fd9d3 100%);
-  --btn-primary-shadow: 0 10px 28px -8px #9ef3eecc, inset 0 1px 0 #ffffff;
+  --side-fill: #0e1a1c;
+  --side-edge: #ffffff14;
+  --side-shadow: inset -1px 0 0 #ffffff0f, inset 0 1px 0 #ffffff14;
+  --nav-fg: #ffffffb8;
+  --nav-hover: #ffffff0f;
+  --nav-on-fg: #ffffff;
+  --btn-primary-bg: linear-gradient(180deg, #b6f7f3 0%, #9ef3ee 100%);
+  --btn-primary-shadow: inset 0 1px 0 #ffffff80, 0 1px 2px #00000066;
   --glass-raised-fill: #172a2e;
   --glass-edge: #000000a6;
   --glass-edge-chrome: #ffffff1f;
@@ -142,33 +139,23 @@
   --solid-overlay: #172a2e;
   --solid-tooltip: #172a2e;
   --solid-sticky: #0d1f23;
-  --solid-card: #111e21f5;
-  --solid-kpi: #111e21f5;
-  --glass-filter-chrome: blur(28px) saturate(140%);
-  --glass-filter-overlay: blur(28px) saturate(140%);
-  --glass-filter-sticky: blur(28px) saturate(140%);
-  --canvas-base: linear-gradient(160deg, #0b1d22 0%, #061113 100%);
+  --solid-card: #111e21;
+  --solid-kpi: #111e21;
+  --canvas-base: linear-gradient(180deg, #0e1a1c 0%, #061113 45%);
   --canvas-solid: #061113;
-  --aura-ocean: #208aae80;
-  --aura-aqua: #9ef3ee59;
-  --aura-periwinkle: #91a6ff40;
-  --aura-teal: #157a6e66;
-  --canvas-top-light: none;
-  --canvas-rings: #9ef3ee17;
-  --canvas-grain-opacity: 0;
-  --canvas-grain-blend: overlay;
+  --aura-aqua: #9ef3ee14;
   --grid-line: #ffffff14;
   --line-row: #ffffff14;
   --line-head: #ffffff24;
   --line-divide: #ffffff21;
-  --row-hover: linear-gradient(#9ef3ee14, #9ef3ee14);
+  --row-hover: linear-gradient(#ffffff0a, #ffffff0a);
   --row-indicator: #9ef3ee;
   --field-fill: #ffffff14;
   --field-fill-hover: #ffffff21;
   --field-edge: #6f8695;
   --field-edge-hover: #9db0bb;
   --field-inset: inset 0 1px 2px #00000040;
-  --ring-glow: 0 0 0 6px #9ef3ee26;
+  --ring-glow: 0 0 0 0 #00000000;
   --thumb-fill: #ffffff24;
   --thumb-edge: #ffffff29;
   --thumb-shadow: 0 1px 2px #00000066;
@@ -201,25 +188,21 @@
   border: 1px solid var(--glass-edge-chrome);
   box-shadow: var(--glass-highlight-chrome), var(--glass-shadow);
 }
-/* The fixed side panel: A panel glass. The fill is drawn on a clipped layer (the rail opens with clip-path), the edge
-   and shadow on the frame. */
+/* The fixed side panel: solid slate, no blur, no outer border. The fill is drawn on a clipped layer (the rail opens
+   with clip-path), the inner highlight on the frame. */
 .glass-chrome-fill {
   background: var(--side-fill);
-  -webkit-backdrop-filter: var(--glass-filter-card);
-  backdrop-filter: var(--glass-filter-card);
 }
 .glass-chrome-frame {
-  border: 1px solid var(--side-edge);
+  border: 0;
   box-shadow: var(--side-shadow);
 }
 
-/* The KPI band: A KPI glass, follows the theme (dark text on light glass, light text on dark glass). */
+/* The KPI strip: a solid card with --kpi-rule dividers; follows the theme. No blur. */
 .glass-kpi {
   background: var(--glass-kpi-fill);
   border: 1px solid var(--glass-card-edge);
   box-shadow: var(--glass-kpi-shadow);
-  -webkit-backdrop-filter: var(--glass-filter-card);
-  backdrop-filter: var(--glass-filter-card);
 }
 
 .glass-overlay {
@@ -238,33 +221,43 @@
   box-shadow: var(--glass-highlight), var(--shadow-3);
 }
 
-/* The sticky filter bar: a full-width bar, so it has no radius and only a bottom edge. */
+/* The scope bar and the stuck filter bar: full width, so no radius and only a bottom edge, plus a soft shadow. Content
+   scrolls under it, so it keeps a light blur. */
 .glass-sticky {
   background: var(--glass-sticky);
   -webkit-backdrop-filter: var(--glass-filter-sticky);
   backdrop-filter: var(--glass-filter-sticky);
   border-block-end: 1px solid var(--line-row);
+  box-shadow: var(--shadow-1);
 }
 
-/* Card glass (A): fill gradient + 1 px edge + inset top highlight + layered shadow + frosted blur. The edge is an inset
-   ring, so no layout shift. The hover shadow is applied by .ui-lift / .ui-clickable (tokens-motion.css). */
+/* Card: solid fill with a 1 % sheen, a 1 px hairline (an inset ring, so no layout shift) and the soft shadow. No blur.
+   The hover shadow of a clickable card is applied by .ui-lift / .ui-clickable (tokens-motion.css). */
 .glass-card {
   background: var(--glass-card-fill);
   box-shadow: inset 0 0 0 1px var(--glass-card-edge), var(--glass-card-shadow);
-  -webkit-backdrop-filter: var(--glass-filter-card);
-  backdrop-filter: var(--glass-filter-card);
 }
 
-/* The glossy aqua pill behind the current nav item (A): gradient, glow, inset highlight. */
+/* Active nav item: a light row with a 3 px aqua bar at the inline start. */
 .ui-nav-pill {
   background: var(--aqua-pill);
   box-shadow: var(--aqua-pill-shadow);
+  border-radius: var(--radius-md);
+}
+.ui-nav-pill::before {
+  content: '';
+  position: absolute;
+  inset-block: 8px;
+  inset-inline-start: 0;
+  inline-size: 3px;
+  border-radius: 2px;
+  background: var(--color-aqua);
 }
 
 /* Raised surface (tiles inside a card, popover bodies): the next step of the elevation ladder. */
 .glass-raised {
   background: var(--glass-raised-fill);
-  box-shadow: var(--glass-rim), 0 0 0 1px var(--glass-edge), var(--shadow-1);
+  box-shadow: 0 0 0 1px var(--glass-edge), var(--shadow-1);
 }
 
 /* Segmented thumb: solid, with a rim and a soft shadow, in both themes. Not .ui-thumb: that is ProjectThumb (D45). */

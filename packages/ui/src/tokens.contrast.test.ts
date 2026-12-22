@@ -186,8 +186,8 @@ function layer(base: string, ...over: string[]): string {
   return '#' + h(acc.r) + h(acc.g) + h(acc.b);
 }
 
-/** Weakest text styles: slate 70 % on light glass, white 72 % on smoked glass. */
-const SLATE_70 = '#0d2a33cc';
+/** Weakest text styles: slate 70 % on light surfaces, white 72 % on smoked glass. */
+const SLATE_70 = '#122023b3';
 const WHITE_72 = '#d0e4e3';
 
 describe.each(['light', 'dark'] as const)(
@@ -195,10 +195,9 @@ describe.each(['light', 'dark'] as const)(
   (name) => {
     const v = themes[name];
     const page = v['bg-page'] ?? '#ffffff';
-    const aqua = v['aura-aqua'] ?? '';
-    const sky = v['aura-ocean'] ?? '';
-    const auraPeak = layer(page, aqua);
-    const auraSky = layer(page, sky);
+    // The page's one light (aqua at the top end) at its strongest, and the plain page.
+    const auraPeak = layer(page, v['aura-aqua'] ?? '');
+    const auraSky = page;
     const text = name === 'light' ? SLATE_70 : WHITE_72;
     const AA = 4.5;
 
@@ -239,7 +238,7 @@ describe.each(['light', 'dark'] as const)(
       );
     });
 
-    it('card keeps its weakest text above 4.5:1 on the aura peaks', () => {
+    it('card keeps its weakest text above 4.5:1 on the page and its aqua light', () => {
       for (const b of [auraPeak, auraSky]) {
         expect(contrastRatio(text, layer(b, v['glass-card'] ?? ''))).toBeGreaterThanOrEqual(AA);
       }
@@ -271,15 +270,17 @@ describe('glass fallbacks and limits', () => {
     expect(fallback).toContain('.ui-no-glass');
     for (const m of ['chrome', 'overlay', 'tooltip', 'sticky', 'card'])
       expect(fallback).toContain('--glass-' + m + ': var(--solid-' + m + ')');
+    expect(fallback).toContain('--glass-head: var(--solid-card)');
+    expect(fallback).toContain('--glass-filter-head: none');
   });
 
-  it('keeps blur radius at or below 40 px and gives content glass none', () => {
+  it('blurs only what content scrolls under (16 px at most); cards, KPI strip and side panel are solid', () => {
     const glass = read('glass.css');
     const radii = [...glass.matchAll(/blur\((\d+)px\)/g)].map((m) => Number(m[1]));
-    expect(Math.max(...radii)).toBeLessThanOrEqual(40);
-    // Option A frosts cards on purpose (22 px, saturate 160 %); the fallbacks switch the filter off.
-    expect(glass).toMatch(/\.glass-card\s*\{[^}]*backdrop-filter: var\(--glass-filter-card\)/);
-    expect(read('glass-fallback.css')).toContain('--glass-filter-card: none');
+    expect(Math.max(...radii)).toBeLessThanOrEqual(16);
+    for (const solid of ['glass-card', 'glass-kpi', 'glass-chrome-fill'])
+      expect(glass).not.toMatch(new RegExp(`\\.${solid}\\s*\\{[^}]*backdrop-filter`));
+    expect(glass).toMatch(/--glass-filter-card: none/);
   });
 
   it('never animates backdrop-filter', () => {

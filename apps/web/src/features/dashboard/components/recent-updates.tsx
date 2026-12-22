@@ -5,6 +5,7 @@ import Link from 'next/link';
 import type { LogType, PortfolioUpdates } from '@innovo/contracts';
 import { Icon, linkClass } from '@innovo/ui';
 import { queryKeys, useApiClient } from '@/shared/api';
+import { updatesHref } from '@/shared/navigation';
 import { dashboardMessages } from '../messages';
 
 const text = dashboardMessages.recent;
@@ -28,10 +29,10 @@ export function RecentUpdates({ logType, ready }: { logType: LogType; ready: boo
   const { data } = useQuery({ queryKey: queryKeys.portfolioUpdates(query), queryFn: () => client.getPortfolioUpdates(query), enabled: ready });
   if (!data || data.logType !== logType || data.total.listed === 0) return null;
   return (
-    <p data-testid="recent-updates" className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 px-1 text-sm text-fg-muted">
+    <p data-testid="recent-updates" className="flex flex-wrap items-center gap-x-2 gap-y-1 px-1 text-sm text-fg-muted">
       <Icon name="history" size={16} />
       <span className="min-w-0 text-pretty">{told(data)}</span>
-      <Link href={`/updates?${new URLSearchParams({ logType }).toString()}`} className={linkClass}>
+      <Link href={updatesHref({ logType })} className={linkClass}>
         {text.open}
       </Link>
     </p>

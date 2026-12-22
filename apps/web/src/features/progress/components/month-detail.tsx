@@ -3,8 +3,7 @@
 import Link from 'next/link';
 import { Button, EmptyState, Tag, formatDate, formatMonth, linkClass } from '@innovo/ui';
 import type { LogType, MonthEndSnapshot, MonthStatus } from '@innovo/contracts';
-import { monthEndHref } from '@/shared/filters';
-import { Refreshing } from '@/shared/navigation';
+import { Refreshing, monthEndHref } from '@/shared/navigation';
 import { KpiLedger, LedgerSkeleton, ledgerOf } from '@/shared/kpi';
 import { ReportBoundary } from '@/shared/project';
 import { useLiveKpis, useSnapshot, useSnapshotVersions } from '../hooks/use-progress';

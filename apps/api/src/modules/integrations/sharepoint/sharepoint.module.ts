@@ -2,7 +2,7 @@ import { Module } from '@nestjs/common';
 import { APP_CONFIG, type AppConfig } from '../../../platform/config';
 import { FilesModule } from '../../files';
 import { CheckSharePointConnection, SHAREPOINT_PROBE } from './application/check-connection.use-case';
-import { PollJobRegistration } from './application/poll-job.registration';
+import { SharePointJobsRegistration } from './application/jobs.registration';
 import { PollFolders } from './application/poll-folders.use-case';
 import {
   INTEGRATION_STATE,
@@ -15,7 +15,6 @@ import {
 import { RegisterUpload } from './application/register-upload.use-case';
 import { SharePointAdmin } from './application/sharepoint-admin.use-case';
 import { SharePointAdminController } from './http/sharepoint-admin.controller';
-import { SharePointErrorInterceptor } from './http/sharepoint-error.interceptor';
 import { GRAPH_FETCH, defaultFetch } from './infrastructure/default-fetch';
 import { buildSharePointAdapters, type SharePointAdapters } from './infrastructure/build-adapters';
 import { PrismaIntegrationStateStore } from './infrastructure/prisma-state.store';
@@ -52,11 +51,10 @@ const ADAPTERS = Symbol('SHAREPOINT_ADAPTERS');
     { provide: SHAREPOINT_SIGN_IN, inject: [ADAPTERS], useFactory: (a: SharePointAdapters) => a.signIn },
     { provide: SHAREPOINT_PROBE, inject: [ADAPTERS], useFactory: (a: SharePointAdapters) => a.probe },
     CheckSharePointConnection,
-    SharePointErrorInterceptor,
     PollFolders,
     RegisterUpload,
     SharePointAdmin,
-    PollJobRegistration,
+    SharePointJobsRegistration,
   ],
   exports: [SOURCE_FILES, RegisterUpload],
 })

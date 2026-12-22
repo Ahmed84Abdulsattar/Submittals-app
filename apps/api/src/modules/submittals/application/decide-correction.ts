@@ -13,31 +13,25 @@ import {
 import { Inject, Injectable } from '@nestjs/common';
 import { CLOCK, type Clock } from '../../../platform/clock';
 import { APP_CONFIG, type AppConfig } from '../../../platform/config';
-import { EVENT_BUS, type EventBus } from '../../../platform/events';
 import { overridesOf } from '../domain/correction-plan';
 import { CorrectionNotFoundError, LogEditsDisabledError } from '../domain/errors';
 import { auditOf } from './correction-audit';
 import { holdLogForCorrection } from './correction-lock';
-import { CorrectionApplied } from './events';
 import { ReadModelRefresher } from './read-model-refresher';
+import { AUDIT_TRAIL, UNIT_OF_WORK, type AuditTrail, type UnitOfWork } from '../../../platform/persistence';
 import {
-  AUDIT_TRAIL,
   CORRECTION_REPOSITORY,
   LOG_LOCK,
   ROW_REPOSITORY,
-  UNIT_OF_WORK,
-  type AuditTrail,
   type CorrectionRecord,
   type CorrectionRepository,
   type LogLock,
   type RowRepository,
-  type UnitOfWork,
 } from './ports';
 import { presentCorrection } from './present-correction';
 
 interface Decision {
   readonly action: string;
-  readonly change: 'WITHDRAWN' | 'RESOLVED';
   readonly rule: (c: DomainCorrection) => CorrectionUpdate;
   readonly note: string | null;
 }
@@ -64,14 +58,12 @@ export class CorrectionDecisions {
     @Inject(CORRECTION_REPOSITORY) private readonly corrections: CorrectionRepository,
     @Inject(AUDIT_TRAIL) private readonly audit: AuditTrail,
     @Inject(ReadModelRefresher) private readonly refresher: ReadModelRefresher,
-    @Inject(EVENT_BUS) private readonly bus: EventBus,
     @Inject(LOG_LOCK) private readonly lock: LogLock,
   ) {}
 
   withdraw(input: DecideInput, body: WithdrawCorrection): Promise<Correction> {
     return this.decide(input, {
       action: 'correction.withdrawn',
-      change: 'WITHDRAWN',
       rule: withdrawCorrection,
       note: body.reason,
     });
@@ -81,7 +73,6 @@ export class CorrectionDecisions {
     const keep = body.decision === 'KEEP_CORRECTION';
     return this.decide(input, {
       action: keep ? 'correction.kept' : 'correction.excel-accepted',
-      change: 'RESOLVED',
       rule: keep ? keepCorrection : acceptExcel,
       note: body.reason ?? null,
     });
@@ -90,13 +81,6 @@ export class CorrectionDecisions {
   private async decide(input: DecideInput, decision: Decision): Promise<Correction> {
     if (!this.config.allowLogEdits) throw new LogEditsDisabledError();
     const record = await this.uow.run(() => this.write(input, decision));
-    await this.bus.publish(CorrectionApplied, {
-      projectId: input.projectId,
-      submittalRowId: record.submittalId,
-      correctionId: record.correction.id,
-      field: record.correction.field,
-      change: decision.change,
-    });
     return presentCorrection(record);
   }
 

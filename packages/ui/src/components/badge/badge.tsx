@@ -39,7 +39,7 @@ export function Badge({ status, display = 'full', className }: BadgeProps) {
       aria-label={codeOnly ? `${status.label} (${status.code})` : undefined}
       style={byCode}
       className={cx(
-        'inline-flex max-w-full items-center gap-1.5 whitespace-nowrap rounded-full border px-2 py-0.5 text-xs font-medium text-fg',
+        'inline-flex max-w-full items-center gap-1.5 whitespace-nowrap rounded-sm border px-2 py-0.5 text-xs font-medium text-fg',
         byCode ? (status.tone === 'notSubmitted' ? 'border-dashed' : '') : style.surface,
         className,
       )}

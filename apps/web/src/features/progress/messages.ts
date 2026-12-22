@@ -1,3 +1,5 @@
+import { plural } from '@/shared/i18n';
+
 /** Progress wording (ADR-0004). */
 export const progressMessages = {
   title: 'Progress',
@@ -5,6 +7,8 @@ export const progressMessages = {
   project: 'Project',
   logType: 'Log',
   noProjectTitle: 'No data yet',
+  /** "Pick a project … to see its months" (All projects in the scope bar). */
+  chooseWhat: 'months',
   noProjectDescription: 'Upload a log on the Import page to see the progress.',
   months: {
     heading: 'Months',
@@ -21,8 +25,7 @@ export const progressMessages = {
     picker: 'Choose a month',
     pickerFor: (month: string, state: string) => `${month} ${state}, choose a month`,
     reminderAction: 'Review and close',
-    reminder: (count: number) =>
-      `${count} ended ${count === 1 ? 'month has' : 'months have'} not been closed yet.`,
+    reminder: (count: number) => `${plural(count, 'ended month has', 'ended months have')} not been closed yet.`,
   },
   axis: {
     /** The month axis under the chart is the selector (v4 14.3): one radio per month. */

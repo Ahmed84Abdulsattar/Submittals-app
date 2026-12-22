@@ -3,13 +3,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { addMonths } from '@innovo/domain';
 import { ApiError } from '@/shared/api';
 import { chooseOption, optionsOf } from '@/shared/test/choose-option';
+import { dayIn } from '@/shared/session';
 import { currentMonth } from '../lib/export-period';
 import { renderRegister } from '../test/harness';
 
 vi.mock('next/navigation', async () => (await import('../test/navigation-mock')).navigationMock);
 
 const downloads: string[] = [];
-const month = currentMonth();
+const month = currentMonth(dayIn('Asia/Dubai', new Date()) ?? '');
 
 beforeEach(() => {
   downloads.length = 0;

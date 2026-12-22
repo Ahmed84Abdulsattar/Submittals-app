@@ -1,6 +1,6 @@
 import type { ProjectDeletePreview } from '@innovo/contracts';
+import { plural } from '@/shared/i18n';
 
-const n = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
 
 /** Wording of "Delete project" (admin). Plain words; every line says what goes for good. */
 export const deleteMessages = {
@@ -40,16 +40,16 @@ export const deleteMessages = {
 /** One line per thing that goes, in the order an admin thinks of them. Users keep their accounts. */
 export function removedLines(p: ProjectDeletePreview): readonly { key: keyof ProjectDeletePreview; text: string }[] {
   return [
-    { key: 'files', text: n(p.files, 'uploaded or synced file', 'uploaded or synced files') },
-    { key: 'submittals', text: n(p.submittals, 'submittal row (every revision)', 'submittal rows (every revision)') },
-    { key: 'comments', text: n(p.comments, 'comment', 'comments') },
-    { key: 'corrections', text: n(p.corrections, 'Technical Manager correction', 'Technical Manager corrections') },
-    { key: 'attachments', text: n(p.attachments, 'attachment', 'attachments') },
-    { key: 'reviewRows', text: n(p.reviewRows, 'row to review', 'rows to review') },
-    { key: 'monthSnapshots', text: n(p.monthSnapshots, 'closed month report', 'closed month reports') },
+    { key: 'files', text: plural(p.files, 'uploaded or synced file', 'uploaded or synced files') },
+    { key: 'submittals', text: plural(p.submittals, 'submittal row (every revision)', 'submittal rows (every revision)') },
+    { key: 'comments', text: plural(p.comments, 'comment', 'comments') },
+    { key: 'corrections', text: plural(p.corrections, 'Technical Manager correction', 'Technical Manager corrections') },
+    { key: 'attachments', text: plural(p.attachments, 'attachment', 'attachments') },
+    { key: 'reviewRows', text: plural(p.reviewRows, 'row to review', 'rows to review') },
+    { key: 'monthSnapshots', text: plural(p.monthSnapshots, 'closed month report', 'closed month reports') },
     {
       key: 'members',
-      text: `${n(p.members, 'member loses', 'members lose')} access (their user accounts stay)`,
+      text: `${plural(p.members, 'member loses', 'members lose')} access (their user accounts stay)`,
     },
   ];
 }

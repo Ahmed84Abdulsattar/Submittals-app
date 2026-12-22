@@ -1,9 +1,11 @@
 'use client';
 
-import Link from 'next/link';
 import { useState } from 'react';
-import { Icon, PageHeader, Skeleton, cx, formatTimeZone, linkClass } from '@innovo/ui';
+import { PageHeader } from '@innovo/ui';
+import { NoAccessState } from '@/shared/feedback';
+import { TrailLink, hereCrumb, navCrumb } from '@/shared/layout';
 import { ControlRow, useProjectOptions } from '@/shared/filters';
+import { ReportBoundary } from '@/shared/project';
 import { usePermissions } from '@/shared/session';
 import { ReviewRows } from './components/review-rows';
 import { filesMessages, reviewMessages as m } from './messages';
@@ -29,18 +31,26 @@ function Queue() {
   );
 }
 
+/** Reached from Import and sync's attention list, and the trail leads back there. */
+const TRAIL = [navCrumb('/import'), hereCrumb(m.pageTitle)];
+
 /** `/import/review`: rows held for review across every file (D33), the target of the Import hub's attention link. */
 export function ReviewPage() {
   const { can, isLoading } = usePermissions();
-  if (isLoading) return <Skeleton className="h-64 w-full" />;
-  if (!can('sync:manage')) return <p role="alert">{filesMessages.noAccess}</p>;
+  if (isLoading || !can('sync:manage')) {
+    return (
+      <div className="flex flex-col gap-4">
+        <PageHeader title={m.pageTitle} breadcrumbs={TRAIL} linkComponent={TrailLink} />
+        <ReportBoundary isLoading={isLoading} error={null} onRetry={() => undefined}>
+          <NoAccessState title={filesMessages.noAccess.title} description={filesMessages.noAccess.description} />
+        </ReportBoundary>
+      </div>
+    );
+  }
   return (
-    <div className="space-y-6">
-      <Link href="/import/files" className={cx(linkClass, 'self-start before:hidden')}>
-        <Icon name="chevron-left" size={16} className="ui-nudge-start" />
-        {m.allFiles}
-      </Link>
-      <PageHeader title={m.pageTitle} subtitle={`${m.pageSubtitle} ${formatTimeZone()}.`} />
+    <div className="flex flex-col gap-4">
+      <PageHeader title={m.pageTitle} breadcrumbs={TRAIL} linkComponent={TrailLink} />
+      <p className="max-w-prose text-sm text-fg-muted">{m.explain}</p>
       <Queue />
     </div>
   );

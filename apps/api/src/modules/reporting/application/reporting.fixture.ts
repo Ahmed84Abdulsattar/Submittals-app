@@ -1,11 +1,11 @@
 import { assignRowKeys, digestOf, type Correction, type KpiDigest, type LogType, type SubmittalRowData } from '@innovo/domain';
 import { msSampleRows, row, unifiedSettings } from '../../../../../../packages/domain/src/__tests__/builders';
 import { FixedClock, isoDateIn, type Clock } from '../../../platform/clock';
-import type { EventBus } from '../../../platform/events';
 import { InMemoryJobQueue, JobCatalog } from '../../../platform/jobs/testing';
 import { CloseBaseline } from './close-baseline';
 import { CloseMonth, ClosePortfolioMonth, RecloseMonth } from './close-month';
-import { CloseMonthJobRegistration } from './close-month-job';
+import { CloseMonthJob } from './jobs';
+import { closeMonthHandler } from './jobs.registration';
 import { ExportMonthReport } from './export-month-report';
 import { ExportSnapshot } from './export-snapshot';
 import { MonthDocuments } from './month-documents';
@@ -21,7 +21,8 @@ import { GetMonthReport, SaveMonthReport } from './month-report';
 import { MonthReportFreezer } from './month-report-freezer';
 import type { MonthReportDocument, MonthReportPdf } from './month-report-pdf';
 import type { MonthReportIssue } from '@innovo/contracts';
-import type { ReportingUnitOfWork } from './month-report.ports';
+import { ExportAudit } from '../../submittals';
+import { ImmediateUnitOfWork, RecordingAuditTrail } from '../../../platform/persistence/testing';
 import type {
   LogRow,
   ProjectDirectory,
@@ -129,16 +130,6 @@ export function createWorld(today: string = FIXTURE_DATE) {
   };
   const store = new MemoryStore();
   const projects = new Map<string, WorldProject>();
-  const published: { name: string; payload: unknown }[] = [];
-  const publish: EventBus['publish'] = (def, payload) => {
-    published.push({ name: def.name, payload });
-    return Promise.resolve();
-  };
-  const events: EventBus = {
-    publish,
-    publishOrFail: publish,
-    subscribe: () => () => undefined,
-  };
   const add = (project: ReportProject, rows: readonly SubmittalRowData[] = msSampleRows()): WorldProject => {
     const stamp = { id: `file-${project.id}`, logType: 'MS' as const, eTag: 'e1', lastSavedAt: '2026-10-18T09:00:00.000Z' };
     const entry: WorldProject = { project, rows: keyed(rows), corrections: [], files: [stamp] };
@@ -146,7 +137,7 @@ export function createWorld(today: string = FIXTURE_DATE) {
     return entry;
   };
   const ports = createPorts(projects, () => clock.today());
-  return { clock, setToday, events, ports, store, projects, published, add, ...createUseCases(ports, store, events, clock) };
+  return { clock, setToday, ports, store, projects, add, ...createUseCases(ports, store, clock) };
 }
 
 const subcontractorUseCases = (scope: SubcontractorScope) => ({
@@ -169,18 +160,23 @@ function memoryPdf() {
   return { printed, pdf };
 }
 
-/** M4: the portfolio close queues one job per project; a test runs them with `jobs.drain()`. */
+/** The portfolio close queues one job per project; a test runs them with `jobs.drain()`. */
 const queues = new WeakMap<MonthCloser, InMemoryJobQueue>();
 function jobsOf(closer: MonthCloser): InMemoryJobQueue {
   const existing = queues.get(closer);
   if (existing !== undefined) return existing;
   const jobs = new InMemoryJobQueue(new JobCatalog());
-  new CloseMonthJobRegistration(jobs, closer).onModuleInit();
+  jobs.handle(CloseMonthJob, closeMonthHandler(closer));
   queues.set(closer, jobs);
   return jobs;
 }
 
-function createUseCases(ports: ReturnType<typeof createPorts>, store: MemoryStore, events: EventBus, clock: Clock) {
+function auditing() {
+  const audit = new RecordingAuditTrail();
+  return { unitOfWork: new ImmediateUnitOfWork(), audit, exports: new ExportAudit(audit) };
+}
+
+function createUseCases(ports: ReturnType<typeof createPorts>, store: MemoryStore, clock: Clock) {
   const { directory, reader, files, users } = ports;
   const reports = new MemoryReportStore();
   const issues: MonthReportIssue[] = [];
@@ -193,9 +189,8 @@ function createUseCases(ports: ReturnType<typeof createPorts>, store: MemoryStor
   );
   const { printed, pdf } = memoryPdf();
   const documents = new MonthDocuments(store, users, reports, day);
-  const plain = <T>(work: () => Promise<T>) => work();
-  const unitOfWork: ReportingUnitOfWork = { run: plain, runConsistent: plain };
-  const closer = new MonthCloser(directory, reader, files, store, events, clock, freezer, reports, unitOfWork);
+  const { unitOfWork, audit, exports } = auditing();
+  const closer = new MonthCloser(directory, reader, files, store, clock, freezer, reports, unitOfWork);
   const report = new GetMonthReport(directory, reader, files, store, reports, users, freezer, clock);
   const awaitingClose = new ListMonthsAwaitingClose(directory, reader, files, store, clock, reports);
   return {
@@ -212,8 +207,8 @@ function createUseCases(ports: ReturnType<typeof createPorts>, store: MemoryStor
     versions: new ListSnapshotVersions(store, users),
     rowsPage: new ListSnapshotRows(store, directory),
     portfolioSnapshot: new GetPortfolioSnapshot(directory, store),
-    ...{ exporter: new ExportSnapshot(directory, store, documents, pdf, clock, { businessTimeZone: 'Asia/Dubai' }), reportExporter: new ExportMonthReport(directory, documents, pdf) },
-    ...{ printed, reports, issues, imports, report, unitOfWork },
+    ...{ exporter: new ExportSnapshot(directory, store, documents, pdf, clock, { businessTimeZone: 'Asia/Dubai' }, exports), reportExporter: new ExportMonthReport(directory, documents, pdf, exports) },
+    ...{ printed, reports, issues, imports, report, unitOfWork, audit },
     saveReport: new SaveMonthReport(reports, report, freezer, unitOfWork, clock),
     monthEnd: new RunMonthEnd(awaitingClose, reports, directory, closer, clock),
     awaitingClose,

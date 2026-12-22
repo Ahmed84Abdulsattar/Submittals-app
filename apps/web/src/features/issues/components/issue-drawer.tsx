@@ -6,6 +6,7 @@ import { Button, Drawer } from '@innovo/ui';
 import { useCan } from '@/shared/session';
 import { useIssueCreator } from '../hooks/use-issue-creator';
 import { useIssueEditor } from '../hooks/use-issue-editor';
+import { useIssueSaving } from '../hooks/use-issues';
 import { issuesMessages as m } from '../messages';
 import { FIELDS_BY_TYPE, type DraftKey, type IssueDraft } from '../lib/draft';
 import { IssueForm } from './issue-form';
@@ -42,6 +43,7 @@ interface FormPanelProps {
 }
 
 function FormPanel({ type, state, canEdit, saveLabel, onClose, lead }: FormPanelProps) {
+  const busy = useIssueSaving();
   return (
     <>
       {lead}
@@ -50,7 +52,7 @@ function FormPanel({ type, state, canEdit, saveLabel, onClose, lead }: FormPanel
         fields={FIELDS_BY_TYPE[type]}
         draft={state.draft}
         errors={state.errors}
-        disabled={state.saving || !canEdit}
+        disabled={busy || !canEdit}
         onChange={state.change}
         onSubmit={state.save}
       >
@@ -63,11 +65,11 @@ function FormPanel({ type, state, canEdit, saveLabel, onClose, lead }: FormPanel
       </IssueForm>
       <div className="mt-6 flex flex-wrap gap-2">
         {canEdit && (
-          <Button type="submit" form={FORM_ID} loading={state.saving}>
+          <Button type="submit" form={FORM_ID} loading={state.saving} disabled={busy && !state.saving}>
             {saveLabel}
           </Button>
         )}
-        <Button variant="secondary" onClick={onClose} disabled={state.saving}>
+        <Button variant="secondary" onClick={onClose} disabled={busy}>
           {canEdit ? m.drawer.cancel : m.drawer.close}
         </Button>
       </div>
@@ -78,7 +80,8 @@ function FormPanel({ type, state, canEdit, saveLabel, onClose, lead }: FormPanel
 /** Keyed by issue id so the draft restarts for each row. */
 function EditBody({ issue, onClose }: { issue: Issue; onClose: () => void }) {
   const state = useIssueEditor(issue, onClose);
-  const canEdit = useCan('issues:write');
+  // Anyone who may write creates issues; only an administrator changes, closes or reopens an existing one.
+  const canEdit = useCan('issues:manage');
   return (
     <FormPanel
       {...{ type: issue.type, state, canEdit, onClose }}
@@ -109,9 +112,11 @@ function titleOf(target: DrawerTarget | null): string {
 }
 
 export function IssueDrawer({ target, onClose }: IssueDrawerProps) {
+  const busy = useIssueSaving();
   return (
     <Drawer
       open={target !== null}
+      busy={busy}
       onClose={onClose}
       title={titleOf(target)}
       description={target?.kind === 'edit' ? target.issue.title : undefined}

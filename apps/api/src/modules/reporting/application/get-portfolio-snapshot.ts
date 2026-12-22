@@ -13,6 +13,7 @@ import {
 import { Inject, Injectable } from '@nestjs/common';
 import { withCurrentDisciplineLabels } from '../domain/snapshot-disciplines';
 import { PROJECT_DIRECTORY, SNAPSHOT_STORE, type ProjectDirectory, type SnapshotStore, type StoredSnapshot } from './ports';
+import { inProjectScope } from './project-scope';
 
 export interface PortfolioSnapshotInput {
   readonly month: IsoMonth;
@@ -38,13 +39,16 @@ export class GetPortfolioSnapshot {
   ) {}
 
   async execute(input: PortfolioSnapshotInput): Promise<PortfolioSnapshot> {
-    const active = (await this.projects.listActive()).filter((p) => input.visibleProjectIds.includes(p.id));
+    const active = (await this.projects.listActive()).filter(inProjectScope(input.visibleProjectIds));
+    // One read for every project (not one per project): the newest version each closed.
+    const stored = await this.store.newestOfMonth(active.map((p) => p.id), input.logType, input.month);
+    const byId = new Map(stored.map((s) => [s.projectId, s]));
     const included: string[] = [];
     const missing: string[] = [];
     const frozen: DomainSnapshot[] = [];
     const byProject: KpiSummary['byProject'] = [];
     for (const project of active) {
-      const found = await this.store.find({ projectId: project.id, logType: input.logType, month: input.month });
+      const found = byId.get(project.id) ?? null;
       (found === null ? missing : included).push(project.id);
       if (found === null) continue;
       frozen.push(forCombining(found));

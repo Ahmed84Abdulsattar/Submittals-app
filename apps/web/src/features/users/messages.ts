@@ -1,9 +1,11 @@
+import { plural } from '@/shared/i18n';
+
 /** Wording of the Users screen (UK English, ADR-0004). */
 export const usersMessages = {
   pageTitle: 'Users',
   noAccess: {
-    title: 'You do not have access to this screen',
-    message: 'Only administrators manage users.',
+    title: 'Only administrators manage users',
+    message: 'Ask an administrator to create, change or disable an account.',
   },
   loadFailed: { title: 'Users could not be loaded', message: 'Check your connection and try again.' },
   empty: { title: 'No users yet', message: 'Create the first account.' },
@@ -29,13 +31,13 @@ export const usersMessages = {
   search: 'Search',
   searchPlaceholder: 'Name or e-mail',
   noMatch: { title: 'No user matches', message: 'Check the name or the e-mail.' },
-  found: (n: number) => (n === 1 ? '1 user found' : `${n} users found`),
+  found: (n: number) => plural(n, 'user found', 'users found'),
   groups: {
     admin: 'manages users, projects and month-end',
     correct: 'can correct log data',
     work: 'uploads logs, adds comments and issues',
     read: 'reads every screen',
-    count: (n: number) => `${n} ${n === 1 ? 'user' : 'users'}`,
+    count: (n: number) => plural(n, 'user'),
   },
   actions: {
     menu: (name: string) => `Actions for ${name}`,
@@ -118,6 +120,7 @@ export const usersMessages = {
     enabled: (name: string) => `${name} was enabled`,
     lastAdmin: 'The last active administrator cannot be disabled or demoted.',
     failed: 'The status could not be changed. Try again.',
+    saving: (name: string) => `Changing the status of ${name}`,
     undo: 'Undo',
   },
   updated: (name: string) => `${name} was updated`,

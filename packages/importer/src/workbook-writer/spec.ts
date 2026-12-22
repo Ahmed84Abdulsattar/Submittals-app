@@ -57,6 +57,11 @@ export interface SheetSpec {
   readonly correctedRows?: readonly boolean[];
   /** 'summary': a label / value sheet with a lighter style (no filter, no frozen panes). Default 'table'. */
   readonly layout?: 'table' | 'summary';
+  /**
+   * Data cells whose text starts with = + - @ tab or CR get a leading apostrophe, so a CSV copy of the file cannot turn
+   * them into formulas (register and corrections exports). Default false: the text is written unchanged.
+   */
+  readonly quoteFormulaText?: boolean;
 }
 
 export interface WorkbookOptions {

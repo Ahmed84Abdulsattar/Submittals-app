@@ -23,6 +23,14 @@ export interface MsSampleExpected {
   }[];
 }
 
+/** The fields of docs/data/fixtures/sd-synthetic-expected.json that the suite compares against. */
+export interface SdSyntheticExpected {
+  readonly reviewDays: { readonly rev0: number; readonly resubmission: number };
+  readonly revisionStates: { readonly L: number; readonly S: number; readonly X: number };
+  readonly latestStatusCounts: Readonly<Record<string, number>>;
+  readonly kpis: MsSampleExpected['kpis'];
+}
+
 /** Request headers that make the API treat the caller as one of the four roles (the cookies of its session). */
 export type RoleHeaders = Readonly<
   Record<'admin' | 'technicalManager' | 'engineer' | 'viewer', Readonly<Record<string, string>>>
@@ -37,6 +45,7 @@ export interface ContractTarget {
   /** The server clock the suite expects (the report date of the fixture numbers). */
   readonly reportDate: string;
   readonly expected: MsSampleExpected;
+  readonly expectedShopDrawings: SdSyntheticExpected;
   /** A client with its own empty session (a browser that is not signed in yet). */
   readonly anonymous: () => HttpApiClient;
 }

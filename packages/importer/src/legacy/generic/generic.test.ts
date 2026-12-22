@@ -156,8 +156,8 @@ describe('generic legacy import: the mapping is required', () => {
     if (first.kind !== 'mapping-required' || first.detection.proposed === null) throw new TypeError('expected a proposal');
     const mapping: LegacyMapping = { ...first.detection.proposed, columns: { ...first.detection.proposed.columns, status: 'Outcome' } };
     const outcome = run(PARTIAL, 'MS', mapping);
-    expect(outcome).toMatchObject({ kind: 'imported' });
-    if (outcome.kind === 'imported') expect(outcome.result.records[0]?.data.consultantCode).toBe('C');
+    if (outcome.kind !== 'imported') throw new TypeError(`expected an import, got ${outcome.kind}`);
+    expect(outcome.result.records[0]?.data.consultantCode).toBe('C');
   });
 
   it('rejects a mapping that names a header the file does not have, or lacks a required field', () => {
@@ -184,8 +184,8 @@ describe('generic legacy import: the mapping is required', () => {
       },
     ]);
     const outcome = run(shifted, 'MS', mapping);
-    expect(outcome).toMatchObject({ kind: 'imported' });
-    if (outcome.kind === 'imported') expect(outcome.result.records.map((r) => r.data.submittalRef)).toEqual(['X-9']);
+    if (outcome.kind !== 'imported') throw new TypeError(`expected an import, got ${outcome.kind}`);
+    expect(outcome.result.records.map((r) => r.data.submittalRef)).toEqual(['X-9']);
   });
 
   it('rejects a file that is not a workbook', () => {

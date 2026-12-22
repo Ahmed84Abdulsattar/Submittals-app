@@ -1,4 +1,6 @@
-import type { AnalysisBlockedReason } from '@innovo/contracts';
+import { LOG_TYPE_NAMES, type AnalysisBlockedReason } from '@innovo/contracts';
+import { formatCount } from '@innovo/ui';
+import { plural } from '@/shared/i18n';
 
 /** Wording of the one-step import (D30, D31). UK English, ADR-0004. */
 export const flowMessages = {
@@ -29,7 +31,7 @@ export const flowMessages = {
       LEGACY: 'Every revision is imported, MEP is excluded and overdue days are calculated.',
     },
     logType: 'Log type',
-    logTypes: { SD: 'Shop Drawings', MS: 'Materials', AB: 'As Built' },
+    logTypes: LOG_TYPE_NAMES,
     project: 'Project',
     detected: 'Detected in the file',
     projectExisting: 'Existing project',
@@ -73,7 +75,7 @@ export const flowMessages = {
     advice: (name: string) => `Importing it puts the log back to the older state. Cancel to keep ${name}.`,
     use: 'Use the older file',
   },
-  submit: (n: number) => `Import ${n} submittal${n === 1 ? '' : 's'}`,
+  submit: (n: number) => `Import ${plural(n, 'submittal')}`,
   submitEmpty: 'Import',
   cancel: 'Cancel',
   failed: 'The import could not be started. Please try again.',
@@ -84,20 +86,20 @@ export const flowMessages = {
   done: {
     title: 'Import finished',
     running: 'Importing…',
-    imported: (n: number, project: string) => `${n} row${n === 1 ? '' : 's'} imported into ${project}.`,
+    imported: (n: number, project: string) => `${plural(n, 'row')} imported into ${project}.`,
     /** A new version of a log already in the project: what changed since the previous file, not the total. */
     updated: (project: string, c: { added: number; changed: number; removed: number }) => {
       const parts = [
-        c.added > 0 ? `${c.added} new row${c.added === 1 ? '' : 's'}` : '',
-        c.changed > 0 ? `${c.changed} changed` : '',
-        c.removed > 0 ? `${c.removed} removed` : '',
+        c.added > 0 ? plural(c.added, 'new row') : '',
+        c.changed > 0 ? `${formatCount(c.changed)} changed` : '',
+        c.removed > 0 ? `${formatCount(c.removed)} removed` : '',
       ].filter(Boolean);
       return parts.length === 0 ? `${project} is up to date: no rows changed since the previous file.` : `${project} updated: ${parts.join(', ')}.`;
     },
-    unchanged: (n: number) => `${n} row${n === 1 ? '' : 's'} unchanged`,
+    unchanged: (n: number) => `${plural(n, 'row')} unchanged`,
     /** Rows of the file that were not imported (MEP rows of an old-format log, rows without a Submittal Ref. No.). */
     left: (mep: number, skipped: number) =>
-      [mep > 0 ? `${mep} MEP row${mep === 1 ? '' : 's'} excluded` : '', skipped > 0 ? `${skipped} row${skipped === 1 ? '' : 's'} skipped` : '']
+      [mep > 0 ? `${plural(mep, 'MEP row')} excluded` : '', skipped > 0 ? `${plural(skipped, 'row')} skipped` : '']
         .filter(Boolean)
         .join(' · '),
     importedPlain: (project: string) => `The log was imported into ${project}.`,
@@ -121,6 +123,7 @@ export const flowMessages = {
       saved: 'Access saved',
       failed: 'The access could not be saved. Please try again.',
       none: 'There are no other active users yet.',
+      usersFailed: 'The people to choose from could not be loaded.',
       add: 'Type a name or e-mail to add a person',
       noneChosen: 'Nobody added yet',
       allChosen: 'Every user is added',

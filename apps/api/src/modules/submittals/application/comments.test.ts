@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { SubmittalNotFoundError } from '../domain/errors';
 import { AddComment } from './comments';
-import type { AuditEntry, AuditTrail, CommentRepository, RowRepository } from './ports';
+import { RecordingAuditTrail } from '../../../platform/persistence/testing';
+import type { CommentRepository, RowRepository } from './ports';
 
 const rows = { findById: (_p: string, id: string) => Promise.resolve(id === 's1' ? { id } : null) } as unknown as RowRepository;
 const comments: CommentRepository = {
@@ -11,8 +12,8 @@ const comments: CommentRepository = {
 };
 
 function setup() {
-  const entries: AuditEntry[] = [];
-  const audit: AuditTrail = { append: (e) => Promise.resolve(void entries.push(...e)) };
+  const audit = new RecordingAuditTrail();
+  const entries = audit.entries;
   const runs: string[] = [];
   const unitOfWork = { run: <T>(work: () => Promise<T>) => (runs.push('tx'), work()) };
   return { entries, runs, add: new AddComment(rows, comments, audit, unitOfWork) };

@@ -55,6 +55,17 @@ describe('closing old months together', () => {
     vi.useRealTimers();
   });
 
+  it('cannot be closed or changed while the months are being closed', async () => {
+    renderScreen(<CloseOlder items={ITEMS} projectId="p1" />, { closeBaseline: () => new Promise<never>(() => undefined) });
+    open();
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.change(within(dialog).getByRole('textbox', { name: /Reason/ }), { target: { value: 'Before the app was used' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: /^Close \d months$/ }));
+    await waitFor(() => expect(dialog.getAttribute('aria-busy')).toBe('true'));
+    expect(within(dialog).getByRole('button', { name: 'Cancel' })).toHaveProperty('disabled', true);
+    expect(within(dialog).getByRole('textbox', { name: /Reason/ })).toHaveProperty('disabled', true);
+  });
+
   it('is not offered when no project has several old months', () => {
     show([month(tower, '2026-09', '2026-10-06'), month(tower, '2026-08'), month(marina, '2026-07')]);
     expect(screen.queryByRole('button', { name: 'Close old months together' })).toBeNull();

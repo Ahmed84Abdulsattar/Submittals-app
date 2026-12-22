@@ -49,6 +49,18 @@ Since `20261125100000_rls_least_privilege` (ADR-0019, section 9) two more rules:
   `test/db/rls.int.test.ts` fails for a table without RLS or without a grant.
 - **A data migration** (UPDATE / INSERT / DELETE of rows) starts with `SET app.user_role = 'SYSTEM';`: the migrator owns
   the tables, but FORCE makes the policies apply to it, so without it the statement silently changes nothing.
+- **A new table gets its owner module** in `apps/api/test/architecture/table-ownership.ts` in the same pull request
+  (ADR-0032); the unit test fails for a table without an owner.
+
+**Folder names are numbered by hand** (since 21 Dec 2026). Prisma applies the folders in name order, and the name starts
+with a UTC stamp `YYYYMMDDHHMMSS`. The folders `20261222100000` … `20261225100000` were numbered ahead of the calendar
+(they were written on 21 Dec 2026). A folder that `pnpm db:migrate` names from the clock before 25 Dec 2026 would sort
+**before** migrations that are already applied, so a new database would be built in another order than the existing ones.
+Rule: name a new folder after the newest one, one step on (`20261225110000_<name>`, then the next hour or day), and do not
+date it more than one day ahead of today or of the folder before it; once the calendar has passed the newest folder, the
+name `prisma migrate dev --create-only` proposes is fine. Rename the folder before the migration is applied anywhere; an
+applied folder is never renamed. `apps/api/test/architecture/migration-names.test.ts` checks this (format, no equal stamps,
+no folder dated before 21 Dec 2026 added, every new folder after `20261225100000_register_index` and not running ahead).
 
 ## 2. Entity overview
 
@@ -101,8 +113,13 @@ codes, disciplines, categories, material items, warning / skip / hold codes are 
 | Log rows | `submittal_rows` (every log type), `log_versions` (ADR-0020), `submittal_changes` (history of a submittal) |
 | Register index (ADR-0029, ADR-0030) | `register_rows` (filter and sort keys of every row), `register_logs` (stamp, filter option values and KPI digest per log) |
 | Overrides and app data | `corrections`, `comments`, `attachments`, `issues`, `issue_submittals` (links), `lessons` (company-wide, D46), `subcontractor_aliases` (merged names) |
-| Reporting | `month_snapshots`, `month_snapshot_rows`, `month_reports`, `month_report_versions`, `kpi_latest_counts`, views `v_project_status_codes`, `v_submittal_effective`, `v_kpi_latest` |
+| Reporting | `month_snapshots`, `month_snapshot_rows`, `month_reports`, `month_report_versions` |
+| Counts per log (written by `submittals` with the rows, ADR-0030) | `kpi_latest_counts`, views `v_project_status_codes`, `v_submittal_effective`, `v_kpi_latest` |
 | Audit | `audit_log` |
+
+The areas group the tables for reading. The **owner module** of each table (the only module that reads or writes it,
+apart from the listed exceptions with their reasons) is data in `apps/api/test/architecture/table-ownership.ts`
+(ADR-0032), checked by a unit test.
 
 ## 3. Design decisions
 

@@ -6,8 +6,8 @@ import { isAutoFreezeLate } from '@innovo/domain';
 export const isSame = (a: MonthAwaitingClose, projectId: string, month: string) =>
   a.project.id === projectId && a.month === month;
 
-/** With the UTC date, which is never ahead of the server's business date: late is not shown too early. */
-export const isLate = (autoFreezeOn: string): boolean => isAutoFreezeLate(autoFreezeOn, new Date().toISOString().slice(0, 10));
+/** With the business day of `useToday` (the server's business time zone), so late is shown on the server's day. */
+export const isLate = (autoFreezeOn: string, today: string): boolean => isAutoFreezeLate(autoFreezeOn, today);
 
 /** After every real day: a month without a closing day simply waits. */
 const NO_DAY = '9999-12-31';

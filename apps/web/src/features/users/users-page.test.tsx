@@ -13,7 +13,7 @@ afterEach(cleanup);
 
 const admin: User = { id: 'u1', email: 'admin@innovogroup.com', name: 'Amira Admin', role: 'ADMIN', status: 'ACTIVE', mustChangePassword: false, projectIds: [] };
 const engineer: User = { ...admin, id: 'u2', email: 'engineer@innovogroup.com', name: 'Elena Engineer', role: 'ENGINEER', projectIds: ['p1'] };
-const config = { allowLogEdits: true, sharepointConfigured: true, allowedEmailDomain: 'innovogroup.com', correctableFields: { SD: [], MS: [], AB: [] } };
+const config = { allowLogEdits: true, sharepointConfigured: true, allowedEmailDomain: 'innovogroup.com', correctableFields: { SD: [], MS: [], AB: [] }, today: '2026-12-21', businessTimeZone: 'Asia/Dubai' };
 
 function render(methods: Partial<ApiClient> = {}) {
   return renderWithSession(<UsersPage />, {
@@ -110,7 +110,10 @@ describe('UsersPage', () => {
   it('is closed to everybody but administrators', async () => {
     const listUsers = vi.fn();
     render({ getMe: () => Promise.resolve(meOf('VIEWER')), listUsers });
-    expect(await screen.findByText('You do not have access to this screen')).toBeTruthy();
+    const state = await screen.findByTestId('no-access');
+    expect(within(state).getByRole('heading', { name: 'Only administrators manage users' })).toBeTruthy();
+    expect(within(state).getByRole('link', { name: 'Go to the dashboard' }).getAttribute('href')).toBe('/');
+    expect(screen.getByRole('heading', { level: 1, name: 'Users' })).toBeTruthy();
     expect(listUsers).not.toHaveBeenCalled();
   });
 
@@ -151,7 +154,9 @@ describe('UsersPage', () => {
     clickTwice(within(dialog).getByRole('button', { name: 'Create user' }));
 
     expect((await screen.findByTestId('temporary-password')).textContent).toBe('Xk7mQ2pLw9RtVb4N');
-    expect(screen.getByText(/You will not see this password again/)).toBeTruthy();
+    // Not an error: a warning note announced politely.
+    const warning = screen.getByText(/You will not see this password again/).closest('[role="status"]');
+    expect(warning?.getAttribute('data-tone')).toBe('warning');
     expect(screen.getByText('Shown once · hidden when you close this')).toBeTruthy();
     expect(createUser).toHaveBeenCalledTimes(1);
     expect(createUser).toHaveBeenCalledWith({ email: 'Nadia@innovogroup.com', name: 'Nadia New', role: 'ENGINEER', projectIds: [] });
@@ -264,7 +269,9 @@ describe('UsersPage', () => {
     await pick('Omar Other', 'Disable');
     const dialog = await screen.findByRole('dialog');
     fireEvent.click(within(dialog).getByRole('button', { name: 'Disable user' }));
-    expect((await within(dialog).findByRole('alert')).textContent).toBe('The last active administrator cannot be disabled or demoted.');
+    const alert = await within(dialog).findByRole('alert');
+    expect(alert.textContent).toBe('The last active administrator cannot be disabled or demoted.');
+    expect(alert.getAttribute('data-tone')).toBe('danger');
   });
 
   it('does not offer to disable or demote yourself, and says why', async () => {

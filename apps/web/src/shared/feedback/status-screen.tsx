@@ -2,6 +2,7 @@
 
 import { Button, ConcentricCircles, Icon, type IconName } from '@innovo/ui';
 import { useState, type ReactNode } from 'react';
+import { Logo } from '../brand';
 import { feedbackMessages as text } from './messages';
 
 export interface StatusScreenProps {
@@ -18,21 +19,11 @@ export interface StatusScreenProps {
   logo?: boolean;
 }
 
-/** The slate logo on light, the white one on dark (the files of public/, no CDN). */
-function Logo() {
-  return (
-    <div className="mb-6">
-      <img src="/innovo-slate.svg" alt="Innovo" width={120} height={26} className="h-auto [[data-theme=dark]_&]:hidden" />
-      <img src="/innovo-white.svg" alt="" width={120} height={26} className="hidden h-auto [[data-theme=dark]_&]:block" />
-    </div>
-  );
-}
-
 function Reference({ value }: { value: string }) {
   const [copied, setCopied] = useState(false);
   const copy = () => void navigator.clipboard?.writeText(value).then(() => setCopied(true), () => undefined);
   return (
-    <p className="m-0 flex flex-wrap items-center gap-2 text-caption text-fg-muted">
+    <p className="m-0 flex flex-wrap items-center gap-2 text-xs text-fg-muted">
       <span>{text.reference}:</span>
       <code data-testid="error-reference" className="rounded-sm bg-tint px-1.5 py-0.5 font-mono text-fg select-all">
         {value}
@@ -53,12 +44,12 @@ export function StatusScreen({ eyebrow, title, message, icon, actions, reference
   return (
     <section aria-labelledby="status-title" className="relative isolate mx-auto mt-[8vh] w-full max-w-[40rem] overflow-hidden rounded-2xl border border-edge bg-card/95 p-6 shadow-[var(--glass-highlight)] sm:p-10">
       <ConcentricCircles size={260} className="pointer-events-none absolute -end-24 -top-24 -z-[1] text-fg/10" />
-      {logo && <Logo />}
+      {logo && <Logo className="mb-6" />}
       <span className="inline-flex size-12 items-center justify-center rounded-full border border-edge-tint bg-tint">
         <Icon name={icon} size={24} />
       </span>
-      <p className="m-0 mt-5 text-overline font-semibold uppercase tracking-[0.08em] text-fg-muted">{eyebrow}</p>
-      <h1 id="status-title" className="m-0 mt-1 text-3xl font-semibold tracking-[-0.02em] text-balance">
+      <p className="m-0 mt-5 text-xs font-medium text-fg-muted">{eyebrow}</p>
+      <h1 id="status-title" className="m-0 mt-1 text-2xl font-semibold text-balance">
         {title}
       </h1>
       <p className="m-0 mt-3 max-w-prose text-sm text-fg-muted text-pretty">{message}</p>

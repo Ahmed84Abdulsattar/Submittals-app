@@ -1,9 +1,7 @@
 /*
- * D43 project photo (docs/design/v2-direction.md section 13 colours): ProjectHero banner, ProjectCarousel (portfolio),
- * ProjectThumb and the PhotoField previews. No new colour: the banner is the Option A deep ocean of the side panel
- * (#0a3440) and the dark canvas (#061113), the accent is the brand aqua; dark in both themes, only its frame shadow
- * follows the theme. Product owner, 16 Dec 2026: the photo is shown whole and in its own colours, so the text sits
- * beside it on the brand surface, never over it. Keep values as 6 or 8 digit hex (project-photo.contrast.test.ts).
+ * D43 project photo: the tokens and the cover-cropped image of ProjectThumb and the PhotoField (their rules are in
+ * project-thumb-field.css). No new colour: the no-photo tile is brand slate (#122023 to the dark rail #0e1a1c) with
+ * aqua rings; dark in both themes. Keep values as 6 or 8 digit hex (project-photo.contrast.test.ts).
  */
 @theme static {
   /* Photo fade-in. */
@@ -14,70 +12,17 @@
 }
 
 :root {
-  --photo-deep: #0a3440;
-  --photo-deep-end: #061113;
-  --photo-glow: #208aae73;
+  --photo-deep: #122023;
+  --photo-deep-end: #0e1a1c;
   --photo-rings: #9ef3ee2e;
   --photo-fg: #ffffff;
-  --photo-fg-muted: #ffffffc7;
-  --photo-accent: #9ef3ee;
-  /* Glass pill (project code) and the solid accent pill (month: 18 % aqua mixed into the deep ocean). */
-  --photo-pill: #ffffff24;
+  /* The thumbnail's inner edge. */
   --photo-pill-edge: #ffffff3d;
-  --photo-pill-accent: #25565f;
-  --photo-pill-accent-edge: #9ef3ee59;
   /* The focal handle of the settings picker. */
-  --photo-tile-label: #0a3440d9;
+  --photo-tile-label: #122023d9;
 }
 
-/* ---- Banner frame (ProjectHero and ProjectCarousel) ---- */
-.ui-photo-banner {
-  position: relative;
-  isolation: isolate;
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  min-block-size: 300px;
-  border-radius: var(--radius-card);
-  background-color: var(--photo-deep);
-  color: var(--photo-fg);
-  box-shadow: var(--glass-card-shadow);
-  /* The content follows the banner's own width (so the settings preview at 1120 px looks like the dashboard). */
-  container: photo-banner / inline-size;
-}
-/* The opening of the page (product owner, 16 Dec 2026: larger): it grows with the window, the same with and without a photo. */
-@media (min-width: 640px) {
-  .ui-photo-banner {
-    min-block-size: clamp(340px, 46vh, 480px);
-  }
-}
-
-/* No photo (or still loading): deep ocean with a soft ocean glow and the brand rings at the end edge. */
-.ui-photo-fallback {
-  position: absolute;
-  inset: 0;
-  z-index: -2;
-  overflow: hidden;
-  background:
-    radial-gradient(60% 90% at 88% 8%, var(--photo-glow), transparent 70%),
-    linear-gradient(160deg, var(--photo-deep) 0%, var(--photo-deep-end) 100%);
-  color: var(--photo-rings);
-}
-/* With a photo the rings would show beside it. */
-.ui-photo-fallback:not([data-empty]) > svg {
-  display: none;
-}
-.ui-photo-fallback > svg {
-  position: absolute;
-  inset-block-start: 50%;
-  inset-inline-end: -12%;
-  translate: 0 -50%;
-  inline-size: auto;
-  block-size: 160%;
-}
-
-/* Cover-cropped at the focal point: only the small pictures (Projects cards, thumbnails), never the banner. */
+/* Cover-cropped at the focal point (thumbnails); fades in once loaded, no spinner. */
 .ui-photo-img {
   position: absolute;
   inset: 0;
@@ -88,233 +33,12 @@
   opacity: 0;
   transition: opacity var(--dur-photo-in) var(--ease-out-quart);
 }
-/* The banner's photo, whole: above the text on phones, beside it from 700 px. The surface shows where it has another shape. */
-.ui-photo-whole {
-  position: absolute;
-  z-index: -1;
-  inset-block-start: 0;
-  inset-inline-end: 0;
-  inline-size: 100%;
-  block-size: var(--photo-strip);
-  object-fit: contain;
-  opacity: 0;
-  transition: opacity var(--dur-photo-in) var(--ease-out-quart);
-}
-.ui-photo-img[data-loaded],
-.ui-photo-whole[data-loaded] {
+.ui-photo-img[data-loaded] {
   opacity: 1;
-}
-@container photo-banner (min-width: 700px) {
-  .ui-photo-whole {
-    inline-size: 60%;
-    block-size: 100%;
-    object-position: right center;
-  }
-}
-
-.ui-photo-content {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  max-inline-size: 48rem;
-  padding: 20px;
-}
-@container photo-banner (min-width: 600px) {
-  .ui-photo-content {
-    padding: 28px 32px;
-    gap: 12px;
-  }
-}
-/* Beside or under the photo. A carousel keeps this room for every slide, so the text never jumps. */
-.ui-photo-banner[data-photo] {
-  --photo-strip: 56.25cqi;
-}
-.ui-photo-banner[data-photo] > .ui-photo-content {
-  margin-block-start: var(--photo-strip);
-}
-@container photo-banner (min-width: 700px) {
-  .ui-photo-banner[data-photo] > .ui-photo-content {
-    margin-block-start: 0;
-    max-inline-size: 40%;
-  }
-}
-.ui-photo-actions {
-  position: absolute;
-  z-index: 2;
-  inset-block-start: 16px;
-  inset-inline-end: 16px;
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 8px;
-}
-
-.ui-photo-eyebrow {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  margin: 0;
-}
-.ui-photo-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-block-size: 24px;
-  padding-inline: 10px;
-  border-radius: var(--radius-full);
-  border: 1px solid var(--photo-pill-edge);
-  background: var(--photo-pill);
-  -webkit-backdrop-filter: blur(12px) saturate(140%);
-  backdrop-filter: blur(12px) saturate(140%);
-  color: var(--photo-fg);
-  font-size: var(--text-overline);
-  line-height: var(--text-overline--line-height);
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-.ui-photo-pill--accent {
-  border-color: var(--photo-pill-accent-edge);
-  background: var(--photo-pill-accent);
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
-  color: var(--photo-accent);
-}
-.ui-photo-pill__code {
-  text-transform: none;
-  letter-spacing: 0.02em;
-}
-.ui-photo-title {
-  margin: 0;
-  font-size: var(--text-2xl);
-  line-height: var(--text-2xl--line-height);
-  font-weight: 600;
-  overflow-wrap: anywhere;
-}
-@container photo-banner (min-width: 600px) {
-  .ui-photo-title {
-    font-size: var(--text-page);
-    line-height: var(--text-page--line-height);
-  }
-}
-@container photo-banner (min-width: 900px) {
-  .ui-photo-title {
-    font-size: var(--text-4xl);
-    line-height: var(--text-4xl--line-height);
-  }
-}
-.ui-photo-title > span {
-  display: block;
-}
-.ui-photo-accent {
-  color: var(--photo-accent);
-}
-.ui-photo-subtitle {
-  margin: 0;
-  color: var(--photo-fg-muted);
-  font-size: var(--text-sm);
-  line-height: var(--text-sm--line-height);
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  overflow: hidden;
-  /* D54: the subtitle now carries the figures' base and time zone; balanced lines, never "Times in UTC" alone. */
-  text-wrap: balance;
-}
-.ui-photo-subtitle strong {
-  color: var(--photo-fg);
-  font-weight: 500;
-}
-
-/* D54: the facts strip folded into the banner, as a small title block: cells of an 11 px caps label above a 13 / 500
-   value, divided by 1 px hairlines, on one row (four cells fit the 48rem content column); two per row under 600 px.
-   Labels use the subtitle white (AA on the fade, like the subtitle); values full white. */
-.ui-photo-facts {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 0;
-  margin: 4px 0 0;
-  padding: 0;
-  list-style: none;
-  color: var(--photo-fg);
-  font-size: var(--text-caption);
-  line-height: var(--text-caption--line-height);
-}
-.ui-photo-fact {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-inline-size: 0;
-  padding-inline: 16px;
-  border-inline-start: 1px solid var(--photo-pill-edge);
-}
-.ui-photo-fact:first-child {
-  padding-inline-start: 0;
-  border-inline-start: 0;
-}
-.ui-photo-fact--wide {
-  flex-basis: 100%;
-  grid-column: 1 / -1;
-  padding-inline-start: 0;
-  border-inline-start: 0;
-}
-.ui-photo-fact--wide .ui-photo-fact__value {
-  white-space: normal;
-}
-.ui-photo-fact__label {
-  color: var(--photo-fg-muted);
-  font-size: var(--text-overline);
-  line-height: var(--text-overline--line-height);
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  white-space: nowrap;
-}
-.ui-photo-fact__value {
-  font-weight: 500;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-/* Two per row beside a photo and in a narrow banner. */
-.ui-photo-banner[data-photo] .ui-photo-facts {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px 16px;
-}
-.ui-photo-banner[data-photo] .ui-photo-fact {
-  padding-inline: 0;
-  border-inline-start: 0;
-}
-.ui-photo-banner[data-photo] .ui-photo-fact__value {
-  white-space: normal;
-}
-@container photo-banner (max-width: 599px) {
-  .ui-photo-facts {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 8px 16px;
-  }
-  .ui-photo-fact {
-    padding-inline: 0;
-    border-inline-start: 0;
-  }
-  .ui-photo-fact__value {
-    white-space: normal;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .ui-photo-img,
-  .ui-photo-whole {
+  .ui-photo-img {
     transition-duration: 150ms;
-  }
-}
-@media (prefers-reduced-transparency: reduce) {
-  .ui-photo-pill {
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-    background: var(--photo-pill-accent);
   }
 }

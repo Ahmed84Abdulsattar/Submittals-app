@@ -149,12 +149,24 @@ describe('loadConfig', () => {
 
   it('never puts a value in the error message', () => {
     const secret = 'postgresql-but-not-really://user:TopSecret@db';
+    let thrown: unknown;
     try {
       loadConfig({ ...minimal, DATABASE_URL: secret });
-      expect.unreachable();
     } catch (error) {
-      expect(String(error)).not.toContain('TopSecret');
+      thrown = error;
     }
+    expect(thrown).toBeInstanceOf(ConfigValidationError);
+    expect(String(thrown)).not.toContain('TopSecret');
+    expect(JSON.stringify((thrown as ConfigValidationError).issues)).not.toContain('TopSecret');
+  });
+
+  it('scans attachments for malware only when MALWARE_SCAN_DRIVER=clamav, which needs CLAMAV_HOST', () => {
+    expect(loadConfig(minimal).malwareScan).toEqual({ driver: 'none' });
+    const clamav = loadConfig({ ...minimal, MALWARE_SCAN_DRIVER: 'clamav', CLAMAV_HOST: 'clamav' });
+    expect(clamav.malwareScan).toEqual({ driver: 'clamav', host: 'clamav', port: 3310 });
+    expect(issuesOf({ ...minimal, MALWARE_SCAN_DRIVER: 'clamav' })).toEqual(['CLAMAV_HOST']);
+    expect(issuesOf({ ...minimal, MALWARE_SCAN_DRIVER: 'defender' })).toEqual(['MALWARE_SCAN_DRIVER']);
+    expect(issuesOf({ ...minimal, MALWARE_SCAN_DRIVER: 'clamav', CLAMAV_HOST: 'c', CLAMAV_PORT: '0' })).toEqual(['CLAMAV_PORT']);
   });
 
   it('returns a frozen object', () => {

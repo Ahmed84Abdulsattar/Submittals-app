@@ -25,9 +25,10 @@ function reasonError(logType: LogType, reason: string): string | undefined {
   return parsed.success ? undefined : parsed.error.issues[0]?.message;
 }
 
-function ReasonField({ value, error, onChange }: { value: string; error?: string; onChange: (v: string) => void }) {
+function ReasonField({ value, error, disabled, onChange }: { value: string; error?: string; disabled: boolean; onChange: (v: string) => void }) {
   return (
     <Input
+      disabled={disabled}
       label={text.reason}
       hint={text.reasonHint}
       value={value}
@@ -53,12 +54,13 @@ function MonthDialogBody({ request, logType, pending, error, onCancel, onReclose
   return (
     <Modal
       open
+      busy={pending}
       onClose={onCancel}
       title={text.recloseTitle(month, log)}
       description={text.recloseBody}
       footer={
         <>
-          <Button variant="secondary" onClick={onCancel}>
+          <Button variant="secondary" disabled={pending} onClick={onCancel}>
             {text.cancel}
           </Button>
           <Button loading={pending} onClick={submit}>
@@ -67,7 +69,7 @@ function MonthDialogBody({ request, logType, pending, error, onCancel, onReclose
         </>
       }
     >
-      <ReasonField value={reason} error={problem} onChange={setReason} />
+      <ReasonField value={reason} error={problem} disabled={pending} onChange={setReason} />
       {error && (
         <p role="alert" className="mt-3 text-sm">
           {text.failed} {error}

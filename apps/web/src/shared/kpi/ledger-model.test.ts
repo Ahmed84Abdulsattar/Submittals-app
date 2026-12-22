@@ -1,11 +1,21 @@
 import { describe, expect, it } from 'vitest';
 import type { KpiSummary } from '@innovo/contracts';
 import { kpis } from '../project/test-utils';
-import { inLens, ledgerOf } from './ledger-model';
+import { ledgerOf } from './ledger-model';
 import { sparklinePoints } from './sparkline';
+
+/** The distribution as the API sends it: each status with the figure the project counts it in. */
+const distribution: KpiSummary['statusDistribution'] = [
+  { status: 'A', description: 'Approved', count: 0, rate: 0, category: 'APPROVED' },
+  { status: 'B', description: 'Approved as Noted', count: 1614, rate: 0.9522, category: 'APPROVED' },
+  { status: 'C', description: 'Revise and Resubmit', count: 31, rate: 0.0183, category: 'REJECTED' },
+  { status: 'D', description: 'Rejected', count: 0, rate: 0, category: 'REJECTED' },
+  { status: 'UR', description: 'Under Review', count: 50, rate: 0.0295, category: 'UNDER_REVIEW' },
+];
 
 const withTrend: KpiSummary = {
   ...kpis,
+  statusDistribution: distribution,
   fileLastSavedAt: '2026-10-19T09:00:00.000Z',
   monthlyProgress: {
     reportMonth: '2026-10',
@@ -33,7 +43,7 @@ describe('ledgerOf', () => {
   it('adds the Excel saved time to Overdue only, never a combined log split (D40)', () => {
     const ledger = ledgerOf(withTrend);
     expect(ledger.lead.extra).toEqual([]);
-    expect(ledger.rest[2]?.extra).toEqual(['Excel 19 Oct 2026 · 09:00']);
+    expect(ledger.rest[2]?.extra).toEqual(['Excel 19 Oct 2026 · 13:00']);
     expect(ledger.rest[0]?.extra).toEqual([]);
     expect(ledgerOf({ ...withTrend, fileLastSavedAt: null }).rest[2]?.extra).toEqual([]);
   });
@@ -41,18 +51,28 @@ describe('ledgerOf', () => {
   it('names the letters with the descriptions the API sent and passes the trend through', () => {
     const ledger = ledgerOf(withTrend);
     expect(ledger.lead.codes).toEqual([
-      { code: 'A', description: undefined },
+      { code: 'A', description: 'Approved' },
       { code: 'B', description: 'Approved as Noted' },
     ]);
+    expect(ledger.lead.open).toEqual({ status: ['A', 'B'] });
+    expect(ledger.rest[0]?.open).toEqual({ status: ['UR'] });
+    expect(ledger.rest[1]?.codes.map((c) => c.code)).toEqual(['C', 'D']);
     expect(ledger.trend).toEqual([0.25, 0.5]);
   });
 
-  it('puts a figure in the lens when it counts one of the lit letters', () => {
-    const { lead, rest } = ledgerOf(withTrend);
-    expect(inLens(lead, ['B'])).toBe(true);
-    expect(inLens(lead, ['C', 'D'])).toBe(false);
-    expect(inLens(rest[2] ?? lead, ['C'])).toBe(false);
-    expect(inLens(lead, null)).toBe(false);
+  it("takes a figure's letters from the project's status codes, never from a fixed list", () => {
+    const onlyA = distribution.map((s) => (s.status === 'B' ? { ...s, category: 'OTHER' as const } : s));
+    const { lead } = ledgerOf({ ...withTrend, statusDistribution: onlyA });
+    expect(lead.codes.map((c) => c.code)).toEqual(['A']);
+    expect(lead.open).toEqual({ status: ['A'] });
+  });
+
+  it('shows no letters and opens nothing for a month frozen before the statuses carried their figure', () => {
+    const frozen = distribution.map(({ status, description, count, rate }) => ({ status, description, count, rate }));
+    const { lead, rest } = ledgerOf({ ...withTrend, statusDistribution: frozen });
+    expect(lead.codes).toEqual([]);
+    expect(lead.open).toBeUndefined();
+    expect(rest[2]?.open).toEqual({ overdue: true });
   });
 });
 

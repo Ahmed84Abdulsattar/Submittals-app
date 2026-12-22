@@ -1,0 +1,8 @@
+/*
+ * Type roles on the brand scale (12 / 14 / 16 / 20 / 24 / 32 / 40):
+ *   overline  12 / 500, sentence case: title-block labels, field-group labels, "Danger zone".
+ *   lead      16 / 600: the empty-state sentence, the lesson title.
+ *   ledger    40 / 600: the KPI strip's leading value (the other columns use text-3xl, 32).
+ * The variables are declared in tokens.css, inside its @theme block after `--text-*: initial` (a @theme here is wiped by
+ * that reset).
+ */

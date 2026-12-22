@@ -13,6 +13,8 @@ import type {
 import { ToastProvider } from '@innovo/ui';
 import { ApiProvider, type ApiClient } from '@/shared/api';
 import { mockClient, projectMethods } from '@/shared/project/test-utils';
+import { fileSummary as sharedFileSummary } from '@/shared/test/files';
+import { meWith as sharedMeWith } from '@/shared/test/me';
 import { ImportPage } from './import-page';
 
 export const ADMIN: readonly Permission[] = [
@@ -31,15 +33,7 @@ export const ADMIN: readonly Permission[] = [
 export const ENGINEER: readonly Permission[] = ['projects:read', 'sync:read', 'sync:run'];
 export const VIEWER: readonly Permission[] = ['projects:read', 'sync:read'];
 
-export const meWith = (permissions: readonly Permission[]): Me => ({
-  id: 'u1',
-  name: 'Demo',
-  email: 'demo@innovogroup.com',
-  role: 'ADMIN',
-  permissions: [...permissions],
-  projectIds: ['p1'],
-  mustChangePassword: false,
-});
+export const meWith = (permissions: readonly Permission[]): Me => sharedMeWith(permissions, { name: 'Demo', email: 'demo@innovogroup.com' });
 
 export const counts: SyncRun['counts'] = {
   rows: 120,
@@ -98,7 +92,7 @@ export function renderImport(permissions: readonly Permission[], overrides: Part
     ...projectMethods(),
     getMe: () => Promise.resolve(meWith(permissions)),
     getSharePointStatus: () => Promise.resolve(sharePointOff),
-    getAppConfig: () => Promise.resolve({ allowLogEdits: true, sharepointConfigured: false, allowedEmailDomain: 'innovogroup.com', correctableFields: { SD: [], MS: [], AB: [] } }),
+    getAppConfig: () => Promise.resolve({ allowLogEdits: true, sharepointConfigured: false, allowedEmailDomain: 'innovogroup.com', correctableFields: { SD: [], MS: [], AB: [] }, today: '2026-12-21', businessTimeZone: 'Asia/Dubai' }),
     getImportAttention: () => Promise.resolve(attention()),
     listMonthsAwaitingClose: () => Promise.resolve({ items: [] }),
     listSourceFiles: () => Promise.resolve({ items: [sourceFile] }),
@@ -160,22 +154,9 @@ export const sharePointOff: SharePointStatus = {
   folders: [],
 };
 
-export const fileSummary = (overrides: Partial<FileSummary> = {}): FileSummary => ({
-  id: 'f1',
-  fileName: 'i128 SD Log.xlsx',
-  project: { id: 'p1', code: 'i128', name: 'Project i128' },
-  logType: 'SD',
-  format: 'UNIFIED',
-  origin: 'UPLOAD',
-  uploadedBy: { id: 'u1', name: 'Demo' },
-  uploadedAt: '2026-11-16T09:15:00.000Z',
-  lastModifiedAt: '2026-11-15T08:00:00.000Z',
-  status: 'IN_USE',
-  counts: { added: 3, changed: 2, removed: 0 },
-  rowsToReview: 0,
-  refusedReason: null,
-  ...overrides,
-});
+/** The shared file of the tests, uploaded by the demo admin and with nothing removed. */
+export const fileSummary = (overrides: Partial<FileSummary> = {}): FileSummary =>
+  sharedFileSummary({ uploadedBy: { id: 'u1', name: 'Demo' }, counts: { added: 3, changed: 2, removed: 0 }, ...overrides });
 
 export const attention = (overrides: Partial<ImportAttention> = {}): ImportAttention => ({
   waitingSyncs: 0,

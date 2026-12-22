@@ -116,6 +116,12 @@ export class PrismaUserRepository implements UserRepository {
     });
   }
 
+  async lockForSignIn(id: string): Promise<Account | null> {
+    if (!isUuid(id)) return null;
+    const locked = await this.db.$queryRaw<{ id: string }[]>`SELECT id FROM users WHERE id = ${id}::uuid FOR UPDATE`;
+    return locked.length === 0 ? null : this.findById(id);
+  }
+
   async saveLock(id: string, lock: LockState): Promise<void> {
     await this.db.user.update({
       where: { id },

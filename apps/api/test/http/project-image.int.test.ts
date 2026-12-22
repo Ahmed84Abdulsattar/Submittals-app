@@ -15,6 +15,8 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createProject } from '../db/factories';
 import { startTestDatabase, type TestDatabase } from '../db/test-database';
 import { startHarness, type Harness } from '../submittals/support';
+import { waitFor, waitingOn } from '../dbtests/locks';
+import { withClient } from '../support/pg-client';
 
 const PASSWORD = 'A-new-password-for-tests-1';
 type Server = ReturnType<INestApplication['getHttpServer']>;
@@ -215,7 +217,9 @@ describe('project photo (HTTP, PostgreSQL, local storage)', () => {
     await taken;
     let finished = false;
     const removal = admin.send('delete', path()).then((reply) => ((finished = true), reply));
-    await new Promise((resolve) => setTimeout(resolve, 500));
+    // Proof that the removal waits on the row lock, read from the database rather than guessed from a delay.
+    await withClient(db.ownerUrl, (observer) =>
+      waitFor(async () => (await waitingOn(observer, 'transactionid')) + (await waitingOn(observer, 'tuple')) > 0, 'the removal to wait on the row lock'));
     expect(finished).toBe(false);
     expect(await db.prisma.projectImage.count({ where: { projectId: h.projectId } })).toBe(1);
     release();

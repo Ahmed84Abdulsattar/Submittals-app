@@ -5,7 +5,7 @@ import { MAX_PROJECT_IMAGE_BYTES, PROJECT_IMAGE_TYPES, type Project } from '@inn
 import { Button, Modal, PhotoField, useToast, type FocalPoint, type PhotoFieldValue } from '@innovo/ui';
 import { ApiError } from '@/shared/api';
 import { useSaveProjectPhoto } from '../hooks/use-project-image';
-import { DEFAULT_FOCAL_POINT, planOf, toFocalPoint, type PhotoDraft, type PhotoPlan } from '../lib/photo';
+import { DEFAULT_FOCAL_POINT, PHOTO_PLACES, planOf, toFocalPoint, type PhotoDraft, type PhotoPlan } from '../lib/photo';
 import { settingsMessages } from '../messages';
 
 const m = settingsMessages.photo;
@@ -134,7 +134,7 @@ export function PhotoEditorDialog({ project, onClose }: Props) {
         onFocalChange={photo.moveFocal}
         onRemove={save.clearing(photo.remove)}
         code={project.code}
-        title={project.name}
+        thumbPlaces={PHOTO_PLACES}
         accept={PROJECT_IMAGE_TYPES}
         maxBytes={MAX_PROJECT_IMAGE_BYTES}
         busy={save.saving}

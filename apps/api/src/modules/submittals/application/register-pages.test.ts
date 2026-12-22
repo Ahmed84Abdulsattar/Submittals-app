@@ -1,6 +1,8 @@
 import { refKeyOf, type Correction, type LogType } from '@innovo/domain';
 import { describe, expect, it } from 'vitest';
 import { FixedClock } from '../../../platform/clock';
+import { ExportAudit } from './export-audit';
+import { RecordingAuditTrail } from '../../../platform/persistence/testing';
 import { ProjectNotFoundError } from '../domain/errors';
 import type { FilterOptionValues } from '../domain/filter-options';
 import type { RegisterQuery } from '../domain/register-query';
@@ -136,13 +138,33 @@ describe('the project register on the same path (ADR-0029 B6)', () => {
     pages.ids = ['r3', 'r1'];
     const exporter = new ExportRegister(registerPages, index, NO_FILE, new FixedClock(new Date('2026-12-18T08:00:00Z')), {
       businessTimeZone: 'Asia/Dubai',
-    });
+    }, new ExportAudit(new RecordingAuditTrail()));
     const sheets = await exporter.sheets('p1', { logType: 'SD' });
     expect(calls).toEqual(['ensure p1 SD', 'allIds p1 SD']);
     expect(sheets.map((s) => [s.name, s.rows.map((r) => r[0])])).toEqual([['SD Log', ['B-1', 'A-1']]]);
     pages.ids = [];
     expect((await exporter.sheets('p1', { logType: 'SD' })).map((s) => [s.name, s.rows.length])).toEqual([
       ['Register', 0],
+    ]);
+  });
+
+  it('ExportRegister audits every produced file with the project, log, period and file name', async () => {
+    const { pages, index, registerPages } = world();
+    pages.ids = ['r3', 'r1'];
+    const trail = new RecordingAuditTrail();
+    const clock = new FixedClock(new Date('2026-12-18T08:00:00Z'));
+    const exporter = new ExportRegister(registerPages, index, NO_FILE, clock, { businessTimeZone: 'Asia/Dubai' }, new ExportAudit(trail));
+    const file = await exporter.execute('p1', { logType: 'SD', fromMonth: '2026-09', toMonth: '2026-11' });
+    expect(file.fileName).toBe('P1-SD-2026-09_to_2026-11.xlsx');
+    expect(trail.entries).toEqual([
+      {
+        action: 'export.created',
+        entityType: 'project',
+        entityId: 'p1',
+        projectId: 'p1',
+        actorId: null,
+        after: { kind: 'register', format: 'xlsx', logType: 'SD', period: '2026-09_to_2026-11', fileName: file.fileName },
+      },
     ]);
   });
 });

@@ -1,5 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { CLOCK, type Clock } from '../../../platform/clock';
+import { AUDIT_TRAIL, UNIT_OF_WORK, type AuditTrail, type UnitOfWork } from '../../../platform/persistence';
+import { importAuditRecord } from './import-audit';
 import { plainStatusOf } from '../domain/file-status';
 import { FileNotDeletableError, ProjectArchivedError, NotPermittedError, SourceFileNotFoundError } from '../domain/errors';
 import { FILE_CATALOG, type FileCatalog } from './file-catalog';
@@ -7,21 +9,15 @@ import { OldFormatLog } from './old-format-log';
 import { PreviousFile } from './previous-file';
 import {
   FILE_REPOSITORY,
-  IMPORT_AUDIT,
-  IMPORT_UNIT_OF_WORK,
   PROJECTS_DIRECTORY,
   SYNC_ROWS,
   type Actor,
   type FileRepository,
-  type ImportAudit,
   type ProjectsDirectory,
   type StoredFile,
   type SyncRows,
-  type UnitOfWork,
 } from './ports';
 import { FileRestorer } from './restore-file';
-import type { RunResult } from './run-applier';
-import { RunEvents } from './run-events';
 
 /**
  * D32: an admin deletes an uploaded file, whatever its status: the file and its submittals go for good (the stored blob may
@@ -37,11 +33,10 @@ export class DeleteFile {
     @Inject(FILE_REPOSITORY) private readonly files: FileRepository,
     @Inject(FILE_CATALOG) private readonly catalog: FileCatalog,
     @Inject(SYNC_ROWS) private readonly rows: SyncRows,
-    @Inject(IMPORT_UNIT_OF_WORK) private readonly uow: UnitOfWork,
+    @Inject(UNIT_OF_WORK) private readonly uow: UnitOfWork,
     @Inject(FileRestorer) private readonly restorer: FileRestorer,
     @Inject(PreviousFile) private readonly previousOf: PreviousFile,
-    @Inject(IMPORT_AUDIT) private readonly audit: ImportAudit,
-    @Inject(RunEvents) private readonly events: RunEvents,
+    @Inject(AUDIT_TRAIL) private readonly audit: AuditTrail,
     @Inject(OldFormatLog) private readonly oldFormat: OldFormatLog,
   ) {}
 
@@ -62,24 +57,20 @@ export class DeleteFile {
     const at = this.clock.now();
     const out = await this.uow.run(async () => {
       // The previous file comes back first: rows both files share move to it and so survive the purge below.
-      const restored: RunResult | null =
-        previous === null || bytes === null || project === null
-          ? null
-          : await this.restorer.reapply({ actor, file: previous, project, bytes, at, replacesFileId: previous.source === 'LEGACY' ? file.id : null });
+      if (previous !== null && bytes !== null && project !== null)
+        await this.restorer.reapply({ actor, file: previous, project, bytes, at, replacesFileId: previous.source === 'LEGACY' ? file.id : null });
       const deleted = await this.rows.purgeFile(file.id);
       if (oldLog !== null) await this.oldFormat.bringBack(oldLog, actor.userId);
       if (!(await this.files.deleteWithRuns(file.id))) throw new FileNotDeletableError('Something still depends on this file, so it was kept.');
-      await this.audit.record({
+      await this.audit.record(importAuditRecord({
         projectId: file.projectId,
         actorId: actor.userId,
         action: 'source-file.deleted',
         runId: file.id,
         detail: { fileName: file.fileName, status: file.status, submittalsDeleted: deleted, restoredFileId },
-      });
-      return { restored, deleted };
+      }));
+      return { deleted };
     });
-    await out.restored?.afterCommit();
-    if (out.restored !== null) await this.events.announce(out.restored.write);
     return { restoredFileId, submittalsDeleted: out.deleted };
   }
 
@@ -95,7 +86,7 @@ export class DeleteFile {
         if (!(await this.files.deleteWithRuns(id))) throw new FileNotDeletableError('Something still depends on this file, so it was kept.');
       }
       const detail = { fileName: file.fileName, status: file.status, submittalsDeleted: 0, restoredFileId: null };
-      await this.audit.record({ projectId: null, actorId: actor.userId, action: 'source-file.deleted', runId: file.id, detail });
+      await this.audit.record(importAuditRecord({ projectId: null, actorId: actor.userId, action: 'source-file.deleted', runId: file.id, detail }));
     });
     return { restoredFileId: null, submittalsDeleted: 0 };
   }

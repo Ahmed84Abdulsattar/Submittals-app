@@ -4,13 +4,13 @@ import { LOOK_ALIKE, listedIn, type FixKind } from '../lib/counts';
 import { firstPageOf, placeIn, type GroupView } from '../lib/group-view';
 import { updatesMessages as text } from '../messages';
 import { GroupList, rowColumns } from './group-list';
-import { KindPicker, type Kind } from './kind-picker';
+import { KindPicker, MASTER_DETAIL, type Kind } from './kind-picker';
 import { LookAlikes } from './look-alikes';
 
 const COLUMNS: Column<DataCheckItem>[] = [
   { id: 'excelRow', header: text.columns.excelRow, width: '6rem', cell: (r) => <span className="font-medium tabular-nums">{r.excelRow ?? '–'}</span> },
   ...rowColumns<DataCheckItem>(),
-  { id: 'file', header: text.columns.file, width: '12rem', truncate: true, cellTitle: (r) => r.fileName, cell: (r) => r.fileName },
+  { id: 'file', header: text.columns.file, width: '12rem', wrap: true, clamp: 2, cell: (r) => r.fileName },
 ];
 
 /** The mistakes found, then the names that look alike, when there are any. */
@@ -53,8 +53,12 @@ export function ToFix(props: ToFixProps) {
   return (
     <div className="space-y-5">
       <p className="max-w-prose text-pretty text-sm">{data.groups.length === 0 ? text.fix.empty : text.fix.rows(data.rows, listedIn(data.groups))}</p>
-      <KindPicker label={text.kinds.fix} kinds={kinds} chosen={chosen} onChoose={(id) => onView(firstPageOf(id))} />
-      {chosen === LOOK_ALIKE ? <LookAlikes pairs={data.lookAlikes} {...placeIn(view, LOOK_ALIKE, onView)} /> : <Mistakes {...props} id={chosen} />}
+      <div className={MASTER_DETAIL}>
+        <KindPicker label={text.kinds.fix} kinds={kinds} chosen={chosen} onChoose={(id) => onView(firstPageOf(id))} />
+        <div className="min-w-0">
+          {chosen === LOOK_ALIKE ? <LookAlikes pairs={data.lookAlikes} {...placeIn(view, LOOK_ALIKE, onView)} /> : <Mistakes {...props} id={chosen} />}
+        </div>
+      </div>
     </div>
   );
 }

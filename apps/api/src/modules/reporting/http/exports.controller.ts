@@ -1,6 +1,6 @@
 import type { LogTypeQuery } from '@innovo/contracts';
 import { Controller, Get, Header, Inject, Param, Query, StreamableFile } from '@nestjs/common';
-import { RequirePermission } from '../../../common';
+import { ExcelExportRoute, RequirePermission } from '../../../common';
 import { ExportMonthReport } from '../application/export-month-report';
 import { ExportSnapshot, type ExportFile } from '../application/export-snapshot';
 import { safeFileName } from '../../../platform/file-name';
@@ -13,7 +13,10 @@ const asDownload = (file: ExportFile): StreamableFile =>
     disposition: `attachment; filename="${safeFileName(file.fileName.replace(/[\\/]/g, '_'))}"`,
   });
 
-/** Month-end exports: the frozen figures and rows of ONE log type of a closed month (D40) as .xlsx or .pdf, and its logs in one PDF. */
+/**
+ * Month-end exports: the frozen figures and rows of ONE log type of a closed month (D40) as .xlsx or .pdf, and its logs in
+ * one PDF. Each file is built whole in memory, so every route goes through the export gate (503 SERVICE_BUSY when full).
+ */
 @Controller('projects/:projectId/snapshots/:month')
 export class ExportsController {
   constructor(
@@ -23,6 +26,7 @@ export class ExportsController {
 
   @Get('export.xlsx')
   @RequirePermission('snapshot:read')
+  @ExcelExportRoute()
   @Header('cache-control', 'no-store')
   async xlsx(
     @Param('projectId') projectId: string,
@@ -34,6 +38,7 @@ export class ExportsController {
 
   @Get('report.pdf')
   @RequirePermission('snapshot:read')
+  @ExcelExportRoute()
   @Header('cache-control', 'no-store')
   async allLogs(@Param('projectId') projectId: string, @Param('month', monthPipe) month: string): Promise<StreamableFile> {
     return asDownload(await this.report.execute(projectId, month));
@@ -41,6 +46,7 @@ export class ExportsController {
 
   @Get('export.pdf')
   @RequirePermission('snapshot:read')
+  @ExcelExportRoute()
   @Header('cache-control', 'no-store')
   async pdf(
     @Param('projectId') projectId: string,

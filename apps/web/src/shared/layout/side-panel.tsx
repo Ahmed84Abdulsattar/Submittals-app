@@ -21,9 +21,9 @@ interface SidePanelProps {
 }
 
 /**
- * Floating glass rail for 1024 px and up (v3 §12.3): `fixed`, outside any scroll container, so the document scrolls and
- * the panel never moves. The Sidebar insets itself 12 px, so the fixed column is one viewport tall. Below 1280 px the
- * expanded rail floats over the content (`overlay`); the content keeps its 100 px margin. From 1280 px the panel is pinned:
+ * Glass panel for 1024 px and up (v3 §12.3): `fixed` and flush against the window edge, outside any scroll container,
+ * so the document scrolls and the panel never moves; the column is one viewport tall. Below 1280 px the expanded panel
+ * floats over the content (`overlay`); the content keeps the 72 px rail margin. From 1280 px the panel is pinned:
  * choosing a link or pressing Esc leaves it as it is (only its collapse button, or "[", changes the saved choice).
  */
 export function SidePanel({ collapsed, onCollapsedChange, overlay }: SidePanelProps) {

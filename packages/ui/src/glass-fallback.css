@@ -1,5 +1,5 @@
 /*
- * Opaque fallbacks for every glass material (docs/design/v2-direction.md 9.4). One place, so the readable version is
+ * Opaque fallbacks for every translucent material. One place, so the readable version is
  * never out of step. They apply when:
  *   - the browser has no backdrop-filter,
  *   - the user asks for reduced transparency,
@@ -15,6 +15,7 @@
     --glass-overlay: var(--solid-overlay);
     --glass-tooltip: var(--solid-tooltip);
     --glass-sticky: var(--solid-sticky);
+    --glass-head: var(--solid-card);
     --glass-card: var(--solid-card);
     --glass-card-top: var(--solid-card);
     --glass-card-bottom: var(--solid-card);
@@ -26,6 +27,7 @@
     --glass-filter-overlay: none;
     --glass-filter-tooltip: none;
     --glass-filter-sticky: none;
+    --glass-filter-head: none;
     --glass-filter-card: none;
   }
 }
@@ -37,6 +39,7 @@
     --glass-overlay: var(--solid-overlay);
     --glass-tooltip: var(--solid-tooltip);
     --glass-sticky: var(--solid-sticky);
+    --glass-head: var(--solid-card);
     --glass-card: var(--solid-card);
     --glass-card-top: var(--solid-card);
     --glass-card-bottom: var(--solid-card);
@@ -48,6 +51,7 @@
     --glass-filter-overlay: none;
     --glass-filter-tooltip: none;
     --glass-filter-sticky: none;
+    --glass-filter-head: none;
     --glass-filter-card: none;
   }
 }
@@ -59,6 +63,7 @@
     --glass-overlay: Canvas;
     --glass-tooltip: Canvas;
     --glass-sticky: Canvas;
+    --glass-head: Canvas;
     --glass-card: Canvas;
     --glass-card-top: Canvas;
     --glass-card-bottom: Canvas;
@@ -74,6 +79,7 @@
     --glass-filter-overlay: none;
     --glass-filter-tooltip: none;
     --glass-filter-sticky: none;
+    --glass-filter-head: none;
     --glass-filter-card: none;
   }
   .glass-card {
@@ -113,6 +119,7 @@
   --glass-overlay: var(--solid-overlay);
   --glass-tooltip: var(--solid-tooltip);
   --glass-sticky: var(--solid-sticky);
+  --glass-head: var(--solid-card);
   --glass-card: var(--solid-card);
   --glass-card-top: var(--solid-card);
   --glass-card-bottom: var(--solid-card);
@@ -124,6 +131,7 @@
   --glass-filter-overlay: none;
   --glass-filter-tooltip: none;
   --glass-filter-sticky: none;
+  --glass-filter-head: none;
   --glass-filter-card: none;
 }
 

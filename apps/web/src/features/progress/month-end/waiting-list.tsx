@@ -39,7 +39,7 @@ interface RowsProps extends Omit<WaitingListProps, 'items' | 'state'> {
   open: boolean;
 }
 
-function Rows({ rows, projectId, month, open, onPick }: RowsProps) {
+function WaitingRows({ rows, projectId, month, open, onPick }: RowsProps) {
   const list = useChosenInView(`${projectId}:${month}:${open}`);
   return (
     <ul ref={list} aria-label={m.heading} className="m-0 max-h-[50dvh] min-h-0 flex-1 list-none space-y-1 overflow-y-auto overscroll-contain p-0 pe-1 lg:max-h-none">
@@ -54,7 +54,7 @@ function Rows({ rows, projectId, month, open, onPick }: RowsProps) {
 function OpenNow({ item, onPick }: { item: MonthAwaitingClose; onPick: () => void }) {
   return (
     <section aria-label={m.openNow} className="space-y-1">
-      <p className="m-0 text-caption text-fg-muted">{m.openNow}</p>
+      <p className="m-0 text-xs text-fg-muted">{m.openNow}</p>
       <ul className="m-0 list-none p-0">
         <WaitingRow item={item} current onPick={onPick} />
       </ul>
@@ -89,10 +89,10 @@ function Picker({ chosen, total, open, controls, onToggle }: PickerProps) {
       aria-expanded={open}
       aria-controls={controls}
       onClick={onToggle}
-      className="ui-focus ui-press flex min-h-11 w-full cursor-pointer items-center justify-between gap-3 rounded-xl border border-edge-tint bg-tint px-3 py-2 text-start text-fg hover:bg-tint-hover active:bg-tint-press lg:hidden"
+      className="ui-focus ui-press flex min-h-11 w-full cursor-pointer items-center justify-between gap-3 rounded-md border border-edge-tint bg-tint px-3 py-2 text-start text-fg hover:bg-tint-hover active:bg-tint-press lg:hidden"
     >
       <span className="min-w-0">
-        <span className="block text-caption text-fg-muted">{`${m.heading}: ${total}`}</span>{' '}
+        <span className="block text-xs text-fg-muted">{`${m.heading}: ${total}`}</span>{' '}
         <span className="block text-sm font-semibold wrap-anywhere">
           {chosen ? `${chosen.project.code} · ${chosen.project.name}, ${formatMonth(chosen.month)}` : m.choose}
         </span>
@@ -119,15 +119,15 @@ export function WaitingList({ items, state, projectId, month, onPick }: WaitingL
       <Picker chosen={chosen} total={items.length} open={open} controls={id} onToggle={() => setOpen(!open)} />
       <div id={id} className={cx('flex-col gap-3 lg:flex lg:max-h-[calc(100dvh-13rem)] lg:min-h-80', open ? 'flex' : 'hidden')}>
         <div className="flex flex-wrap items-baseline justify-between gap-x-3">
-          <h2 className="m-0 text-title font-semibold">{m.heading}</h2>
+          <h2 className="m-0 text-base font-semibold">{m.heading}</h2>
           <p role="status" className="m-0 text-sm text-fg-muted tabular-nums">
             {m.count(shown.length, items.length)}
           </p>
         </div>
         <WaitingTools items={items} state={state} />
-        {items.length > 1 && <p className="m-0 text-caption text-fg-muted">{m.order}</p>}
+        {items.length > 1 && <p className="m-0 text-xs text-fg-muted">{m.order}</p>}
         {chosen && !shown.includes(chosen) && <OpenNow item={chosen} onPick={pick} />}
-        {shown.length === 0 ? <NoMatch onClear={() => setFilter({ q: '', month: null })} /> : <Rows rows={shown} {...{ projectId, month, open }} onPick={pick} />}
+        {shown.length === 0 ? <NoMatch onClear={() => setFilter({ q: '', month: null })} /> : <WaitingRows rows={shown} {...{ projectId, month, open }} onPick={pick} />}
         <div className="empty:hidden">
           <CloseOlder items={items} projectId={projectId} />
         </div>

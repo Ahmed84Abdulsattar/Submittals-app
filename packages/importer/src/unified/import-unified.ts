@@ -1,6 +1,7 @@
 import { NO_DASHBOARD_VALUES, type DashboardValues, type IsoDate, type RowWarning } from '@innovo/domain';
 import { ImportLimitError } from '../limits';
 import { readWorkbook, type ReadWorkbook, type WorkbookInput } from '../sheet-reader';
+import { countByCode } from '../warning-counts';
 import { readDashboard } from './dashboard-sheet';
 import { checkHeaderRow, headerWarnings, selectProfile, sheetNamesOfProfile } from './file-checks';
 import { DEFAULT_DISCIPLINES, defaultDisciplineWarnings, unresolvedDefaults, type Disciplines } from './disciplines';
@@ -82,12 +83,6 @@ function limitRejection(error: ImportLimitError): FileRejection {
 function rowEnv(profile: MappingProfile, match: HeaderMatch, date1904: boolean): RowEnv {
   const columns = new Map<UnifiedField, number>(match.matched.map((m) => [m.field, m.column]));
   return { profile, columns, custom: match.custom, date1904 };
-}
-
-function countByCode(warnings: readonly RowWarning[]): Record<string, number> {
-  const counts: Record<string, number> = {};
-  for (const w of warnings) counts[w.code] = (counts[w.code] ?? 0) + 1;
-  return counts;
 }
 
 function open(input: WorkbookInput, profiles: readonly MappingProfile[]): ReadWorkbook | FileRejection {

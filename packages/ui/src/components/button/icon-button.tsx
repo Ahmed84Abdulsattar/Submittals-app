@@ -28,7 +28,7 @@ export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(functio
         aria-label={label}
         aria-pressed={pressed}
         className={cx(
-          'ui-focus ui-press ui-pop relative inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full text-fg before:absolute before:-inset-1 before:content-[""] disabled:cursor-not-allowed disabled:opacity-(--opacity-disabled)',
+          'ui-focus ui-press ui-pop relative inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-md text-fg before:absolute before:-inset-1 before:content-[""] disabled:cursor-not-allowed disabled:opacity-(--opacity-disabled)',
           pressed ? 'bg-aqua/16' : 'bg-tint hover:bg-tint-hover active:bg-tint-press',
           className,
         )}

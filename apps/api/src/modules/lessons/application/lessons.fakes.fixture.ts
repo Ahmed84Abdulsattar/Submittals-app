@@ -5,7 +5,8 @@ import { DecideLesson, ProposeChange, SubmitLesson, WithdrawChange } from './les
 import { AddLesson, ChangeLesson, DeleteLesson, GetLesson, ListLessons } from './lesson-use-cases';
 import { reviewStateOf } from './lesson-view';
 import { LessonWriter } from './lesson-writer';
-import type { LessonAuditEntry, LessonQuery, LessonRepository, LessonWrite, StoredLesson } from './ports';
+import { ImmediateUnitOfWork, RecordingAuditTrail } from '../../../platform/persistence/testing';
+import type { LessonQuery, LessonRepository, LessonWrite, StoredLesson } from './ports';
 
 export const author: LessonActor = { id: 'author', canApprove: false };
 export const other: LessonActor = { id: 'other', canApprove: false };
@@ -99,21 +100,13 @@ function changeOf({ proposedById, ...change }: NonNullable<LessonWrite['change']
   return { ...change, proposedBy: named(proposedById) };
 }
 
-class MemoryAudit {
-  readonly entries: LessonAuditEntry[] = [];
-  record(entry: LessonAuditEntry): Promise<void> {
-    this.entries.push(entry);
-    return Promise.resolve();
-  }
-}
-
-const directly = { run: <T>(work: () => Promise<T>) => work() };
+const directly = new ImmediateUnitOfWork();
 const clock: Clock = { now: () => new Date(NOW), today: () => NOW.slice(0, 10) };
 
 /** Every use case of the module on one in-memory repository and audit. */
 export function lessonApp() {
   const lessons = new MemoryLessons();
-  const audit = new MemoryAudit();
+  const audit = new RecordingAuditTrail();
   const writer = new LessonWriter(lessons, audit, directly);
   const get = new GetLesson(lessons);
   const review = new DecideLesson(writer, clock);

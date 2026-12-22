@@ -1,6 +1,7 @@
 import type { LookAhead, PortfolioSubmittalQuery, Submittal } from '@innovo/contracts';
 import { addDays } from '@innovo/domain';
 import type { ReportFilters } from '@/shared/filters';
+import { LIST_PAGE_SIZE } from '@/shared/lists';
 
 /** The two lists: what we submit, and what the consultant returns. */
 export type Step = 'submit' | 'back';
@@ -11,8 +12,6 @@ const WINDOWS: Readonly<Record<Step, Readonly<Record<Weeks, LookAhead>>>> = {
   back: { 2: 'RETURN_14', 4: 'RETURN_28' },
 };
 
-export const PAGE_SIZE = 25;
-
 /** One page of a list, the nearest date first. The API decides which rows are ahead. */
 export function stepQuery(step: Step, weeks: Weeks, filters: ReportFilters, page: number): PortfolioSubmittalQuery {
   return {
@@ -20,7 +19,7 @@ export function stepQuery(step: Step, weeks: Weeks, filters: ReportFilters, page
     lookAhead: WINDOWS[step][weeks],
     sort: { field: step === 'submit' ? 'plannedSubmissionDate' : 'dueDate', direction: 'asc' },
     page,
-    pageSize: PAGE_SIZE,
+    pageSize: LIST_PAGE_SIZE,
   };
 }
 

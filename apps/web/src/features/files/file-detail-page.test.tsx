@@ -68,12 +68,18 @@ describe('File detail', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'i128 SD Log.xlsx' })).toBeTruthy();
     const block = screen.getByLabelText('About this file');
     expect(within(block).getByText('Excel last saved')).toBeTruthy();
-    expect(within(block).getByText('15 Nov 2026 · 08:00')).toBeTruthy();
+    expect(within(block).getByText('15 Nov 2026 · 12:00')).toBeTruthy();
     const track = screen.getByRole('list', { name: 'File lifecycle' });
     const nodes = within(track).getAllByRole('listitem');
     expect(nodes.map((n) => n.textContent?.replace(/\d.*$/, ''))).toEqual(['Uploaded', 'Read', 'In use', 'Replaced / Undone']);
     expect(nodes[2]?.getAttribute('aria-current')).toBe('step');
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
+    const trail = screen.getByRole('navigation', { name: 'Breadcrumb' });
+    expect(within(trail).getAllByRole('link').map((a) => [a.textContent, a.getAttribute('href')])).toEqual([
+      ['Import and sync', '/import'],
+      ['Files', '/import/files'],
+    ]);
+    expect(within(trail).getByText('i128 SD Log.xlsx').getAttribute('aria-current')).toBe('page');
   });
 
   it('names an As Built file’s log in the title block (D41)', async () => {
@@ -97,7 +103,8 @@ describe('File detail', () => {
 
   it('shows the reason a file was refused', async () => {
     render({ getFile: () => Promise.resolve(fileDetail({ status: 'REFUSED', refusedReason: 'The Project Code cell is empty.', allowed: { undo: false, reuse: false, delete: true } })) });
-    const card = await screen.findByRole('alert', { name: 'This file was refused' });
+    const card = (await screen.findByText('This file was refused')).closest('[role="alert"]') as HTMLElement;
+    expect(card.getAttribute('data-tone')).toBe('danger');
     expect(within(card).getByText('The Project Code cell is empty.')).toBeTruthy();
     expect(within(card).getByText(/Correct the file and upload it again, or delete it/)).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Delete' })).toBeTruthy();
@@ -111,7 +118,9 @@ describe('File detail', () => {
 
   it('is for administrators only', async () => {
     render({}, 'ENGINEER');
-    expect(await screen.findByText('Only administrators can see the uploaded files.')).toBeTruthy();
+    const state = await screen.findByTestId('no-access');
+    expect(within(state).getByRole('heading', { name: 'Only administrators see the uploaded files' })).toBeTruthy();
+    expect(within(state).getByRole('link', { name: 'Go to the dashboard' })).toBeTruthy();
   });
 });
 

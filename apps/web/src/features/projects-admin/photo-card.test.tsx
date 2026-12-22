@@ -36,6 +36,11 @@ const choose = (file: File) => {
 };
 const dialog = () => screen.queryByRole('dialog');
 const click = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
+/** The editor's code loads when it is first opened: wait for the dialog. */
+const openEditor = async (name: 'Add photo' | 'Change photo') => {
+  click(name);
+  await screen.findByRole('dialog');
+};
 const nudgeFocal = () => {
   const handle = screen.getByRole('slider', { name: 'Focal point' });
   fireEvent.keyDown(handle, { key: 'ArrowRight' });
@@ -75,10 +80,17 @@ describe('Project photo draft (D43, D50)', () => {
 describe('Project photo in settings (D50)', () => {
   it('shows a read-only preview with one "Change photo" button and no editor', () => {
     renderCard(withPhoto);
-    expect(screen.getByText('Dashboard banner')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Change photo' })).toBeTruthy();
+    // The photo whole, then the small square as the project dashboard (48 px) and the lists (28 px) show it.
+    expect(screen.getByRole('img', { name: `Photo of ${project.name}` }).getAttribute('src')).toBe(image.url);
+    const thumbs = screen.getByTestId('photo-thumbs');
+    expect([...thumbs.querySelectorAll('.ui-thumb')].map((t) => t.getAttribute('data-size'))).toEqual(['lg', 'sm']);
+    expect([...thumbs.querySelectorAll('.ui-thumb img')].map((i) => i.getAttribute('src'))).toEqual([image.thumbUrl, image.thumbUrl]);
+    expect(thumbs.textContent).toContain('Project dashboard');
+    expect(thumbs.textContent).toContain('Lists and project picker');
+    // No banner any more: the dashboard has none.
+    expect(screen.queryByText('Dashboard banner')).toBeNull();
     // D54: caption and action on one row, the action inside the figure caption.
-    expect(screen.getByRole('button', { name: 'Change photo' }).closest('figcaption')?.textContent).toContain('Dashboard banner');
+    expect(screen.getByRole('button', { name: 'Change photo' }).closest('figcaption')?.textContent).toContain('focal point');
     expect(screen.queryByRole('button', { name: 'Remove' })).toBeNull();
     expect(screen.queryByRole('slider', { name: 'Focal point' })).toBeNull();
     expect(document.querySelector('input[type="file"]')).toBeNull();
@@ -87,7 +99,7 @@ describe('Project photo in settings (D50)', () => {
 
   it('Add photo, choose, Save: uploads, closes the editor and confirms', async () => {
     const { api } = renderCard(project);
-    click('Add photo');
+    await openEditor('Add photo');
     expect(dialog()).toBeTruthy();
     const file = fileOf('image/jpeg');
     choose(file);
@@ -102,7 +114,7 @@ describe('Project photo in settings (D50)', () => {
 
   it('a moved focal point of a new photo follows the upload as a PATCH', async () => {
     const { api } = renderCard(withPhoto);
-    click('Change photo');
+    await openEditor('Change photo');
     choose(fileOf('image/png'));
     nudgeFocal();
     click('Save');
@@ -113,7 +125,7 @@ describe('Project photo in settings (D50)', () => {
 
   it('a focal point move is saved as fractions on Save, not before', async () => {
     const { api } = renderCard(withPhoto);
-    click('Change photo');
+    await openEditor('Change photo');
     nudgeFocal();
     expect(api.updateProjectImageFocal).not.toHaveBeenCalled();
     click('Save');
@@ -122,9 +134,9 @@ describe('Project photo in settings (D50)', () => {
     expect(api.uploadProjectImage).not.toHaveBeenCalled();
   });
 
-  it('Cancel discards a removal and a new file: nothing is sent, the editor closes', () => {
+  it('Cancel discards a removal and a new file: nothing is sent, the editor closes', async () => {
     const { api } = renderCard(withPhoto);
-    click('Change photo');
+    await openEditor('Change photo');
     click('Remove');
     expect(screen.getByText('The photo will be removed when you save.')).toBeTruthy();
     choose(fileOf('image/png'));
@@ -133,13 +145,13 @@ describe('Project photo in settings (D50)', () => {
     expect(api.deleteProjectImage).not.toHaveBeenCalled();
     expect(api.uploadProjectImage).not.toHaveBeenCalled();
     // Reopened, the editor starts from the saved photo again.
-    click('Change photo');
+    await openEditor('Change photo');
     expect(screen.getByRole('button', { name: 'Remove' })).toBeTruthy();
   });
 
   it('Remove, Save: sends the DELETE, closes and confirms', async () => {
     const { api } = renderCard(withPhoto);
-    click('Change photo');
+    await openEditor('Change photo');
     click('Remove');
     expect(api.deleteProjectImage).not.toHaveBeenCalled();
     click('Save');
@@ -148,17 +160,17 @@ describe('Project photo in settings (D50)', () => {
     expect(screen.getByText('Photo removed')).toBeTruthy();
   });
 
-  it('Save without changes just closes', () => {
+  it('Save without changes just closes', async () => {
     const { api } = renderCard(withPhoto);
-    click('Change photo');
+    await openEditor('Change photo');
     click('Save');
     expect(dialog()).toBeNull();
     expect(api.updateProjectImageFocal).not.toHaveBeenCalled();
   });
 
-  it('checks type and size before a file is kept', () => {
+  it('checks type and size before a file is kept', async () => {
     renderCard(project);
-    click('Add photo');
+    await openEditor('Add photo');
     choose(fileOf('image/gif'));
     expect(screen.getByRole('alert').textContent).toContain('Choose a JPG, PNG or WebP photo.');
     choose(fileOf('image/png', 6 * 1024 * 1024));
@@ -169,7 +181,7 @@ describe('Project photo in settings (D50)', () => {
   it('keeps the editor open with the server sentence when Save is refused', async () => {
     const { api } = renderCard(project);
     api.uploadProjectImage.mockRejectedValue(problem(422, 'IMAGE_INVALID', 'This file is not a readable image.'));
-    click('Add photo');
+    await openEditor('Add photo');
     choose(fileOf('image/webp'));
     click('Save');
     expect((await screen.findByRole('alert')).textContent).toContain('This file is not a readable image.');
@@ -180,7 +192,7 @@ describe('Project photo in settings (D50)', () => {
   it('explains a failed removal and keeps the editor open', async () => {
     const { api } = renderCard(withPhoto);
     api.deleteProjectImage.mockRejectedValue(new Error('down'));
-    click('Change photo');
+    await openEditor('Change photo');
     click('Remove');
     click('Save');
     expect((await screen.findByRole('alert')).textContent).toContain('The photo could not be removed.');
@@ -189,7 +201,7 @@ describe('Project photo in settings (D50)', () => {
 
   it('is read-only without the photo permission', () => {
     renderCard(withPhoto, true);
-    expect(screen.getByText('Dashboard banner')).toBeTruthy();
+    expect(screen.getByTestId('photo-thumbs')).toBeTruthy();
     expect(screen.queryByRole('button', { name: /Change photo|Add photo/ })).toBeNull();
     expect(screen.getByText('Only administrators can change the photo.')).toBeTruthy();
     cleanup();

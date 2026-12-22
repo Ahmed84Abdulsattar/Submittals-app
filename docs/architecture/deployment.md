@@ -17,7 +17,7 @@ flowchart TB
     subgraph CAE["Container Apps environment prefix-env<br/>workload profile Consumption, zone redundant"]
       WEB["prefix-web<br/>0.5 vCPU, 1 GiB, 1–2 replicas<br/>scale at 100 concurrent requests<br/>probe /healthz"]
       API["prefix-api<br/>1 vCPU, 2 GiB, 1–2 replicas<br/>scale at 50 concurrent requests<br/>probes /api/health, /api/ready"]
-      WRK["prefix-worker<br/>same image, 1 vCPU, 2 GiB<br/>exactly 1 replica, no ingress"]
+      WRK["prefix-worker<br/>same image, 1 vCPU, 2 GiB<br/>1 replica (safe with more, ADR-0014 A4), no ingress"]
       JM["job prefix-migrate<br/>every rollout"]
       JR["job prefix-db-roles<br/>go-live and password rotation only"]
     end
@@ -55,7 +55,8 @@ flowchart TB
 | Files | Blob storage GZRS, container `submittals` | attachments, project photos and uploaded logs, zone- and geo-replicated |
 | Secrets | Container Apps secrets from `@secure()` parameters; Key Vault optional | short IT list; Key Vault is one parameter away |
 | Registry | GitHub Container Registry | built by the release workflow; Azure pulls with a `read:packages` token |
-| Sizing | at most 50 concurrent users (requirement D66), about 12 requests/s nominal and 24 at peak | one replica of each app carries it; the second replica is burst headroom |
+| Sizing | at most 50 concurrent users (requirement D66), about 12 requests/s nominal and 24 at peak | one replica of each app carries it; the second replica of web and api is burst headroom. The worker runs one replica: the code is safe with more (pg-boss policies and the per-log lock, ADR-0014 A4), but a second one needs memory and a higher `innovo_worker` connection limit first |
+| Database growth | the frozen month-end rows (`month_snapshot_rows`) grow by an estimated 3–10 GB a year at 100 projects × 5,000 rows | storage auto-grow and the `pg-storage` alert; the table's limit and the plan beyond it are in ADR-0010 A7 |
 
 ## 2. Network
 ```mermaid

@@ -1,6 +1,7 @@
 import type { LogType } from '@innovo/domain';
 import { describe, expect, it } from 'vitest';
-import type { LogRowWriter, UnitOfWork } from './ports';
+import type { UnitOfWork } from '../../../platform/persistence';
+import type { LogRowWriter } from './ports';
 import type { ReadModelRefresher } from './read-model-refresher';
 import { PurgeFileRows } from './sync-log';
 

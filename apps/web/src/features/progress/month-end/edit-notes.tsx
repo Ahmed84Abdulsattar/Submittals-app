@@ -5,7 +5,7 @@ import { SaveMonthReportSchema, type MonthReport } from '@innovo/contracts';
 import { Button, Input, Modal, formatMonth, useToast } from '@innovo/ui';
 import { monthEndMessages } from './messages';
 import { NoteFields } from './note-fields';
-import { useSaveReport } from './use-month-report';
+import { useEditClosedReport } from './use-month-report';
 
 const m = monthEndMessages.report;
 
@@ -15,7 +15,7 @@ function useEdit(report: MonthReport, onDone: () => void) {
   const [text, setText] = useState(report.text);
   const [reason, setReason] = useState('');
   const [touched, setTouched] = useState(false);
-  const save = useSaveReport(report.project.id, report.month);
+  const save = useEditClosedReport(report.project.id, report.month);
   const problem = SaveMonthReportSchema.shape.reason.unwrap().safeParse(reason).error?.issues[0]?.message;
   const saved = () => {
     toast.show({ title: m.savedToast, tone: 'success' });
@@ -33,7 +33,7 @@ export function EditNotes({ report, onDone }: { report: MonthReport; onDone: () 
   const { text, setText, reason, setReason, problem, submit, save } = useEdit(report, onDone);
   const footer = (
     <>
-      <Button variant="secondary" onClick={onDone}>
+      <Button variant="secondary" disabled={save.isPending} onClick={onDone}>
         {m.cancel}
       </Button>
       <Button loading={save.isPending} onClick={submit}>
@@ -42,13 +42,14 @@ export function EditNotes({ report, onDone }: { report: MonthReport; onDone: () 
     </>
   );
   return (
-    <Modal open onClose={onDone} title={m.editTitle(formatMonth(report.month))} description={m.editDescription} footer={footer}>
+    <Modal open busy={save.isPending} onClose={onDone} title={m.editTitle(formatMonth(report.month))} description={m.editDescription} footer={footer}>
       <div className="space-y-4">
-        <NoteFields text={text} onChange={setText} />
+        <NoteFields text={text} disabled={save.isPending} onChange={setText} />
         <Input
           label={m.reasonLabel}
           hint={m.reasonHint}
           required
+          disabled={save.isPending}
           value={reason}
           error={problem}
           onChange={(e) => setReason(e.target.value)}

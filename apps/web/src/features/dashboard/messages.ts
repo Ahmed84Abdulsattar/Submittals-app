@@ -1,57 +1,55 @@
+import { formatCount } from '@innovo/ui';
+import { plural } from '@/shared/i18n';
+
 /** Dashboard wording (ADR-0004). Functions take the values that are interpolated into the text. */
 export const dashboardMessages = {
-  portfolioTitle: 'Portfolio',
-  latestSuffix: 'latest submittals',
-  timeZone: 'Times in UTC',
-  lensChip: 'Status',
   projectTitle: 'Dashboard',
   emptyTitle: 'No data yet',
-  emptyDescription: 'Upload a log on the Import page to see the dashboard.',
+  emptyDescription: 'Upload a log on the Import and sync page to see the dashboard.',
   emptyFilteredTitle: 'No submittals match these filters',
   emptyFilteredDescription: 'Change or clear the filters to see figures again.',
   projectNotFoundTitle: 'Project not found',
   projectNotFoundDescription: (code: string) => `There is no project "${code}" you can see.`,
   keyLabel: 'Key',
-  backToPortfolio: 'Back to the portfolio',
+  backToPortfolio: 'Back to All projects',
   titleBlock: {
     label: 'Project facts',
+    client: 'Client',
     latest: 'Latest submittals',
     reviewDays: 'Review days',
     reviewDaysValue: (rev0: number, resub: number) => `Rev 0 ${rev0} · Resub ${resub}`,
     target: 'Rejection target',
-    saved: 'Excel saved · UTC',
-    uploaded: 'Excel uploaded · UTC',
+    saved: 'Excel saved',
+    uploaded: 'Excel uploaded',
     noFile: 'No file yet',
     /** The Excel's own Dashboard sheet against the app (ADR-0027). */
     excelCheck: 'Check against Excel',
     /** The age of the Excel beside its saved time, so nobody has to count days. */
     age: (days: number) => (days === 0 ? 'today' : days === 1 ? 'yesterday' : `${days} days ago`),
     /** Read out (and shown as a tip) when the file is older than the project allows. */
-    ageOld: (limit: number) => `Older than the ${limit} ${limit === 1 ? 'day' : 'days'} set for this project`,
+    ageOld: (limit: number) => `Older than the ${plural(limit, 'day')} set for this project`,
   },
-  /** The photo banners (D43). */
-  banner: {
-    allProjects: 'All projects',
-    /** "Palm Developments · Shop Drawings register" (the client leads when the file names one). */
-    registerSuffix: 'register',
-    /** "3 active projects": the portfolio scope. */
-    activeProjects: (n: number) => `${n.toLocaleString('en-GB')} active ${n === 1 ? 'project' : 'projects'}`,
-    noActiveProjects: 'No active projects yet',
-    openProject: 'Open project',
+  /** The title block of the All projects dashboard. */
+  portfolio: {
+    title: 'All projects',
+    activeProjects: 'Active projects',
+    reportMonth: 'Report month',
+    log: 'Log',
   },
   /** The line under the key figures: what the files changed in the last 7 days. */
   recent: {
-    line: (what: string, projects: number) => `Last 7 days: ${what}, in ${projects === 1 ? '1 project' : `${projects} projects`}.`,
-    APPROVED: (n: number) => `${n.toLocaleString('en-GB')} approved`,
-    REJECTED: (n: number) => `${n.toLocaleString('en-GB')} to revise or rejected`,
-    SUBMITTED: (n: number) => `${n.toLocaleString('en-GB')} sent`,
-    NEWLY_OVERDUE: (n: number) => `${n.toLocaleString('en-GB')} became overdue`,
-    other: (n: number) => (n === 1 ? '1 change' : `${n.toLocaleString('en-GB')} changes`),
+    line: (what: string, projects: number) => `Last 7 days: ${what}, in ${plural(projects, 'project')}.`,
+    APPROVED: (n: number) => `${formatCount(n)} approved`,
+    REJECTED: (n: number) => `${formatCount(n)} to revise or rejected`,
+    SUBMITTED: (n: number) => `${formatCount(n)} sent`,
+    NEWLY_OVERDUE: (n: number) => `${formatCount(n)} became overdue`,
+    other: (n: number) => plural(n, 'change'),
     open: 'See the updates',
   },
   charts: {
     /** The three parts of the page, in the order people ask: the state now, where it differs, how it moves. */
-    groups: { stand: 'Where we stand', breakdown: 'By discipline and category', time: 'Over time' },
+    groups: { stand: 'Status', breakdown: 'By discipline and category', time: 'Trend' },
+    loading: 'Loading the chart',
     statusTitle: 'Status split',
     statusDescription: 'Latest revisions, excludes S and X.',
     statusCaption: 'Submittals',
@@ -97,7 +95,7 @@ export const dashboardMessages = {
     days: (n: number | null) => (n === null ? '–' : `${n.toFixed(1)} days`),
     of: (count: string, total: string) => `${count} of ${total}`,
     how: 'Calendar days from Date Submitted to Date Returned, every answered revision.',
-    undated: (n: number) => `${n.toLocaleString('en-GB')} answered without usable dates ${n === 1 ? 'is' : 'are'} left out.`,
+    undated: (n: number) => `${formatCount(n)} answered without usable dates ${n === 1 ? 'is' : 'are'} left out.`,
   },
   projects: {
     caption: 'Projects',
@@ -113,14 +111,14 @@ export const dashboardMessages = {
     count: (value: string) => `${value} submittals`,
     countOf: (count: string, total: string) => `${count} of ${total}`,
     /** Audit A14: projects with no rows in the log in view, counted in one muted line under the table. */
-    noRows: (n: number) => (n === 1 ? '1 project has no rows in this log' : `${n} projects have no rows in this log`),
+    noRows: (n: number) => `${plural(n, 'project')} ${n === 1 ? 'has' : 'have'} no rows in this log`,
     show: 'Show',
     hide: 'Hide',
     /** "Show all 100 projects". */
     noun: 'projects',
     search: 'Search projects',
     searchPlaceholder: 'Code or name',
-    found: (n: number) => (n === 1 ? '1 project found' : `${n} projects found`),
+    found: (n: number) => `${plural(n, 'project')} found`,
     noMatch: 'No project matches.',
     noMatchWithRows: 'No project with rows in this log matches.',
   },

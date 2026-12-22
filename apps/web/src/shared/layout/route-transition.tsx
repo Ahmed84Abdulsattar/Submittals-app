@@ -2,10 +2,15 @@
 
 import { canViewTransition, runViewTransition, type SharedElements } from '@innovo/ui';
 import { usePathname, useRouter } from 'next/navigation';
-import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
-/** Longest wait for the new route to commit; after it the transition finishes with whatever is on screen. */
-export const COMMIT_TIMEOUT_MS = 2_000;
+/**
+ * Longest wait for the new route to commit inside the View Transition. The browser shows a still frame of the old page
+ * while it waits, so the wait is short: a slower page finishes the transition and shows the progress bar instead.
+ */
+export const COMMIT_TIMEOUT_MS = 300;
+/** The progress bar gives up on a navigation that never commits (a refused or cancelled one), so it never stays forever. */
+export const PENDING_LIMIT_MS = 15_000;
 
 export interface NavigateOptions {
   /** Shared elements of the current page, named before the old snapshot (at most 4, v4 §14.4.3). */
@@ -17,18 +22,21 @@ export interface NavigateOptions {
 type Navigate = (href: string, options?: NavigateOptions) => Promise<void>;
 
 const NavigateContext = createContext<Navigate | null>(null);
+/** The page a navigation is on its way to (path, query, hash), or null. */
+const PendingContext = createContext<string | null>(null);
 
-const pathOf = (href: string): string => new URL(href, window.location.href).pathname;
+export const pathOf = (href: string): string => new URL(href, window.location.href).pathname;
 
 /** The pathname has changed (the new route has committed), or the time-out has passed. */
-function useCommitSignal() {
+function useCommitSignal(onCommit: () => void) {
   const pathname = usePathname();
   const waiters = useRef<(() => void)[]>([]);
   useLayoutEffect(() => {
     const ready = waiters.current;
     waiters.current = [];
     ready.forEach((resolve) => resolve());
-  }, [pathname]);
+    onCommit();
+  }, [pathname, onCommit]);
   return useCallback(
     () =>
       new Promise<void>((resolve) => {
@@ -56,6 +64,23 @@ export function internalTarget(event: MouseEvent): string | null {
   return `${url.pathname}${url.search}${url.hash}`;
 }
 
+/** In-app link clicks: the progress bar starts at once; with View Transitions the click is taken over by `navigate`. */
+function useLinkClicks(navigate: Navigate, start: (href: string) => void) {
+  useEffect(() => {
+    const onClick = (event: MouseEvent) => {
+      const href = internalTarget(event);
+      if (href === null) return;
+      // The bar shows from the click, also when Next's own link navigates (no View Transitions).
+      start(href);
+      if (!canViewTransition()) return;
+      event.preventDefault();
+      void navigate(href);
+    };
+    document.addEventListener('click', onClick, true);
+    return () => document.removeEventListener('click', onClick, true);
+  }, [navigate, start]);
+}
+
 /**
  * Route transitions (v4 §14.4.3): every client navigation to another page runs inside a View Transition. `main` is
  * the root named `page` (`ui-vt-page`): the old page fades out in 120 ms, the new one runs its entrance. In-app link
@@ -64,34 +89,77 @@ export function internalTarget(event: MouseEvent): string | null {
  */
 export function RouteTransitionProvider({ children }: { children: ReactNode }) {
   const router = useRouter();
-  const committed = useCommitSignal();
+  const { pending, start, done } = usePendingNavigation();
+  const committed = useCommitSignal(done);
   const navigate = useCallback<Navigate>(
     async (href, options = {}) => {
       const samePage = typeof window !== 'undefined' && pathOf(href) === window.location.pathname;
+      if (!samePage) start(href);
       if (samePage || !canViewTransition()) {
         router.push(href);
         return;
       }
       await runViewTransition(async () => {
-        const done = committed();
+        const arrived = committed();
         router.push(href);
-        await done;
+        await arrived;
       }, options);
     },
-    [router, committed],
+    [router, committed, start],
   );
-  useEffect(() => {
-    const onClick = (event: MouseEvent) => {
-      if (!canViewTransition()) return;
-      const href = internalTarget(event);
-      if (href === null) return;
-      event.preventDefault();
-      void navigate(href);
-    };
-    document.addEventListener('click', onClick, true);
-    return () => document.removeEventListener('click', onClick, true);
-  }, [navigate]);
-  return <NavigateContext.Provider value={navigate}>{children}</NavigateContext.Provider>;
+  useLinkClicks(navigate, start);
+  return (
+    <NavigateContext.Provider value={navigate}>
+      <PendingContext.Provider value={pending}>
+        {pending !== null && <RouteProgress />}
+        {children}
+      </PendingContext.Provider>
+    </NavigateContext.Provider>
+  );
+}
+
+/**
+ * True from the click on a link (or a `navigate` call) to another page until that page has committed: the shell marks
+ * `main` busy with it.
+ */
+export function useRoutePending(): boolean {
+  return useContext(PendingContext) !== null;
+}
+
+/** The page a navigation is on its way to (to light the link that was clicked), or null. */
+export function usePendingTarget(): string | null {
+  return useContext(PendingContext);
+}
+
+/** The target of a navigation under way: set at once, cleared by the commit (or the time limit). */
+function usePendingNavigation() {
+  const [pending, setPending] = useState<string | null>(null);
+  const limit = useRef<number | undefined>(undefined);
+  const done = useCallback(() => {
+    window.clearTimeout(limit.current);
+    setPending(null);
+  }, []);
+  const start = useCallback((href: string) => {
+    window.clearTimeout(limit.current);
+    limit.current = window.setTimeout(() => setPending(null), PENDING_LIMIT_MS);
+    setPending(href);
+  }, []);
+  useEffect(() => () => window.clearTimeout(limit.current), []);
+  return { pending, start, done };
+}
+
+const LOADING_PAGE = 'Loading the page';
+
+/**
+ * Thin bar along the top while the next page is on its way; it fades in after 100 ms, so a fast page never flashes it.
+ * Aqua over the slate top bar of phones and tablets, slate over the light page from 1024 px.
+ */
+function RouteProgress() {
+  return (
+    <div role="progressbar" aria-label={LOADING_PAGE} className="route-progress pointer-events-none fixed inset-x-0 top-0 z-[200] h-0.5 overflow-hidden">
+      <span className="route-progress-bar block h-full w-1/3 rounded-full bg-aqua lg:bg-primary" />
+    </div>
+  );
 }
 
 /** Navigate with a route transition (and shared elements). Outside the provider it falls back to `router.push`. */

@@ -30,13 +30,16 @@ export async function useTheme(context: BrowserContext, theme: Theme, baseURL: s
   await context.addCookies([{ name: 'innovo.theme', value: theme, url: baseURL ?? 'http://localhost:3100' }]);
 }
 
-/** Waits for a settled page: network idle, fonts loaded, no busy (skeleton) tables. */
+/**
+ * Waits for a settled page: loaded, fonts ready, nothing busy. Every loading part of the app sets aria-busy (tables,
+ * KPI strip, charts, the shell during navigation), which says more than an idle network: polling never idles.
+ */
 export async function settle(page: Page): Promise<void> {
-  await page.waitForLoadState('networkidle');
+  await page.waitForLoadState('load');
   await page.evaluate(async () => {
     await document.fonts.ready;
   });
-  await expect(page.locator('table[aria-busy="true"]')).toHaveCount(0, { timeout: 30_000 });
+  await expect(page.locator('[aria-busy="true"]')).toHaveCount(0, { timeout: 30_000 });
 }
 
 interface Finding {

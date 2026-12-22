@@ -1,7 +1,7 @@
 /**
- * Content check of an attachment (security review M3): the bytes must really be the
- * type the extension promises, by their magic bytes, never by the name or the client's declaration alone. Pure: no
- * platform APIs (UTF-8 is validated by hand; zip part names are read from the central directory, never compressed).
+ * Content check of an attachment: the bytes must really be the type the extension promises, by their magic bytes,
+ * never by the name or the client's declaration alone. Pure: no platform APIs (UTF-8 is validated by hand; zip part
+ * names are read from the central directory, never compressed).
  */
 
 /** Why the bytes were refused; the HTTP layer shows it as the rule code of the 415. */
@@ -12,20 +12,28 @@ const OOXML_MAIN_PART: Readonly<Record<string, string>> = {
   'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': 'xl/workbook.xml',
 };
 
-const PNG = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
-const JPEG = [0xff, 0xd8, 0xff];
-const ZIP_LOCAL = [0x50, 0x4b, 0x03, 0x04];
-const PDF = [0x25, 0x50, 0x44, 0x46, 0x2d]; // %PDF-
+/** The first bytes of each file type the app accepts (WebP: RIFF at 0, WEBP at 8). */
+export const FILE_SIGNATURES = {
+  PNG: [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a],
+  JPEG: [0xff, 0xd8, 0xff],
+  ZIP_LOCAL: [0x50, 0x4b, 0x03, 0x04],
+  /** "%PDF-" */
+  PDF: [0x25, 0x50, 0x44, 0x46, 0x2d],
+  RIFF: [0x52, 0x49, 0x46, 0x46],
+  WEBP: [0x57, 0x45, 0x42, 0x50],
+} as const satisfies Record<string, readonly number[]>;
+const { PNG, JPEG, ZIP_LOCAL, PDF } = FILE_SIGNATURES;
 /** Readers accept the PDF header anywhere in the first 1024 bytes (ISO 32000 implementation note). */
 const PDF_HEADER_WINDOW = 1024;
 const MACRO_PART = 'vbaproject.bin';
 
-const startsWith = (bytes: Uint8Array, magic: readonly number[], at = 0): boolean =>
+/** True when `bytes` hold `magic` at offset `at`. */
+export const startsWithBytes = (bytes: Uint8Array, magic: readonly number[], at = 0): boolean =>
   bytes.length >= at + magic.length && magic.every((value, i) => bytes[at + i] === value);
 
 function isPdf(bytes: Uint8Array): boolean {
   const last = Math.min(bytes.length - PDF.length, PDF_HEADER_WINDOW - PDF.length);
-  for (let at = 0; at <= last; at++) if (startsWith(bytes, PDF, at)) return true;
+  for (let at = 0; at <= last; at++) if (startsWithBytes(bytes, PDF, at)) return true;
   return false;
 }
 
@@ -114,7 +122,7 @@ function containsAscii(bytes: Uint8Array, lowerName: string): boolean {
 
 /** A .docx / .xlsx: a zip with the OOXML parts of its type and no VBA project (macro-enabled .docm / .xlsm renamed). */
 function checkOoxml(bytes: Uint8Array, mainPart: string): ContentRefusal | null {
-  if (!startsWith(bytes, ZIP_LOCAL)) return 'CONTENT_MISMATCH';
+  if (!startsWithBytes(bytes, ZIP_LOCAL)) return 'CONTENT_MISMATCH';
   // Part names are stored uncompressed, in the central directory and in each local header: a raw search finds both.
   if (containsAscii(bytes, MACRO_PART)) return 'MACRO_ENABLED';
   const names = zipPartNames(bytes);
@@ -133,9 +141,9 @@ export function checkFileContent(contentType: string, bytes: Uint8Array): Conten
     case 'application/pdf':
       return isPdf(bytes) ? null : 'CONTENT_MISMATCH';
     case 'image/png':
-      return startsWith(bytes, PNG) ? null : 'CONTENT_MISMATCH';
+      return startsWithBytes(bytes, PNG) ? null : 'CONTENT_MISMATCH';
     case 'image/jpeg':
-      return startsWith(bytes, JPEG) ? null : 'CONTENT_MISMATCH';
+      return startsWithBytes(bytes, JPEG) ? null : 'CONTENT_MISMATCH';
     case 'text/plain':
       return isPlainText(bytes) ? null : 'TEXT_NOT_PLAIN';
     default:

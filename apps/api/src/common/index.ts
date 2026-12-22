@@ -15,6 +15,7 @@ export {
   type SessionUser,
 } from './auth/ports';
 export type { RequestAuth } from './auth/request-auth';
+export { callerOf, isAdmin, type Caller } from './auth/caller';
 export {
   CSRF_COOKIE,
   CSRF_HEADER,
@@ -35,11 +36,13 @@ export {
   notFound,
   unauthenticated,
 } from './problem/problem.exception';
-export { domainProblem } from './problem/domain-problem';
+export { DomainProblems, type DomainProblemRule, type DomainProblemTable } from './problem/domain-problems';
 export { toProblem } from './problem/to-problem';
+export { UploadTooLarge } from './http/upload-too-large';
 export { ZodBody, ZodQuery, type QueryParser } from './validation/zod-pipes';
 /** D68: the concurrency caps of the heavy portfolio routes and of the Excel exports. */
 export {
+  BUSY_RETRY_AFTER_SECONDS,
   EXPORT_GATE,
   ExcelExportRoute,
   ExportGateInterceptor,
@@ -48,3 +51,5 @@ export {
   PORTFOLIO_GATE,
 } from './http/heavy-route';
 export { ConcurrencyGate, GateFullError } from './http/concurrency-gate';
+/** One process-wide cap on multipart uploads held in memory; list it before the route's FileInterceptor. */
+export { UPLOAD_MAX_CONCURRENT, UPLOAD_SLOTS, UploadGate, UploadSlots } from './http/upload-gate';

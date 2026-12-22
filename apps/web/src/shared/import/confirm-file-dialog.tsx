@@ -88,7 +88,7 @@ export function ConfirmFileDialog({ file, busy, error, onConfirm, onClose }: Pro
     </>
   );
   return (
-    <Modal open onClose={onClose} title={d.title} footer={footer} size="sm">
+    <Modal open busy={busy} onClose={onClose} title={d.title} footer={footer} size="sm">
       <div className="space-y-3 text-sm">
         <Facts file={file} />
         {file.waiting?.oldFormat ? <SwitchConsequence file={file} /> : <RemovalConsequence file={file} />}

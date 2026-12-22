@@ -58,21 +58,18 @@ describe('glass materials on components (v2.1)', () => {
     expect(document.querySelector('.glass-overlay')).not.toBeNull();
   });
 
-  it('Button is a pill with a press scale; secondary is tinted with an edge', () => {
+  it('Button has an 8 px radius and a press scale; secondary is a white field with an edge', () => {
     render(
       <>
         <Button>P</Button>
         <Button variant="secondary">S</Button>
       </>,
     );
-    expect(screen.getByRole('button', { name: 'P' })).toHaveClass(
-      'rounded-full',
-      'ui-press',
-    );
+    expect(screen.getByRole('button', { name: 'P' })).toHaveClass('rounded-md', 'ui-press');
     expect(screen.getByRole('button', { name: 'S' })).toHaveClass('bg-field', 'border-field-edge');
   });
 
-  it('Tabs are a pill-segment track with a white selected pill', () => {
+  it('Tabs are underline tabs: a ruled row, the selected tab underlined in slate', () => {
     render(
       <Tabs
         label="L"
@@ -83,9 +80,10 @@ describe('glass materials on components (v2.1)', () => {
         ]}
       />,
     );
-    expect(screen.getByRole('tablist')).toHaveClass('rounded-full', 'bg-tint');
-    expect(screen.getByRole('tab', { name: 'A' })).toHaveClass('bg-card');
-    expect(screen.getByRole('tab', { name: 'B' })).not.toHaveClass('bg-card');
+    expect(screen.getByRole('tablist')).toHaveClass('border-b', 'border-line');
+    expect(screen.getByRole('tablist')).not.toHaveClass('rounded-full', 'bg-tint');
+    expect(screen.getByRole('tab', { name: 'A' })).toHaveClass('border-b-2', 'border-fg', 'font-semibold');
+    expect(screen.getByRole('tab', { name: 'B' })).toHaveClass('border-transparent');
   });
 
   it('Aura is a decorative fixed layer', () => {
@@ -115,15 +113,13 @@ describe('collapsed rail (D18)', () => {
     }
   });
 
-  it('is an inset floating glass panel with the toggle in the header', () => {
+  it('is a full-height panel flush to the edge (no inset, no radius) with the toggle in the header', () => {
     const { container } = render(rail(false));
     const panel = container.querySelector('[data-collapsed]');
-    expect(panel).toHaveClass('glass-chrome-frame', 'rounded-2xl', 'm-3');
+    expect(panel).toHaveClass('glass-chrome-frame', 'h-full');
+    expect(panel?.className).not.toMatch(/rounded-|\bm-3\b/);
     expect(container.querySelector('.ui-rail-bg')).toHaveClass('glass-chrome-fill');
-    expect(screen.getByRole('button', { name: 'Collapse navigation' })).toHaveClass(
-      'size-9',
-      'rounded-full',
-    );
+    expect(screen.getByRole('button', { name: 'Collapse navigation' })).toHaveClass('size-9', 'rounded-md');
   });
 
   it('opens a glass tooltip with the name on focus', async () => {
@@ -134,12 +130,12 @@ describe('collapsed rail (D18)', () => {
 });
 
 describe('v2.1 visual fixes', () => {
-  it('D4: the segmented track has a fill and a 1 px edge, the thumb a highlight', () => {
+  it('D4: the segmented track is tinted with an 8 px radius, the thumb a solid 4 px highlight', () => {
     const { container } = render(
       <SegmentedControl label="Log" options={[{ value: 'a', label: 'A' }]} />,
     );
-    expect(screen.getByRole('radiogroup')).toHaveClass('bg-field', 'border', 'border-field-edge');
-    expect(container.querySelector('span[aria-hidden]')).toHaveClass('ui-segment-thumb');
+    expect(screen.getByRole('radiogroup')).toHaveClass('bg-tint', 'rounded-md');
+    expect(container.querySelector('span[aria-hidden]')).toHaveClass('ui-segment-thumb', 'rounded-sm');
   });
 
   it('D5: the date field never clips dd/mm/yyyy', () => {

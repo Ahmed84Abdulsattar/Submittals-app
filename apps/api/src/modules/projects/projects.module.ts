@@ -9,8 +9,6 @@ import {
   ListAdminProjects,
   UpdateProject,
   ListProjects,
-  PROJECTS_AUDIT_TRAIL,
-  PROJECTS_UNIT_OF_WORK,
   PROJECT_FIGURES,
   PROJECT_FILES_READER,
   PROJECT_REPOSITORY,
@@ -30,7 +28,6 @@ import { RemoveProjectImage, SetProjectImage, SetProjectImageFocus } from './app
 import { ProjectRemoval } from './application/project-removal';
 import { ProjectImageController } from './http/project-image.controller';
 import { ProjectsController } from './http/projects.controller';
-import { PrismaProjectsAuditTrail, PrismaProjectsUnitOfWork } from './infrastructure/audit-and-unit-of-work';
 import { ImportOverviewBridge } from './infrastructure/import-overview.bridge';
 import { PrismaProjectImportStore } from './infrastructure/prisma-project-import.store';
 import { PrismaProjectFigures } from './infrastructure/prisma-project-figures';
@@ -70,8 +67,6 @@ import { StorageProjectImageBytes } from './infrastructure/storage-project-image
     { provide: PROJECT_FILES_READER, useClass: PrismaProjectFilesReader },
     { provide: REFERENCE_READER, useClass: PrismaReferenceReader },
     { provide: PROJECT_FIGURES, useClass: PrismaProjectFigures },
-    { provide: PROJECTS_AUDIT_TRAIL, useClass: PrismaProjectsAuditTrail },
-    { provide: PROJECTS_UNIT_OF_WORK, useClass: PrismaProjectsUnitOfWork },
     { provide: PROJECT_ACCESS, useClass: PrismaProjectAccess },
     { provide: ProjectRemoval, useClass: PrismaProjectRemoval },
     { provide: PROJECT_IMAGE_REPOSITORY, useClass: PrismaProjectImageRepository },

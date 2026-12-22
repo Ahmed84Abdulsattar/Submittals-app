@@ -50,7 +50,8 @@ export class IssuesController {
   }
 
   @Patch(':issueId')
-  @RequirePermission('issues:write')
+  // Owner rule 21 Dec 2026: anyone with issues:write creates an issue; only an admin edits, closes or reopens one.
+  @RequirePermission('issues:manage')
   patch(
     @Auth() auth: RequestAuth,
     @Param('issueId') issueId: string,

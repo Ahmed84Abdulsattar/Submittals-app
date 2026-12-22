@@ -1,13 +1,12 @@
-import {
-  DEFAULT_PAGE_SIZE,
-  MAX_PAGE_SIZE,
-  type LogType,
-  type MonthEndSnapshot,
-  type SnapshotRowPage,
-  type SnapshotVersionList,
+import type {
+  LogType,
+  MonthEndSnapshot,
+  SnapshotRowPage,
+  SnapshotVersionList,
 } from '@innovo/contracts';
 import { MonthNotClosedError, type IsoMonth } from '@innovo/domain';
 import { Inject, Injectable } from '@nestjs/common';
+import { pageOf, pageWindow } from '../../../platform/paging';
 import { withCurrentDiscipline } from '../domain/snapshot-disciplines';
 import {
   PROJECT_DIRECTORY,
@@ -80,17 +79,10 @@ export class ListSnapshotRows {
   ) {}
 
   async execute(input: SnapshotRowsInput): Promise<SnapshotRowPage> {
-    const page = Math.max(1, input.page ?? 1);
-    const pageSize = Math.min(MAX_PAGE_SIZE, Math.max(1, input.pageSize ?? DEFAULT_PAGE_SIZE));
-    const found = await this.store.rows(input.key, { skip: (page - 1) * pageSize, take: pageSize });
+    const window = pageWindow({ page: input.page, pageSize: input.pageSize });
+    const found = await this.store.rows(input.key, window);
     if (found === null) throw new MonthNotClosedError(input.key.month, input.key.logType);
     const disciplines = await disciplinesOf(this.projects, input.key.projectId);
-    return {
-      items: found.items.map((row) => withCurrentDiscipline(row, disciplines)),
-      page,
-      pageSize,
-      total: found.total,
-      totalPages: Math.ceil(found.total / pageSize),
-    };
+    return pageOf(found.items.map((row) => withCurrentDiscipline(row, disciplines)), found.total, window);
   }
 }

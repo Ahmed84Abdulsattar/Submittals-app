@@ -14,18 +14,16 @@ import {
   type SubmittalListQuery,
   type SubmittalPage,
 } from '@innovo/contracts';
-import { Body, Controller, Get, Inject, Param, Post, Query, UseInterceptors } from '@nestjs/common';
+import { Body, Controller, Get, Inject, Param, Post, Query } from '@nestjs/common';
 import { Auth, RequirePermission, ZodBody, ZodQuery, type RequestAuth } from '../../../common';
 import { AddComment, ListComments } from '../application/comments';
 import { CreateCorrectionUseCase } from '../application/create-correction';
 import { ListRowCorrections } from '../application/list-corrections';
 import { GetRevisionHistory, GetSubmittal, ListSubmittals } from '../application/register-queries';
 import { GetSubmittalHistory } from '../application/submittal-history';
-import { SubmittalsErrorInterceptor } from './submittals-error.interceptor';
 
 /** `/api/projects/:projectId/submittals`: the register, one row, its history, comments and corrections. Thin. */
 @Controller('projects/:projectId/submittals')
-@UseInterceptors(SubmittalsErrorInterceptor)
 export class SubmittalsController {
   constructor(
     @Inject(ListSubmittals) private readonly list: ListSubmittals,

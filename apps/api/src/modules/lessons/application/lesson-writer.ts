@@ -1,16 +1,13 @@
 import type { Lesson } from '@innovo/contracts';
 import { LessonReviewError, assertLessonAction, type LessonAction, type LessonActor } from '@innovo/domain';
 import { Inject, Injectable } from '@nestjs/common';
+import { AUDIT_TRAIL, UNIT_OF_WORK, type AuditRecord, type AuditTrail, type UnitOfWork } from '../../../platform/persistence';
 import { LessonNotFoundError } from '../domain/errors';
 import { reviewStateOf, textOf, viewLesson } from './lesson-view';
 import {
-  LESSON_AUDIT,
   LESSON_REPOSITORY,
-  LESSON_UNIT_OF_WORK,
   type LessonAuditEntry,
-  type LessonAuditTrail,
   type LessonRepository,
-  type LessonUnitOfWork,
   type LessonWrite,
   type StoredLesson,
 } from './ports';
@@ -29,6 +26,17 @@ export interface LessonStep {
   readonly expectedUpdatedAt?: string | undefined;
 }
 
+/** The audit trail entry of a lesson change: company-wide, so no project (D46). */
+export const lessonAuditRecord = ({ actorId, action, lessonId, before, after }: LessonAuditEntry): AuditRecord => ({
+  action,
+  entityType: 'lesson',
+  entityId: lessonId,
+  projectId: null,
+  actorId,
+  before,
+  after,
+});
+
 const changedMeanwhile = () =>
   new LessonReviewError('This lesson has changed since you opened it. Read it again before you decide.');
 
@@ -40,8 +48,8 @@ const changedMeanwhile = () =>
 export class LessonWriter {
   constructor(
     @Inject(LESSON_REPOSITORY) private readonly lessons: LessonRepository,
-    @Inject(LESSON_AUDIT) private readonly audit: LessonAuditTrail,
-    @Inject(LESSON_UNIT_OF_WORK) private readonly unitOfWork: LessonUnitOfWork,
+    @Inject(AUDIT_TRAIL) private readonly audit: AuditTrail,
+    @Inject(UNIT_OF_WORK) private readonly unitOfWork: UnitOfWork,
   ) {}
 
   run(step: LessonStep, plan: (lesson: StoredLesson) => LessonPlan): Promise<Lesson> {
@@ -50,7 +58,7 @@ export class LessonWriter {
       const { write, audit } = plan(read);
       const saved = await this.lessons.save(read, write);
       if (saved === null) throw changedMeanwhile();
-      await this.audit.record({ actorId: step.actor.id, lessonId: read.id, ...audit });
+      await this.audit.record(lessonAuditRecord({ actorId: step.actor.id, lessonId: read.id, ...audit }));
       return viewLesson(saved, step.actor);
     });
   }
@@ -61,7 +69,7 @@ export class LessonWriter {
       const read = await this.allowed({ lessonId, actor, action: 'delete' });
       if (!(await this.lessons.remove(read))) throw changedMeanwhile();
       const before = { ...textOf(read), status: read.status };
-      await this.audit.record({ actorId: actor.id, action: 'lesson.deleted', lessonId, before, after: null });
+      await this.audit.record(lessonAuditRecord({ actorId: actor.id, action: 'lesson.deleted', lessonId, before, after: null }));
     });
   }
 

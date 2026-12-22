@@ -1,7 +1,7 @@
 'use client';
 
 import type { ProjectImage } from '@innovo/contracts';
-import { Combobox, ProjectThumb, Skeleton, cx, type ComboboxOption } from '@innovo/ui';
+import { Combobox, ProjectThumb, cx, type ComboboxOption } from '@innovo/ui';
 import { useMemo, useState } from 'react';
 import { afterPaint } from '../navigation';
 import { filterMessages as text } from './messages';
@@ -28,6 +28,8 @@ export interface ProjectSelectProps {
   onChange: (projectId: string) => void;
   /** The project list is still loading: a skeleton of the same size is shown. */
   isLoading?: boolean;
+  /** The label is for screen readers only (the scope bar, whose one row has no label line). */
+  hideLabel?: boolean;
 }
 
 /**
@@ -35,16 +37,17 @@ export interface ProjectSelectProps {
  * code or part of its name and pick from the matches (there will be many projects, a long dropdown does not scale).
  * Same label, width and height everywhere; a same-size skeleton while loading; disabled "No projects yet" when empty.
  */
-export function ProjectSelect({ value: urlValue, options, allLabel, onChange, isLoading = false }: ProjectSelectProps) {
+export function ProjectSelect({ value: urlValue, options, allLabel, onChange, isLoading = false, hideLabel = false }: ProjectSelectProps) {
   const [value, choose] = useChosen(urlValue, onChange);
   const choices = useMemo(() => toChoices(options, allLabel), [options, allLabel]);
-  if (isLoading) return <ProjectSelectSkeleton />;
   const option = options.find((o) => o.value === value);
-  const empty = options.length === 0;
+  // While the list loads the field stays in place, off, saying so with a spinner: nothing jumps when it arrives.
+  const empty = options.length === 0 && !isLoading;
   return (
     <Combobox
       wrapperClassName={WIDTH}
       label={text.project}
+      hideLabel={hideLabel}
       title={option ? `${option.thumb?.code ?? ''} ${option.label}`.trim() : allLabel}
       placeholder={empty ? text.noProjects : (allLabel ?? text.projectPlaceholder)}
       noMatch={text.projectNoMatch}
@@ -52,6 +55,8 @@ export function ProjectSelect({ value: urlValue, options, allLabel, onChange, is
       options={choices}
       value={value}
       disabled={empty}
+      loading={isLoading}
+      loadingText={text.projectLoading}
       onChange={choose}
       leading={option?.thumb ? <SelectedThumb thumb={option.thumb} /> : undefined}
     />
@@ -77,15 +82,6 @@ function useChosen(value: string, onChange: (projectId: string) => void): [strin
     afterPaint(() => onChange(id));
   };
   return [chosen !== null && chosen.from === value ? chosen.id : value, choose];
-}
-
-function ProjectSelectSkeleton() {
-  return (
-    <div className={WIDTH} role="status" aria-label={text.projectLoading}>
-      <span className="mb-1.5 flex h-5 items-center text-caption font-medium leading-5 text-fg">{text.project}</span>
-      <Skeleton className="h-11 w-full" />
-    </div>
-  );
 }
 
 /**

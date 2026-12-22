@@ -34,6 +34,8 @@ export interface RunContext {
   /** A held legacy run that replaces an earlier legacy file. */
   readonly replacesFileId: string | null;
   readonly now: Date;
+  /** The business day of `now` (`clock.today()`, BUSINESS_TIME_ZONE): the date the Dashboard-sheet comparison counts with. */
+  readonly today: string;
   /** A user confirmed the held run: it is applied even though the plan still has holds. */
   readonly confirmed: boolean;
   /** A confirmed LEGACY_SWITCH hold: the legacy rows of this log are retired. */
@@ -81,10 +83,10 @@ export function lastSavedOf(ctx: RunContext): Date {
 }
 
 /** ADR-0027: what the file says on its Dashboard sheet and what the app counts in the same rows, before corrections. */
-function dashboardOf({ parsed, now }: RunContext): DashboardFigures | null {
+function dashboardOf({ parsed, today }: RunContext): DashboardFigures | null {
   const { dashboard, lists, rejection } = parsed;
   if (dashboard === null || lists === null || rejection !== null) return null;
-  return dashboardFiguresOf({ excel: dashboard, rows: parsed.records.map((r) => r.data), lists, today: now.toISOString().slice(0, 10) });
+  return dashboardFiguresOf({ excel: dashboard, rows: parsed.records.map((r) => r.data), lists, today });
 }
 
 /** The source file record of this version; `project` is null for a refused SharePoint file that names none. */

@@ -1,8 +1,9 @@
 import 'reflect-metadata';
 import { describe, expect, it } from 'vitest';
+import { ImmediateUnitOfWork, RecordingAuditTrail } from '../../../platform/persistence/testing';
 import { FixedClock } from '../../../platform/clock';
 import { ProjectNotFoundError } from '../domain';
-import type { AuditEntry, ProjectHeader, ProjectPatch, ProjectRepository } from './ports';
+import type { ProjectHeader, ProjectPatch, ProjectRepository } from './ports';
 import { UpdateProject } from './admin-project-use-cases';
 import type { ProjectAssembler } from './project-assembler';
 
@@ -13,7 +14,8 @@ const base: ProjectHeader = {
 
 function build(status: ProjectHeader['status'] = 'ACTIVE') {
   let row: ProjectHeader = { ...base, status };
-  const audit: AuditEntry[] = [];
+  const trail = new RecordingAuditTrail();
+  const audit = trail.entries;
   const projects = {
     findById: async (id: string) => (id === row.id ? row : null),
     update: async (_id: string, patch: ProjectPatch) => void (row = { ...row, ...patch }),
@@ -21,8 +23,8 @@ function build(status: ProjectHeader['status'] = 'ACTIVE') {
   const useCase = new UpdateProject(
     projects,
     { build: async (h: ProjectHeader) => h } as unknown as ProjectAssembler,
-    { record: async (e) => void audit.push(e) },
-    { run: (work) => work() },
+    trail,
+    new ImmediateUnitOfWork(),
     new FixedClock(new Date('2026-11-19T08:00:00Z')),
   );
   return { useCase, audit };

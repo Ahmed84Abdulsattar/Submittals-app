@@ -10,6 +10,8 @@ import type {
 } from '@innovo/contracts';
 import { CORRECTABLE_FIELDS } from '@innovo/domain';
 import { CLOCK, type Clock } from '../../../platform/clock';
+import { AUDIT_TRAIL, UNIT_OF_WORK, type AuditTrail, type UnitOfWork } from '../../../platform/persistence';
+import { APP_CONFIG, type AppConfig as DeploymentConfig } from '../../../platform/config';
 import {
   EmailDomainNotAllowedError,
   EmailTakenError,
@@ -25,19 +27,15 @@ import {
 } from '../domain';
 import { ProjectMemberships } from './project-memberships';
 import {
-  AUDIT_TRAIL,
   IDENTITY_SETTINGS,
   PASSWORD_GENERATOR,
   PASSWORD_HASHER,
   SESSION_REPOSITORY,
-  UNIT_OF_WORK,
   USER_REPOSITORY,
-  type AuditTrail,
   type IdentitySettings,
   type PasswordGenerator,
   type PasswordHasher,
   type SessionRepository,
-  type UnitOfWork,
   type UserRepository,
 } from './ports';
 
@@ -94,6 +92,7 @@ export class CreateUserUseCase {
         action: 'user.created',
         entityType: 'user',
         entityId: id,
+        projectId: null,
         after: { email, role: input.role, projectIds },
       });
       return requireView(this.users, id);
@@ -143,6 +142,7 @@ export class UpdateUserUseCase {
         action: 'user.updated',
         entityType: 'user',
         entityId: userId,
+        projectId: null,
         after: { ...patch },
       });
       return requireView(this.users, userId);
@@ -180,16 +180,21 @@ export class ResetUserPassword {
         action: 'user.password_reset',
         entityType: 'user',
         entityId: userId,
+        projectId: null,
       });
     });
     return { temporaryPassword };
   }
 }
 
-/** GET /app-config: deployment switches the UI and the corrections rule share (ADR-0012). */
+/** GET /app-config: deployment switches the UI and the corrections rule share (ADR-0012), and the business day. */
 @Injectable()
 export class GetAppConfig {
-  constructor(@Inject(IDENTITY_SETTINGS) private readonly settings: IdentitySettings) {}
+  constructor(
+    @Inject(IDENTITY_SETTINGS) private readonly settings: IdentitySettings,
+    @Inject(CLOCK) private readonly clock: Clock,
+    @Inject(APP_CONFIG) private readonly config: Pick<DeploymentConfig, 'businessTimeZone'>,
+  ) {}
 
   execute(): AppConfig {
     return {
@@ -201,6 +206,8 @@ export class GetAppConfig {
         MS: [...CORRECTABLE_FIELDS.MS],
         AB: [...CORRECTABLE_FIELDS.AB],
       },
+      today: this.clock.today(),
+      businessTimeZone: this.config.businessTimeZone,
     };
   }
 }

@@ -37,9 +37,9 @@ flowchart LR
   HOLD -->|"yes: NEEDS_CONFIRMATION, last good data stays live"| DC
   DC -->|"confirm on sync status screen"| UPS
   UPS --> PG
-  UPS -->|"LogSynced"| KPI
+  UPS -->|"counts written with the rows"| KPI
   TM --> COR --> PG
-  COR -->|"CorrectionApplied"| KPI
+  COR -->|"counts written with the correction"| KPI
   KPI --> PG
   MGT -->|"dashboards, reports"| KPI
   MGT -->|"register, exports"| REG --> PG

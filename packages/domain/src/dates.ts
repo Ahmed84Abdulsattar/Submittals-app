@@ -11,7 +11,8 @@ export type IsoMonth = string;
 
 const DATE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
 const MONTH_PATTERN = /^\d{4}-(0[1-9]|1[0-2])$/;
-const MS_PER_DAY = 86_400_000;
+/** Milliseconds in a calendar day (UTC days, no daylight saving). */
+export const MS_PER_DAY = 86_400_000;
 
 /** Days since 1970-01-01 for a valid ISO date; throws InvalidDateError otherwise (e.g. "2026-02-30"). */
 function toEpochDay(date: IsoDate): number {

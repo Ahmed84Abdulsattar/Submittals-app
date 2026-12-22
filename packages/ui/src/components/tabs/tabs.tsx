@@ -89,24 +89,24 @@ function TabButton({ item, on, baseId, onSelect, onKeyDown, register }: TabButto
       onClick={() => onSelect(item.id)}
       onKeyDown={onKeyDown}
       className={cx(
-        'ui-focus ui-press relative inline-flex min-h-11 cursor-pointer shrink-0 items-center gap-2 rounded-full px-4 text-sm',
+        'ui-focus ui-tint relative -mb-px inline-flex min-h-11 cursor-pointer shrink-0 items-center gap-1.5 rounded-t-sm border-b-2 px-3 text-sm',
         'focus-visible:-outline-offset-2 disabled:cursor-not-allowed disabled:text-fg-disabled',
         on
-          ? 'bg-card font-semibold text-fg shadow-(--glass-shadow)'
-          : 'font-medium text-fg-muted hover:bg-tint-hover hover:text-fg active:bg-tint-press',
+          ? 'border-fg font-semibold text-fg'
+          : 'border-transparent font-medium text-fg-muted hover:border-line hover:text-fg',
       )}
     >
       {item.label}
-      {item.count !== undefined && (
-        <span className="rounded-full bg-tint px-2 text-xs font-medium text-fg-muted">
-          {item.count}
-        </span>
-      )}
+      {item.count !== undefined && <span className="font-normal text-fg-muted tabular-nums">{item.count}</span>}
     </button>
   );
 }
 
-/** Pill-segment tabs (v2.1, a tinted track with a white selected pill). WAI-ARIA tabs: arrows / Home / End move and select, Tab enters the panel. Scrolls sideways at 360px. */
+/**
+ * Underline tabs for switching views: a row on a 1 px line, the selected tab with a 2 px slate underline and 600 text,
+ * a count as plain muted text. (Filter values use SegmentedControl, so a view switch never looks like a filter.)
+ * WAI-ARIA tabs: arrows / Home / End move and select, Tab enters the panel. Scrolls sideways at 360 px.
+ */
 export function Tabs(props: TabsProps) {
   const { items, label, className } = props;
   const baseId = useId();
@@ -118,7 +118,7 @@ export function Tabs(props: TabsProps) {
       <div
         role="tablist"
         aria-label={label}
-        className="inline-flex max-w-full gap-1 overflow-x-auto rounded-full bg-tint p-1"
+        className="flex max-w-full gap-2 overflow-x-auto border-b border-line"
       >
         {items.map((item) => (
           <TabButton

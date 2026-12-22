@@ -16,6 +16,9 @@ export function describeBasics(clients: Clients): void {
       expect(typeof config.sharepointConfigured).toBe('boolean');
       expect(config.correctableFields.SD).toContain('location2');
       expect(config.correctableFields.MS).toContain('materialItem');
+      // The business day and its zone: the web counts "today" the way the server does.
+      expect(config.today).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+      expect(config.businessTimeZone).not.toBe('');
     });
 
     it('tells each caller who they are and what they may do', async () => {

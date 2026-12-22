@@ -1,3 +1,4 @@
+import type { Server } from 'node:http';
 import type { INestApplication } from '@nestjs/common';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { NextFunction, Request, Response } from 'express';
@@ -30,6 +31,35 @@ function securityHeaders(options: CommonOptions) {
   };
 }
 
+/** The application router as Express 5 keeps it (created with the app; it reads `caseSensitive` when a route is added). */
+interface AppRouter {
+  caseSensitive?: boolean;
+}
+
+/**
+ * /api/auth/LOGIN must not reach the /api/auth/login handler: one spelling per route, so path checks such as the sign-in
+ * rate limit cannot be dodged. The Nest adapter has already created the router, which ignores a later
+ * `case sensitive routing` setting; the flag is set on the router too, before the routes are registered (on init).
+ */
+function caseSensitiveRoutes(express: NestExpressApplication): void {
+  express.set('case sensitive routing', true);
+  const router = (express.getHttpAdapter().getInstance() as { router?: AppRouter }).router;
+  if (router !== undefined) router.caseSensitive = true;
+}
+
+/**
+ * A request whose whole body has not arrived after this long is cut off (Node's default is 5 minutes). Upload slots are
+ * few (`UPLOAD_SLOTS`), so a client that drips its body must not hold one for long; 120 s still carries a 50 MB
+ * attachment at about 3.5 Mbit/s.
+ */
+export const REQUEST_TIMEOUT_MS = 120_000;
+
+/** Sets the request timeout on the Node server of the app (created with the app, before `listen`). */
+function limitRequestTime(app: INestApplication): void {
+  const server = app.getHttpServer() as Partial<Server> | undefined;
+  if (server !== undefined) server.requestTimeout = REQUEST_TIMEOUT_MS;
+}
+
 /**
  * Applies the shared HTTP setup to an app: `/api` prefix, request id and logging, security headers, sign-in rate limit,
  * JSON body limit and the OpenAPI docs. Call it from `main.ts` and from every integration test, after the module is created.
@@ -42,6 +72,8 @@ export function configureApp(
 ): void {
   const express = app as NestExpressApplication;
   express.disable('x-powered-by');
+  caseSensitiveRoutes(express);
+  limitRequestTime(app);
   const trust = options.trustProxy ?? false;
   if (trust !== false) express.set('trust proxy', typeof trust === 'number' ? trust : [...trust]);
   express.setGlobalPrefix('api');

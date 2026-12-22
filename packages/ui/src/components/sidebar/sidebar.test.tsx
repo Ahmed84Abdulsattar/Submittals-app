@@ -98,12 +98,13 @@ describe('Sidebar', () => {
 });
 
 describe('Sidebar fit (D56)', () => {
-  it('scrolls the list without a visible bar in the rail, expanded and collapsed', async () => {
+  it('scrolls the list with a thin native scrollbar, expanded and collapsed', async () => {
     render(<Harness />);
     const nav = screen.getByRole('navigation', { name: 'Main' });
-    expect(nav).toHaveClass('overflow-y-auto', '[scrollbar-width:none]', '[&::-webkit-scrollbar]:hidden');
+    expect(nav).toHaveClass('overflow-y-auto', '[scrollbar-width:thin]');
+    expect(nav).not.toHaveClass('[scrollbar-width:none]');
     await userEvent.click(screen.getByRole('button', { name: 'Collapse navigation' }));
-    expect(screen.getByRole('navigation', { name: 'Main' })).toHaveClass('[scrollbar-width:none]');
+    expect(screen.getByRole('navigation', { name: 'Main' })).toHaveClass('[scrollbar-width:thin]');
   });
 
   it('tightens the rail (40 px rows, 36 px and 32 px on short windows); the drawer has 40 px rows and no empty head', () => {
@@ -125,30 +126,14 @@ describe('Sidebar fit (D56)', () => {
 });
 
 describe('Sidebar entries below the fold', () => {
-  const sized = (nav: HTMLElement, scrollHeight: number, clientHeight: number) => {
-    Object.defineProperty(nav, 'scrollHeight', { configurable: true, value: scrollHeight });
-    Object.defineProperty(nav, 'clientHeight', { configurable: true, value: clientHeight });
-  };
-
-  it('shows no cue when every entry fits', () => {
-    render(<Harness />);
-    expect(screen.queryByRole('button', { name: 'More pages below' })).toBeNull();
-    expect(screen.getByRole('navigation', { name: 'Main' })).toHaveAttribute('data-more', 'false');
-  });
-
-  it('fades the list and offers a button that scrolls on while entries are hidden, until the end is reached', () => {
+  it('relies on the scrollbar alone: no fade mask and no extra button, even when entries are hidden', () => {
     render(<Harness />);
     const nav = screen.getByRole('navigation', { name: 'Main' });
-    sized(nav, 600, 300);
+    Object.defineProperty(nav, 'scrollHeight', { configurable: true, value: 600 });
+    Object.defineProperty(nav, 'clientHeight', { configurable: true, value: 300 });
     fireEvent.scroll(nav);
-    expect(nav).toHaveAttribute('data-more', 'true');
-    expect(nav.className).toContain('mask-image');
-    const scrollTo = vi.fn();
-    nav.scrollTo = scrollTo;
-    fireEvent.click(screen.getByRole('button', { name: 'More pages below' }));
-    expect(scrollTo).toHaveBeenCalledWith({ top: 600, behavior: 'smooth' });
-    nav.scrollTop = 300;
-    fireEvent.scroll(nav);
+    expect(nav.className).not.toContain('mask-image');
+    expect(nav).not.toHaveAttribute('data-more');
     expect(screen.queryByRole('button', { name: 'More pages below' })).toBeNull();
   });
 });

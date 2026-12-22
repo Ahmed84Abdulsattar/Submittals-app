@@ -1,13 +1,8 @@
 import { CorrectionPageSchema, CorrectionSchema, SubmittalSchema, type Correction } from '@innovo/contracts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { TransactionRunner } from '../../src/database';
-import { PrismaAuditTrail } from '../../src/modules/submittals/infrastructure/prisma-support.repositories';
-import { AUDIT_TRAIL, type AuditEntry } from '../../src/modules/submittals/application/ports';
-import { CorrectionConflictRaised, SubmittalLog, type ApplySyncResult } from '../../src/modules/submittals';
-import { EVENT_BUS, type EventBus } from '../../src/platform/events';
-import { APP_CONFIG, type AppConfig } from '../../src/platform/config';
-import { CreateCorrectionUseCase } from '../../src/modules/submittals/application/create-correction';
-import { CorrectionDecisions } from '../../src/modules/submittals/application/decide-correction';
+import { PrismaAuditTrail, TransactionRunner } from '../../src/database';
+import { AUDIT_TRAIL, type AuditRecord } from '../../src/platform/persistence';
+import { SubmittalLog, type ApplySyncResult } from '../../src/modules/submittals';
 import { startTestDatabase, type TestDatabase } from '../db/test-database';
 import { record, startHarness, type Client, type Harness } from './support';
 import { asSystem } from '../db/system-actor';
@@ -23,7 +18,6 @@ describe('submittals corrections (HTTP, PostgreSQL)', () => {
   let engineer: Client;
   let log: SubmittalLog;
   const audit = { failing: false };
-  const conflictEvents: string[] = [];
   const base = () => `/projects/${h.projectId}`;
 
   const sync = (records: ReturnType<typeof record>[]): Promise<ApplySyncResult> =>
@@ -62,14 +56,17 @@ describe('submittals corrections (HTTP, PostgreSQL)', () => {
           inject: [TransactionRunner],
           factory: (tx: TransactionRunner) => {
             const real = new PrismaAuditTrail(tx);
-            return { append: (entries: readonly AuditEntry[]) => (audit.failing ? Promise.reject(new TypeError('audit down')) : real.append(entries)) };
+            const down = () => Promise.reject(new TypeError('audit down'));
+            return {
+              record: (entry: AuditRecord) => (audit.failing ? down() : real.record(entry)),
+              append: (entries: readonly AuditRecord[]) => (audit.failing ? down() : real.append(entries)),
+            };
           },
         }),
     });
     ({ client: tm, id: tmId } = await h.user('TECHNICAL_MANAGER'));
     engineer = (await h.user('ENGINEER')).client;
     log = asSystem(h.app.get(SubmittalLog));
-    h.app.get<EventBus>(EVENT_BUS).subscribe(CorrectionConflictRaised, (e) => void conflictEvents.push(e.payload.field));
     await sync(all());
   });
   afterAll(async () => {
@@ -171,8 +168,6 @@ describe('submittals corrections (HTTP, PostgreSQL)', () => {
     expect(result.conflicts).toEqual([
       { correctionId: c.id, submittalRowId: await rowId('SD-012'), field: 'remarks', rowKey: 'SD|UNIFIED|SD-012|0', sourceRow: 5, excelOld: 'excel text', excelNew: 'Excel changed', correctionValue: 'TM text' },
     ]);
-    await log.announce({ projectId: h.projectId, syncRunId: crypto.randomUUID() }, result);
-    expect(conflictEvents).toEqual(['remarks']);
     expect(await row('SD-012')).toMatchObject({ remarks: 'TM text', correctedInApp: true });
     const review = CorrectionPageSchema.parse((await tm.get(`${base()}/corrections?status=CONFLICT`)).body);
     expect(review.items).toMatchObject([{ id: c.id, status: 'CONFLICT', conflictExcelValue: 'Excel changed', correctedValue: 'TM text' }]);
@@ -213,30 +208,5 @@ describe('submittals corrections (HTTP, PostgreSQL)', () => {
     expect((await correct('SD-012', 'remarks', 'on a removed row')).body).toMatchObject({ code: 'CONFLICT' });
     await sync(all());
     expect(await row('SD-012')).toMatchObject({ remarks: 'TM text again', correctedInApp: true });
-  });
-
-  it('refuses every write when ALLOW_LOG_EDITS is false, while corrections in effect stay and reads work', async () => {
-    const config = h.app.get<AppConfig>(APP_CONFIG);
-    /** The kill switch is a deployment setting (frozen config); the tests swap the copy the use cases hold. */
-    const holders = [h.app.get(CreateCorrectionUseCase), h.app.get(CorrectionDecisions)] as unknown as { config: AppConfig }[];
-    const setLogEdits = (allowLogEdits: boolean) => holders.forEach((u) => void (u.config = { ...config, allowLogEdits }));
-    const open = await db.prisma.correction.findFirstOrThrow({ where: { status: 'ACTIVE', submittal: { submittalRef: 'SD-012' } } });
-    setLogEdits(false);
-    try {
-      for (const reply of [
-        await correct('SD-010', 'remarks', 'off'),
-        await tm.post(`${base()}/corrections/${open.id}/withdraw`, { reason: 'Switched off anyway.' }),
-        await tm.post(`${base()}/corrections/${open.id}/resolve`, { decision: 'ACCEPT_EXCEL' }),
-      ]) {
-        expect(reply.status).toBe(403);
-        expect(reply.body).toMatchObject({ code: 'LOG_EDITS_DISABLED' });
-      }
-      expect(await row('SD-012')).toMatchObject({ remarks: 'TM text again', correctedInApp: true });
-      expect((await tm.get(`${base()}/corrections`)).status).toBe(200);
-      const comment = await engineer.post(`${base()}/submittals/${await rowId('SD-010')}/comments`, { body: 'Still allowed' });
-      expect(comment.status).toBe(201);
-    } finally {
-      setLogEdits(true);
-    }
   });
 });

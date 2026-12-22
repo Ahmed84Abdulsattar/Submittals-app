@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { canAnimate } from '../lib/motion';
 import { statusColor, statusKeyOf } from '../status-map';
-import { motionV4, type StatusCode } from '../tokens';
+import { motionTimings, type StatusCode } from '../tokens';
 
 /**
  * Chart theme. The chart library (recharts) never sees a hex value: every colour is a CSS variable
@@ -162,7 +162,7 @@ export type ChartMotion = {
  * --ease-move family) and the entrance never replays. Call it once per chart component and spread it onto Bar / Line.
  */
 export function useChartMotion(kind: 'bar' | 'line' = 'bar'): ChartMotion {
-  const first = kind === 'line' ? motionV4.drawLine : motionV4.draw;
+  const first = kind === 'line' ? motionTimings.drawLine : motionTimings.draw;
   const [settled, setSettled] = useState(false);
   useEffect(() => {
     const timer = window.setTimeout(() => setSettled(true), first + 100);
@@ -170,7 +170,7 @@ export function useChartMotion(kind: 'bar' | 'line' = 'bar'): ChartMotion {
   }, [first]);
   return {
     isAnimationActive: canAnimate(),
-    animationDuration: settled ? motionV4.morph : first,
+    animationDuration: settled ? motionTimings.morph : first,
     animationEasing: settled ? 'ease-in-out' : 'ease-out',
   };
 }

@@ -37,7 +37,7 @@ export function SharePointDeviceCodeCard({ challenge }: { challenge: SharePointD
       <div className="mt-3 flex flex-wrap items-center gap-3">
         <p className="text-sm text-fg-muted">
           {m.code}{' '}
-          <span className="select-all text-2xl font-semibold tracking-widest text-fg">{challenge.userCode}</span>
+          <span className="select-all font-mono text-2xl font-semibold text-fg">{challenge.userCode}</span>
         </p>
         <Button variant="secondary" size="sm" icon="check" onClick={() => void copy()}>
           {m.copy}

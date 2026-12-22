@@ -56,7 +56,7 @@ function nextSort(columnId: string, current: SortState | null | undefined): Sort
   return current.direction === 'asc' ? { columnId, direction: 'desc' } : null;
 }
 
-/** Sticky column header; sortable ones are buttons announcing aria-sort. */
+/** Sticky column header (sentence case, 12 / 500, muted); sortable ones are buttons announcing aria-sort. */
 export function HeaderCell<Row>({ column, sort, onSort, stickyTop }: HeaderCellProps<Row>) {
   const active = sort?.columnId === column.id ? sort : null;
   const align = alignClass[column.align ?? 'start'];
@@ -68,7 +68,7 @@ export function HeaderCell<Row>({ column, sort, onSort, stickyTop }: HeaderCellP
       style={{ ...(stickyTop ? { top: stickyTop } : null), ...(column.width ? { width: column.width } : null) }}
       aria-sort={column.sortable ? (active ? ariaSort[active.direction] : 'none') : undefined}
       className={cx(
-        'sticky top-0 z-10 ui-thead border-b border-head px-4 py-1.5 text-xs font-semibold uppercase tracking-[0.05em] text-fg-muted',
+        'sticky top-0 z-10 ui-thead border-b border-head px-4 py-1.5 text-xs font-medium text-fg-muted',
         column.wrapHeader ? 'whitespace-normal' : 'whitespace-nowrap',
         align,
         column.hideBelow && hideBelowClass[column.hideBelow],
@@ -81,7 +81,7 @@ export function HeaderCell<Row>({ column, sort, onSort, stickyTop }: HeaderCellP
           onClick={() => onSort(nextSort(column.id, sort))}
           className={cx(
             alignClass[column.align ?? 'start'],
-            'ui-focus ui-press -mx-2 inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-full px-3 uppercase tracking-[0.05em] hover:bg-tint hover:text-fg active:bg-tint-press',
+            'ui-focus ui-press -mx-2 inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-sm px-2 hover:bg-tint hover:text-fg active:bg-tint-press',
           )}
         >
           {column.header}

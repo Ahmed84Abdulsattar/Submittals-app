@@ -1,7 +1,7 @@
 import { Inject, Injectable, type CanActivate, type ExecutionContext } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { ROLE_PERMISSIONS, type EndpointAccess } from '@innovo/contracts';
-import type { Request } from 'express';
+import type { Request, Response } from 'express';
 import type { Logger } from 'pino';
 import { actorContext } from '../../platform/actor-context';
 import { LOGGER } from '../logging/logger';
@@ -12,6 +12,7 @@ import {
   notFound,
   unauthenticated,
 } from '../problem/problem.exception';
+import { isAdmin } from './caller';
 import { ACCESS_KEY } from './decorators';
 import {
   PROJECT_ACCESS,
@@ -57,7 +58,7 @@ export class AuthGuard implements CanActivate {
       this.logger.error({ path: request.path }, 'route declares no access rule; refused');
       throw new ProblemException('FORBIDDEN', 'This route declares no permission.');
     }
-    const { session, tokenHash } = await this.session(request);
+    const { session, token, tokenHash } = await this.session(request);
     // ADR-0019: from here on the request's queries run as this user (row-level security); before, as `auth`.
     actorContext.bindUser(session.user.id, session.user.role);
     assertCsrf(request, this.cookies.csrfTokenFor(tokenHash), this.cookies.names.csrf);
@@ -71,11 +72,11 @@ export class AuthGuard implements CanActivate {
       throw forbidden(`Missing permission ${access}.`);
     const projectId = await this.projectScope(request, session);
     request.auth = this.authOf(session, permissions, projectId);
-    await this.touch(session);
+    await this.touch(session, token, context.switchToHttp().getResponse<Response>());
     return true;
   }
 
-  private async session(request: Request): Promise<{ session: SessionRecord; tokenHash: string }> {
+  private async session(request: Request): Promise<{ session: SessionRecord; token: string; tokenHash: string }> {
     const token = readCookie(request, this.cookies.names.session);
     if (token === undefined || token === '') throw unauthenticated();
     const tokenHash = sha256(token);
@@ -83,7 +84,7 @@ export class AuthGuard implements CanActivate {
     if (session === null || session.expiresAt.getTime() <= Date.now() || this.pastAbsoluteEnd(session, Date.now()))
       throw unauthenticated('The session has ended.');
     if (session.user.status === 'DISABLED') throw unauthenticated('The account is disabled.');
-    return { session, tokenHash };
+    return { session, token, tokenHash };
   }
 
   /** Central project scoping: admins reach any project; others only ACTIVE projects they are members of (else 404). */
@@ -94,7 +95,7 @@ export class AuthGuard implements CanActivate {
     const raw: unknown = request.params['projectId'];
     if (typeof raw !== 'string') return undefined;
     const status = await this.projects.statusOf(raw);
-    const admin = session.user.role === 'ADMIN';
+    const admin = isAdmin(session.user);
     const reachable =
       status !== null &&
       (admin || (status === 'ACTIVE' && (await this.projects.isMember(session.user.id, raw))));
@@ -117,15 +118,20 @@ export class AuthGuard implements CanActivate {
     };
   }
 
-  private async touch(session: SessionRecord): Promise<void> {
+  /**
+   * Slides the idle expiry, and re-issues the cookies with the new lifetime: the browser keeps the cookie exactly as long
+   * as the server keeps the session (an active user is not signed out at the first idle time after sign-in).
+   */
+  private async touch(session: SessionRecord, token: string, response: Response): Promise<void> {
     const now = Date.now();
     if (now - session.lastSeenAt.getTime() < TOUCH_INTERVAL_MS) return;
     const idleEnd = now + this.options.sessionIdleMinutes * 60_000;
-    const expiresAt = new Date(Math.min(idleEnd, this.absoluteEnd(session)));
-    await this.sessions.extend(session.id, expiresAt, new Date(now));
+    const expiresAt = Math.min(idleEnd, this.absoluteEnd(session));
+    await this.sessions.extend(session.id, new Date(expiresAt), new Date(now));
+    this.cookies.issue(response, token, expiresAt - now);
   }
 
-  /** Sign-in time + SESSION_ABSOLUTE_HOURS (security review M1): activity never keeps a session alive past it. */
+  /** Sign-in time + SESSION_ABSOLUTE_HOURS: activity never keeps a session alive past it. */
   private absoluteEnd(session: SessionRecord): number {
     const hours = this.options.sessionAbsoluteHours ?? DEFAULT_SESSION_ABSOLUTE_HOURS;
     return session.createdAt.getTime() + hours * 3_600_000;

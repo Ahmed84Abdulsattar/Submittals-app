@@ -1,11 +1,6 @@
 import type { SubcontractorMerge } from '@innovo/contracts';
-import type {
-  NewSubcontractorMerge,
-  SubcontractorMergeAudit,
-  SubcontractorMergeAuditEntry,
-  SubcontractorMergeRepository,
-  SubcontractorUnitOfWork,
-} from './ports';
+import { ImmediateUnitOfWork, RecordingAuditTrail } from '../../../platform/persistence/testing';
+import type { NewSubcontractorMerge, SubcontractorMergeRepository } from './ports';
 
 export class MemoryMerges implements SubcontractorMergeRepository {
   items: SubcontractorMerge[] = [];
@@ -39,13 +34,6 @@ export class MemoryMerges implements SubcontractorMergeRepository {
   }
 }
 
-export class MemoryMergeAudit implements SubcontractorMergeAudit {
-  readonly entries: SubcontractorMergeAuditEntry[] = [];
+export { RecordingAuditTrail as MemoryMergeAudit };
 
-  record(entry: SubcontractorMergeAuditEntry): Promise<void> {
-    this.entries.push(entry);
-    return Promise.resolve();
-  }
-}
-
-export const directly: SubcontractorUnitOfWork = { run: (work) => work() };
+export const directly = new ImmediateUnitOfWork();

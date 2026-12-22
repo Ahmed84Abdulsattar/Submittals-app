@@ -1,3 +1,4 @@
+import { plural } from '@/shared/i18n';
 import { correctionMessages } from './messages-corrections';
 import { detailMessages } from './messages-detail';
 import { exportMessages } from './messages-export';
@@ -6,8 +7,7 @@ import { exportMessages } from './messages-export';
 export const registerMessages = {
   noProjectTitle: 'No submittals yet',
   noProjectDescription: 'Upload a log on the Import page to see its submittals here.',
-  submittalCount: (formattedTotal: string, total: number) =>
-    `${formattedTotal} ${total === 1 ? 'submittal' : 'submittals'}`,
+  submittalCount: (total: number) => plural(total, 'submittal'),
   export: exportMessages,
   table: {
     caption: 'Submittal register',
@@ -48,14 +48,13 @@ export const registerMessages = {
     disciplineShort: 'Disc.',
     submittedReturned: 'Submitted · Returned',
     overdue: 'Overdue',
-    revTag: (rev: number) => `R${rev}`,
-    /** Starts with the visible tag "R1 · 2" (WCAG 2.5.3): "R1, 2 revisions, show revisions of SD-ARC-001". */
+    revTag: (rev: number) => `Rev ${rev}`,
+    /** Starts with the visible text "Rev 1 · 2" (WCAG 2.5.3): "Rev 1, 2 revisions, show revisions of SD-ARC-001". */
     revisionsToggle: (rev: number, count: number | undefined, ref: string) =>
-      `R${rev}, ${count === undefined ? '' : `${count} revisions, `}show revisions of ${ref}`,
-    revisionCount: (n: number) => `${n} revisions`,
+      `Rev ${rev}, ${count === undefined ? '' : `${count} revisions, `}show revisions of ${ref}`,
     revisionsOf: (ref: string) => `Revisions of ${ref}`,
     days: (days: number) => `${days}\u00a0d`,
-    daysInReview: (days: number) => `${days} ${days === 1 ? 'day' : 'days'} under review`,
+    daysInReview: (days: number) => `${plural(days, 'day')} under review`,
     plannedShort: (date: string) => `Planned ${date}`,
     plannedOn: (date: string) => `Planned submission ${date}`,
     reviewDatesFull: (submitted: string, returned: string) => `Submitted ${submitted} · Returned ${returned}`,
@@ -107,7 +106,17 @@ export const registerMessages = {
     removedHint: 'The row is no longer in the Excel file (history only).',
     retired: 'Retired',
     retiredHint: 'Legacy row replaced by the unified log (history only).',
-    warnings: (count: number) => `${count} ${count === 1 ? 'warning' : 'warnings'}`,
+    warnings: (count: number) => plural(count, 'warning'),
+    superseded: 'Superseded',
+    supersededHint: 'A later revision replaced it (history only).',
+    terminated: 'Terminated',
+    terminatedHint: 'Terminated revision: not counted.',
+    corrected: (fields: number) => (fields > 1 ? `Corrected in app (${fields})` : 'Corrected in app'),
+    correctedHint: 'A field differs from the Excel file by a recorded correction.',
+    legacy: 'Legacy',
+    legacyHint: 'Imported from a legacy log (history).',
+    /** More markers than the table shows: "+1". */
+    more: (n: number) => `+${n}`,
   },
   records: {
     project: 'Project',
@@ -116,7 +125,8 @@ export const registerMessages = {
     loadFailedTitle: 'Could not load the submittals',
     loadFailedMessage: 'Check your connection and try again.',
   },
-  conflictsLink: (count: number) => `Conflicts (${count})`,
+  /** Read after "Corrections" on the header button: the conflicts the Technical Manager decides. */
+  conflictsLink: (count: number) => plural(count, 'conflict'),
   correctionsLink: 'Corrections',
   ...detailMessages,
   ...correctionMessages,

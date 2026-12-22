@@ -41,7 +41,7 @@ export function UndoDialog({ merge, onClose }: { merge: SubcontractorMerge; onCl
     </>
   );
   return (
-    <Modal open onClose={onClose} title={text.title} description={text.description(merge.from.name, merge.into.name)} footer={footer}>
+    <Modal open busy={undo.isPending} onClose={onClose} title={text.title} description={text.description(merge.from.name, merge.into.name)} footer={footer}>
       <form id={formId} noValidate onSubmit={submit}>
         <Textarea label={formText.reason} value={reason} rows={2} maxLength={MAX_MERGE_REASON} error={error} disabled={undo.isPending} required onChange={(e) => setReason(e.target.value)} />
       </form>

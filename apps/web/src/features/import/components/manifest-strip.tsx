@@ -2,7 +2,7 @@ import type { CSSProperties, ReactNode } from 'react';
 
 export interface StripCell {
   id: string;
-  /** 11 / 600 caps overline. */
+  /** 12 / 500 muted label, sentence case. */
   label: string;
   /** 14 / 500 value. */
   value: ReactNode;
@@ -20,11 +20,11 @@ export function ManifestStrip({ cells, label }: { cells: readonly StripCell[]; l
   return (
     <dl
       aria-label={label}
-      className="grid divide-y divide-hair rounded-[14px] border border-hair sm:grid-cols-3 sm:divide-x sm:divide-y-0 rtl:sm:divide-x-reverse"
+      className="grid divide-y divide-hair rounded-md border border-hair sm:grid-cols-3 sm:divide-x sm:divide-y-0 rtl:sm:divide-x-reverse"
     >
       {cells.map((cell, i) => (
         <div key={cell.id} className="flex min-w-0 flex-col gap-0.5 px-4 py-3">
-          <dt className="text-[11px] font-semibold uppercase tracking-[0.06em] text-fg-muted">{cell.label}</dt>
+          <dt className="text-xs font-medium text-fg-muted">{cell.label}</dt>
           <dd className="overflow-clip">
             <span
               style={{ '--flip-delay': `${i * 80}ms` } as CSSProperties}

@@ -1,5 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { LogType } from '@innovo/domain';
+import { instantsOfDays } from '../../../platform/clock';
+import { APP_CONFIG, type AppConfig } from '../../../platform/config';
 import type { PlainFileStatus } from '../domain/file-status';
 import { SourceFileNotFoundError } from '../domain/errors';
 import { FILE_CATALOG, type FileCatalog, type FileHistoryEntry } from './file-catalog';
@@ -12,8 +14,10 @@ export interface FileListQuery {
   readonly logType?: LogType | undefined;
   readonly status?: readonly PlainFileStatus[] | undefined;
   readonly uploadedBy?: string | undefined;
-  readonly from?: Date | undefined;
-  readonly to?: Date | undefined;
+  /** First business day (`YYYY-MM-DD`, BUSINESS_TIME_ZONE) of the upload date filter, inclusive. */
+  readonly from?: string | undefined;
+  /** Last business day of the filter, inclusive. */
+  readonly to?: string | undefined;
 }
 
 export interface FileDetail {
@@ -30,10 +34,12 @@ export class ListFiles {
     @Inject(FILE_CATALOG) private readonly catalog: FileCatalog,
     @Inject(REVIEW_ROWS) private readonly reviews: ReviewRows,
     @Inject(PROJECT_VISIBILITY) private readonly visibility: ProjectVisibility,
+    @Inject(APP_CONFIG) private readonly config: Pick<AppConfig, 'businessTimeZone'>,
   ) {}
 
   async execute(actor: Actor, query: FileListQuery): Promise<FileView[]> {
-    const entries = await this.catalog.list(query);
+    const { from, to, ...filters } = query;
+    const entries = await this.catalog.list({ ...filters, ...instantsOfDays(from, to, this.config.businessTimeZone) });
     const counts = await this.reviews.countsByFile(entries.map((e) => e.file.id));
     const views: FileView[] = [];
     for (const entry of entries) {

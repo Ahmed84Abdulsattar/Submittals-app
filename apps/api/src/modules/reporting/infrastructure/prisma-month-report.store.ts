@@ -9,7 +9,6 @@ import type {
   MonthReportStore,
   OpenDraft,
   ReportDraft,
-  ReportingUnitOfWork,
   StoredReportVersion,
 } from '../application/month-report.ports';
 
@@ -98,21 +97,5 @@ export class PrismaMonthReportStore implements MonthReportStore {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') throw new MonthAlreadyClosedError(month);
       throw error;
     }
-  }
-}
-
-/** A close reads, calculates and stores every log of a project in one transaction. */
-const CLOSE_TIMEOUT_MS = 120_000;
-
-@Injectable()
-export class PrismaReportingUnitOfWork implements ReportingUnitOfWork {
-  constructor(@Inject(TransactionRunner) private readonly runner: TransactionRunner) {}
-
-  run<T>(work: () => Promise<T>): Promise<T> {
-    return this.runner.run(() => work());
-  }
-
-  runConsistent<T>(work: () => Promise<T>): Promise<T> {
-    return this.runner.run(() => work(), { isolationLevel: 'RepeatableRead', timeoutMs: CLOSE_TIMEOUT_MS });
   }
 }

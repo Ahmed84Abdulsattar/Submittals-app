@@ -4,15 +4,12 @@ import type { ProjectHeader as ImportedHeader, ReferenceLists } from '@innovo/im
 import { projectSettingsFromImport } from '@innovo/importer';
 import { toProjectRef } from './project-config';
 import { CLOCK, type Clock } from '../../../platform/clock';
+import { AUDIT_TRAIL, UNIT_OF_WORK, type AuditTrail, type UnitOfWork } from '../../../platform/persistence';
 import { ProjectCodeTakenError, stripSurroundingQuotes, validateProjectCode } from '../domain';
 import { ProjectMemberships } from '../../identity';
 import {
   PROJECT_IMPORT_STORE,
-  PROJECTS_AUDIT_TRAIL,
-  PROJECTS_UNIT_OF_WORK,
   PROJECT_REPOSITORY,
-  type AuditTrail,
-  type UnitOfWork,
   type ImportedProjectData,
   type ProjectHeader,
   type ProjectImportStore,
@@ -93,8 +90,8 @@ export class ProjectRegistryService extends ProjectRegistry {
     @Inject(PROJECT_REPOSITORY) private readonly projects: ProjectRepository,
     @Inject(PROJECT_IMPORT_STORE) private readonly store: ProjectImportStore,
     @Inject(ProjectMemberships) private readonly memberships: ProjectMemberships,
-    @Inject(PROJECTS_AUDIT_TRAIL) private readonly audit: AuditTrail,
-    @Inject(PROJECTS_UNIT_OF_WORK) private readonly unitOfWork: UnitOfWork,
+    @Inject(AUDIT_TRAIL) private readonly audit: AuditTrail,
+    @Inject(UNIT_OF_WORK) private readonly unitOfWork: UnitOfWork,
     @Inject(CLOCK) private readonly clock: Clock,
   ) {
     super();

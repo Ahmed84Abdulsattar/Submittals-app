@@ -1,28 +1,19 @@
-# Code owners (docs/testing/design/scm.md §6). The last matching line wins.
-# Before go-live (docs/ops/go-live-checklist.md step 4): replace <org> by the company GitHub organisation and create
-# these teams with write access; branch ruleset `main` then requires a code-owner review on every PR.
+# Code owners (docs/testing/design/scm.md section 6). The last matching line wins. The branch ruleset `main` requires a
+# code-owner review on every pull request. One owner account today; add a second reviewer per line when the team grows.
 
-*                                   @<org>/submittals-maintainers
-
-# Architecture: module boundaries, ADRs, shared business rules (KPIs, L/S/X, statuses)
-/docs/02-architecture.md            @<org>/submittals-architects
-/docs/adr/                          @<org>/submittals-architects
-/packages/domain/                   @<org>/submittals-architects
-/apps/api/arch-rules.cjs            @<org>/submittals-architects
-/.dependency-cruiser.cjs            @<org>/submittals-architects
-
-# API contracts (api engineer + architect approval, CONTRIBUTING.md §6)
-/packages/contracts/                @<org>/submittals-api @<org>/submittals-architects
-
-# Database schema, migrations, row-level security (database engineer + architect approval)
-/apps/api/prisma/                   @<org>/submittals-database @<org>/submittals-architects
-/apps/api/src/database/             @<org>/submittals-database
-
-# Delivery: infrastructure, CI/CD, images
-/infra/                             @<org>/submittals-devops
-/.github/                           @<org>/submittals-devops
-/docker/                            @<org>/submittals-devops
-/docker-compose.prod.yml            @<org>/submittals-devops
+*                                   @Ahmed84Abdulsattar
 
 # Authentication and sessions
-/apps/api/src/common/auth/          @<org>/submittals-api @<org>/submittals-security
+/apps/api/src/common/auth/          @Ahmed84Abdulsattar
+
+# Database schema, migrations, row-level security
+/apps/api/prisma/                   @Ahmed84Abdulsattar
+
+# Delivery: CI/CD, images, infrastructure
+/.github/                           @Ahmed84Abdulsattar
+/docker/                            @Ahmed84Abdulsattar
+/apps/api/Dockerfile                @Ahmed84Abdulsattar
+/apps/web/Dockerfile                @Ahmed84Abdulsattar
+/docker-compose.yml                 @Ahmed84Abdulsattar
+/docker-compose.prod.yml            @Ahmed84Abdulsattar
+/infra/                             @Ahmed84Abdulsattar

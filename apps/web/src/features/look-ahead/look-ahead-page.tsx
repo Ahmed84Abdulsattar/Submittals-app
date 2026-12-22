@@ -2,27 +2,25 @@
 
 import { useState } from 'react';
 import type { ProjectSummary } from '@innovo/contracts';
-import { SegmentedControl, Tabs } from '@innovo/ui';
+import { PageHeader, SegmentedControl, Tabs } from '@innovo/ui';
 import {
   ReportFilterBar,
-  filterMessages,
   type FilterField,
   type ReportFilters,
   useFilterOptions,
-  useProjectLogTypes,
   useProjectOptions,
   useReportFilters,
 } from '@/shared/filters';
 import { Refreshing } from '@/shared/navigation';
-import { ReportBoundary, ScreenHeader } from '@/shared/project';
+import { ReportBoundary } from '@/shared/project';
 import { LateLinks } from './components/late-links';
 import { StepTable } from './components/step-table';
 import { useLateCounts, useStep } from './hooks/use-look-ahead';
 import type { Step, Weeks } from './lib/look-ahead';
 import { lookAheadMessages as text } from './messages';
 
-/** No date range: the weeks are the range. */
-const FIELDS: readonly FilterField[] = ['project', 'logType', 'discipline', 'group', 'category', 'subcontractor', 'location2'];
+/** No date range: the weeks are the range. Project and log are in the scope bar (ADR-0026). */
+const FIELDS: readonly FilterField[] = ['discipline', 'group', 'category', 'subcontractor', 'location2'];
 
 interface ListProps {
   step: Step;
@@ -94,21 +92,18 @@ export function LookAheadPage() {
   const [weeks, setWeeks] = useState<Weeks>(2);
   const projects = useProjectOptions(false);
   const projectId = filters.projectIds?.[0] ?? null;
-  const logTypes = useProjectLogTypes(projectId, filters.logType, (logType) => setFilters({ logType }));
   const options = useFilterOptions(projectId === null ? projects.projects.map((p) => p.id) : [projectId], filters.logType);
   const late = useLateCounts(filters);
-  const pick = (id: string) => setFilters({ projectIds: id === '' ? undefined : [id] });
   return (
-    <div className="space-y-6">
-      <ScreenHeader title={text.title} projectName={text.subtitle} />
+    <div className="flex flex-col gap-4">
+      <PageHeader title={text.title} />
       <ReportFilterBar
         filters={filters}
-        options={options}
+        options={options.data}
+        optionsLoading={options.isLoading}
         onChange={setFilters}
         onClear={clear}
         fields={FIELDS}
-        logTypes={logTypes}
-        project={{ value: projectId ?? '', options: projects.options, isLoading: projects.isLoading, allLabel: filterMessages.allProjects, onChange: pick }}
         primaryExtra={<WeeksSwitch weeks={weeks} onChange={setWeeks} />}
       />
       {late.data && <LateLinks kpis={late.data} projectId={projectId} filters={filters} />}

@@ -3,7 +3,7 @@ import { cx } from '../lib/cx';
 import { canAnimateRich } from '../lib/motion';
 import { inLens, lettersOf, useStatusLens } from '../lib/status-lens';
 import { useTweenedValues } from '../lib/use-tween';
-import { motionV4 } from '../tokens';
+import { motionTimings } from '../tokens';
 import { chartColor } from './chart-theme';
 import type { DonutSlice } from './donut-slice';
 import {
@@ -82,7 +82,7 @@ function Letter({ arc, code }: { arc: Arc; code: string }) {
 export function Ring({ data, active, onActive, maskId }: { data: readonly DonutSlice[]; maskId: string } & Hover) {
   // v4: on update the arcs' angles tween (420 ms --ease-move) instead of jumping.
   const [rich] = useState(canAnimateRich);
-  const values = useTweenedValues(data.map((d) => d.value), rich, motionV4.arc);
+  const values = useTweenedValues(data.map((d) => d.value), rich, motionTimings.arc);
   const arcs = arcsOf(values);
   const lens = useStatusLens();
   const enter = (i: number | null) => {

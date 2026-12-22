@@ -26,6 +26,12 @@ export interface DialogSurfaceProps {
   closeOnScrim?: boolean;
   /** Close on Escape. Default true. */
   closeOnEsc?: boolean;
+  /**
+   * A request started from this dialog is running (pass the mutation's isPending). While busy the dialog cannot be
+   * closed (no Escape, scrim, close button or sheet swipe) and the panel is aria-busy: closing it would drop the
+   * request's success handling (toast, follow-up navigation).
+   */
+  busy?: boolean;
 }
 
 function useScrollLock(active: boolean): void {
@@ -45,6 +51,7 @@ interface DialogHeaderProps {
   description?: string;
   closeLabel?: string;
   onClose: () => void;
+  busy?: boolean;
 }
 
 function DialogHeader({
@@ -53,6 +60,7 @@ function DialogHeader({
   description,
   closeLabel = 'Close',
   onClose,
+  busy,
 }: DialogHeaderProps) {
   return (
     <header className="flex items-start justify-between gap-3 border-b border-row p-4 sm:px-6">
@@ -68,9 +76,10 @@ function DialogHeader({
       </div>
       <button
         type="button"
-        onClick={onClose}
+        onClick={busy ? undefined : onClose}
         aria-label={closeLabel}
-        className="ui-focus ui-press ui-pop -m-2 inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full hover:bg-tint-hover active:bg-tint-press"
+        aria-disabled={busy || undefined}
+        className="ui-focus ui-press ui-pop -m-2 inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-md hover:bg-tint-hover active:bg-tint-press aria-disabled:cursor-not-allowed aria-disabled:opacity-(--opacity-disabled)"
       >
         <Icon name="x" />
       </button>
@@ -130,10 +139,10 @@ const panelStyle = (placement: Placement): CSSProperties | undefined =>
   placement === 'start' ? ({ '--ui-drawer-from': '-100%' } as CSSProperties) : undefined;
 
 /** Bottom-sheet handle (< 768 px): drag down to close (beyond 30 % or faster than 0.4 px/ms), 0.3 resistance upwards. */
-function SheetHandle({ panel, onClose }: { panel: () => HTMLElement | null; onClose: () => void }) {
-  const swipe = useSwipe({ axis: 'y', distance: 0.3, velocity: 0.4, resistance: 0.3, target: panel, onDismiss: onClose });
+function SheetHandle(p: { panel: () => HTMLElement | null; onClose: () => void; locked: boolean }) {
+  const swipe = useSwipe({ axis: 'y', distance: 0.3, velocity: 0.4, resistance: 0.3, target: p.panel, onDismiss: p.onClose });
   return (
-    <div aria-hidden="true" className="flex justify-center pt-2 md:hidden" style={{ touchAction: 'none' }} {...swipe}>
+    <div aria-hidden="true" className="flex justify-center pt-2 md:hidden" style={{ touchAction: 'none' }} {...(p.locked ? {} : swipe)}>
       <span className="h-1 w-10 rounded-full bg-tint-press" />
     </div>
   );
@@ -143,7 +152,9 @@ function SheetHandle({ panel, onClose }: { panel: () => HTMLElement | null; onCl
 export function DialogSurface(props: DialogSurfaceProps) {
   const { open, onClose, description, footer, children, placement, widthClass } = props;
   const dark = props.surface === 'dark';
-  const { closeOnScrim = true, closeOnEsc = true } = props;
+  const busy = props.busy === true;
+  const closeOnScrim = props.closeOnScrim !== false && !busy;
+  const closeOnEsc = props.closeOnEsc !== false && !busy;
   const { mounted, leaving } = usePresence(open, EXIT_MS[placement]);
   const panel = useDialogBehaviour(open, onClose, closeOnEsc, placement === 'center');
   const base = useId();
@@ -162,12 +173,13 @@ export function DialogSurface(props: DialogSurfaceProps) {
         aria-modal="true"
         aria-labelledby={`${base}-title`}
         aria-describedby={description ? `${base}-desc` : undefined}
+        aria-busy={busy || undefined}
         tabIndex={-1}
         data-leaving={leaving || undefined}
         className={panelClass(placement, dark, widthClass)}
         style={panelStyle(placement)}
       >
-        {placement === 'end' && <SheetHandle panel={() => panel.current} onClose={onClose} />}
+        {placement === 'end' && <SheetHandle panel={() => panel.current} onClose={onClose} locked={busy} />}
         <DialogHeader {...props} idBase={base} />
         <DialogBody footer={footer}>{children}</DialogBody>
       </div>

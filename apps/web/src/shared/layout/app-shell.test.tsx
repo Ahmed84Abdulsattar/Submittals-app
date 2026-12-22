@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ROLE_PERMISSIONS } from '@innovo/contracts';
+import { project, summaryOf } from '../project/test-utils';
 import { meOf, renderWithSession } from '../session/test-utils';
 import { AppShell } from './app-shell';
 import type { NavPreference } from './preferences';
@@ -13,8 +14,10 @@ vi.mock('next/navigation', () => ({
   useRouter: () => ({ replace: vi.fn(), push: vi.fn() }),
 }));
 
-const asViewer = { getMe: () => Promise.resolve(meOf('VIEWER')) };
-const asAdmin = { getMe: () => Promise.resolve(meOf('ADMIN', { permissions: [...ROLE_PERMISSIONS.ADMIN] })) };
+/** p-125 is Marina Heights (i125): the panel and the scope bar look its code and name up in the project list. */
+const projects = { listProjects: () => Promise.resolve({ items: [{ ...summaryOf(project), id: 'p-125', code: 'i125', name: 'Marina Heights' }] }) };
+const asViewer = { ...projects, getMe: () => Promise.resolve(meOf('VIEWER')) };
+const asAdmin = { ...projects, getMe: () => Promise.resolve(meOf('ADMIN', { permissions: [...ROLE_PERMISSIONS.ADMIN] })) };
 
 function setWide(wide: boolean) {
   window.matchMedia = ((query: string) => ({
@@ -50,6 +53,25 @@ afterEach(() => {
   window.sessionStorage.clear();
 });
 
+describe('scope bar', () => {
+  it('holds the project and the log once, on the dashboards and report pages', async () => {
+    search = 'project=p-125&logType=MS';
+    renderShell();
+    const bar = screen.getByRole('region', { name: 'Project and log' });
+    await waitFor(() => expect(within(bar).getByRole<HTMLInputElement>('combobox', { name: 'Project' }).dataset.value).toBe('p-125'));
+    expect(within(bar).getByRole('radio', { name: 'Materials' }).getAttribute('aria-checked')).toBe('true');
+    expect(within(bar).getByRole('button', { name: /Search/ })).toBeTruthy();
+    expect(bar.closest('[data-scoped]')).not.toBeNull();
+  });
+
+  it('is not shown on a page without a scope', () => {
+    pathname = '/issues';
+    renderShell();
+    expect(screen.queryByRole('region', { name: 'Project and log' })).toBeNull();
+    expect(document.querySelector('[data-scoped]')).toBeNull();
+  });
+});
+
 describe('side panel', () => {
   it('lists the links in sections and marks the current route', () => {
     renderShell();
@@ -58,7 +80,7 @@ describe('side panel', () => {
     expect(nav.querySelectorAll('a')).toHaveLength(9);
     expect(within(nav).getByRole('link', { name: 'Register' }).getAttribute('aria-current')).toBe('page');
     expect(within(nav).getByRole('link', { name: 'Dashboard' }).getAttribute('aria-current')).toBeNull();
-    expect(within(nav).getByText('Overview')).toBeTruthy();
+    expect(within(nav).getByRole('region', { name: 'Reports' })).toBeTruthy();
     expect(within(nav).getByRole('link', { name: 'Lessons learned' }).getAttribute('href')).toBe('/lessons');
   });
 
@@ -71,22 +93,22 @@ describe('side panel', () => {
     expect(within(rail()).queryByRole('link', { name: 'Users' })).toBeNull();
   });
 
-  it('groups the links by task and reaches Files through Import, for administrators too (ADR-0026)', async () => {
+  it('groups the links by task and reaches Files through Import and sync, for administrators too (ADR-0026)', async () => {
     renderShell(asAdmin);
     const nav = within(rail()).getByRole('navigation', { name: 'Main' });
-    await within(nav).findByRole('link', { name: 'Projects' });
-    expect(['Overview', 'Submittals', 'Team', 'Manage'].map((name) => within(nav).getByRole('region', { name }))).toHaveLength(4);
+    await within(nav).findByRole('link', { name: 'Project settings' });
+    expect(['Submittals', 'Reports', 'Team', 'Admin'].map((name) => within(nav).getByRole('region', { name }))).toHaveLength(4);
     expect(within(nav).queryByRole('link', { name: 'Files' })).toBeNull();
     expect(nav.querySelectorAll('a')).toHaveLength(13);
   });
 
-  it('keeps the project and the log in view when moving to another page', () => {
+  it('keeps the project and the log in view when moving to another page; the Dashboard is the project\'s own', async () => {
     search = 'project=p-125&logType=MS&status=C';
     renderShell();
     const href = (name: string) => within(rail()).getByRole('link', { name }).getAttribute('href');
-    expect(href('Dashboard')).toBe('/?projectIds=p-125&logType=MS');
+    await waitFor(() => expect(href('Dashboard')).toBe('/projects/i125?logType=MS'));
     expect(href('Progress')).toBe('/progress?project=p-125&logType=MS');
-    expect(href('Subcontractors')).toBe('/subcontractors?projectIds=p-125&logType=MS');
+    expect(href('Subcontractors')).toBe('/subcontractors?project=p-125&logType=MS');
     expect(href('Issues')).toBe('/issues');
   });
 
@@ -116,6 +138,23 @@ describe('side panel', () => {
     expect(document.querySelector('[data-nav]')?.getAttribute('data-nav')).toBe('collapsed');
     fireEvent.click(expand);
     expect(document.cookie).toContain('innovo.nav=expanded');
+  });
+
+  it('sets the content beside the flush panel: the 72 px rail, the 248 px panel from 1280 px', () => {
+    renderShell();
+    const column = () => document.querySelector('[data-scoped]')?.className.split(' ') ?? [];
+    expect(column()).toEqual(expect.arrayContaining(['lg:ms-[72px]', 'xl:ms-[248px]']));
+    fireEvent.click(within(rail()).getByRole('button', { name: 'Collapse navigation' }));
+    expect(column()).toContain('lg:ms-[72px]');
+    expect(column()).not.toContain('xl:ms-[248px]');
+  });
+
+  it('marks the page busy from the click on a link to another page', () => {
+    renderShell();
+    const main = document.getElementById('main');
+    expect(main?.getAttribute('aria-busy')).toBeNull();
+    fireEvent.click(within(rail()).getByRole('link', { name: 'Issues' }));
+    expect(main?.getAttribute('aria-busy')).toBe('true');
   });
 
   it('starts collapsed when the server read the cookie as collapsed', () => {

@@ -1,5 +1,4 @@
 import { chartColors, colors } from '../tokens';
-import type { ProjectSlide } from '../components/project-photo/project-carousel';
 
 /*
  * Stand-in "photos" for stories: SVG data URLs drawn from the brand palette (no network, no real project photo in
@@ -33,7 +32,16 @@ export function samplePhoto(kind: keyof typeof palettes = 'dusk', seed = 3): str
   return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
 }
 
-export const sampleTiles: ProjectSlide[] = [
+/** A sample project for the thumbnail stories. */
+export interface SampleTile {
+  id: string;
+  code: string;
+  name: string;
+  href: string;
+  photoUrl: string | null;
+}
+
+export const sampleTiles: SampleTile[] = [
   {
     id: '1',
     code: 'i128',

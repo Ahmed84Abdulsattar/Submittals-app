@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import type { User } from '@innovo/contracts';
-import { Button, DataTable, EmptyState, Menu, Tag, Tooltip, type Column, type MenuItem } from '@innovo/ui';
+import { Button, DataTable, EmptyState, Menu, Spinner, Tag, Tooltip, type Column, type MenuItem } from '@innovo/ui';
 import { SearchField } from '@/shared/filters';
 import { matchesText } from '@/shared/search';
 import { initialsOf } from '@/shared/users';
@@ -26,12 +26,12 @@ export interface UserActions {
 function PersonCell({ user }: { user: User }) {
   return (
     <span className="flex min-w-0 items-center gap-3">
-      <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-full bg-primary text-[13px] font-semibold leading-none text-on-primary">
+      <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-full bg-primary text-xs font-semibold leading-none text-on-primary">
         {initialsOf(user.name)}
       </span>
       <span className="flex min-w-0 flex-col">
         <span className="truncate text-sm font-semibold">{user.name}</span>
-        <span className="truncate text-caption text-fg-muted">{user.email}</span>
+        <span className="truncate text-xs text-fg-muted">{user.email}</span>
         {(user.status === 'DISABLED' || user.mustChangePassword) && (
           <span className="mt-1">
             <StatusCell user={user} />
@@ -50,7 +50,7 @@ function ProjectsCell({ user, names }: { user: User; names: ReadonlyMap<string, 
   return (
     <span className="flex flex-wrap items-center gap-1">
       {chips.map((code) => (
-        <span key={code} className="rounded-full border border-row px-2 py-0.5 text-caption font-medium">
+        <span key={code} className="rounded-sm border border-row px-2 py-0.5 text-xs font-medium">
           {code}
         </span>
       ))}
@@ -59,7 +59,7 @@ function ProjectsCell({ user, names }: { user: User; names: ReadonlyMap<string, 
           <button
             type="button"
             aria-label={m.moreProjectsLabel(more)}
-            className="ui-focus ui-press inline-flex min-h-6 cursor-pointer items-center rounded-full px-2 text-caption text-fg-muted hover:bg-hover hover:text-fg"
+            className="ui-focus ui-press inline-flex min-h-6 cursor-pointer items-center rounded-sm px-2 text-xs text-fg-muted hover:bg-hover hover:text-fg"
           >
             {m.moreProjects(more.length)}
           </button>
@@ -85,6 +85,8 @@ const Dots = () => [0, 1, 2].map((i) => <span key={i} aria-hidden="true" classNa
 function ActionsCell({ user, actions }: { user: User; actions: UserActions }) {
   const active = user.status === 'ACTIVE';
   const own = user.id === actions.ownId;
+  // Enable runs from the menu, which closes: the row's button turns into a spinner until the answer is in.
+  const busy = actions.busyId === user.id;
   const items: MenuItem[] = [
     { id: 'edit', label: m.actions.editShort, onSelect: () => actions.onEdit(user) },
   ];
@@ -96,7 +98,9 @@ function ActionsCell({ user, actions }: { user: User; actions: UserActions }) {
         id: 'status',
         label: active ? m.actions.disableShort : m.actions.enableShort,
         separated: active,
-        disabled: actions.busyId === user.id,
+        loading: busy,
+        // One status change at a time: another row waits until the answer is in (nothing is dropped).
+        disabled: actions.busyId !== null && !busy,
         onSelect: () => actions.onToggleStatus(user),
       },
     );
@@ -106,9 +110,9 @@ function ActionsCell({ user, actions }: { user: User; actions: UserActions }) {
       title={m.actions.menu(user.name)}
       items={items}
       note={own ? m.disable.ownAccount : undefined}
-      trigger={<Dots />}
-      triggerClassName="ui-focus ui-press ui-pop inline-flex size-11 cursor-pointer items-center justify-center gap-[3px] rounded-full text-fg-muted transition-colors hover:text-fg"
-      panelClassName="glass-overlay min-w-48 rounded-2xl p-1.5 shadow-lg"
+      trigger={busy ? <Spinner size={16} label={m.statusChange.saving(user.name)} /> : <Dots />}
+      triggerClassName="ui-focus inline-flex size-11 cursor-pointer items-center justify-center gap-[3px] rounded-md text-fg-muted transition-colors hover:text-fg"
+      panelClassName="glass-overlay min-w-48 rounded-xl p-1.5 shadow-lg"
     />
   );
 }
@@ -125,6 +129,7 @@ function columnsFor(names: ReadonlyMap<string, string>, actions: UserActions): C
 function NoUsers({ onCreate }: { onCreate: () => void }) {
   return (
     <EmptyState
+      graphic={false}
       title={m.empty.title}
       description={m.empty.message}
       action={
@@ -171,7 +176,7 @@ export function UsersTable({ users, projectNames, actions, loading, onCreate }: 
       layout="fixed"
       minTableWidth="19rem"
       scroll="page"
-      empty={search === '' ? <NoUsers onCreate={onCreate} /> : <EmptyState title={m.noMatch.title} description={m.noMatch.message} />}
+      empty={search === '' ? <NoUsers onCreate={onCreate} /> : <EmptyState graphic={false} title={m.noMatch.title} description={m.noMatch.message} />}
     />
   );
 }

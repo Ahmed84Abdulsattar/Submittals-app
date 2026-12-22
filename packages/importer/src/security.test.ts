@@ -82,6 +82,24 @@ describe('no formulas in the exported workbooks (M1)', () => {
     const read = XLSX.read(bytes, { type: 'array', cellFormula: true }).Sheets.S ?? {};
     expect(Object.values(read).filter((c: unknown) => typeof c === 'object' && c !== null && 'f' in c)).toEqual([]);
   });
+
+  it('with quoteFormulaText (register, corrections) prefixes such data cells with an apostrophe that survives a CSV copy', async () => {
+    const SAFE = ['Door schedule', 'a=b', "'already quoted", '1-2'];
+    const bytes = await writeWorkbook([{
+      name: 'S', title: '=CMD()', header: ['Text', 'n'], quoteFormulaText: true,
+      columns: [{ kind: 'longText' }, { kind: 'int' }], rows: [...RISKY, ...SAFE].map((text, i) => [text, i]),
+    }]);
+    const book = new ExcelJS.Workbook();
+    await book.xlsx.load(bytes.slice().buffer as ArrayBuffer);
+    const column = book.worksheets[0]?.getColumn(1).values.filter((v): v is string => typeof v === 'string') ?? [];
+    const data = column.slice(column.indexOf('Text') + 1);
+    // A bare CR comes back as a line break (XML normalises line ends).
+    expect(data).toEqual([...RISKY.map((text) => `'${text.replace('\r', '\n')}`), ...SAFE]);
+    // The apostrophe is part of the value, so a CSV copy keeps it.
+    expect(XLSX.utils.sheet_to_csv(XLSX.read(bytes, { type: 'array' }).Sheets.S ?? {})).toContain("'=SUM(A1)");
+    // The title block is app text, not data: unchanged.
+    expect(column[0]).toBe('=CMD()');
+  });
 });
 
 describe('reserved custom-field headers (M6)', () => {

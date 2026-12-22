@@ -1,10 +1,14 @@
 'use client';
 
+import dynamic from 'next/dynamic';
 import { useState } from 'react';
 import type { FileAction, FileDetail } from '@innovo/contracts';
 import { Button } from '@innovo/ui';
 import { actionMessages } from '../messages';
-import { FileActionDialog } from './file-action-dialog';
+
+const preloadDialog = () => import('./file-action-dialog');
+/** The confirm dialog loads when a button is reached, not with the page. */
+const FileActionDialog = dynamic(() => preloadDialog().then((mod) => mod.FileActionDialog), { ssr: false });
 
 const ORDER: readonly { action: FileAction; flag: keyof FileDetail['allowed']; variant: 'secondary' | 'danger' }[] = [
   { action: 'UNDO', flag: 'undo', variant: 'secondary' },
@@ -18,7 +22,13 @@ export function FileHeaderActions({ file, onDeleted }: { file: FileDetail; onDel
   return (
     <>
       {ORDER.filter((o) => file.allowed[o.flag]).map((o) => (
-        <Button key={o.action} variant={o.variant} onClick={() => setOpen(o.action)}>
+        <Button
+          key={o.action}
+          variant={o.variant}
+          onPointerEnter={() => void preloadDialog()}
+          onFocus={() => void preloadDialog()}
+          onClick={() => setOpen(o.action)}
+        >
           {actionMessages[o.action].button}
         </Button>
       ))}

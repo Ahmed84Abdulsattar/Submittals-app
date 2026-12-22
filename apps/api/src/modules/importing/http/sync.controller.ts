@@ -1,9 +1,8 @@
-import { Controller, Get, HttpCode, Inject, Param, Post, UseInterceptors } from '@nestjs/common';
+import { Controller, Get, HttpCode, Inject, Param, Post } from '@nestjs/common';
 import type { SourceFileList, SyncRun } from '@innovo/contracts';
 import { Auth, RequirePermission, type RequestAuth } from '../../../common';
 import { DecideRun } from '../application/decide-run.use-case';
 import { SyncQueries } from '../application/sync-queries.use-case';
-import { ImportingErrorInterceptor } from './importing-error.interceptor';
 import { actorOf } from './request-actor';
 
 /**
@@ -11,7 +10,6 @@ import { actorOf } from './request-actor';
  * held run. Thin: validate, call, map.
  */
 @Controller()
-@UseInterceptors(ImportingErrorInterceptor)
 export class SyncController {
   constructor(
     @Inject(SyncQueries) private readonly queries: SyncQueries,

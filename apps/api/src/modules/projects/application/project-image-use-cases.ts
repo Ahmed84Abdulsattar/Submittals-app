@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { MAX_PROJECT_IMAGE_BYTES, type ProjectImage, type ProjectImageFocal } from '@innovo/contracts';
 import { Inject, Injectable } from '@nestjs/common';
 import { CLOCK, type Clock } from '../../../platform/clock';
+import { AUDIT_TRAIL, UNIT_OF_WORK, type AuditTrail, type UnitOfWork } from '../../../platform/persistence';
 import {
   PROJECT_IMAGE_SIZES,
   ProjectImageFileMissingError,
@@ -13,7 +14,6 @@ import {
   projectImageKey,
   type ProjectImageSize,
 } from '../domain';
-import { PROJECTS_AUDIT_TRAIL, PROJECTS_UNIT_OF_WORK, type AuditTrail, type UnitOfWork } from './ports';
 import {
   IMAGE_RENDERER,
   PROJECT_IMAGE_BYTES,
@@ -56,8 +56,8 @@ export class SetProjectImage {
     @Inject(PROJECT_IMAGE_REPOSITORY) private readonly images: ProjectImageRepository,
     @Inject(PROJECT_IMAGE_BYTES) private readonly bytes: ProjectImageBytes,
     @Inject(IMAGE_RENDERER) private readonly renderer: ImageRenderer,
-    @Inject(PROJECTS_AUDIT_TRAIL) private readonly audit: AuditTrail,
-    @Inject(PROJECTS_UNIT_OF_WORK) private readonly unitOfWork: UnitOfWork,
+    @Inject(AUDIT_TRAIL) private readonly audit: AuditTrail,
+    @Inject(UNIT_OF_WORK) private readonly unitOfWork: UnitOfWork,
     @Inject(CLOCK) private readonly clock: Clock,
   ) {}
 
@@ -139,8 +139,8 @@ export class RemoveProjectImage {
   constructor(
     @Inject(PROJECT_IMAGE_REPOSITORY) private readonly images: ProjectImageRepository,
     @Inject(PROJECT_IMAGE_BYTES) private readonly bytes: ProjectImageBytes,
-    @Inject(PROJECTS_AUDIT_TRAIL) private readonly audit: AuditTrail,
-    @Inject(PROJECTS_UNIT_OF_WORK) private readonly unitOfWork: UnitOfWork,
+    @Inject(AUDIT_TRAIL) private readonly audit: AuditTrail,
+    @Inject(UNIT_OF_WORK) private readonly unitOfWork: UnitOfWork,
     @Inject(CLOCK) private readonly clock: Clock,
   ) {}
 

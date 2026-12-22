@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { IdSchema, IsoDateSchema, IsoDateTimeSchema, IsoMonthSchema } from './common';
-import { RevisionStateSchema, StatusSchema } from './enums';
+import { RevisionStateSchema, StatusGroupSchema, StatusSchema } from './enums';
 
 /**
  * KPI shapes, mirroring the results of @innovo/domain (a domain result passes straight into a response).
@@ -55,6 +55,12 @@ export const StatusShareSchema = z.object({
   count,
   /** Over the population's total (all latest rows, or the group's total in status by group). */
   rate: RateSchema,
+});
+
+/** A share of the status distribution with the figure the project counts the status in (its status codes, project data). */
+export const StatusDistributionShareSchema = StatusShareSchema.extend({
+  /** A and B: APPROVED in unified v1. Absent in months frozen before 22 Dec 2026. */
+  category: StatusGroupSchema.optional(),
 });
 
 /** One 100 %-stacked bar (discipline, group, category, subcontractor, Location 2); rates over the bar's total. */
@@ -160,7 +166,7 @@ export const KpiSummarySchema = z.object({
   approvalRate: RateSchema,
   rejection: RejectionVsTargetSchema,
   /** Every status code of the template's Lists sheet: A, B, C, D, E, TR, UR, NS. TR is 0: a terminated row is never a latest one. */
-  statusDistribution: z.array(StatusShareSchema),
+  statusDistribution: z.array(StatusDistributionShareSchema),
   statusCounts: z.record(StatusSchema, count),
   /** Every non-retired row of the selection by L / S / X. */
   revisionStates: z.record(RevisionStateSchema, count),
@@ -194,6 +200,7 @@ export type RateBases = z.infer<typeof RateBasesSchema>;
 export type KpiTiles = z.infer<typeof KpiTilesSchema>;
 export type RejectionVsTarget = z.infer<typeof RejectionVsTargetSchema>;
 export type StatusShare = z.infer<typeof StatusShareSchema>;
+export type StatusDistributionShare = z.infer<typeof StatusDistributionShareSchema>;
 export type BreakdownBar = z.infer<typeof BreakdownBarSchema>;
 export type StatusByGroupRow = z.infer<typeof StatusByGroupRowSchema>;
 export type StatusByCategoryRow = z.infer<typeof StatusByCategoryRowSchema>;

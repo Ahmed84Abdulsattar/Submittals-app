@@ -2,6 +2,8 @@ import { Inject, Injectable, Logger } from '@nestjs/common';
 import type { CommitImport as CommitImportBody } from '@innovo/contracts';
 import { isPlaceholderProjectCode, type LogType } from '@innovo/domain';
 import { CLOCK, type Clock } from '../../../platform/clock';
+import { AUDIT_TRAIL, type AuditTrail } from '../../../platform/persistence';
+import { importAuditRecord } from './import-audit';
 import { SOURCE_FILES, type SourceFilesPort } from '../../integrations/sharepoint';
 import {
   ImportFileRejectedError,
@@ -20,13 +22,11 @@ import { legacyLogTypeOf } from './legacy-checks';
 import { soleActiveLegacy } from './legacy-replace';
 import {
   FILE_REPOSITORY,
-  IMPORT_AUDIT,
   PENDING_UPLOADS,
   PROJECTS_DIRECTORY,
   PROJECT_VISIBILITY,
   type Actor,
   type FileRepository,
-  type ImportAudit,
   type PendingUpload,
   type PendingUploads,
   type ProjectRef,
@@ -61,7 +61,7 @@ export class CommitImport {
     @Inject(FILE_REPOSITORY) private readonly files: FileRepository,
     @Inject(PENDING_UPLOADS) private readonly pending: PendingUploads,
     @Inject(SOURCE_FILES) private readonly sources: SourceFilesPort,
-    @Inject(IMPORT_AUDIT) private readonly audit: ImportAudit,
+    @Inject(AUDIT_TRAIL) private readonly audit: AuditTrail,
     @Inject(SyncFile) private readonly sync: SyncFile,
     @Inject(LegacyUpload) private readonly legacy: LegacyUpload,
     @Inject(WORKBOOK_READER) private readonly reader: WorkbookReader,
@@ -105,7 +105,7 @@ export class CommitImport {
       // A project still named by its code takes the name the old-format file shows (none in the file: the code stays).
       if (format === 'LEGACY' && !target.created && upload.projectName) await this.projects.nameFromFile(target.project.id, upload.projectName);
       await this.pending.delete(uploadId);
-      await this.audit.record({ projectId: target.project.id, actorId: actor.userId, action: 'import.committed', runId: outcome.run.id, detail: { fileName: upload.fileName, logType: body.logType, format, createdProject: target.created } });
+      await this.audit.record(importAuditRecord({ projectId: target.project.id, actorId: actor.userId, action: 'import.committed', runId: outcome.run.id, detail: { fileName: upload.fileName, logType: body.logType, format, createdProject: target.created } }));
     }
     return outcome;
   }

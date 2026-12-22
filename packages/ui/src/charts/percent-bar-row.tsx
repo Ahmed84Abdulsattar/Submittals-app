@@ -20,7 +20,7 @@ export const MIN_LETTER_WIDTH = 28;
 export type PercentLabels = 'auto' | 'above';
 
 /**
- * Label column: 36 % of the card, at least 7.5rem and at most 17rem (audit 2026-11-23 P1: the fixed 120 / 176 px column
+ * Label column: 36 % of the card, at least 7.5rem and at most 17rem (the fixed 120 / 176 px column
  * cut "0. General & Preliminaries" and "2.01 Curtain Wall, Windows & Glazing" while the bars ran 800 px wide).
  */
 const GRID = {

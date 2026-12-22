@@ -1,10 +1,10 @@
 import { MONTH_REPORT_CONFIRM_DAYS, type MonthCheckId, type MonthFigureId, type MonthReportText } from '@innovo/domain';
+import { plural } from '@/shared/i18n';
 
 interface CheckWording {
   ok: (log: string) => string;
   warn: (count: number, log: string) => string;
 }
-const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 const CHECKS: Record<MonthCheckId, CheckWording> = {
   FILE_SAVED_AFTER_MONTH_END: {
@@ -41,11 +41,11 @@ const FIELDS: Record<keyof MonthReportText, string> = {
 /** Wording of the Month-end page and of the written report (ADR-0004, ADR-0010 A4). */
 export const monthEndMessages = {
   title: 'Month-end',
-  intro: `Check the figures of each ended month, add your notes and confirm. A draft nobody confirms within ${MONTH_REPORT_CONFIRM_DAYS} days is closed automatically.`,
+  waitingCount: (n: number) => plural(n, 'month waiting to be closed', 'months waiting to be closed'),
+  autoClose: `A draft nobody confirms within ${MONTH_REPORT_CONFIRM_DAYS} days is closed automatically.`,
   running: (month: string, from: string) => `${month} is still running. It can be closed from ${from}, when its draft appears here.`,
   noAccessTitle: 'Only administrators close months',
   noAccessDescription: 'Closed months and their reports are on the Progress page.',
-  openProgress: 'Open Progress',
   waiting: {
     heading: 'Waiting to be closed',
     auto: (date: string) => `Confirm by ${date}`,

@@ -152,7 +152,7 @@ export function ImportDialog({ onClose, onImported, onOpenProject }: ImportDialo
   const f = useImportFlow(onImported);
   const label = f.draft ? `${f.draft.code.trim()} ${f.draft.name.trim()}`.trim() : '';
   return (
-    <Modal open onClose={onClose} title={m.title} description={m.description} size="lg">
+    <Modal open busy={f.commit.isPending} onClose={onClose} title={m.title} description={m.description} size="lg">
       <div className="space-y-4">
         {f.done ? (
           <ImportDone

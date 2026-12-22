@@ -34,7 +34,7 @@ function ConfirmDialog({ kind, project, onClose }: { kind: Kind; project: Projec
     </>
   );
   return (
-    <Modal open onClose={onClose} title={titles[kind]} footer={footer} size="sm">
+    <Modal open busy={op.isPending} onClose={onClose} title={titles[kind]} footer={footer} size="sm">
       <p className="text-sm">{bodyOf(kind, project)}</p>
       {op.isError && (
         <p role="alert" className="mt-3 text-sm font-medium">

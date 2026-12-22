@@ -36,9 +36,6 @@ export const kpiMessages = {
   howCountedOf: (label: string) => `How is ${label} counted?`,
   openInRegister: 'Open these in the register',
   openFigure: (label: string) => `Open ${label} in the register`,
-  /** The letters of a ledger figure as the status lens control: hover highlights, click pins. */
-  /** Starts with the visible letters (WCAG 2.5.3): "A B, highlight on this page". */
-  lensOf: (codes: string) => `${codes}, highlight on this page`,
   trendLabel: (from: string, to: string) => `Cumulative approval, last 12 months: ${from} to ${to}`,
   trendEmpty: 'Cumulative approval: no months yet',
   /** The rules in plain words, from docs/05 section 10.9 and D37. Only latest revisions (L) count. */

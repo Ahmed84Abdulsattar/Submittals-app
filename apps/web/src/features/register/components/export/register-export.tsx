@@ -9,7 +9,8 @@ import type { RegisterScope } from '../../hooks/use-register-scope';
 import type { PeriodChoice } from '../../lib/export-period';
 import { exportFilterTexts, hasDayFilter } from '../../lib/export-summary';
 import { exportMessages as m } from '../../messages-export';
-import { ExportDialog, type ExportProject } from './export-dialog';
+import type { ExportProject } from './export-dialog';
+import { ExportDialog, preloadExportDialog } from './lazy-export-dialog';
 
 export interface RegisterExportProps {
   scope: RegisterScope;
@@ -47,7 +48,11 @@ export function RegisterExport({ scope, query, projects }: RegisterExportProps) 
   };
   return (
     <>
-      <Button variant="secondary" icon="download" aria-label={m.button} className="whitespace-nowrap" onClick={() => setOpen(true)}>
+      <Button
+        variant="secondary"
+        icon="download"
+        onPointerEnter={() => void preloadExportDialog()}
+        onFocus={() => void preloadExportDialog()} aria-label={m.button} className="whitespace-nowrap" onClick={() => setOpen(true)}>
         {m.short}
       </Button>
       {open && (

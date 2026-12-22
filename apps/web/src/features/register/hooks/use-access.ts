@@ -1,9 +1,7 @@
 'use client';
 
 import type { LogType, Permission } from '@innovo/contracts';
-import { useQuery } from '@tanstack/react-query';
-import { queryKeys, useApiClient } from '@/shared/api';
-import { can, useMe } from '@/shared/session';
+import { can, useAppConfig, useMe } from '@/shared/session';
 
 export interface RegisterAccess {
   /** True once the caller and the configuration are known. */
@@ -19,9 +17,8 @@ export interface RegisterAccess {
 
 /** What the caller may do on the register: from `GET /me` (shared session) and `GET /app-config`, never guessed from the role. */
 export function useRegisterAccess(): RegisterAccess {
-  const api = useApiClient();
   const { me } = useMe();
-  const config = useQuery({ queryKey: queryKeys.appConfig(), queryFn: () => api.getAppConfig(), staleTime: 60_000 });
+  const config = useAppConfig();
   const correctionsEnabled = config.data?.allowLogEdits === true;
   return {
     ready: me !== undefined && config.data !== undefined,

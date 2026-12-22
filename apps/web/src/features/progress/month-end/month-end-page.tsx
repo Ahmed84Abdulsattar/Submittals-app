@@ -5,10 +5,12 @@ import { useSearchParams } from 'next/navigation';
 import { useRef } from 'react';
 import type { MonthAwaitingClose } from '@innovo/contracts';
 import { addMonths, monthOf } from '@innovo/domain';
-import { EmptyState, formatDate, formatMonth, linkClass } from '@innovo/ui';
-import { PROJECT_PARAM, monthEndHref } from '@/shared/filters';
-import { ReportBoundary, ScreenHeader } from '@/shared/project';
-import { useCan } from '@/shared/session';
+import { EmptyState, Notice, PageHeader, formatDate, formatMonth, linkClass } from '@innovo/ui';
+import { NoAccessState } from '@/shared/feedback';
+import { PROJECT_PARAM } from '@/shared/filters';
+import { monthEndHref } from '@/shared/navigation';
+import { ReportBoundary } from '@/shared/project';
+import { useCan, useToday } from '@/shared/session';
 import { DraftPanel } from './draft-panel';
 import { monthEndMessages as m } from './messages';
 import { reportHref } from './report-link';
@@ -80,21 +82,6 @@ function Selected(props: SelectedProps) {
   );
 }
 
-function NoAccess() {
-  return (
-    <EmptyState
-      title={m.noAccessTitle}
-      description={m.noAccessDescription}
-      graphic={false}
-      action={
-        <Link href="/progress" className={linkClass}>
-          {m.openProgress}
-        </Link>
-      }
-    />
-  );
-}
-
 /** The open months beside the chosen one; on narrow screens a picker stands above it. */
 function Workspace({ waiting }: { waiting: readonly MonthAwaitingClose[] }) {
   const items = inClosingOrder(waiting);
@@ -119,30 +106,33 @@ function Workspace({ waiting }: { waiting: readonly MonthAwaitingClose[] }) {
   );
 }
 
-/** Why the month people work in now is not in the list, and from when it can be closed. */
+/** Why the month people work in now is not in the list, from when it can be closed, and the automatic closing. */
 function RunningMonth() {
-  const month = monthOf(new Date().toISOString().slice(0, 10));
-  return <span>{m.running(formatMonth(month), formatDate(`${addMonths(month, 1)}-01`))}</span>;
+  const month = monthOf(useToday());
+  return (
+    <Notice>
+      {m.running(formatMonth(month), formatDate(`${addMonths(month, 1)}-01`))} {m.autoClose}
+    </Notice>
+  );
 }
 
 /** Month-end `/month-end` (admins): the one place where months are checked, written up and closed (ADR-0010 A4). */
 export function MonthEndPage() {
   const canClose = useCan('snapshot:close');
   const waiting = useWaitingMonths(canClose);
+  const count = waiting.data?.items.length;
   return (
-    <div className="space-y-6">
-      <ScreenHeader title={m.title} />
+    <div className="flex flex-col gap-4">
+      <PageHeader title={m.title} subtitle={canClose && count !== undefined ? m.waitingCount(count) : undefined} />
       {canClose ? (
         <>
-          <p className="mt-0 mb-6 text-pretty text-sm text-fg-muted">
-            {m.intro} <RunningMonth />
-          </p>
+          <RunningMonth />
           <ReportBoundary isLoading={waiting.isPending} error={waiting.error} onRetry={() => void waiting.refetch()}>
             <Workspace waiting={waiting.data?.items ?? []} />
           </ReportBoundary>
         </>
       ) : (
-        <NoAccess />
+        <NoAccessState title={m.noAccessTitle} description={m.noAccessDescription} />
       )}
     </div>
   );

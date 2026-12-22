@@ -3,11 +3,8 @@ import { row, unifiedSettings } from '../__tests__/builders';
 import { subcontractorKey } from '../rules/subcontractor-key';
 import { computeKpis } from './compute-kpis';
 import { mergeSubcontractors } from './merge';
-import {
-  computeSubcontractorProfile,
-  subcontractorDirectory,
-  type IdentifiedProjectRows,
-} from './subcontractors';
+import type { IdentifiedProjectRows } from './subcontractor-types';
+import { computeSubcontractorProfile, subcontractorDirectory } from './subcontractors';
 
 const settings = unifiedSettings();
 const today = '2026-11-20';

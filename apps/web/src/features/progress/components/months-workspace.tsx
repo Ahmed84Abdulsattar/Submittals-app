@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { linkClass } from '@innovo/ui';
 import type { MonthStatus } from '@innovo/contracts';
-import { monthEndHref } from '@/shared/filters';
+import { monthEndHref } from '@/shared/navigation';
 import { useCan } from '@/shared/session';
 import type { ProgressUrl } from '../hooks/use-progress-state';
 import { notClosedCount } from '../lib/month-state';
@@ -30,7 +30,7 @@ function ClosedReminder({ count, href }: { count: number; href: string }) {
   return (
     <div
       role="status"
-      className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-caption text-fg-muted"
+      className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-xs text-fg-muted"
     >
       <p className="min-w-0">{text.months.reminder(count)}</p>
       <Link href={href} prefetch={false} className={linkClass}>
@@ -48,7 +48,7 @@ function MonthCaption({ month, months }: { month: MonthStatus | undefined; month
   if (month?.state !== 'LIVE') return null;
   const noneClosed = !months.some((m) => m.state === 'CLOSED');
   return (
-    <p data-testid="month-caption" className="m-0 basis-full text-caption text-fg-muted text-pretty">
+    <p data-testid="month-caption" className="m-0 basis-full text-xs text-fg-muted text-pretty">
       {text.detail.liveNotice}
       {noneClosed && ` ${text.comparison.noClosed}`}
     </p>

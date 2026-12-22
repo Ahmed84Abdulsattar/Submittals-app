@@ -1,27 +1,23 @@
 import type { AnalysisMappingRequired, DetectedSheet as DetectedSheetView, LegacyFieldInfo } from '@innovo/contracts';
-import { LEGACY_CORE_REQUIRED, LEGACY_FIELD_LABELS, type DetectedSheet, type LegacyDetection, type LegacyLogType } from '@innovo/importer';
+import {
+  LEGACY_CORE_REQUIRED,
+  LEGACY_FIELD_LABELS,
+  columnLetters,
+  type DetectedSheet,
+  type LegacyDetection,
+  type LegacyLogType,
+} from '@innovo/importer';
 
 /** Fields of the other log only: not offered when mapping an SD (or an MS) log. */
 const SD_ONLY = new Set(['drawingNo', 'drawingTitle', 'sheetCount', 'bbs', 'clearCopy', 'title']);
 const MS_ONLY = new Set(['materialDescription', 'manufacturer', 'sampleRequired', 'sampleRef', 'sustainabilityReview', 'transmittalToSubcon', 'consultantResponseRef', 'dateReceivedFromSubcon']);
-
-/** Excel column letters of a 1-based column number (1 = A, 27 = AA). */
-export function columnLetters(column: number): string {
-  let n = column;
-  let out = '';
-  while (n > 0) {
-    out = String.fromCharCode(65 + ((n - 1) % 26)) + out;
-    n = Math.floor((n - 1) / 26);
-  }
-  return out;
-}
 
 const sheetView = (sheet: DetectedSheet): DetectedSheetView => {
   const view = {
   name: sheet.sheet,
   headerRow: sheet.headerRow,
   logType: sheet.logType,
-  headers: sheet.headers.map((h) => ({ column: h.column + 1, letter: columnLetters(h.column + 1), header: h.header })),
+  headers: sheet.headers.map((h) => ({ column: h.column + 1, letter: columnLetters(h.column), header: h.header })),
   proposed: Object.fromEntries([...sheet.mapped].map(([field, column]) => [field, column.header])),
   missing: [...sheet.missing],
   sampleRows: sheet.sampleRows.map((r) => [...r]),

@@ -31,7 +31,7 @@ export function SealedPassword({ password }: { password: string }) {
   return (
     <code
       data-testid="temporary-password"
-      className="block min-w-0 flex-1 select-all break-all rounded-control border border-field-edge bg-field px-3 py-2 font-mono text-base tracking-[0.06em] shadow-[var(--field-inset)]"
+      className="block min-w-0 flex-1 select-all break-all rounded-control border border-field-edge bg-field px-3 py-2 font-mono text-base shadow-[var(--field-inset)]"
     >
       {chars.map((char, index) => (
         <span

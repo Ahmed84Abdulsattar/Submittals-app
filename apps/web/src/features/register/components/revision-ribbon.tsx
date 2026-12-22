@@ -49,10 +49,10 @@ export function RevisionRibbon({ items, currentId = null, onSelect, label }: Rib
             aria-current={item.id === currentId ? 'true' : undefined}
             aria-label={text.node(item.rev, item.code, item.label, item.days, item.latest)}
             onClick={() => onSelect(item.id)}
-            className="ui-focus ui-press inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-full px-2 hover:bg-hover"
+            className="ui-focus ui-press inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-md px-2 hover:bg-hover"
           >
             {/* Spaces between the parts: the visible text reads "R0 C 21 d", which the name starts with (WCAG 2.5.3). */}
-            <span className="text-[11px] font-semibold text-fg-muted">{text.rev(item.rev)}</span>{' '}
+            <span className="text-xs font-semibold text-fg-muted">{text.rev(item.rev)}</span>{' '}
             <NodeChip item={item} />
             {item.days !== null && <> <span className="text-xs text-fg-muted">{text.days(item.days)}</span></>}
           </button>

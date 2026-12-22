@@ -37,6 +37,7 @@ import { PackagesController } from './packages.controller';
 import { PortfolioSnapshotsController } from './portfolio-snapshots.controller';
 import { SnapshotsController } from './snapshots.controller';
 import { SubcontractorsController } from './subcontractors.controller';
+import { DOMAIN_PROBLEM_TABLES } from '../../../domain-problems';
 
 /** The reporting controllers over an in-memory world (test only): sessions by role token, projects p1 and p2 visible. */
 
@@ -125,7 +126,7 @@ export async function startReportingApp(world: World): Promise<INestApplication>
   class PortsModule {}
 
   @Module({
-    imports: [CommonModule.forRoot(options, [PortsModule])],
+    imports: [CommonModule.forRoot(options, [PortsModule], DOMAIN_PROBLEM_TABLES)],
     controllers: [
       KpisController,
       SnapshotsController,

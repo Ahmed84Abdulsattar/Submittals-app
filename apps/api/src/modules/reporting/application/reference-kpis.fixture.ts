@@ -16,9 +16,28 @@ import {
   subcontractorLogPart,
   type IsoDate,
 } from '@innovo/domain';
-import { buildKpiSummary, effectiveRowsOf, kpiFilterOf, type KpiFilters } from './kpi-summary';
-import { loadProjectInputs } from './load-project';
+import { buildKpiSummary, effectiveRowsOf, kpiFilterOf, type KpiFilters, type ProjectInput } from './kpi-summary';
 import type { ReportProject, SourceFileDirectory, SubmittalReader } from './ports';
+
+/**
+ * `loadProjectInput` of many projects: rows, corrections and active files of ALL of them in a
+ * fixed number of batched reads, not three per project. In the order of `projects`.
+ */
+export async function loadProjectInputs(
+  submittals: SubmittalReader,
+  files: SourceFileDirectory,
+  projects: readonly ReportProject[],
+  logType?: LogType,
+): Promise<ProjectInput[]> {
+  if (projects.length === 0) return [];
+  const ids = projects.map((p) => p.id);
+  const [data, stamps] = await Promise.all([submittals.loadProjectsRows(ids, logType), files.activeFilesOf(ids)]);
+  return projects.map((project) => ({
+    project,
+    data: data.get(project.id) ?? { rows: [], corrections: [] },
+    files: stamps.get(project.id) ?? [],
+  }));
+}
 
 /**
  * The portfolio KPI and subcontractor answers as 1.2.0 computed them, from every row of every project at once (ADR-0030

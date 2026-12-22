@@ -38,7 +38,7 @@ export interface SharePointFileMarks {
   failedSharePointVersion(itemId: string, eTag: string): Promise<{ readonly fileId: string; readonly runId: string } | null>;
 }
 
-/** One line of the append-only audit trail (who decided what on which run). */
+/** One importing line of the append-only audit trail (who decided what on which run); see importAuditRecord. */
 export interface AuditEntry {
   /** Null only for a deleted file that belonged to no project. */
   readonly projectId: string | null;
@@ -59,11 +59,6 @@ export interface AuditEntry {
   readonly runId: string;
   readonly detail: JsonObject;
 }
-
-export interface ImportAudit {
-  record(entry: AuditEntry): Promise<void>;
-}
-export const IMPORT_AUDIT = Symbol('IMPORT_AUDIT');
 
 /** The column mapping an admin confirmed for a project + log type: data, not code (ADR-0011 amendment, D23). */
 export interface LegacyMappings {
@@ -106,11 +101,6 @@ export interface RunLock {
   tryAcquire(key: string): Promise<boolean>;
 }
 export const RUN_LOCK = Symbol('RUN_LOCK');
-
-export interface UnitOfWork {
-  run<T>(work: () => Promise<T>): Promise<T>;
-}
-export const IMPORT_UNIT_OF_WORK = Symbol('IMPORT_UNIT_OF_WORK');
 
 /** Safety-hold thresholds (ADR-0008 A1): configuration of the deployment. */
 export interface ImportSettings {

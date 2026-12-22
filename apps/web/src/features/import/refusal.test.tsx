@@ -27,11 +27,18 @@ const refusedProblem = (
     ...(errors ? { errors } : {}),
   });
 
+/** The danger note titled `title` (the shared inline Notice, role alert). */
+async function refusalNote(title: string): Promise<HTMLElement> {
+  const note = (await screen.findByText(title)).closest('[role="alert"]') as HTMLElement;
+  expect(note.getAttribute('data-tone')).toBe('danger');
+  return note;
+}
+
 async function importOnce() {
   await openUpload();
   chooseFile();
   fireEvent.click(await screen.findByRole('button', { name: 'Import 379 submittals' }));
-  return screen.findByRole('alert', { name: 'The import was refused' });
+  return refusalNote('The import was refused');
 }
 
 describe('Refused analysis', () => {
@@ -47,7 +54,7 @@ describe('Refused analysis', () => {
     renderImport(ADMIN, { analyseUpload: spy(refused) });
     await openUpload();
     chooseFile();
-    const card = await screen.findByRole('alert', { name: 'This file cannot be imported' });
+    const card = await refusalNote('This file cannot be imported');
     expect(
       within(card).getByText('Project Code iXXX in C4 is the template placeholder.'),
     ).toBeTruthy();
@@ -138,7 +145,7 @@ describe('Refused import', () => {
     expect(await screen.findByText(/Read from cell C4/)).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Change the project' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Import 379 submittals' }));
-    const card = await screen.findByRole('alert', { name: 'The import was refused' });
+    const card = await refusalNote('The import was refused');
     expect(
       within(card).getByText(
         'Activate the project on its Projects page first, then upload the file again.',
@@ -228,11 +235,13 @@ describe('Blocked before import (the analysis says so)', () => {
     });
     await openUpload();
     chooseFile();
-    expect(
-      await screen.findByText(
-        'Project i128 is archived; activate it before importing. An administrator can activate the project on the Projects page, then import the file again.',
-      ),
-    ).toBeTruthy();
+    const sentence = await screen.findByText(
+      'Project i128 is archived; activate it before importing. An administrator can activate the project on the Projects page, then import the file again.',
+    );
+    // The shared inline note, warning tone, titled with what is wrong.
+    const note = sentence.closest('[role="alert"]') as HTMLElement;
+    expect(note.getAttribute('data-tone')).toBe('warning');
+    expect(within(note).getByText('This file cannot be imported into this project now')).toBeTruthy();
     expect(
       screen.getByRole('button', { name: 'Import 379 submittals' }).hasAttribute('disabled'),
     ).toBe(true);
@@ -277,7 +286,7 @@ describe('Blocked before import (the analysis says so)', () => {
       ),
     ).toBe(false);
     expect(
-      screen.queryByRole('alert', { name: 'This file cannot be imported into this project now' }),
+      screen.queryByText('This file cannot be imported into this project now'),
     ).toBeNull();
   });
 });

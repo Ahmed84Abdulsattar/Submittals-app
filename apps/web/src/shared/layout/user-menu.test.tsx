@@ -24,6 +24,13 @@ describe('UserMenu', () => {
     expect(logout).toHaveBeenCalled();
   });
 
+  it('names, once, the time zone the times of the app are written in', async () => {
+    renderWithSession(<UserMenu />, { getMe: () => Promise.resolve(meOf('ADMIN')) });
+    expect(screen.queryByText('Times in Dubai')).toBeNull();
+    fireEvent.click(await screen.findByRole('button', { name: /account menu$/ }));
+    expect(screen.getByTestId('time-zone').textContent).toBe('Times in Dubai');
+  });
+
   it('shows the initials of the first and last name in a solid avatar', async () => {
     renderWithSession(<UserMenu />, { getMe: () => Promise.resolve(meOf('ADMIN')) });
     const avatar = await screen.findByTestId('user-avatar');
@@ -31,7 +38,9 @@ describe('UserMenu', () => {
     expect(avatar.dataset.initials).toBe('AA');
     expect(avatar.className).toContain('before:content-[attr(data-initials)]');
     expect(avatar.textContent).toBe('');
-    expect(avatar.className).toContain('bg-primary');
+    // Aqua on the slate panel and top bar (brand pairing); slate on slate would hide it.
+    expect(avatar.className).toContain('bg-aqua');
+    expect(avatar.className).not.toContain('bg-primary');
     expect(avatar.className).not.toContain('text-primary');
   });
 

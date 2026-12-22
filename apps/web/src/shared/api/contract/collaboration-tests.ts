@@ -2,13 +2,16 @@ import { describe, expect, it } from 'vitest';
 import { expectProblem, type Clients, type Shared } from './helpers';
 import type { ContractTarget } from './target';
 
-/** Comments, attachments and issues: managed in the app, always allowed, never touched by a sync. Issues are company-wide (D46). */
+/**
+ * Comments, attachments and issues: managed in the app, never touched by a sync. Issues are company-wide (D46): every
+ * user reads them, an engineer may raise one, only administrators change them (issues:manage).
+ */
 export function describeCollaboration(
   clients: Clients,
   target: ContractTarget,
   shared: Shared,
 ): void {
-  const { engineer, viewer } = clients;
+  const { admin, engineer, viewer } = clients;
   let rowId = '';
 
   describe('comments and attachments', () => {
@@ -96,7 +99,7 @@ export function describeCollaboration(
   });
 
   describe('issues', () => {
-    it('creates, updates and filters Area of Concern and Impact Log items', async () => {
+    it('creates, updates (administrators only) and filters Area of Concern and Impact Log items', async () => {
       const issue = await engineer.createIssue({
         type: 'CONCERN',
         title: 'Contract test issue',
@@ -106,7 +109,8 @@ export function describeCollaboration(
       // Company-wide (D46): no project in the path, the body or the answer.
       expect(issue).not.toHaveProperty('projectId');
       expect(issue).not.toHaveProperty('project');
-      const updated = await engineer.updateIssue(issue.id, {
+      await expectProblem(engineer.updateIssue(issue.id, { status: 'CLOSED' }), 403, 'FORBIDDEN');
+      const updated = await admin.updateIssue(issue.id, {
         status: 'CLOSED',
         risk: 'Low',
       });
@@ -125,8 +129,8 @@ export function describeCollaboration(
         403,
         'FORBIDDEN',
       );
-      await expectProblem(engineer.updateIssue('nope', { status: 'OPEN' }), 404, 'NOT_FOUND');
-      await expectProblem(engineer.updateIssue(issue.id, {}), 400, 'VALIDATION_FAILED');
+      await expectProblem(admin.updateIssue('nope', { status: 'OPEN' }), 404, 'NOT_FOUND');
+      await expectProblem(admin.updateIssue(issue.id, {}), 400, 'VALIDATION_FAILED');
     });
   });
 }

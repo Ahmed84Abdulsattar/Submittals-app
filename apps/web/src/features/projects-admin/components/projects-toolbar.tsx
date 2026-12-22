@@ -1,25 +1,11 @@
 'use client';
 
-import { LOG_TYPES, type LogType } from '@innovo/contracts';
-import { SegmentedControl, Select } from '@innovo/ui';
-import { SearchField, logTypeLabel } from '@/shared/filters';
+import type { LogType } from '@innovo/contracts';
+import { SegmentedControl } from '@innovo/ui';
+import { LogSwitch, SearchField } from '@/shared/filters';
 import { useNarrowScreen } from '@/shared/lists';
 import { STATUS_FILTERS, type StatusFilter } from '../lib/project-filter';
 import { projectStatusNames, projectsMessages as m } from '../messages';
-
-/** The log switch: Shop Drawings (default), Materials, As Built. Below 768 px a dropdown, so 360 px never scrolls. */
-function LogSwitch({ value, onChange, narrow }: { value: LogType; onChange: (log: LogType) => void; narrow: boolean }) {
-  const options = LOG_TYPES.map((t) => ({ value: t, label: logTypeLabel(t) }));
-  const pick = (v: string) => {
-    const log = LOG_TYPES.find((t) => t === v);
-    if (log) onChange(log);
-  };
-  return narrow ? (
-    <Select label={m.log} wrapperClassName="w-full" options={options} value={value} onValueChange={pick} />
-  ) : (
-    <SegmentedControl label={m.log} showLabel fit="content" options={options} value={value} onValueChange={pick} />
-  );
-}
 
 interface StatusSwitchProps {
   value: StatusFilter;
@@ -56,14 +42,17 @@ interface ToolbarProps {
   onLog: (log: LogType) => void;
 }
 
-/** The one row above the cards: search, status, then the log whose file and submittals the cards show (D40). */
+/**
+ * The one row above the table: search, status, then the log whose file and submittals the table shows (D40). Below
+ * 768 px the log switch is a dropdown, so 360 px never scrolls.
+ */
 export function ProjectsToolbar({ search, onSearch, status, counts, onStatus, log, onLog }: ToolbarProps) {
   const narrow = useNarrowScreen();
   return (
     <div className="flex flex-wrap items-end gap-3">
       <SearchField value={search} onSearch={(q) => onSearch(q ?? '')} label={m.search} placeholder={m.searchPlaceholder} />
       <StatusSwitch value={status} counts={counts} onChange={onStatus} narrow={narrow} />
-      <LogSwitch value={log} onChange={onLog} narrow={narrow} />
+      <LogSwitch narrow={narrow} value={log} onChange={onLog} />
     </div>
   );
 }

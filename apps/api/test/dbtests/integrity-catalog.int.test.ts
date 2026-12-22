@@ -118,13 +118,13 @@ describe('data integrity: every foreign key, CHECK and unique index (catalog-dri
   it('CASCADE and SET NULL behave: a user and a project without restricting children go with their dependants; an index row with its row', async () => {
     await owner.query('SAVEPOINT cascade');
     try {
-      await cascadeAndSetNull();
+      await expectCascadeAndSetNull();
     } finally {
       await owner.query('ROLLBACK TO SAVEPOINT cascade');
     }
   });
 
-  async function cascadeAndSetNull(): Promise<void> {
+  async function expectCascadeAndSetNull(): Promise<void> {
     const user = (await owner.query(`INSERT INTO users (email, name, role, password_hash) VALUES ('gone@innovogroup.com', 'G', 'VIEWER', 'x') RETURNING id`)).rows[0].id as string;
     await owner.query(`INSERT INTO sessions (user_id, token_hash, expires_at) VALUES ($1, 'gone', now())`, [user]);
     await owner.query(`INSERT INTO project_members (project_id, user_id) VALUES ($1, $2)`, [ID.project, user]);

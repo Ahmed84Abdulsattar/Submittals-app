@@ -32,7 +32,11 @@ const DEFAULT_POOL_MAX = 10;
 
 /** Prisma 7 talks to PostgreSQL through the `pg` driver adapter. One factory so the app, seed and tests build it alike. */
 export function createPrismaClient(connectionString: string, options: PrismaClientOptions = {}): PrismaClient {
-  const startup = options.sessionRole === undefined ? {} : { options: `-c app.user_role=${options.sessionRole}` };
+  // UTC session: the pg adapter writes a DateTime as its UTC clock time without a zone and reads timestamptz without
+  // its offset, so on a server whose time zone is not UTC (an on-premise or local PostgreSQL in Asia/Dubai) every
+  // stored instant and every database now() would be 4 hours off. Business days use the app's business time zone.
+  const role = options.sessionRole === undefined ? '' : ` -c app.user_role=${options.sessionRole}`;
+  const startup = { options: `-c TimeZone=UTC${role}` };
   const maxWait = options.poolWaitMs ?? TRANSACTION_DEFAULTS.maxWait;
   return new PrismaClient({
     adapter: new PrismaPg({ connectionString, max: options.poolMax ?? DEFAULT_POOL_MAX, connectionTimeoutMillis: maxWait, ...startup }),

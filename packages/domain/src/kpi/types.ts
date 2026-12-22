@@ -1,4 +1,4 @@
-import type { RevisionState, Status } from '../codes';
+import type { KpiCategory, RevisionState, Status } from '../codes';
 import type { IsoDate, IsoMonth } from '../dates';
 import type { OverdueAge } from '../rules/overdue-age';
 
@@ -55,6 +55,12 @@ export interface StatusShare {
   readonly rate: Rate;
 }
 
+/** A share of the status distribution with the KPI bucket the project puts the status in (its status codes). */
+export interface StatusDistributionShare extends StatusShare {
+  /** Which figure the status counts in (A and B: Approved in unified v1). Absent in months frozen before 22 Dec 2026. */
+  readonly category?: KpiCategory | undefined;
+}
+
 /** One 100 %-stacked bar (discipline, group, category, subcontractor, Location 2). Rates ÷ the bar's total. */
 export interface BreakdownBar {
   readonly key: string;
@@ -109,7 +115,7 @@ export interface KpiSummary {
   readonly approvalRate: Rate;
   readonly rejection: RejectionVsTarget;
   /** Statuses with `inDistribution` (unified v1: every code), settings order, zero counts kept. */
-  readonly statusDistribution: readonly StatusShare[];
+  readonly statusDistribution: readonly StatusDistributionShare[];
   /** All 8 statuses of the latest rows (counts as in Excel). */
   readonly statusCounts: Readonly<Record<Status, number>>;
   /** Every non-retired row of the selection by L / S / X. */

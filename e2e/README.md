@@ -13,13 +13,14 @@ worker and web (ADR-0028). It needs no Docker and touches neither the developmen
 
 | Spec | What it proves |
 |---|---|
-| `app.spec.ts` | The main path, in order, each step on the data of the one before: sign-in required and a wrong password refused; the first administrator must choose a new password; a Material and a Shop Drawing log uploaded in one step, each creating its project; the dashboard equals the template's own Dashboard (`docs/data/fixtures`); a figure opens its rows, a row its details, the register exports; the Technical Manager corrects a value with a reason; a month is closed; a viewer sees one project and can neither import nor manage |
-| `pages.spec.ts` | Every page on that data, in the light theme at 1440 px and the dark one at 360 px: it opens without a script error, never scrolls sideways, and axe finds no serious WCAG 2.1 A / AA problem |
+| `app.spec.ts` | The main path, in order, each step on the data of the one before: sign-in required and a wrong password refused; the first administrator must choose a new password; a Material and a Shop Drawing log uploaded in one step, each creating its project; both dashboards equal the template's own Dashboard, every tile with its base (`docs/data/fixtures`); a figure opens its rows, a row its details, the register exports a workbook with those rows; the Technical Manager corrects a value with a reason; a month is closed; a viewer sees one project and can neither import nor manage |
+| `flows.spec.ts` | The flows after the main path, on its data: a placeholder Project Code is refused with the reason; a resubmitted Ref. No. shows its superseded revisions; Excel changes a corrected field and the Technical Manager keeps the correction on the Conflicts page; an issue is linked to a submittal and the link opens it; the first current-template file after an old-format log is held until an administrator confirms it; a closed month is re-closed with a reason and version 1 still opens; an engineer cannot correct and a Technical Manager cannot close a month (page and API); a keyboard-only pass from sign-in to a submittal |
+| `pages.spec.ts` | Every page on that data, in the light theme at 1440 px and the dark one at 360 px: it opens on its own heading (not an error screen) without a script error, a console error or a 5xx answer, never scrolls sideways, and axe finds no serious WCAG 2.1 A / AA problem |
 
 - The clock of the API (`FIXED_TODAY`) and of the browser stand on the report date of the fixtures, **2026-10-19**, so overdue,
   late vs plan and the months are stable.
 - The logs are generated in memory by the fixtures of `packages/importer`; no Excel file is committed.
-- A new user flow belongs in `app.spec.ts`. The details of a screen belong in its component tests, a rule in `packages/domain`.
+- A new step of the main path belongs in `app.spec.ts`, any other user flow in `flows.spec.ts`. The details of a screen belong in its component tests, a rule in `packages/domain`.
 - The API contract suite runs the same way: `pnpm --filter @innovo/web test:contract:live` (ADR-0006).
 
 ## Production smoke (D58, after every deploy)
@@ -29,12 +30,13 @@ worker and web (ADR-0028). It needs no Docker and touches neither the developmen
 SMOKE_BASE_URL=https://submittals.example.com SMOKE_USER_EMAIL=smoke.viewer@innovogroup.com SMOKE_USER_PASSWORD=...   SMOKE_PROJECT_CODE=i128 pnpm exec playwright test -c e2e/smoke/playwright.smoke.config.ts
 ```
 
-- Without `SMOKE_BASE_URL`, `SMOKE_USER_EMAIL` and `SMOKE_USER_PASSWORD` every test is skipped. `SMOKE_PROJECT_CODE` is
-  optional; when set, the smoke user's only project must be that one.
-- The smoke user is a read-only **Viewer** who is a member of exactly **one smoke project** (security review I2, least privilege).
+- Without `SMOKE_BASE_URL`, `SMOKE_USER_EMAIL` and `SMOKE_USER_PASSWORD` every test is skipped; with only some of them the
+  run fails at once (a smoke step with half its settings never reports green). `SMOKE_PROJECT_CODE` is optional; when set,
+  the smoke user's only project must be that one.
+- The smoke user is a read-only **Viewer** who is a member of exactly **one smoke project** (least privilege).
   The suite fails when `/api/me` says otherwise (another role, or more than one project), and when the Users entry is
   shown. It has no admin-only steps.
-- Checks (presence / "contains", not exact values; target values from the security review): `GET /api/health` (200, `status: ok`,
+- Checks (presence / "contains", not exact values): `GET /api/health` (200, `status: ok`,
   `nosniff`, CSP `frame-ancestors 'none'`, `no-store`, `x-request-id`), `GET /api/ready` (200, `status: ok`; 503 when the database or storage is down), web `GET /healthz` (200, `status: ok`), `/api/docs` and
   `/api/docs/openapi.json` answer 404; `/login` answers 200 with `nosniff`, `X-Frame-Options`, `Referrer-Policy`,
   `Permissions-Policy`, a CSP with a fresh nonce per response, `frame-ancestors 'none'`, `object-src 'none'`, no

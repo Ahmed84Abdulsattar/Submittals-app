@@ -24,7 +24,7 @@ export interface FigureProps {
 
 const TWEEN_MS = 500;
 
-/** Rich animation is decided once per mount: reduced motion and data-perf=low give `none`. */
+/** Rich animation is decided once per mount: reduced motion gives `none`. */
 function useMode(animate: FigureAnimation): FigureAnimation {
   const [rich] = useState(canAnimateRich);
   return rich ? animate : 'none';

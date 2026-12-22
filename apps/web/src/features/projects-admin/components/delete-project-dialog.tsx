@@ -51,7 +51,7 @@ function Preview({ preview }: { preview: ReturnType<typeof useDeletePreview> }) 
 }
 
 /** The code field: a wrong character says so; a correct start does not (the button fill shows the progress). */
-function CodeField({ code, typed, onChange }: { code: string; typed: string; onChange: (v: string) => void }) {
+function CodeField({ code, typed, disabled, onChange }: { code: string; typed: string; disabled: boolean; onChange: (v: string) => void }) {
   const text = typed.trim();
   const wrong = text !== '' && text !== code && !code.startsWith(text);
   return (
@@ -61,6 +61,7 @@ function CodeField({ code, typed, onChange }: { code: string; typed: string; onC
       value={typed}
       autoComplete="off"
       spellCheck={false}
+      disabled={disabled}
       error={wrong ? m.mismatch : undefined}
       onChange={(e) => onChange(e.target.value)}
     />
@@ -92,13 +93,13 @@ export function DeleteProjectDialog({ project, onClose, onDeleted }: Props) {
     </Footer>
   );
   return (
-    <Modal open onClose={onClose} title={m.title(project.code)} footer={footer} size="sm">
+    <Modal open busy={remove.isPending} onClose={onClose} title={m.title(project.code)} footer={footer} size="sm">
       <div className="space-y-4 text-sm">
         <p className="font-medium">{m.intro(project.name)}</p>
         <Preview preview={preview} />
         <p>{m.sharePoint}</p>
         <p className="text-fg-muted">{m.after}</p>
-        <CodeField code={project.code} typed={typed} onChange={setTyped} />
+        <CodeField code={project.code} typed={typed} disabled={remove.isPending} onChange={setTyped} />
         {remove.isError && (
           <p role="alert" className="font-medium">
             {failureOf(remove.error)}

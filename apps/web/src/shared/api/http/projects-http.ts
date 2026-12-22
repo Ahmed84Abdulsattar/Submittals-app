@@ -21,12 +21,8 @@ import {
   type UpdateProject,
 } from '@innovo/contracts';
 import type { ProjectsApi } from '../api-client';
-import { projectPath } from './http-base';
+import { logTypeParams, projectPath } from './http-base';
 import { SessionHttp } from './session-http';
-
-/** `?logType=` when given; the server answers SD figures when absent. */
-const logTypeParams = (logType: LogType | undefined): URLSearchParams | undefined =>
-  logType === undefined ? undefined : new URLSearchParams({ logType });
 
 const imagePath = (projectId: string): string => `${projectPath(projectId)}/image`;
 

@@ -1,9 +1,9 @@
 'use client';
 
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { LOG_TYPES, type CreateSubcontractorMerge } from '@innovo/contracts';
 import type { ComboboxOption } from '@innovo/ui';
-import { ApiError, queryKeys, useApiClient, useSingleMutation, type ApiClient } from '@/shared/api';
+import { queryKeys, serverSentenceOf, useApiClient, useInvalidateAllData, useSingleMutation, type ApiClient } from '@/shared/api';
 import { NO_SUBCONTRACTOR_KEY } from '../lib/register-link';
 
 export function useMerges(enabled: boolean) {
@@ -27,11 +27,8 @@ export function useSubcontractorNames() {
   return useQuery({ queryKey: queryKeys.subcontractorNames(), queryFn: () => loadNames(client) });
 }
 
-/** After a merge or an undo any figure, filter value or list can differ: everything on screen is asked again. */
-function useRefreshAll() {
-  const queryClient = useQueryClient();
-  return () => queryClient.invalidateQueries();
-}
+/** After a merge or an undo any figure, filter value or list can differ: every data query is asked again, in the background. */
+const useRefreshAll = useInvalidateAllData;
 
 export function useMergeNames() {
   const client = useApiClient();
@@ -49,6 +46,5 @@ export function useUndoMerge() {
 }
 
 /** The server's own sentence for a refusal (the names already count as one, another merge is in the way). */
-export function refusalOf(error: unknown, fallback: string): string {
-  return error instanceof ApiError && [400, 403, 404, 409].includes(error.status) ? error.reason.message : fallback;
-}
+export const refusalOf = (error: unknown, fallback: string): string =>
+  serverSentenceOf(error, { statuses: [400, 403, 404, 409], fallback });

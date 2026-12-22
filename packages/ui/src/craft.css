@@ -1,10 +1,9 @@
 /*
- * v4 craft pieces (section 14.3 / 14.5): TitleBlock, RevisionRibbon, LifecycleTrack, EmptyState v4, chart skeleton.
- * Colours are the Option A tokens only.
+ * Craft pieces: TitleBlock, code tag, LifecycleTrack, EmptyState, chart skeleton. Theme tokens only.
  */
 
 /* ---- TitleBlock: a ruled strip of cells, like the title block on a drawing. ----
- * Audit 2026-11-23 (P1): the cells used to share ONE flex row with the title and the actions from 1100 px, so six cells
+ * The cells used to share ONE flex row with the title and the actions from 1100 px, so six cells
  * next to a long file name were squeezed to ~60 px and overlapped ("STATUS" over "PROJECT" over "i125"). Now the title
  * and the actions share the first row and the cells always get their own ruled row, wrapping into as many columns of
  * >= 9.5rem as fit (2 at 360, 6 at 1440). The hairline before each cell is clipped at the start of every row. */
@@ -54,12 +53,11 @@
     padding-block-end: 12px;
   }
 }
+/* Small label above a value: sentence case, 12 / 500, muted; no capitals and no letter-spacing. */
 .ui-overline {
-  font-size: var(--text-overline);
-  line-height: var(--text-overline--line-height);
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font-size: var(--text-xs);
+  line-height: 1rem;
+  font-weight: 500;
   color: var(--fg-muted);
 }
 .ui-code-tag {
@@ -69,33 +67,9 @@
   border: 1px solid var(--edge-tint);
   background: var(--bg-tint);
   padding: 2px 6px;
-  font-size: var(--text-caption);
-  line-height: var(--text-caption--line-height);
+  font-size: var(--text-xs);
+  line-height: 1rem;
   font-weight: 600;
-}
-
-/* ---- RevisionRibbon: chips joined by a 1 px line that draws from the start (240 ms each, in order). ---- */
-.ui-ribbon-link {
-  flex: 1 1 24px;
-  min-inline-size: 16px;
-  block-size: 1px;
-  background: var(--fg-muted);
-  transform-origin: 0 50%;
-  animation: ui-grow-x 240ms var(--ease-out-quart) backwards;
-  animation-delay: var(--ui-delay, 0ms);
-}
-.ui-ribbon-vertical .ui-ribbon-link {
-  flex: none;
-  inline-size: 1px;
-  block-size: 16px;
-  min-inline-size: 0;
-  margin-inline-start: 13px;
-  transform-origin: 50% 0;
-  animation-name: ui-grow-y;
-}
-.ui-ribbon-latest {
-  border-radius: 9999px;
-  box-shadow: 0 0 0 2px var(--bg-card, transparent), 0 0 0 3px var(--fg);
 }
 
 /* ---- LifecycleTrack: nodes on one line; the lit node is ringed; the light travels along the line on change. ---- */
@@ -170,9 +144,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .ui-ribbon-link {
-    animation: none;
-  }
   .ui-track-fill,
   .ui-track-node {
     transition: none;

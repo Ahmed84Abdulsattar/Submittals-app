@@ -1,9 +1,8 @@
 'use client';
 
 import { ISSUE_STATUSES, ISSUE_STATUS_LABELS } from '@innovo/contracts';
-import { Button, FilterRow, Select } from '@innovo/ui';
+import { FilterRow, Select } from '@innovo/ui';
 import { ProjectSelect, SearchField, filterMessages, type ProjectOptions } from '@/shared/filters';
-import { useCan } from '@/shared/session';
 import type { IssueList } from '../hooks/use-issue-list';
 import { issuesMessages as m } from '../messages';
 
@@ -14,21 +13,17 @@ interface IssuesToolbarProps {
   label: string;
   state: IssueList;
   projects: ProjectOptions;
-  showNew: boolean;
-  onNew: () => void;
 }
 
 /**
  * The shared control row geometry (`FilterRow`): the Project picker every page has, the inline search that takes the free
- * width (`/` focuses it, debounced), the status filter (Open / Closed / Reopened, D57), then New issue (for those who may
- * create). While the sheet is empty the empty state carries the button instead.
+ * width (`/` focuses it, debounced) and the status filter (Open / Closed / Reopened, D57). New issue is the page header's
+ * action.
  */
-export function IssuesToolbar({ label, state, projects, showNew, onNew }: IssuesToolbarProps) {
-  const canWrite = useCan('issues:write');
-  const add = canWrite && showNew ? <Button icon="plus" onClick={onNew}>{m.newIssue}</Button> : undefined;
+export function IssuesToolbar({ label, state, projects }: IssuesToolbarProps) {
   return (
     <div className="w-full">
-      <FilterRow trailing={add}>
+      <FilterRow>
         <ProjectSelect
           value={state.projectId}
           options={projects.options}

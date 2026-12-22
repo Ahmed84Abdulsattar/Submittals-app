@@ -1,7 +1,7 @@
 'use client';
 
 import type { LogType } from '@innovo/contracts';
-import { Card, EmptyState } from '@innovo/ui';
+import { EmptyState } from '@innovo/ui';
 import { ReportFilterBar, logTypeLabel, useProjectLogTypes, useReportFilters } from '@/shared/filters';
 import { replaceUrl } from '@/shared/navigation';
 import { ReportBoundary } from '@/shared/project';
@@ -12,7 +12,7 @@ import { profileMessages as text } from '../../messages-profile';
 import { MergeThisName } from '../merge/merged-names';
 import { LogCards } from './log-cards';
 import { ProfileBody, type RecordsSlot } from './profile-body';
-import { BackLink, ProfileHeader } from './profile-header';
+import { ProfileHeader, ProfileTrail } from './profile-header';
 
 export type { RecordsSlot } from './profile-body';
 
@@ -25,11 +25,7 @@ export interface SubcontractorProfilePageProps {
 function Missing({ logType, known }: { logType: LogType; known: boolean }) {
   const words = known ? text.notInLog : text.notFound;
   const title = known ? text.notInLog.title(logTypeLabel(logType)) : text.notFound.title;
-  return (
-    <Card>
-      <EmptyState title={title} description={words.description} />
-    </Card>
-  );
+  return <EmptyState graphic={false} title={title} description={words.description} />;
 }
 
 /**
@@ -52,9 +48,9 @@ export function SubcontractorProfilePage({ subcontractorKey, renderRecords }: Su
   const projectOptions = (shown?.projects ?? []).map((p) => ({ value: p.projectId, label: text.projectLabel(p.code, p.name) }));
   const valid = shown?.projects.some((p) => p.projectId === focus) ? focus : null;
   return (
-    <div className="space-y-6">
+    <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <BackLink filters={filters} />
+        <ProfileTrail filters={filters} name={named?.name} />
         {named && <MergeThisName subcontractorKey={named.key} />}
       </div>
       {named && <ProfileHeader named={named} logType={filters.logType} profile={shown} />}

@@ -1,77 +1,46 @@
-import type { CSSProperties, ReactNode } from 'react';
 import { cx } from '../../lib/cx';
-import { useElementWidth } from '../../lib/use-element-width';
 import type { FocalPoint } from './focal';
-import { ProjectCover } from './project-cover';
-import { ProjectHero } from './project-hero';
+import { ProjectThumb, type ProjectThumbSize } from './project-thumb';
 
-/** The card of the Projects page: the one larger picture that is cropped, around the focal point. */
-export function CardPreview({ url, focal, code }: { url: string; focal: FocalPoint; code: string }) {
-  return (
-    <figure className="m-0">
-      <div className="ui-photo-frame" aria-hidden="true">
-        <ProjectCover photoUrl={url} focal={focal} code={code} />
-      </div>
-      <figcaption className="mt-1.5 text-xs text-fg-muted">Projects page</figcaption>
-    </figure>
-  );
+/** One place the thumbnail appears in the app, at the size it has there. */
+export interface ThumbPlace {
+  size: ProjectThumbSize;
+  /** Where it appears, e.g. "Project dashboard". */
+  label: string;
 }
 
-/** The banner at its real size on a desktop dashboard. */
-export const BANNER_SIZE = { width: 1120, height: 340 } as const;
+/** The two places a project photo shows as a thumbnail. */
+export const THUMB_PLACES: readonly ThumbPlace[] = [
+  { size: 'lg', label: 'Project dashboard' },
+  { size: 'sm', label: 'Lists and project picker' },
+];
 
-export interface BannerPreviewProps {
+export interface ThumbPreviewProps {
   url: string;
+  focal?: FocalPoint;
+  /** Project Code, on the tile while the photo loads or if it fails. */
   code: string;
-  title: string;
-  monthLabel?: string;
-  subtitle?: string;
-  /** Replaces the default caption ("Dashboard banner"). */
-  caption?: string;
-  /**
-   * An action on the caption's row, at its inline end (e.g. "Change photo" on Project settings), so caption and
-   * action read as one line instead of two stacked blocks. It wraps under the caption on a narrow card.
-   */
-  captionAction?: ReactNode;
+  /** Default THUMB_PLACES. */
+  places?: readonly ThumbPlace[];
+  /** One row that wraps (default) or one thumbnail per line (a narrow column). */
+  layout?: 'row' | 'column';
   className?: string;
 }
 
 /**
- * The actual ProjectHero at its real size (1120 x 340), scaled down to the width it has: what you see is what the
- * dashboard will show. Decorative copy: hidden from assistive tech.
+ * The photo as the app shows it small: one thumbnail per place, cropped at the focal point, with the place named next
+ * to it. The one preview used by Project settings and by the photo editor (where it follows the focal point live).
  */
-export function BannerPreview({ url, caption = 'Dashboard banner', captionAction, className, ...copy }: BannerPreviewProps) {
-  const size = BANNER_SIZE;
-  const [ref, width] = useElementWidth<HTMLDivElement>();
-  const scale = width > 0 ? width / size.width : 1;
-  const frame = { aspectRatio: `${size.width} / ${size.height}` } as CSSProperties;
-  const inner = {
-    inlineSize: size.width,
-    blockSize: size.height,
-    transform: `scale(${scale})`,
-  } as CSSProperties;
+export function ThumbPreview({ url, focal, code, places = THUMB_PLACES, layout = 'row', className }: ThumbPreviewProps) {
+  const flow = layout === 'row' ? 'flex-wrap items-center gap-x-6' : 'flex-col items-start';
   return (
-    <figure className={className}>
-      <div ref={ref} className="ui-photo-frame" style={frame} aria-hidden="true">
-        <div className="ui-photo-scaled" style={inner}>
-          <ProjectHero
-            {...copy}
-            photoUrl={url}
-            headingLevel={2}
-            sharedNames={false}
-            className="ui-photo-preview-hero"
-          />
-        </div>
-      </div>
-      <figcaption
-        className={cx(
-          'mt-1.5 text-xs text-fg-muted',
-          captionAction != null && 'ui-photo-caption-row flex flex-wrap items-center justify-between gap-x-3 gap-y-2',
-        )}
-      >
-        <span className="min-w-0">{caption}</span>
-        {captionAction != null && <span className="flex shrink-0 items-center gap-2">{captionAction}</span>}
-      </figcaption>
-    </figure>
+    <ul className={cx('m-0 flex list-none gap-y-2 p-0', flow, className)}>
+      {places.map((place) => (
+        <li key={`${place.size}-${place.label}`} className="flex items-center gap-2 text-xs text-fg-muted">
+          <ProjectThumb photoUrl={url} focal={focal} code={code} size={place.size} />
+          {place.label}
+        </li>
+      ))}
+    </ul>
   );
 }

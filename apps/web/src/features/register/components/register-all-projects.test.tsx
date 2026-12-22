@@ -8,6 +8,7 @@ import { TECHNICAL_MANAGER, approvedRow, msRow, pageOf, project, renderRegister,
 import { pickProject, chosenProject, projectPicker } from '@/shared/filters/test-pick-project';
 import { afterPaint } from '@/shared/navigation';
 import { chooseOption } from '@/shared/test/choose-option';
+import { buttonClass } from '@innovo/ui';
 
 vi.mock('next/navigation', async () => (await import('../test/navigation-mock')).navigationMock);
 
@@ -208,14 +209,16 @@ describe('the link to the corrections', () => {
     const answer = (total: number) => vi.fn().mockResolvedValue({ items: [], page: 1, pageSize: 1, total, totalPages: total });
     const session = sessionMethods(TECHNICAL_MANAGER);
     renderRegisterAll({ ...session, listPortfolioCorrections: answer(4) });
-    expect((await screen.findByRole('link', { name: 'Conflicts (4)' })).getAttribute('href')).toBe('/submittals/corrections');
+    expect((await screen.findByRole('link', { name: 'Corrections, 4 conflicts' })).getAttribute('href')).toBe('/submittals/corrections');
     cleanup();
     renderRegister({ ...session, listCorrections: answer(1) });
-    expect((await screen.findByRole('link', { name: 'Conflicts (1)' })).getAttribute('href')).toBe('/submittals/corrections?project=p1');
+    expect((await screen.findByRole('link', { name: 'Corrections, 1 conflict' })).getAttribute('href')).toBe('/submittals/corrections?project=p1');
   });
 
   it('is a plain link for who only reads', async () => {
     renderRegisterAll();
-    expect(await screen.findByRole('link', { name: 'Corrections' })).toBeTruthy();
+    const link = await screen.findByRole('link', { name: 'Corrections' });
+    // A link that looks like the shared secondary button.
+    expect(link.className).toBe(buttonClass('secondary'));
   });
 });

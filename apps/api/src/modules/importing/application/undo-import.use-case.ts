@@ -1,28 +1,25 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { SyncRun } from '@innovo/contracts';
 import { CLOCK, type Clock } from '../../../platform/clock';
+import { AUDIT_TRAIL, UNIT_OF_WORK, type AuditTrail, type UnitOfWork } from '../../../platform/persistence';
+import { importAuditRecord } from './import-audit';
 import { ImportUndoNotPossibleError, ProjectArchivedError, NotPermittedError, ProjectNotFoundError, SyncRunNotFoundError } from '../domain/errors';
 import { isApplied } from '../domain/run-status';
 import {
   FILE_REPOSITORY,
-  IMPORT_AUDIT,
-  IMPORT_UNIT_OF_WORK,
   PROJECTS_DIRECTORY,
   RUN_REPOSITORY,
   SYNC_ROWS,
   type Actor,
   type FileRepository,
-  type ImportAudit,
   type ProjectsDirectory,
   type RunRepository,
   type StoredFile,
   type SyncRows,
-  type UnitOfWork,
 } from './ports';
 import { OldFormatLog } from './old-format-log';
 import { PreviousFile } from './previous-file';
 import { FileRestorer } from './restore-file';
-import { RunEvents } from './run-events';
 
 /** What an undo did: the undone run (now DISCARDED) and the file used again (null: the log had no earlier file). */
 export interface UndoImportResult {
@@ -45,11 +42,10 @@ export class UndoImport {
     @Inject(FILE_REPOSITORY) private readonly files: FileRepository,
     @Inject(RUN_REPOSITORY) private readonly runs: RunRepository,
     @Inject(SYNC_ROWS) private readonly rows: SyncRows,
-    @Inject(IMPORT_UNIT_OF_WORK) private readonly uow: UnitOfWork,
+    @Inject(UNIT_OF_WORK) private readonly uow: UnitOfWork,
     @Inject(FileRestorer) private readonly restorer: FileRestorer,
     @Inject(PreviousFile) private readonly previousOf: PreviousFile,
-    @Inject(IMPORT_AUDIT) private readonly audit: ImportAudit,
-    @Inject(RunEvents) private readonly events: RunEvents,
+    @Inject(AUDIT_TRAIL) private readonly audit: AuditTrail,
     @Inject(OldFormatLog) private readonly oldFormat: OldFormatLog,
   ) {}
 
@@ -66,16 +62,14 @@ export class UndoImport {
     const oldLog = previous === null ? await this.oldFormat.behind(file) : null;
     const restoredFileId = previous?.id ?? oldLog?.files[0]?.id ?? null;
     const at = this.clock.now();
-    const restored = await this.uow.run(async () => {
-      const applied = previous === null || bytes === null ? await this.removeRows(run, file, at) : await this.restorer.reapply({ actor, file: previous, project, bytes, at, replacesFileId: previous.source === 'LEGACY' ? file.id : null });
+    await this.uow.run(async () => {
+      if (previous === null || bytes === null) await this.removeRows(run, file, at);
+      else await this.restorer.reapply({ actor, file: previous, project, bytes, at, replacesFileId: previous.source === 'LEGACY' ? file.id : null });
       if (oldLog !== null) await this.oldFormat.bringBack(oldLog, actor.userId);
       await this.runs.discard(run.id, at);
       await this.files.markUndone(file.id, at);
-      await this.audit.record({ projectId, actorId: actor.userId, action: 'import.undone', runId: run.id, detail: { fileName: file.fileName, restoredFileId } });
-      return applied;
+      await this.audit.record(importAuditRecord({ projectId, actorId: actor.userId, action: 'import.undone', runId: run.id, detail: { fileName: file.fileName, restoredFileId } }));
     });
-    await restored?.afterCommit();
-    if (restored !== null) await this.events.announce(restored.write);
     const undone: SyncRun = { ...run, status: 'DISCARDED', finishedAt: at.toISOString() };
     return { run: undone, restoredFileId };
   }

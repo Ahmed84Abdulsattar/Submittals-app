@@ -1,4 +1,4 @@
-import { useContext, type CSSProperties, type KeyboardEvent, type MouseEvent } from 'react';
+import { memo, useContext, type CSSProperties, type KeyboardEvent, type MouseEvent } from 'react';
 import { Icon } from '../../icons/icon';
 import { cx } from '../../lib/cx';
 import { Skeleton } from '../feedback/spinner';
@@ -21,8 +21,6 @@ interface BodyRowProps<Row> {
    * allowed in a plain table, axe aria-conditional-attr): the expand button in the cell carries it.
    */
   onExpandedChange?: (rowId: string, expanded: boolean) => void;
-  /** Sorted column whose cells flash a 6 % tint (a or b restarts the 600 ms animation). */
-  flash?: { columnId: string; parity: 'a' | 'b' } | null;
 }
 
 /** Focus + click + Enter / Space handlers. Clicks on controls inside a cell do not activate the row. */
@@ -49,17 +47,24 @@ function rowHandlers<Row>(p: BodyRowProps<Row>) {
   };
 }
 
-/** Truncate, clamp and mute-zero wrappers around a cell's content. */
+/** Lines a cell may take: `clamp`, or 2 for a `truncate` column; 0 = no limit. */
+function linesOf<Row>(column: Column<Row>): number {
+  return column.clamp ?? (column.truncate ? 2 : 0);
+}
+
+/**
+ * Clamp and mute-zero wrappers around a cell's content. Long text wraps onto its lines and is cut only after them, so
+ * the full value is readable in the table itself (no hover tooltip, which touch and keyboard users never see).
+ */
 function CellContent<Row>({ column, row }: { column: Column<Row>; row: Row }) {
   const value = column.cell(row);
-  const title = column.cellTitle?.(row);
   // A formatted count ("0") counts too: tables format through formatCount before the cell renders.
   const muted = column.muteZero && (value === 0 || value === '0');
-  if (column.truncate) return <div title={title} className={cx('truncate', muted && 'text-fg-zero')}>{value}</div>;
-  if (column.clamp) {
-    const style = { WebkitLineClamp: column.clamp, lineClamp: column.clamp } as CSSProperties;
+  const lines = linesOf(column);
+  if (lines > 0) {
+    const style = { WebkitLineClamp: lines, lineClamp: lines } as CSSProperties;
     return (
-      <div title={title} style={style} className={cx('ui-clamp', muted && 'text-fg-zero')}>
+      <div style={style} className={cx('ui-clamp wrap-anywhere', muted && 'text-fg-zero')}>
         {value}
       </div>
     );
@@ -69,7 +74,7 @@ function CellContent<Row>({ column, row }: { column: Column<Row>; row: Row }) {
 
 export function cellClass<Row>(c: Column<Row>, extra?: string | false) {
   return cx(
-    c.wrap || c.clamp ? 'whitespace-normal' : 'whitespace-nowrap',
+    c.wrap || linesOf(c) > 0 ? 'whitespace-normal' : 'whitespace-nowrap',
     alignClass[c.align ?? 'start'],
     c.hideBelow && hideBelowClass[c.hideBelow],
     extra,
@@ -90,8 +95,8 @@ function ChevronCell() {
 }
 
 /** Table row. With onActivate it is focusable and answers click, Enter and Space; with an expansion slot, → and ←. */
-export function BodyRow<Row>(props: BodyRowProps<Row>) {
-  const { row, rowId, columns, selected, chevron, flash } = props;
+function BodyRowView<Row>(props: BodyRowProps<Row>) {
+  const { row, rowId, columns, selected, chevron } = props;
   const interactive = rowHandlers(props);
   const stacked = useContext(StackContext);
   const titleId = stackTitleId(columns);
@@ -112,10 +117,9 @@ export function BodyRow<Row>(props: BodyRowProps<Row>) {
           className={cellClass(
             c,
             cx(
-              'border-b border-row px-4 py-3 align-middle text-sm',
+              'border-b border-row px-4 py-2 align-middle text-sm',
               i === 0 && 'border-s-2 border-s-transparent',
               i === 0 && selected && 'border-s-primary',
-              flash?.columnId === c.id && `ui-sort-flash-${flash.parity}`,
             ),
           )}
         >
@@ -127,15 +131,21 @@ export function BodyRow<Row>(props: BodyRowProps<Row>) {
   );
 }
 
-/** Placeholder rows while data loads. */
-/** At most this many placeholder rows: enough to show the layout, cheap enough to never starve the page. */
+/**
+ * Memoised: a row renders again only when its own props change (row object, id, columns, selected, handlers). Opening
+ * the drawer from a 50-row page then repaints the two rows whose selection changed, not every cell of the page. The
+ * callers must pass stable `columns`, `onRowClick` and `onExpandedChange` (useMemo / useCallback) for this to hold.
+ */
+export const BodyRow = memo(BodyRowView) as typeof BodyRowView;
+
+/** Placeholder rows while data loads. At most this many placeholder rows: enough to show the layout, cheap enough to never starve the page. */
 const MAX_SKELETON_ROWS = 10;
 
 export function SkeletonRows({ columns, count, aligns }: { columns: number; count: number; aligns?: readonly string[] }) {
   return Array.from({ length: Math.min(count, MAX_SKELETON_ROWS) }, (_, r) => (
     <tr key={r} className="ui-skeleton-row">
       {Array.from({ length: columns }, (_, c) => (
-        <td key={c} className="border-b border-row px-4 py-3.5">
+        <td key={c} className="border-b border-row px-4 py-2">
           {/* v4: cell widths follow the column config, numbers short and at the end. */}
           <Skeleton className={aligns?.[c] === 'end' ? 'ms-auto h-4 w-10' : 'h-4 w-full max-w-40'} />
         </td>

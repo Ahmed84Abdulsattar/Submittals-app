@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { TransactionRunner, isUuid } from '../../../database';
+import type { ScanStatus } from '../domain/malware';
 import type {
   AttachmentRecord,
   AttachmentRepository,
@@ -14,6 +15,7 @@ interface Row {
   contentType: string;
   sizeBytes: number;
   storageKey: string;
+  scanStatus: ScanStatus;
   uploadedBy: string;
   createdAt: Date;
 }
@@ -62,6 +64,7 @@ export class PrismaAttachmentRepository implements AttachmentRepository {
         sizeBytes: attachment.sizeBytes,
         storageKey: attachment.storageKey,
         sha256: attachment.sha256,
+        scanStatus: attachment.scanStatus,
         uploadedBy: attachment.uploadedById,
         createdBy: attachment.uploadedById,
       },
@@ -73,6 +76,10 @@ export class PrismaAttachmentRepository implements AttachmentRepository {
 
   async remove(attachmentId: string): Promise<void> {
     await this.tx.current().attachment.delete({ where: { id: attachmentId } });
+  }
+
+  async setScanStatus(attachmentId: string, status: ScanStatus): Promise<void> {
+    await this.tx.current().attachment.update({ where: { id: attachmentId }, data: { scanStatus: status } });
   }
 
   /** Joins the uploader's display name (users live in `identity`; only id and name are read). */
@@ -90,6 +97,7 @@ export class PrismaAttachmentRepository implements AttachmentRepository {
       contentType: row.contentType,
       sizeBytes: row.sizeBytes,
       storageKey: row.storageKey,
+      scanStatus: row.scanStatus,
       uploadedBy: { id: row.uploadedBy, name: names.get(row.uploadedBy) ?? 'Unknown user' },
       createdAt: row.createdAt,
     }));

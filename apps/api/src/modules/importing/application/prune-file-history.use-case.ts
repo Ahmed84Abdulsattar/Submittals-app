@@ -1,6 +1,5 @@
-import { Inject, Injectable, Logger, type OnModuleInit } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { CLOCK, type Clock } from '../../../platform/clock';
-import { JOB_REGISTRY, defineJob, type JobRegistry } from '../../../platform/jobs';
 import { fileHistoryCutoff, mayForgetFile, type FileRetentionFacts } from '../domain/file-retention';
 
 /** One replaced or refused file and the facts the rule decides on. */
@@ -56,29 +55,5 @@ export class PruneFileHistory {
       if (await this.history.forget(file, cutoff)) deleted += 1;
     }
     return { deleted, kept: candidates.length - deleted };
-  }
-}
-
-export const PruneFileHistoryJob = defineJob<Record<string, never>>('importing.prune-file-history', {
-  concurrency: 'one-waiting-one-active',
-});
-/** After the run details (03:10) and before the next sweep of kept copies (02:40 the next night). */
-const PRUNE_CRON = '25 3 * * *';
-
-@Injectable()
-export class PruneFileHistoryRegistration implements OnModuleInit {
-  private readonly logger = new Logger('PruneFileHistory');
-
-  constructor(
-    @Inject(JOB_REGISTRY) private readonly registry: JobRegistry,
-    @Inject(PruneFileHistory) private readonly prune: PruneFileHistory,
-  ) {}
-
-  onModuleInit(): void {
-    this.registry.handle(PruneFileHistoryJob, async () => {
-      const { deleted } = await this.prune.execute();
-      if (deleted > 0) this.logger.log(`${deleted} replaced or refused files forgotten`);
-    });
-    this.registry.schedule(PruneFileHistoryJob, PRUNE_CRON, {});
   }
 }

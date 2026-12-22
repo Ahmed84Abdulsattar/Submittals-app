@@ -244,8 +244,8 @@ export const REGISTER_ENDPOINTS: readonly Endpoint[] = [
     path: '/issues/{issueId}',
     tag: 'Issues',
     summary:
-      'Update an issue. Status changes: Open -> Closed, Closed -> Reopened, Reopened -> Closed (D57); others 422 ISSUE_STATUS_TRANSITION_NOT_ALLOWED',
-    access: 'issues:write',
+      'Update an issue. Status changes: Open -> Closed, Closed -> Reopened, Reopened -> Closed (D57); others 422 ISSUE_STATUS_TRANSITION_NOT_ALLOWED. Admins only.',
+    access: 'issues:manage',
     body: IssueUpdateSchema,
     response: IssueSchema,
   },

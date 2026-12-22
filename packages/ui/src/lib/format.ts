@@ -80,9 +80,33 @@ export function formatFigure(value: number | null, format: FigureFormat, precisi
 }
 
 export interface DateFormatOptions {
-  /** IANA zone; the zone is printed once per page caption (`formatTimeZone`), never per row. Default UTC. */
+  /** IANA zone; the zone is printed once per page caption (`formatTimeZone`), never per row. Default: `setDefaultTimeZone`. */
   timeZone?: string;
 }
+
+/** The zone instants are shown in when a call names none: UTC until the app sets its business zone. */
+let defaultZone = 'UTC';
+
+/** True for an IANA zone this runtime knows. */
+function isKnownZone(zone: string): boolean {
+  try {
+    new Intl.DateTimeFormat('en-GB', { timeZone: zone });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Sets the zone every date and time is shown in when a call names none (the app's business zone, e.g. Asia/Dubai).
+ * A zone this runtime does not know is ignored, so the times stay in the zone they were in and its label stays true.
+ */
+export function setDefaultTimeZone(zone: string): void {
+  if (zone !== defaultZone && isKnownZone(zone)) defaultZone = zone;
+}
+
+/** The zone a call without `timeZone` uses. */
+export const defaultTimeZone = (): string => defaultZone;
 
 const dateParts = (zone: string, withYear: boolean) =>
   new Intl.DateTimeFormat('en-GB', {
@@ -98,6 +122,13 @@ const toDate = (value: Date | string): Date => (value instanceof Date ? value : 
 const isValid = (date: Date): boolean => !Number.isNaN(date.getTime());
 
 /**
+ * A date-only value ("2026-10-19") is a calendar day, not a moment: it is read as UTC midnight and printed in UTC, so
+ * no zone moves it to the day before or after. Moments are printed in the requested or the default zone.
+ */
+const zoneFor = (value: Date | string, options: DateFormatOptions): string =>
+  typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) ? 'UTC' : (options.timeZone ?? defaultZone);
+
+/**
  * en-GB CLDR writes September short as "Sept"; every other month is three letters. One width for axes and dates
  * ("Sep 26" beside "Oct 26", audit D54).
  */
@@ -106,18 +137,18 @@ export const threeLetterMonth = (text: string): string => text.replace(/\bSept\b
 /** "19 Oct 2026". A text that is not a date is shown as given. */
 export function formatDate(value: Date | string, options: DateFormatOptions = {}): string {
   const date = toDate(value);
-  return isValid(date) ? threeLetterMonth(dateParts(options.timeZone ?? 'UTC', true).format(date)) : String(value);
+  return isValid(date) ? threeLetterMonth(dateParts(zoneFor(value, options), true).format(date)) : String(value);
 }
 
 /** "25 May": dates inside one cell of a known year ("25 May · 15 Jun"). */
 export function formatShortDate(value: Date | string, options: DateFormatOptions = {}): string {
   const date = toDate(value);
-  return isValid(date) ? threeLetterMonth(dateParts(options.timeZone ?? 'UTC', false).format(date)) : String(value);
+  return isValid(date) ? threeLetterMonth(dateParts(zoneFor(value, options), false).format(date)) : String(value);
 }
 
 /** "19 Oct 2026 · 09:00". */
 export function formatDateTime(value: Date | string, options: DateFormatOptions = {}): string {
-  const zone = options.timeZone ?? 'UTC';
+  const zone = zoneFor(value, options);
   const date = toDate(value);
   if (!isValid(date)) return String(value);
   return `${formatDate(date, { timeZone: zone })}${DOT}${timeParts(zone).format(date)}`;
@@ -134,8 +165,11 @@ export const formatMonth = (month: string): string => monthLong.format(monthStar
 /** "Oct 26" from "2026-10", for chart axes and column heads. */
 export const formatMonthShort = (month: string): string => threeLetterMonth(monthShortYear.format(monthStart(month)));
 
-/** The page caption that names the zone once: "Times in UTC". */
-export const formatTimeZone = (zone = 'UTC'): string => `Times in ${zone}`;
+/** The place of an IANA zone: "Asia/Dubai" is "Dubai", "America/Argentina/Buenos_Aires" is "Buenos Aires", "UTC" stays. */
+const placeOf = (zone: string): string => (zone.split('/').pop() ?? zone).replace(/_/g, ' ');
+
+/** The page caption that names the zone once: "Times in Dubai" (the default zone unless one is given). */
+export const formatTimeZone = (zone: string = defaultZone): string => `Times in ${placeOf(zone)}`;
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;

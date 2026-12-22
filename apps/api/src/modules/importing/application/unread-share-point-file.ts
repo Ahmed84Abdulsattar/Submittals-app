@@ -2,17 +2,15 @@ import { randomUUID } from 'node:crypto';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import type { FileRejectCode } from '@innovo/contracts';
 import { CLOCK, type Clock } from '../../../platform/clock';
+import { UNIT_OF_WORK, type UnitOfWork } from '../../../platform/persistence';
 import {
   FILE_REPOSITORY,
-  IMPORT_UNIT_OF_WORK,
   RUN_REPOSITORY,
   type FileRepository,
   type FileWrite,
   type RunRepository,
   type RunWrite,
-  type UnitOfWork,
 } from './ports';
-import { RunEvents } from './run-events';
 import { ZERO_COUNTS } from './run-records';
 import type { SharePointVersion } from './share-point-version';
 
@@ -52,8 +50,7 @@ export class UnreadSharePointFile {
     @Inject(CLOCK) private readonly clock: Clock,
     @Inject(FILE_REPOSITORY) private readonly files: FileRepository,
     @Inject(RUN_REPOSITORY) private readonly runs: RunRepository,
-    @Inject(IMPORT_UNIT_OF_WORK) private readonly uow: UnitOfWork,
-    @Inject(RunEvents) private readonly events: RunEvents,
+    @Inject(UNIT_OF_WORK) private readonly uow: UnitOfWork,
   ) {}
 
   /** Refused for good: this version counts as read. */
@@ -83,7 +80,6 @@ export class UnreadSharePointFile {
       await this.files.save(fileOf(unread, ids));
       await this.runs.save(run);
     });
-    await this.events.announce(run);
   }
 }
 
