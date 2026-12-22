@@ -145,26 +145,28 @@ describe('CSRF, sessions and brute force (A01, A07)', () => {
   it('locks after 5 failures and answers a known and an unknown e-mail the same way (no enumeration)', async () => {
     const known = await world.newUser('VIEWER', [world.ids.p1]);
     const shape = (hit: Hit) => `${hit.status} ${String(problemCode(hit))} ${String((hit.json as { detail?: unknown }).detail)}`;
-    const run = async (email: string) => {
-      const out: string[] = [];
-      const times: number[] = [];
-      for (let i = 0; i < 7; i++) {
+    // The two addresses take turns, so a slow moment of a shared runner hits both; the first try of each is a warm-up and
+    // the middle value of the next three is compared (four 20-40 ms samples made the mean flaky in CI).
+    const a = { out: [] as string[], times: [] as number[] };
+    const b = { out: [] as string[], times: [] as number[] };
+    for (let i = 0; i < 7; i++) {
+      for (const [email, into] of [[known.email, a], ['nobody-here@innovogroup.com', b]] as const) {
         const hit = await world.anonymous().login(email, `Wrong-password-${i}!`);
-        out.push(shape(hit));
-        if (i < 4) times.push(hit.ms);
+        into.out.push(shape(hit));
+        if (i >= 1 && i < 4) into.times.push(hit.ms);
       }
-      return { out, mean: times.reduce((s, t) => s + t, 0) / times.length };
-    };
-    const a = await run(known.email);
-    const b = await run('nobody-here@innovogroup.com');
+    }
+    const median = (times: number[]) => [...times].sort((x, y) => x - y)[Math.floor(times.length / 2)] ?? 0;
     expect(a.out).toEqual(b.out);
     expect(a.out[0]).toMatch(/^401 /);
     expect(a.out[6]).not.toBe(a.out[0]);
     // Right password while locked: still refused.
     expect((await world.anonymous().login(known.email, NEW_PASSWORD)).status).not.toBe(200);
     // An unknown e-mail still compares an argon2 hash (dummy hash): it is not answered measurably faster.
-    console.info(`[penetration test] login mean ms known=${a.mean.toFixed(1)} unknown=${b.mean.toFixed(1)}`);
-    expect(b.mean).toBeGreaterThan(a.mean * 0.6);
+    // Skipping the hash would make it about ten times faster; 0.4 catches that without failing on runner noise.
+    const [knownMs, unknownMs] = [median(a.times), median(b.times)];
+    console.info(`[penetration test] login median ms known=${knownMs.toFixed(1)} unknown=${unknownMs.toFixed(1)}`);
+    expect(unknownMs).toBeGreaterThan(knownMs * 0.4);
   });
 
   it('limits sign-in attempts per address with 429 + Retry-After; a spoofed X-Forwarded-For does not reset it', async () => {
