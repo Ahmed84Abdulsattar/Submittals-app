@@ -29,6 +29,30 @@ async function outcome(guard: CredentialGuard, users: FakeUsers, email: string):
 }
 
 describe('CredentialGuard lockout without enumeration', () => {
+  it('does the same database work for an unknown address as for a real one, writing to an id no account has', async () => {
+    const users = new FakeUsers();
+    const real = users.add({ email: 'real@innovogroup.com' });
+    const attempts = new FakeAttempts();
+    const calls: string[] = [];
+    const saves: string[] = [];
+    const [save, lock, times, record] = [users.saveLock, users.lockForSignIn, attempts.failureTimes, attempts.record];
+    users.saveLock = async (id, state) => (calls.push('save'), saves.push(id), save(id, state));
+    users.lockForSignIn = async (id) => (calls.push('lock'), lock(id));
+    attempts.failureTimes = async (email, since) => (calls.push('log'), times(email, since));
+    attempts.record = async (entry) => (calls.push('record'), record(entry));
+    const guard = new CredentialGuard(users, attempts, fakeHasher, new StepClock(new Date('2026-11-17T10:00:00Z')), new ImmediateUnitOfWork());
+    const trace = async (email: string) => {
+      calls.length = 0;
+      await outcome(guard, users, email);
+      return [...calls];
+    };
+    const known = await trace('real@innovogroup.com');
+    expect(known).toEqual(['lock', 'log', 'save', 'record']);
+    expect(await trace('ghost@innovogroup.com')).toEqual(known);
+    expect(saves).toEqual([real.id, '00000000-0000-0000-0000-000000000000']);
+    expect(await users.findByEmail('ghost@innovogroup.com')).toBeNull();
+  });
+
   it('answers a real account and an unknown address the same at every step, whatever the pace', async () => {
     for (const gapMinutes of [0, 4, 14, 16]) {
       const users = new FakeUsers();

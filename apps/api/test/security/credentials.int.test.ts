@@ -36,6 +36,14 @@ describe('credentials and sessions (A07)', () => {
     expect(row.lockedUntil?.getTime() ?? 0).toBeGreaterThan(Date.now());
   });
 
+  it('answers parallel wrong passwords for an address without an account exactly like an account: 5 times 401, then 423', async () => {
+    // The per-address lock makes them take turns although there is no account row to lock (no enumeration by answer).
+    const attempts = Array.from({ length: 20 }, (_, i) => world.anonymous(`ghost-${i}`).login('nobody-in-parallel@innovogroup.com', `Wrong-password-${i}!`));
+    const statuses = (await Promise.all(attempts)).map((hit) => hit.status);
+    expect(statuses.filter((s) => s === 401).length).toBe(5);
+    expect(statuses.filter((s) => s !== 401 && s !== 423)).toEqual([]);
+  });
+
   it('a password change ends the session that made it and signs the caller in with a new token', async () => {
     const created = await world.newUser('ENGINEER', [world.ids.p1]);
     const before = created.client.clone('before-change');

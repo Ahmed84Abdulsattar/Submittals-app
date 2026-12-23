@@ -59,8 +59,9 @@ export class ThrottledPasswordHasher implements PasswordHasher {
     return this.limited(() => this.inner.verify(password, hash));
   }
 
+  /** Not gated: the dummy hash is made once and cached, so an unknown address queues once (for verify), as a known one. */
   dummyHash(): Promise<string> {
-    return this.limited(() => this.inner.dummyHash());
+    return this.inner.dummyHash();
   }
 
   private async limited<T>(work: () => Promise<T>): Promise<T> {

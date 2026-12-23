@@ -37,6 +37,16 @@ describe('argon2 concurrency cap (security review H1b)', () => {
     expect(slow.peak()).toBe(2);
   });
 
+  it('hands out the cached dummy hash without the gate, so an unknown address queues once (verify), like a known one', async () => {
+    const slow = slowHasher();
+    const hasher = new ThrottledPasswordHasher({ ...slow.hasher, dummyHash: () => Promise.resolve('d') }, new BoundedSemaphore(1, 0));
+    const busy = hasher.verify('pw', 'hash');
+    await slow.tick();
+    await expect(hasher.dummyHash()).resolves.toBe('d');
+    slow.pending.shift()?.();
+    await busy;
+  });
+
   it('refuses with 429 TOO_MANY_REQUESTS when the queue is full', async () => {
     const slow = slowHasher();
     const hasher = new ThrottledPasswordHasher(slow.hasher, new BoundedSemaphore(1, 1));

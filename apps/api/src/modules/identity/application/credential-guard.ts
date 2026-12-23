@@ -28,6 +28,12 @@ const REPLAY_HORIZON_MS = 24 * 60 * 60_000;
 /** An id no account has: an address without an account makes the same row-lock read as one with an account. */
 const NO_ACCOUNT_ID = '00000000-0000-0000-0000-000000000000';
 
+/** The last counted failure within the lock window, or null (then the count starts afresh); `failures` is oldest first. */
+function previousFailure(failures: readonly Date[], now: Date): Date | null {
+  const last = failures.at(-1);
+  return last !== undefined && last.getTime() >= now.getTime() - LOCKOUT_POLICY.lockMinutes * 60_000 ? last : null;
+}
+
 /** The outcome decided inside the transaction; the error is thrown after the commit, so the failure stays recorded. */
 type Decision =
   | { readonly kind: 'SIGNED_IN'; readonly account: Account }
@@ -81,15 +87,18 @@ export class CredentialGuard {
     ip: string | null,
     now: Date,
   ): Promise<Decision> {
-    const account = await this.users.lockForSignIn(accountId);
-    if (await this.locked(email, account, now)) {
+    // Both paths make the same calls in the same order (lock, row, attempt log, then one write and the log entry), so
+    // neither the time nor the answer tells a known address from an unknown one.
+    const account = await this.users.lockForSignIn(accountId, email);
+    const failures = await this.attempts.failureTimes(email, new Date(now.getTime() - REPLAY_HORIZON_MS));
+    if (this.locked(account, failures, now)) {
       await this.record(email, account, false, 'LOCKED', ip, now);
       return { kind: 'LOCKED' };
     }
     // Checked against the hash read before the lock: a password changed in the meantime is no match.
     const matches = account !== null && matchedHash !== null && account.passwordHash === matchedHash;
     if (account === null || !isActive(account) || !matches) {
-      await this.fail(email, account, ip, now);
+      await this.fail(email, account, failures, ip, now);
       return { kind: 'INVALID' };
     }
     if (account.lock.failedCount > 0 || account.lock.lockedUntil !== null)
@@ -99,34 +108,25 @@ export class CredentialGuard {
   }
 
   /**
-   * Known and unknown addresses follow the same rule with one attempt-log read each: an account keeps its
-   * state on the user row; an address without one is replayed from its recent failures.
+   * Known and unknown addresses follow the same rule from the one attempt-log read: an account keeps its state on
+   * the user row; an address without one is replayed from its recent failures.
    */
-  private async locked(email: string, account: Account | null, now: Date): Promise<boolean> {
+  private locked(account: Account | null, failures: readonly Date[], now: Date): boolean {
     if (account !== null) return isLocked(account.lock, now);
-    const failures = await this.attempts.failureTimes(email, new Date(now.getTime() - REPLAY_HORIZON_MS));
     return isLocked(replayFailures(failures, LOCKOUT_POLICY), now);
-  }
-
-  /** The last counted failure of the address within the lock window, or null (then the count starts afresh). */
-  private async previousFailure(email: string, now: Date): Promise<Date | null> {
-    const failures = await this.attempts.failureTimes(email, new Date(now.getTime() - LOCKOUT_POLICY.lockMinutes * 60_000));
-    return failures.at(-1) ?? null;
   }
 
   private async fail(
     email: string,
     account: Account | null,
+    failures: readonly Date[],
     ip: string | null,
     now: Date,
   ): Promise<void> {
-    if (account !== null) {
-      const previous = await this.previousFailure(email, now);
-      await this.users.saveLock(account.id, afterFailure(account.lock, now, LOCKOUT_POLICY, previous));
-    } else {
-      // Same read as the account path, so both take the same time.
-      await this.previousFailure(email, now);
-    }
+    // The same write on both paths; an address without an account writes to an id no account has (changes nothing).
+    if (account !== null)
+      await this.users.saveLock(account.id, afterFailure(account.lock, now, LOCKOUT_POLICY, previousFailure(failures, now)));
+    else await this.users.saveLock(NO_ACCOUNT_ID, NOT_LOCKED);
     const reason = account === null ? 'UNKNOWN_EMAIL' : isActive(account) ? 'WRONG_PASSWORD' : 'DISABLED';
     await this.record(email, account, false, reason, ip, now);
   }

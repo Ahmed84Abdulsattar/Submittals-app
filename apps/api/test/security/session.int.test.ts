@@ -163,10 +163,12 @@ describe('CSRF, sessions and brute force (A01, A07)', () => {
     // Right password while locked: still refused.
     expect((await world.anonymous().login(known.email, NEW_PASSWORD)).status).not.toBe(200);
     // An unknown e-mail still compares an argon2 hash (dummy hash): it is not answered measurably faster.
-    // Skipping the hash would make it about ten times faster; 0.4 catches that without failing on runner noise.
+    // Both paths do the same reads and writes; a skipped hash or an extra or missing step on either side would show far
+    // beyond a factor of two, runner noise does not. Checked both ways: neither address may be much faster.
     const [knownMs, unknownMs] = [median(a.times), median(b.times)];
     console.info(`[penetration test] login median ms known=${knownMs.toFixed(1)} unknown=${unknownMs.toFixed(1)}`);
-    expect(unknownMs).toBeGreaterThan(knownMs * 0.4);
+    expect(unknownMs).toBeGreaterThan(knownMs * 0.5);
+    expect(knownMs).toBeGreaterThan(unknownMs * 0.5);
   });
 
   it('limits sign-in attempts per address with 429 + Retry-After; a spoofed X-Forwarded-For does not reset it', async () => {

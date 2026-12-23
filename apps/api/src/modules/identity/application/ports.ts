@@ -35,7 +35,11 @@ export interface UserRepository {
    * Re-reads the account and locks its row until the surrounding transaction ends (`FOR UPDATE`): parallel sign-in
    * attempts of one account take turns, each sees the lock state the one before wrote. Null when there is no such account.
    */
-  lockForSignIn(id: string): Promise<Account | null>;
+  /**
+   * Inside the sign-in transaction: takes turns with every other sign-in of the same e-mail (known or not), then
+   * locks and reads the account row. Both paths make the same calls, so they cost the same.
+   */
+  lockForSignIn(id: string, email: string): Promise<Account | null>;
   saveLock(id: string, lock: LockState): Promise<void>;
   recordLogin(id: string, at: Date): Promise<void>;
   /** Locks the rows of every active admin for the rest of the transaction and returns their ids (last-admin guard). */

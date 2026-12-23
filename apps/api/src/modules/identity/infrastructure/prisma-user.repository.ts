@@ -116,14 +116,21 @@ export class PrismaUserRepository implements UserRepository {
     });
   }
 
-  async lockForSignIn(id: string): Promise<Account | null> {
+  async lockForSignIn(id: string, email: string): Promise<Account | null> {
     if (!isUuid(id)) return null;
+    // Parallel sign-ins of one address take turns, also for an address without an account (whose row lock locks
+    // nothing): otherwise more than five parallel wrong passwords would answer 401 for an unknown address only.
+    // $executeRaw: the function returns void, which a query cannot read back.
+    await this.db.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended('signin:' || lower(${email}), 0))`;
     const locked = await this.db.$queryRaw<{ id: string }[]>`SELECT id FROM users WHERE id = ${id}::uuid FOR UPDATE`;
-    return locked.length === 0 ? null : this.findById(id);
+    // A missing account still reads its row, so a known and an unknown address take the same time (no enumeration).
+    const account = await this.findById(id);
+    return locked.length === 0 ? null : account;
   }
 
+  /** updateMany: the sign-in of an unknown address saves to an id no account has, which must change nothing. */
   async saveLock(id: string, lock: LockState): Promise<void> {
-    await this.db.user.update({
+    await this.db.user.updateMany({
       where: { id },
       data: { failedLoginCount: lock.failedCount, lockedUntil: lock.lockedUntil },
     });
