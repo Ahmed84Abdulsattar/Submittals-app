@@ -147,6 +147,15 @@ describe('the real inflated size of every part is checked before the workbook is
     expect(codeOf(() => assertInflatedLimits(zip([part, { ...part, name: 'xl/other.xml', sharesLocalOf: 0 }])))).toBe('NOT_XLSX');
   });
 
+  it('bytes with no end record at all are not a workbook', () => {
+    expect(codeOf(() => assertInflatedLimits(new TextEncoder().encode('just some text, not a zip archive')))).toBe('NOT_XLSX');
+  });
+
+  it('a damaged compressed part is not a workbook (refused as unreadable, not as too big)', () => {
+    const broken = new Uint8Array([0xff, 0xff, 0xff, 0xff, 0xff, 0xff]);
+    expect(codeOf(() => assertInflatedLimits(zip([{ name: 'xl/workbook.xml', stored: broken, method: 8, size: 20 }])))).toBe('NOT_XLSX');
+  });
+
   it('an end record whose entry count of this disk differs from the total is refused', () => {
     expect(codeOf(() => assertInflatedLimits(zip([deflated('<workbook/>')], 150)))).toBe('NOT_XLSX');
   });

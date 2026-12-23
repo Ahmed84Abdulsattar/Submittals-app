@@ -46,3 +46,6 @@ overrides:
   # Security (dependency audit 22 Dec 2026, GHSA-f763-mv98-7rv9): prisma 7.10.1 pulls mysql2 3.24.x (SQL injection
   # under NO_BACKSLASH_ESCAPES). The app uses PostgreSQL only, but the image scan flags it; force the patched release.
   mysql2: '^3.25.0'
+  # Security (dependency audit 23 Dec 2026, GHSA-mc5p-3gj7-h877): recharts pulls es-toolkit < 1.53.1, whose compat
+  # `template` compiles its options into code. The charts never pass user input to it; force the patched release.
+  es-toolkit: '^1.53.1'

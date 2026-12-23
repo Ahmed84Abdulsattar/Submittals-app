@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { detectFile, projectCodeInFileName } from './detect-file';
+import { MAX_IMPORT_BYTES } from './limits';
 import { buildLegacyWorkbook } from './fixtures/build-legacy';
 import { buildMsSampleWorkbook } from './fixtures/ms-sample';
 import { importLegacy } from './legacy/import-legacy';
@@ -10,6 +11,12 @@ const material = (outcomeHeader: string): Uint8Array =>
   writePlainWorkbook([{ name: 'Log', header: ['Submittal Reference No', 'Rev', 'Material Description', 'Date Submitted', 'Reply Date', outcomeHeader], rows: [['P-1', 0, 'Paint', null, null, 'B']] }]);
 
 describe('detectFile (D30)', () => {
+  it('refuses a file that is not a workbook, or is too large, before looking for a log', () => {
+    const text = detectFile(new TextEncoder().encode('plain text, not a workbook'), 'log.xlsx');
+    expect(text).toMatchObject({ kind: 'REFUSED', rejection: { code: 'NOT_XLSX' } });
+    expect(detectFile(new Uint8Array(MAX_IMPORT_BYTES + 1), 'log.xlsx')).toMatchObject({ kind: 'REFUSED', rejection: { code: 'TOO_LARGE' } });
+  });
+
   it('knows the unified template from its log sheet', () => {
     expect(detectFile(buildMsSampleWorkbook(), 'x.xlsx')).toEqual({ kind: 'UNIFIED', logType: 'MS' });
   });

@@ -5,6 +5,7 @@ import { BUILTIN_LISTS } from '../unified/lists';
 import { projectSettingsFromImport } from '../unified/settings';
 import { CATEGORY_MAP_A } from './category-map-a';
 import { CATEGORY_MAP_B } from './category-map-b';
+import { MAX_IMPORT_BYTES } from '../limits';
 import { importLegacy } from './import-legacy';
 import type { LegacyProfile } from './legacy-types';
 import { LEGACY_PROFILES } from './profiles';
@@ -186,6 +187,14 @@ describe('profile-specific rules', () => {
 
 describe('rejections', () => {
   const p = LEGACY_PROFILES[0] as LegacyProfile;
+
+  it('a file that is not a workbook, or is too large, is refused with the reason, not imported', () => {
+    const notXlsx = importLegacy(new TextEncoder().encode('plain text, not a workbook'), { profileId: p.id, sourceFileId: 'f' });
+    expect(notXlsx.rejection?.code).toBe('NOT_XLSX');
+    expect(notXlsx.records).toEqual([]);
+    const huge = importLegacy(new Uint8Array(MAX_IMPORT_BYTES + 1), { profileId: p.id, sourceFileId: 'f' });
+    expect(huge.rejection?.code).toBe('TOO_LARGE');
+  });
 
   it('the profile is always chosen explicitly', () => {
     const bytes = buildLegacyWorkbook(p, []);
