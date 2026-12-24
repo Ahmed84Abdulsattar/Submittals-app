@@ -6,7 +6,8 @@
  *                   160 ms; :active scales to --press-scale (0.98) in 80 ms.
  *   ui-pop          icon-only buttons: a tint circle fades in behind the icon (::after); the icon stays still;
  *                   press 0.98.
- *   ui-tint         rows, menu items, nav items, checkbox rows, fields: fill and colour fade only (no scale, no lift).
+ *   ui-tint         rows, menu items, nav items, checkbox rows, fields: fill and colour fade only (no scale, no lift);
+ *                   text fields (input, textarea, select) fade only their edge and ring, text and fill change at once.
  *   ui-nudge-host   a wrapper whose hover moves a descendant marker (every ui-press is a host too); a host whose
  *                   direct child is disabled (a disabled Select) does not nudge.
  *   ui-nudge-end | -start | -down | -up   markers that could move on host hover; --nudge is 0, so they stay still.
@@ -34,6 +35,13 @@
 }
 :is(.ui-press, .ui-tint):hover {
   transition-duration: var(--dur-hover-in);
+}
+/*
+ * Text fields fade only their edge and focus ring: text and fill change at once, or a field that turns on after
+ * loading shows its text at the disabled strength for a moment.
+ */
+:is(input, textarea, select).ui-field.ui-tint {
+  transition-property: border-color, box-shadow, outline-color, outline-offset;
 }
 /* Ring landing: rest is a transparent ring 6 px out; :focus-visible (tokens.css) brings it to 2 px in 160 ms. */
 :where(.ui-press, .ui-tint) {
@@ -126,6 +134,9 @@
   .ui-press,
   .ui-tint {
     transition-property: color, background-color, border-color, text-decoration-color, box-shadow, opacity;
+  }
+  :is(input, textarea, select).ui-field.ui-tint {
+    transition-property: border-color, box-shadow;
   }
   :where(.ui-press, .ui-tint) {
     outline-offset: 2px;

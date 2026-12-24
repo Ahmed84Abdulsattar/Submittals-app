@@ -40,6 +40,11 @@ export async function settle(page: Page): Promise<void> {
     await document.fonts.ready;
   });
   await expect(page.locator('[aria-busy="true"]')).toHaveCount(0, { timeout: 30_000 });
+  // A colour fade still running (a control that just turned on) is not what the user reads: let it land first.
+  await page.evaluate(async () => {
+    const fades = document.getAnimations().filter((a) => a instanceof CSSTransition);
+    await Promise.all(fades.map((a) => a.finished.catch(() => undefined)));
+  });
 }
 
 interface Finding {

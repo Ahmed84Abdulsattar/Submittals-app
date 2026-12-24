@@ -35,7 +35,7 @@ One shared, unlayered class set; components never write their own hover transiti
 | `ui-press` | every control (base) | colour / fill / edge / shadow fade | `scale: 0.97`, 100 ms |
 | `ui-raise` | `Button` (all variants), action link, `Disclosure`, `StatusKey`, `FilterToggle`, `ShowAll`, `Pagination` | lift 1 px + glow on a `::after` layer (opacity 0 to 1; ocean-blue soft shadow in light, aqua rim + glow in dark and on slate) | lift drops to 0, glow 60 % |
 | `ui-pop` | `IconButton`, sidebar collapse, Chart / Table toggle, Modal / Drawer close, Toast dismiss, chip remove, field info, `StatusChip` tooltip | `scale: 1.06` | 0.97 |
-| `ui-tint` | sidebar items, `DataTable` rows, checkbox rows, fields (`Input`, `Select`, `DatePicker`), inline links | fill and colour fade only | component press tint (`active:bg-*`), no scale |
+| `ui-tint` | sidebar items, `DataTable` rows, checkbox rows, fields (`Input`, `Select`, `DatePicker`), inline links | fill and colour fade only; text fields (`input`, `textarea`, `select`) fade only their edge and ring, text and fill change at once (a field that turns on after loading never shows faint text) | component press tint (`active:bg-*`), no scale |
 | `ui-nudge-end / -start / -down / -up` | chevrons in `Button` (automatic by icon name), row chevron, `Select` chevron, `FilterToggle` chevron, action-link chevron | moves 2 px towards where it points when its host (`ui-press` or `ui-nudge-host`) is hovered | - |
 | `ui-lift`, `ui-clickable` | `Card interactive` | lift 2 px + raised shadow (cards are bigger, so 2 px) | 0.98 |
 

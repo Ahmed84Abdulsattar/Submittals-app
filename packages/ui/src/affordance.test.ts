@@ -110,6 +110,13 @@ describe('D36 hover and press motion', () => {
     expect(reduced).not.toMatch(/transition-property:[^;]*(translate|scale)/);
     expect(reduced).toMatch(/translate:\s*none !important;\s*scale:\s*none !important/);
   });
+  it('changes a text field’s text and fill at once, so a field turning on never shows faint text', () => {
+    const field = /:is\(input, textarea, select\)\.ui-field\.ui-tint\s*\{\s*transition-property:([^;]*);/g;
+    const [normal, reduced] = [...interaction.matchAll(field)].map((m) => (m[1] ?? '').split(',').map((p) => p.trim()));
+    expect(normal).toEqual(['border-color', 'box-shadow', 'outline-color', 'outline-offset']);
+    expect(reduced).toEqual(['border-color', 'box-shadow']);
+    expect(interaction.indexOf('@media (prefers-reduced-motion: reduce)')).toBeLessThan(interaction.lastIndexOf(':is(input, textarea, select).ui-field'));
+  });
   it('is used by every interactive component', () => {
     for (const [file, cls] of Object.entries(USERS)) expect(source(file), file).toContain(cls);
   });
