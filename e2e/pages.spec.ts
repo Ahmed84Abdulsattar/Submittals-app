@@ -35,6 +35,10 @@ const PAGES: readonly { path: string; name: string; title: string; heading: stri
   { path: '/change-password', name: 'change-password', title: 'Change password', heading: 'Change password' },
 ];
 
+/** The browser's own line about a request (its status is checked separately), not an error of the page. */
+const isRequestNotice = (text: string): boolean =>
+  text.startsWith('Failed to load resource') || (text.includes('/api/') && text.endsWith('due to access control checks.'));
+
 for (const variant of VARIANTS) {
   test.describe(variantName(variant), () => {
     test.use({ viewport: viewportOf(variant) });
@@ -54,7 +58,8 @@ for (const variant of VARIANTS) {
       page.on('pageerror', (error) => errors.push(`${page.url()}: ${error.message}`));
       page.on('console', (message) => {
         // A failed request is checked by its status below: a 4xx the page expects (a missing optional record) is not an error.
-        if (message.type() === 'error' && !message.text().startsWith('Failed to load resource')) errors.push(`${page.url()}: ${message.text()}`);
+        // WebKit words a same-site API request cancelled by leaving the page as "… due to access control checks."
+        if (message.type() === 'error' && !isRequestNotice(message.text())) errors.push(`${page.url()}: ${message.text()}`);
         else if (/Content.Security.Policy/i.test(message.text())) errors.push(`${page.url()}: ${message.text()}`);
       });
       page.on('response', (response) => {
